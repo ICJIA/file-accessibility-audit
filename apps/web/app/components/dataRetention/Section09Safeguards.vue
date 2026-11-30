@@ -87,8 +87,8 @@
         <strong>Limits while an upload is arriving</strong> (tool v1.184.0): one network address may
         have at most 4 uploads arriving at once; an upload that sends nothing for 20 seconds, or
         arrives too slowly ever to finish, is cancelled; and at most 150 MB of upload may be
-        arriving at one time across all visitors. The address is used in server memory only, as for
-        the other limits, and written nowhere.
+        arriving at one time across all visitors, of which one address may hold 60 MB. The address
+        is used in server memory only, as for the other limits, and written nowhere.
       </li>
       <li>
         <strong>Operating-system limits on the PDF tool</strong> (tool v1.184.0): qpdf runs under a
