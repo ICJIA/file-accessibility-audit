@@ -8,6 +8,7 @@
  * existing `error` / `details` strings and status codes are asserted
  * UNCHANGED where a client is known to read them.
  */
+import { DEPLOY } from "#config";
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import type { Server } from "node:http";
@@ -233,7 +234,12 @@ const cases: Case[] = [
   },
   {
     name: "POST /api/feedback with email not set up",
-    send: () => json("/api/feedback", { kind: "issue" }),
+    send: () =>
+      fetch(`${baseUrl}/api/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: DEPLOY.DEV_FRONTEND_URL },
+        body: JSON.stringify({ kind: "issue" }),
+      }),
     status: 503,
     code: "SERVER_BUSY",
     error: "Reports by email are not set up on this server.",

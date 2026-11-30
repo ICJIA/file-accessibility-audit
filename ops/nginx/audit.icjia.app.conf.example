@@ -41,6 +41,9 @@
 #   /api/ goes STRAIGHT to the API — not through the web app.
 #   /status and /healthz are web-app routes; they are NOT under /api/.
 #
+# 2026-11-30: `set_real_ip_from` and the `location /` body size were added;
+# docs/runbook.md § 6 says what must hold.
+#
 # FACTS ABOUT THE WHOLE SERVER THAT MATTER HERE (piece 1)
 #
 #   - `access_log /var/log/nginx/access.log;` is set for the whole server.
@@ -108,6 +111,10 @@ server {
 
     # include forge-conf/3073957/server/*;
 
+    # Replaces the server-wide list for this site, whose DNS points straight
+    # here. Remove it if the site is ever put behind Cloudflare.
+    set_real_ip_from 127.0.0.1;
+
     client_max_body_size 35m;
 
     # Proxy 1: API — MUST come before the / block
@@ -163,6 +170,9 @@ server {
 
     # Proxy 2: Frontend (catch-all) — pages, assets, /status, /healthz
     location / {
+        # The pages take no uploads.
+        client_max_body_size 1m;
+
         proxy_pass http://127.0.0.1:5102;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;

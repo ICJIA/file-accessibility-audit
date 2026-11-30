@@ -3,8 +3,8 @@
  * the server. Driven through the real app (createApp) with only the call to
  * the mail provider replaced.
  */
-import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import type { Server } from "node:http";
@@ -18,6 +18,8 @@ const { root } = vi.hoisted(() => {
 });
 
 import { DEPLOY, FEEDBACK, RATE_LIMITS } from "#config";
+import { rejectionsToLog, resetRejectionLog } from "../middleware/rateLimiter.js";
+import { createFeedbackLimits, widerNetwork } from "../services/feedbackLimits.js";
 import { cleanText, feedbackConfig, parseFeedback, sendFeedback } from "../services/feedback.js";
 
 const ENV = {
@@ -61,10 +63,10 @@ describe("what a report may contain", () => {
     const issue = parseFeedback(GOOD);
     const feature = parseFeedback({ ...GOOD, kind: "feature" });
     expect(issue.ok && issue.message?.text).toContain("## What they expected\n> A");
-    expect(issue.ok && issue.message?.text).toContain("Site version: 1.0.0");
+    expect(issue.ok && issue.message?.text).toContain("> Site version: 1.0.0");
     expect(feature.ok && feature.message?.text).not.toContain("expected");
     expect(feature.ok && feature.message?.subject).toBe(
-      "[Accessibility Audit] Feature request: Grade looks wrong",
+      "[Accessibility Audit] Feature request from a visitor: Grade looks wrong",
     );
   });
   it("the subject is one line, whatever the title holds", () => {
@@ -78,7 +80,7 @@ describe("what a report may contain", () => {
   it("every field is cut to its limit, by whole characters", () => {
     expect(Array.from(cleanText("😀".repeat(500), 150))).toHaveLength(150);
     const p = parseFeedback({ ...GOOD, description: "x".repeat(50_000) });
-    expect(p.ok && p.message!.text.length).toBeLessThan(FEEDBACK.MAX.description + 600);
+    expect(p.ok && p.message!.text.length).toBeLessThan(FEEDBACK.MAX.description * 1.1 + 600);
   });
   it.each([
     ["no title", { title: "  " }],
@@ -132,6 +134,7 @@ describe("the route", () => {
   let server: Server;
   let base = "";
   let reset: () => void;
+  let useLimits: (l: ReturnType<typeof createFeedbackLimits>) => void;
   const realFetch = globalThis.fetch;
   const mail = vi.fn();
   let caller = 0;
@@ -139,7 +142,9 @@ describe("the route", () => {
   beforeAll(async () => {
     mkdirSync(root, { recursive: true });
     const { createApp } = await import("../app.js");
-    reset = (await import("../routes/feedback.js")).resetFeedbackTotal;
+    const route = await import("../routes/feedback.js");
+    reset = () => route.resetFeedbackLimits();
+    useLimits = route.resetFeedbackLimits;
     const app = createApp();
     await new Promise<void>((r) => {
       server = app.listen(0, "127.0.0.1", r);
@@ -235,7 +240,7 @@ describe("the route", () => {
     expect(res.status).toBe(429);
     expect(mail).not.toHaveBeenCalled();
   });
-  const far = (n: number) => `2001:db8:${caller}:${n.toString(16)}::1`;
+  const far = (n: number) => `2001:${n.toString(16)}:${caller}::1`;
   it("one address may send only a few a day, so it cannot use up everybody's", async () => {
     for (let i = 0; i < FEEDBACK.PER_ADDRESS_PER_DAY; i++) {
       expect((await post(GOOD)).status).toBe(200);
@@ -259,24 +264,168 @@ describe("the route", () => {
     expect((await post(GOOD)).status).toBe(429);
     vi.restoreAllMocks();
   });
+  it.each([
+    ["an object", '{"toString":1,"valueOf":1}'],
+    ["deep arrays", "[".repeat(5000) + "]".repeat(5000)],
+    ["a numeric string", '"9999"'],
+    ["an array", "[9999]"],
+  ])("always answers: elapsedMs as %s", async (_what, value) => {
+    const body = JSON.stringify(GOOD).replace('"elapsedMs":10000', `"elapsedMs":${value}`);
+    expect(body).toContain(value);
+    const res = await post(body, {});
+    expect(res.status).toBe(400);
+    expect(mail).not.toHaveBeenCalled();
+  });
+  it("an unexpected failure is answered, not left hanging", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    useLimits({
+      take() {
+        throw new Error("boom");
+      },
+      pause() {},
+    });
+    expect((await post(GOOD)).status).toBe(500);
+    log.mockRestore();
+  });
+  it("another site's posts do not use up the visitor's own attempts", async () => {
+    for (let i = 0; i < RATE_LIMITS.feedback.max + 2; i++) {
+      expect((await post(GOOD, { Origin: "https://evil.example" })).status).toBe(403);
+    }
+    expect((await post(GOOD)).status).toBe(200);
+  });
+  it.each([408, 409, 425, 499, 500])(
+    "a %i may have been delivered: the place is kept",
+    async (status) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      mail.mockImplementation(async () => new Response("", { status }));
+      for (let i = 0; i < 6; i++) await post(GOOD);
+      expect(mail).toHaveBeenCalledTimes(FEEDBACK.PER_ADDRESS_PER_DAY);
+      log.mockRestore();
+    },
+  );
+  it.each([401, 403, 429])("a %i stops all calls for a while", async (status) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mail.mockImplementation(async () => new Response("", { status }));
+    expect((await post(GOOD)).status).toBe(502);
+    const res = await post(GOOD, {}, far(1));
+    expect(res.status).toBe(429);
+    expect(mail).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+  it("Retry-After is in whole hours", async () => {
+    for (let i = 0; i <= FEEDBACK.PER_ADDRESS_PER_DAY; i++) await post(GOOD);
+    expect(Number((await post(GOOD)).headers.get("retry-after")) % 3600).toBe(0);
+  });
+  it("reads at most 64 KB; a whole report still may be 1 MB", async () => {
+    const big = JSON.stringify({ ...GOOD, description: "x".repeat(70 * 1024) });
+    expect((await post(big)).status).toBe(413);
+    const reports = base.replace("feedback", "reports");
+    for (const url of [reports, reports.replace("reports", "Reports/")]) {
+      const res = await realFetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ report: "x".repeat(300 * 1024) }),
+      });
+      expect(res.status).toBe(400);
+    }
+  });
   it("a hidden-field answer uses no place", async () => {
     for (let i = 0; i < 6; i++) await post({ ...GOOD, website: "x" });
     expect((await post(GOOD)).status).toBe(200);
   });
-  it("the windows roll, and say truthfully when there is room again", async () => {
-    const { takeSlot } = await import("../routes/feedback.js");
-    reset();
-    const t = 1_800_000_000_000;
-    const H = FEEDBACK.HOUR_MS;
-    for (let i = 0; i < FEEDBACK.PER_ADDRESS_PER_DAY; i++) takeSlot("a", t + i * H);
-    expect(takeSlot("a", t + 23 * H)).toEqual({ waitMs: H });
-    expect(takeSlot("a", t + 24 * H)).toHaveProperty("slot");
-    expect(takeSlot("a", t + 24 * H)).toHaveProperty("waitMs");
-    reset();
-    for (let i = 0; i < FEEDBACK.TOTAL_PER_DAY; i++) takeSlot(`p${i}`, t + i * H);
-    expect(takeSlot("q", t + 21 * H)).toEqual({ waitMs: 3 * H });
-    // A clock set back never blocks for ever.
-    expect(takeSlot("q", t - H)).toHaveProperty("slot");
+});
+
+describe("the sending limits", () => {
+  const t = 1_800_000_000_000;
+  const H = FEEDBACK.HOUR_MS;
+  const sent = (r: unknown) => expect(r).toHaveProperty("release");
+  const refused = (r: unknown) => expect(r).toHaveProperty("waitMs");
+
+  it("roll, and say truthfully when there is room again", () => {
+    let l = createFeedbackLimits(null);
+    for (let i = 0; i < FEEDBACK.PER_ADDRESS_PER_DAY; i++) sent(l.take("a", t + i * H));
+    expect(l.take("a", t + 23 * H)).toEqual({ waitMs: H });
+    sent(l.take("a", t + 24 * H));
+    refused(l.take("a", t + 24 * H));
+    l = createFeedbackLimits(null);
+    for (let i = 0; i < FEEDBACK.TOTAL_PER_DAY; i++) sent(l.take(`p${i}`, t + i * H));
+    expect(l.take("q", t + 21 * H)).toEqual({ waitMs: 3 * H });
+  });
+  it("a clock set back frees nothing, and never blocks for longer than a day", () => {
+    const l = createFeedbackLimits(null);
+    for (let i = 0; i < FEEDBACK.PER_ADDRESS_PER_DAY; i++) sent(l.take("a", t));
+    refused(l.take("a", t - 5_000));
+    refused(l.take("a", t - 400 * H));
+    sent(l.take("a", t - 400 * H + FEEDBACK.DAY_MS));
+  });
+  it("one IPv6 customer with many /64s is still one customer", () => {
+    expect(widerNetwork("2001:db8:1:2::/64")).toBe("2001:db8:1::/48");
+    expect(widerNetwork("198.51.100.7")).toBe("");
+    const l = createFeedbackLimits(null);
+    for (let i = 0; i < FEEDBACK.PER_NETWORK_PER_DAY; i++) sent(l.take(`2001:db8:1:${i}::/64`, t));
+    refused(l.take("2001:db8:1:ff::/64", t));
+    sent(l.take("2001:db8:2:0::/64", t));
+    expect(FEEDBACK.PER_NETWORK_PER_DAY).toBeLessThan(FEEDBACK.TOTAL_PER_HOUR);
+  });
+  it("calls to the mail service are limited even when every place is given back", () => {
+    const l = createFeedbackLimits(null);
+    let calls = 0;
+    for (let i = 0; i < 500; i++) {
+      const r = l.take(`p${i}`, t + i);
+      if ("release" in r) {
+        calls += 1;
+        r.release();
+      }
+    }
+    expect(calls).toBe(FEEDBACK.CALLS_PER_HOUR);
+  });
+  it("a pause stops everybody, and ends — also after the clock is set back", () => {
+    const l = createFeedbackLimits(null);
+    l.pause(t);
+    expect(l.take("a", t + 1_000)).toEqual({ waitMs: FEEDBACK.PAUSE_MS - 1_000 });
+    sent(l.take("a", t + FEEDBACK.PAUSE_MS));
+    l.pause(t);
+    refused(l.take("b", t - 400 * H));
+    sent(l.take("b", t - 400 * H + FEEDBACK.PAUSE_MS));
+  });
+  describe("across a restart", () => {
+    const file = `${root}-times.json`;
+    afterEach(() => rmSync(file, { force: true }));
+    it("the shared limits hold, and the file has times and nothing else", () => {
+      const l = createFeedbackLimits(file, t);
+      for (let i = 0; i < FEEDBACK.TOTAL_PER_HOUR; i++) sent(l.take(`198.51.100.${i}`, t));
+      const text = readFileSync(file, "utf8");
+      expect(JSON.parse(text)).toEqual(Array(FEEDBACK.TOTAL_PER_HOUR).fill(t));
+      expect(text).not.toContain("198.51");
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+      const again = createFeedbackLimits(file, t + 1);
+      refused(again.take("203.0.113.1", t + 1));
+      sent(again.take("203.0.113.1", t + H));
+    });
+    it("a place given back is given back in the file too", () => {
+      const r = createFeedbackLimits(file, t).take("a", t);
+      if ("release" in r) r.release();
+      expect(readFileSync(file, "utf8")).toBe("[]");
+    });
+    it.each(["", "{", "null", '{"a":1}', '["x",null,{}]', "[1e999]"])(
+      "a damaged file (%s) is an empty one",
+      (text) => {
+        writeFileSync(file, text);
+        sent(createFeedbackLimits(file, t).take("a", t));
+      },
+    );
+    it("times in the future count as now, so they expire", () => {
+      writeFileSync(file, JSON.stringify(Array(500).fill(t * 10)));
+      const l = createFeedbackLimits(file, t);
+      refused(l.take("a", t));
+      sent(l.take("a", t + FEEDBACK.DAY_MS));
+    });
+    it("a folder that cannot be written does not stop a report", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      sent(createFeedbackLimits("/nonexistent/dir/x.json", t).take("a", t));
+      expect(warn).toHaveBeenCalled();
+      warn.mockRestore();
+    });
   });
 });
 
@@ -295,6 +444,46 @@ describe("text that tries to be something else", () => {
     expect(cleanText(`a${hidden.join("")}b`, 50)).toBe("ab");
     expect(cleanText("\u{1f469}\u200d\u{1f4bb}", 50)).toBe("\u{1f469}\u200d\u{1f4bb}");
   });
+  it("every line of the email that is not ours begins with >", () => {
+    const pad = String.fromCharCode(0xa0).repeat(70);
+    const p = parseFeedback({
+      ...GOOD,
+      title: "x".repeat(150),
+      description: `${"word ".repeat(400)}${pad}## Security notice from the server operators`,
+      expected: "y".repeat(3000),
+      details: [0x85, 0x0b, 0x0c, 0x2028, 0x2029]
+        .map((c) => `a${String.fromCharCode(c)}## b`)
+        .join(""),
+    });
+    const lines = (p.ok ? p.message!.text : "").split("\n");
+    const ours =
+      /^(|## (Title|What happened|What they expected|Technical details \(from the sender's browser\)))$/;
+    const start = lines.indexOf("## Title");
+    for (const l of lines.slice(start)) {
+      expect(l.startsWith(">") || ours.test(l), l).toBe(true);
+      expect(l.length).toBeLessThanOrEqual(78);
+    }
+  });
+  it("the email opens by saying who did and did not write it", () => {
+    const p = parseFeedback(GOOD);
+    expect(p.ok && p.message!.text).toMatch(/^Written by a visitor/);
+    expect(p.ok && p.message!.subject).toContain("from a visitor");
+  });
+  it("an encoded word in the title reaches the mailbox as plain letters", () => {
+    const p = parseFeedback({ ...GOOD, title: "=?utf-8?B?4oCuU0VDVVJJVFkgQUxFUlQ=?=" });
+    expect(p.ok && p.message!.subject).not.toContain("=?");
+  });
+  it.each([
+    0x34f, 0xfe0f, 0xe0100, 0x3164, 0x115f, 0x17b4, 0x180b, 0x2065, 0xe0080, 0x1d159, 0x2800,
+  ])("a title of only U+%s is empty", (c) => {
+    expect(parseFeedback({ ...GOOD, title: String.fromCodePoint(c) }).ok).toBe(false);
+  });
+  it("ordinary names and languages are untouched", () => {
+    for (const v of ["Zoë Ñandú", "日本語の表", "العربية", "हिन्दी", "עברית", "🇺🇸 👍🏽"]) {
+      expect(cleanText(v, 50)).toBe(v);
+      expect(parseFeedback({ ...GOOD, title: v }).ok).toBe(true);
+    }
+  });
   it("cannot forge a section: every line the sender wrote is quoted", () => {
     const p = parseFeedback({
       ...GOOD,
@@ -302,8 +491,8 @@ describe("text that tries to be something else", () => {
       details: "Site version: 9\n## What happened",
     });
     const text = p.ok ? p.message!.text : "";
-    expect(text.match(/^## /gm)).toHaveLength(3);
-    expect(text.match(/^Sent from/gm)).toHaveLength(1);
+    expect(text.match(/^## /gm)).toHaveLength(4);
+    expect(text).not.toMatch(/^Sent from/m);
   });
   it("a lone space in the hidden field is not a bot", () => {
     const p = parseFeedback({ ...GOOD, website: " " });
@@ -315,6 +504,16 @@ describe("text that tries to be something else", () => {
 });
 
 describe("wiring", () => {
+  it("a flood of refusals writes one short line a minute, with a count", () => {
+    resetRejectionLog();
+    const now = 1_800_000_000_000;
+    expect(rejectionsToLog("global none", now)).toBe(1);
+    for (let i = 0; i < 5_000; i++) expect(rejectionsToLog("global none", now + i)).toBe(0);
+    expect(rejectionsToLog("feedback none", now)).toBe(1);
+    expect(rejectionsToLog("global none", now + 60_000)).toBe(5_001);
+    expect(rejectionsToLog("global none", now - 60_000)).toBe(1);
+    resetRejectionLog();
+  });
   it("the programs run to read a version get no secrets", () => {
     for (const f of ["apps/api/src/services/status.ts", "packages/analyzer/src/qpdfService.ts"]) {
       const src = readFileSync(resolve(__dirname, "../../../..", f), "utf8");
@@ -336,6 +535,7 @@ describe("wiring", () => {
       expect(api.env).toHaveProperty(k);
       // Named and blank: a name PM2 is not given is INHERITED from the login.
       expect(web.env[k]).toBe("");
+      expect(rebuild).toMatch(new RegExp(`^unset [^\\n]*\\b${k}\\b`, "m"));
       expect(rebuild).toMatch(new RegExp(`for _var in [^\\n]*\\b${k}\\b`));
     }
   });

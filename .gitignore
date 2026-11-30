@@ -23,6 +23,7 @@ apps/api/data/*.sqlite-wal
 apps/api/data/*.sqlite-shm
 # Report-seal signing secret (generated on first run; never commit)
 apps/api/data/*.key
+apps/api/data/feedback-times.json*
 
 # OS files
 .DS_Store

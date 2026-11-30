@@ -155,6 +155,30 @@ export function tokenAuditMiddleware(req: any, _res: any, next: () => void): voi
   next();
 }
 
+// At most one line per limiter per minute, saying how many it stands for, with
+// the path cut short. A line per refusal let one address write 40 MB a second
+// and use up the error log's daily size, after which real errors were missing
+// from it (red team, 2026-11-30).
+const REJECTION_LOG_INTERVAL_MS = 60_000;
+const REJECTION_PATH_CHARS = 64;
+const rejectionLog = new Map<string, { at: number; unlogged: number }>();
+
+/** Test seam. */
+export function resetRejectionLog(): void {
+  rejectionLog.clear();
+}
+
+/** How many refusals this line would stand for, or 0 for "say nothing". */
+export function rejectionsToLog(key: string, now: number): number {
+  const seen = rejectionLog.get(key);
+  if (seen && now >= seen.at && now - seen.at < REJECTION_LOG_INTERVAL_MS) {
+    seen.unlogged += 1;
+    return 0;
+  }
+  rejectionLog.set(key, { at: now, unlogged: 0 });
+  return 1 + (seen?.unlogged ?? 0);
+}
+
 // Shared 429 responder: logs the rejection, then answers in the same JSON shape
 // as the rest of the API (the library default uses res.send) so clients only
 // ever parse one format. `req.rateLimit.limit` is the limit express-rate-limit
@@ -162,13 +186,18 @@ export function tokenAuditMiddleware(req: any, _res: any, next: () => void): voi
 // request, so options.limit would still be the unresolved function.
 function loggedHandler(limiterName: string, message: Record<string, string>) {
   return (req: any, res: any, _next: unknown, options: any): void => {
-    logRateLimitRejection({
-      limiter: limiterName,
-      path: typeof req?.path === "string" ? req.path : "unknown",
-      limit: typeof req?.rateLimit?.limit === "number" ? req.rateLimit.limit : 0,
-      windowMs: typeof options?.windowMs === "number" ? options.windowMs : 0,
-      auth: authOutcome(req),
-    });
+    const auth = authOutcome(req);
+    const count = rejectionsToLog(`${limiterName} ${auth}`, Date.now());
+    if (count > 0) {
+      logRateLimitRejection({
+        limiter: limiterName,
+        path: typeof req?.path === "string" ? req.path.slice(0, REJECTION_PATH_CHARS) : "unknown",
+        limit: typeof req?.rateLimit?.limit === "number" ? req.rateLimit.limit : 0,
+        windowMs: typeof options?.windowMs === "number" ? options.windowMs : 0,
+        auth,
+      });
+      if (count > 1) console.warn(`[rate-limit] ${count - 1} more since the last such line`);
+    }
     // The one error shape (services/apiError.ts): the limiter's own sentence
     // plus the stable code. Retry-After is already set (standardHeaders).
     res.status(options.statusCode).json({ ...message, code: "RATE_LIMITED" });

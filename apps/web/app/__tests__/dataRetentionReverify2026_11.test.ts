@@ -71,6 +71,7 @@ describe("§ 8a accounts for every module that writes a file", () => {
     "apps/api/src/services/activityExport.ts": /daily activity file/,
     "apps/api/src/services/errorLog.ts": /application error log/,
     "apps/api/src/services/reportSeal.ts": /seals shared reports/,
+    "apps/api/src/services/feedbackLimits.ts": /times at which feedback emails were sent/,
     "apps/api/src/services/pdfDocMetadata.ts": /title and language the person typed/,
     // Added by the 2026-11-30 review: the scan below used to miss a file
     // opened with openSync (the repair worker's error output) and a folder

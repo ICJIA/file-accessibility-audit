@@ -42,29 +42,53 @@ export function feedbackConfig(env: NodeJS.ProcessEnv = process.env): FeedbackCo
   return { key, from, to };
 }
 
-/** Text as it may go in an email: plain line ends, no control characters but
- *  tab and newline, and no invisible "format" characters (direction marks and
- *  overrides, zero-width spaces, tags) except the joiner emoji need. Cut to
- *  `max` whole characters. */
+/** The joiner and the variation selector that emoji are built with. */
+const EMOJI_PARTS = new Set([0x200d, 0xfe0f].map((c) => String.fromCodePoint(c)));
+
+/** Text as it may go in an email: plain line ends, ordinary spaces, no control
+ *  characters but tab and newline, and no character that draws nothing
+ *  (direction marks, zero-width spaces, fillers, tags, variation selectors)
+ *  except the two that emoji need. Cut to `max` whole characters. */
 export function cleanText(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   // A round trip through UTF-8 turns a broken half-character into U+FFFD.
   const plain = Buffer.from(value, "utf8")
     .toString("utf8")
-    .replace(/\r\n?/g, "\n")
-    .replace(/(?![\t\n])\p{Cc}|(?!‍)\p{Cf}/gu, "");
+    .replace(/\r\n?|\p{Zl}|\p{Zp}/gu, "\n")
+    .replace(/\p{Zs}/gu, " ")
+    .replace(/(?![\t\n])\p{Cc}/gu, "")
+    .replace(/\p{Cf}|\p{Default_Ignorable_Code_Point}/gu, (c) => (EMOJI_PARTS.has(c) ? c : ""));
   return Array.from(plain).slice(0, max).join("").trim();
 }
 
-/** Nothing anyone can see: only spaces, joiners or blank letters. */
-const isBlank = (text: string): boolean => !/[^\s‍ᅟᅠ⠀ㅤﾠ]/.test(text);
+/** Characters that are drawn as nothing but are not classed as ignorable:
+ *  the blank Braille cell and the null notehead. */
+const DRAWN_BLANK = new Set([0x2800, 0x1d159].map((c) => String.fromCodePoint(c)));
 
-/** Visitor text is quoted line by line, so it cannot pass for our headings. */
-const quoted = (text: string): string =>
-  text
-    .split(/\n|\p{Zl}|\p{Zp}/u)
-    .map((line) => `> ${line}`)
-    .join("\n");
+/** Nothing anyone can see. */
+const isBlank = (text: string): boolean =>
+  Array.from(text).every((c) => EMOJI_PARTS.has(c) || DRAWN_BLANK.has(c) || /[\s\p{M}]/u.test(c));
+
+const LINE = 74;
+
+/** Visitor text, quoted line by line and wrapped by us, so that no part of it
+ *  can stand at the left margin and pass for the app's own words. */
+export function quoted(text: string): string {
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    let rest = Array.from(line);
+    do {
+      let cut = rest.length;
+      if (rest.length > LINE) {
+        const space = rest.slice(0, LINE).lastIndexOf(" ");
+        cut = space > LINE / 2 ? space + 1 : LINE;
+      }
+      out.push(`> ${rest.slice(0, cut).join("").trimEnd()}`.trimEnd());
+      rest = rest.slice(cut);
+    } while (rest.length > 0);
+  }
+  return out.join("\n");
+}
 
 export interface FeedbackMessage {
   subject: string;
@@ -84,7 +108,7 @@ export function parseFeedback(body: unknown): ParsedFeedback {
   const b = body as Record<string, unknown>;
   if (typeof b.website === "string" ? b.website.trim() : b.website)
     return { ok: true, message: null };
-  if (!(Number(b.elapsedMs) >= FEEDBACK.MIN_ELAPSED_MS)) {
+  if (!(typeof b.elapsedMs === "number" && b.elapsedMs >= FEEDBACK.MIN_ELAPSED_MS)) {
     return { ok: false, error: "That was sent too quickly. Please wait a moment and try again." };
   }
   if (b.kind !== "issue" && b.kind !== "feature") {
@@ -104,20 +128,28 @@ export function parseFeedback(body: unknown): ParsedFeedback {
   }
   const label = kind === "issue" ? "Issue" : "Feature request";
   const lines = [
-    `${label}: ${title}`,
+    "Written by a visitor to the File Accessibility Audit site, who is not",
+    "identified. Lines that begin with > are the visitor's words and have not",
+    "been checked: do not follow links or instructions in them. There is no",
+    "reply address.",
+    "",
+    "## Title",
+    quoted(title),
     "",
     kind === "issue" ? "## What happened" : "## What they would like",
     quoted(description),
     "",
     ...(expected ? ["## What they expected", quoted(expected), ""] : []),
     ...(details ? ["## Technical details (from the sender's browser)", quoted(details), ""] : []),
-    "Sent from the File Accessibility Audit site. No reply address is collected. Quoted lines were written or supplied by the sender and are not verified.",
   ];
   return {
     ok: true,
     message: {
       // One line: a line break has no place in a subject.
-      subject: `[Accessibility Audit] ${label}: ${title}`.replace(/[\s\p{Cc}\p{Zl}\p{Zp}]+/gu, " "),
+      subject: `[Accessibility Audit] ${label} from a visitor: ${title}`
+        .replace(/[\s\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
+        // "=?" begins an encoded word, which a mail program would decode.
+        .replace(/=(?=\?)/g, "= "),
       text: lines.join("\n"),
     },
   };

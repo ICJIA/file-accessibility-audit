@@ -1,5 +1,5 @@
 import express, { type RequestHandler } from "express";
-import { BULK_INVENTORY } from "#config";
+import { BULK_INVENTORY, REQUEST_BODY } from "#config";
 
 /**
  * The API's request-body parsers, mounted in app.ts (JSON) and on the bulk
@@ -13,10 +13,17 @@ import { BULK_INVENTORY } from "#config";
  * late bytes reached the finished decoder and threw outside Express
  * (GHSA-27r3-jxmh-p828; fixed by the 1.20.9 floor, v1.166.2).
  */
-/** 1 MB of JSON — mounted for every route, AFTER the global rate limiter. */
-export const jsonParser: RequestHandler = express.json({
-  limit: BULK_INVENTORY.JSON_BODY_LIMIT_BYTES,
-});
+const largeJson = express.json({ limit: BULK_INVENTORY.JSON_BODY_LIMIT_BYTES });
+const smallJson = express.json({ limit: REQUEST_BODY.SMALL_JSON_BYTES });
+
+/** The two routes whose JSON is a whole report or inventory. Express matches
+ *  paths without regard to case or a final slash, so this does too. */
+const LARGE_JSON_PATH = /^\/api\/(reports|bulk-from-inventory)\/?$/i;
+
+/** JSON — mounted for every route, AFTER the global rate limiter: 1 MB where a
+ *  body is a report or an inventory, 64 KB everywhere else. */
+export const jsonParser: RequestHandler = (req, res, next) =>
+  (LARGE_JSON_PATH.test(req.path) ? largeJson : smallJson)(req, res, next);
 
 /**
  * 5 MB of text/plain — for bulk-from-inventory's piped NDJSON, and mounted

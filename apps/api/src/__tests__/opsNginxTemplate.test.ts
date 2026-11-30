@@ -104,4 +104,10 @@ describe("the nginx reference template agrees with the code", () => {
   it("does not carry the Forge default blocks that 404 robots.txt and favicon.ico", () => {
     expect(directives).not.toMatch(/location = \/(robots\.txt|favicon\.ico)/);
   });
+
+  it("believes nobody's word for the caller's address, and lets the pages take no uploads", () => {
+    expect(directives).toMatch(/^\s*set_real_ip_from 127\.0\.0\.1;/m);
+    expect(directives.match(/set_real_ip_from/g)).toHaveLength(1);
+    expect(web).toContain("client_max_body_size 1m;");
+  });
 });

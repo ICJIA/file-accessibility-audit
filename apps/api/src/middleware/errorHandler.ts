@@ -46,7 +46,7 @@ export function logHandledError(err: unknown, req: { method: string; path: strin
     const e = shape(err);
     const label =
       typeof e.code === "string" ? e.code : typeof e.name === "string" ? e.name : "error";
-    console.warn(`[api] ${status} ${label} ${req.method} ${req.path}`);
+    console.warn(`[api] ${status} ${label} ${req.method} ${String(req.path).slice(0, 200)}`);
   } else {
     console.error(err);
   }

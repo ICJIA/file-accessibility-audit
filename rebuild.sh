@@ -11,6 +11,11 @@ _self_dir="$(cd "$(dirname "$0")" && pwd)"
 _self="$_self_dir/$(basename "$0")"
 cd "$_self_dir"
 
+# The login shell holds everything in /etc/environment. The install and the
+# build need none of the mail settings; they are read again, by name, just
+# before the restart ("Load app secrets" below).
+unset RESEND_API_KEY REPORT_FROM REPORT_TO
+
 # ---------------------------------------------------------------------
 # ./rebuild.sh --check  (2026-11-24)
 #

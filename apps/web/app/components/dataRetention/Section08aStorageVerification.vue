@@ -170,12 +170,14 @@ export const uploadMiddleware = multer({
       headless browser that checks a web page (§ 2) — now kept in the same owner-only folder as the
       temp copies below, and deleted when the check ends. It also confirmed that the
       automatic-repair worker's error output is appended to the application error log, as § 8 says.
-      There is no <code class="text-xs font-mono">createWriteStream</code> anywhere in the server
-      code, no cache of any document, and no other write. The two analysis tools that need a file
-      path get a temp copy under a <em>random name</em> (the user's filename never appears on disk),
-      deleted in a <code class="text-xs font-mono">finally</code> block so failure cannot leak it.
-      Since 2026-11-24 those copies live in one owner-only folder of their own, emptied of leftovers
-      when the service starts and swept of anything older than 15 minutes, so a copy orphaned by a
+      Tool v1.185.1 adds one more: a file of the times at which feedback emails were sent in the
+      last 24 hours (numbers only, mode 0600, no address and no text; § 7). There is no
+      <code class="text-xs font-mono">createWriteStream</code> anywhere in the server code, no cache
+      of any document, and no other write. The two analysis tools that need a file path get a temp
+      copy under a <em>random name</em> (the user's filename never appears on disk), deleted in a
+      <code class="text-xs font-mono">finally</code> block so failure cannot leak it. Since
+      2026-11-24 those copies live in one owner-only folder of their own, emptied of leftovers when
+      the service starts and swept of anything older than 15 minutes, so a copy orphaned by a
       restart mid-audit cannot linger — from
       <code class="text-xs font-mono">packages/analyzer/src/qpdfService.ts</code> (veraPDF uses the
       identical pattern in

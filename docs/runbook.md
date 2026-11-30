@@ -285,6 +285,12 @@ log is kept. What must hold:
   the machine. On a rebuilt server the folder will not exist: this is a step
   to redo.
 
+- `set_real_ip_from 127.0.0.1;` beside `client_max_body_size 35m;` (since
+  2026-11-30). It replaces the server-wide list of trusted proxies for this
+  site, whose DNS points straight here. Remove it if the site is ever put
+  behind Cloudflare.
+- `client_max_body_size 1m;` inside `location /`. The pages take no uploads.
+
 ## 7. Monitoring
 
 | What | Where | Notes |

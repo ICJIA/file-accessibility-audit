@@ -49,7 +49,8 @@ Repo: <https://github.com/ICJIA/file-accessibility-audit>
 - **Email: feedback only.** `/api/feedback` (services/feedback.ts) sends an
   issue report or feature request through Resend to addresses fixed in the
   environment (`RESEND_API_KEY`, `REPORT_FROM`, `REPORT_TO`; off when unset).
-  It stores and logs nothing and collects no reply address. The repository is
+  It stores only send times (`services/feedbackLimits.ts`), logs no content and
+  collects no reply address. The repository is
   public: never commit a recipient. Programs the API starts to open documents, or to
   print a version, never receive `RESEND_*` or `REPORT_*` (the analyzer's env
   DENY-list), and `ecosystem.config.cjs` blanks them for the web app.

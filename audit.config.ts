@@ -290,7 +290,7 @@ export const ANNOUNCEMENTS = [
      *  BANNER RULE above. The full story is `text`, shown on /announcements. */
     summary:
       "You can now report an issue or request a feature from the new About menu. The forms ask for no name and no email address.",
-    text: "The header has a new About menu. From it you can read about this tool, report an issue, request a feature and open the status page, which has moved there from the top row. If a newer version is released while you have a page open, the menu says so and lets you reload when you are ready. It asks first if you have an audit or a report open. The two forms send an email to the people who run this tool. They ask for no name and no email address, so there is no reply. Before anything is sent you see the words that will go, and you can leave out the technical details, such as your browser and screen size. Your document, its name and its report are never added. Until now this service sent no email, so the data-retention policy has been updated to say what this email holds, who carries it and how long they keep it. The feature was reviewed by a separate security reviewer before release, and every defect found was fixed.",
+    text: "The header has a new About menu. From it you can read about this tool, report an issue, request a feature and open the status page, which has moved there from the top row. If a newer version is released while you have a page open, the menu says so and lets you reload when you are ready. It asks first if you have an audit or a report open. The two forms send an email to the people who run this tool. They ask for no name and no email address, so there is no reply. Before anything is sent you see the words that will go, and you can leave out the technical details, such as your browser and screen size. Your document, its name and its report are never added. Until now this service sent no email, so the data-retention policy has been updated to say what this email holds, who carries it and how long they keep it. Before release the feature was reviewed, and then attacked on purpose, by separate security reviewers, and the defects found were fixed. The email itself says that an unidentified visitor wrote it.",
     linkText: "Report an issue",
     linkTo: "/report-issue",
     /** In-app route — an ordinary router link. */
@@ -2585,12 +2585,22 @@ export const FEEDBACK = {
   MAX: { title: 150, description: 6000, expected: 3000, details: 3000 },
   /** A form sent sooner than this after it opened was not typed by a person. */
   MIN_ELAPSED_MS: 3_000,
-  /** Reports sent, over rolling windows kept in memory (a restart clears
-   *  them). The per-address limit is what keeps one person from using up
+  /** Reports sent, over rolling windows (services/feedbackLimits.ts). The
+   *  per-address and per-network limits are what keep one person from using up
    *  everybody's. A report is one email per recipient. */
   PER_ADDRESS_PER_DAY: 3,
+  /** One IPv6 /48, which a single customer may hold whole. */
+  PER_NETWORK_PER_DAY: 6,
   TOTAL_PER_HOUR: 8,
   TOTAL_PER_DAY: 20,
+  /** Calls to the mail service, accepted or not. A refused call is given back
+   *  above and never here. */
+  CALLS_PER_HOUR: 30,
+  CALLS_PER_DAY: 60,
+  /** No calls for this long after the mail service says 401, 403 or 429. */
+  PAUSE_MS: 60_000,
+  /** The largest request body /api/feedback reads, in bytes. */
+  BODY_LIMIT_BYTES: 64 * 1024,
   HOUR_MS: 60 * 60 * 1000,
   DAY_MS: 24 * 60 * 60 * 1000,
   SEND_TIMEOUT_MS: 10_000,
@@ -3318,6 +3328,16 @@ export const UI = {
 // JSON AND TEXT REQUEST BODIES (red/blue review, 2026-11-30)
 // ---------------------------------------------------------------------------
 export const REQUEST_BODY = {
+  /**
+   * The most JSON, in bytes, read for a route that does not carry a whole
+   * report or inventory. 16 addresses holding unfinished 1 MB bodies could
+   * take the API past its memory limit (red team, 2026-11-30).
+   *
+   * SAFE TO CHANGE: Yes. /api/reports and /api/bulk-from-inventory keep
+   * BULK_INVENTORY.JSON_BODY_LIMIT_BYTES.
+   */
+  SMALL_JSON_BYTES: 64 * 1024,
+
   /**
    * A JSON or text request body must have fully arrived within this long, in
    * milliseconds, or the request is cut off. These bodies are at most 1 MB
