@@ -64,3 +64,66 @@ describe("sanitizeStoredFilename — the R1 regression guard", () => {
     expect(sanitizeStoredFilename(once)).toBe(once);
   });
 });
+
+// Data-retention review 2026-11-30: the policy says the sanitizer lives
+// inside the writer. It did for refusals and failures; recordAudit itself
+// only cut the name to length, so a caller that forgot to clean it (the
+// link-audit routes) stored it as given.
+describe("recordAudit cleans the name itself (2026-11-30)", () => {
+  it("a caller that passes a raw name still gets a sanitized row", async () => {
+    const { recordAudit } = await import("../services/auditLog.js");
+    const { default: db } = await import("../db/sqlite.js");
+    const marker = `inwriter${Date.now()}`;
+    recordAudit({
+      eventType: "audit-url",
+      privileged: false,
+      filename: `../../<b>${marker}<b>%20a"b.pdf\nSECOND-LINE`,
+      score: 90,
+      grade: "A",
+      contentHash: null,
+    });
+    const row = db
+      .prepare("SELECT filename FROM audit_log WHERE filename LIKE ? ORDER BY id DESC")
+      .get(`%${marker}%`) as { filename: string };
+    expect(row.filename).toMatch(/^[a-zA-Z0-9._\- ]+$/);
+    expect(row.filename).not.toMatch(/[<>"%\n/]/);
+  });
+
+  it("a page audit's address is kept, minus sign-in details and fragment", async () => {
+    const { recordAudit, storedUrlLabel } = await import("../services/auditLog.js");
+    const { default: db } = await import("../db/sqlite.js");
+    const host = `p${Date.now()}.example.gov`;
+    recordAudit({
+      eventType: "audit-url-page",
+      privileged: true,
+      filename: `https://someone:secret@${host}/reports?page=2#top`,
+      score: 80,
+      grade: "B",
+      contentHash: null,
+    });
+    const row = db
+      .prepare("SELECT filename FROM audit_log WHERE filename LIKE ? ORDER BY id DESC")
+      .get(`%${host}%`) as { filename: string };
+    expect(row.filename).toBe(`https://${host}/reports?page=2`);
+    // Nothing to remove: returned exactly as given (no normalising).
+    expect(storedUrlLabel("https://example.gov")).toBe("https://example.gov");
+    expect(storedUrlLabel("not a url user:pw@x")).toBe("not a url user:pw@x");
+    expect(storedUrlLabel("//user:pw@host/x")).toBe("//host/x");
+  });
+
+  it("a failed link audit's address loses sign-in details too", async () => {
+    const { recordAuditFailure } = await import("../services/auditLog.js");
+    const { default: db } = await import("../db/sqlite.js");
+    const host = `f${Date.now()}.example.gov`;
+    recordAuditFailure({
+      eventType: "audit-url",
+      privileged: false,
+      filename: `https://u:pw@${host}/a.pdf`,
+      reason: "fetch-failed",
+    });
+    const row = db
+      .prepare("SELECT filename FROM audit_log WHERE filename LIKE ? ORDER BY id DESC")
+      .get(`%${host}%`) as { filename: string };
+    expect(row.filename).toBe(`https://${host}/a.pdf`);
+  });
+});

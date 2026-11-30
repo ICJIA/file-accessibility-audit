@@ -30,6 +30,9 @@
 #                      bounded, and the DO droplet's own backups cover
 #                      anything older)
 #   DB_PATH            source DB override (same semantics as the API)
+#   BACKUP_SET_ASIDE_MAX_AGE_DAYS
+#                      age limit, in days, for the OTHER copies of the
+#                      database (default: 5 — see "Other copies" below)
 #
 # Besides the database snapshot, one copy of the report-seal key is kept in
 # the same directory (see the note above that step, below).
@@ -91,4 +94,49 @@ if [ -f "$SEAL_KEY" ]; then
     echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] backup-db: WARNING — could not copy the report-seal key to $DEST" >&2
   fi
 fi
+# ---------------------------------------------------------------------
+# Other copies of the database get an AGE limit (data-retention review,
+# 2026-11-30).
+#
+# Three things besides the nightly snapshots are whole copies of the
+# database, and none of them had any limit in time:
+#   - backups/pre-deploy/        rebuild.sh's snapshot before each restart.
+#                                Rotated by COUNT (newest 3), so with no
+#                                further deploy the same three stayed for ever;
+#   - <db>.pre-restore-<stamp>*  what restore-db.sh sets aside;
+#   - <db>.bak-<stamp>           what clear-fleet-data.sh makes first.
+# A row the retention sweep deleted from the live database lived on in those
+# copies, outside every period the data-retention policy publishes. The
+# nightly run now deletes any of them older than
+# BACKUP_SET_ASIDE_MAX_AGE_DAYS (default 5 — the same reach the 5 nightly
+# snapshots have), so "about 5 more days, then gone everywhere" is true of
+# every copy. Only files of those exact shapes are touched.
+#
+# Skipped when this script is being run BY rebuild.sh to write a pre-deploy
+# snapshot (its destination is the pre-deploy directory itself).
+# ---------------------------------------------------------------------
+MAX_AGE_DAYS="${BACKUP_SET_ASIDE_MAX_AGE_DAYS:-5}"
+case "$MAX_AGE_DAYS" in
+  ''|*[!0-9]*) MAX_AGE_DAYS=5 ;;
+esac
+if [ "$(basename "$DEST")" != "pre-deploy" ] && [ "$MAX_AGE_DAYS" -gt 0 ]; then
+  MAX_AGE_MIN=$((MAX_AGE_DAYS * 1440))
+  pruned=0
+  prune_old() { # prune_old <directory> <find name tests...>
+    local dir="$1"
+    shift
+    [ -d "$dir" ] || return 0
+    while IFS= read -r -d '' old; do
+      if rm -f -- "$old"; then
+        pruned=$((pruned + 1))
+        echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] backup-db: deleted a database copy older than ${MAX_AGE_DAYS} days: $old"
+      fi
+    done < <(find "$dir" -maxdepth 1 -type f \( "$@" \) -mmin "+$MAX_AGE_MIN" -print0 2>/dev/null)
+  }
+  prune_old "$DEST/pre-deploy" -name 'audit-*.db.gz'
+  DB_NAME="$(basename "${DB_PATH:-audit.db}")"
+  prune_old "$DATA_DIR" -name "$DB_NAME.pre-restore-*" -o -name "$DB_NAME.bak-*"
+  echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] backup-db: other database copies older than ${MAX_AGE_DAYS} days deleted: $pruned"
+fi
+
 echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] backup-db: done"

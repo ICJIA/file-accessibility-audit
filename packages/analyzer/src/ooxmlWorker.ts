@@ -37,6 +37,7 @@
  * reply — this file does nothing special for that case; it's just killed.
  */
 import { analyzeDocx } from "./docxService.js";
+import { clipLongStrings, resultTooLarge, RESULT_TOO_LARGE_MESSAGE } from "./resultLimits.js";
 import { analyzePptx } from "./pptxService.js";
 import { analyzeXlsx } from "./xlsxService.js";
 import { scoreDocx, scorePptx, scoreXlsx } from "./scorer.js";
@@ -72,6 +73,9 @@ export interface OoxmlWorkerFailure {
    *  working unchanged across the process boundary. */
   code?: string;
   message: string;
+  /** Set when the analysis was stopped for a resource limit — mapped like a
+   *  timeout (504), not as an unreadable file. */
+  killed?: boolean;
 }
 
 export type OoxmlWorkerResult = OoxmlWorkerSuccess | OoxmlWorkerFailure;
@@ -85,6 +89,15 @@ export type OoxmlWorkerResult = OoxmlWorkerSuccess | OoxmlWorkerFailure;
  * produces. Exported for direct in-process unit testing (no child spawn).
  */
 export async function analyzeAndScore(
+  type: OoxmlType,
+  buffer: Buffer,
+): Promise<OoxmlWorkerSuccess> {
+  // No single string in a result is longer than
+  // ANALYSIS.MAX_RESULT_STRING_CHARS (resultLimits.ts).
+  return clipLongStrings(await analyzeAndScoreUnclipped(type, buffer));
+}
+
+async function analyzeAndScoreUnclipped(
   type: OoxmlType,
   buffer: Buffer,
 ): Promise<OoxmlWorkerSuccess> {
@@ -131,6 +144,16 @@ if (typeof process.send === "function") {
         // Buffer arrives as a Buffer under advanced serialization; Buffer.from
         // is a defensive no-copy-when-already-a-Buffer normalization.
         result = await analyzeAndScore(msg.type, Buffer.from(msg.buffer));
+        // The whole result has a size limit as well, checked here in the
+        // disposable process (resultLimits.ts).
+        if (resultTooLarge(result)) {
+          result = {
+            ok: false,
+            code: "OOXML_RESOURCE_LIMIT",
+            message: RESULT_TOO_LARGE_MESSAGE,
+            killed: true,
+          };
+        }
       } catch (err: unknown) {
         const e = err as { code?: string; message?: string } | null | undefined;
         result = { ok: false, code: e?.code, message: e?.message ?? String(err) };

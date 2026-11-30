@@ -199,16 +199,23 @@ function startWorker(jobId: string, stderr: number | "ignore"): ChildProcess {
   // runtime loader used by both `pnpm dev` (`tsx watch`) and `pnpm start`
   // (`node --import tsx`); we pass it explicitly here so the worker
   // launches the same way regardless of how the parent was started.
-  const child = spawn(process.execPath, ["--import", "tsx", WORKER_PATH, jobId], {
-    detached: true,
-    // stdin and stdout discarded; stderr to the error log (openWorkerStderr).
-    stdio: ["ignore", "ignore", stderr],
-    // Denylisted copy of the parent's env (see childSpawnEnv.ts): this
-    // worker parses an attacker-controlled PDF, so it must not hold the
-    // API's secrets while still getting everything it needs to boot
-    // (PATH/HOME/NODE_*/TSX_*) and to run the JVM pipeline (JAVA_*).
-    env: buildChildSpawnEnv(),
-  });
+  // A heap limit of its own: the worker keeps OpenDataLoader's whole stdout
+  // and stderr in memory (the library concatenates them), and nothing else
+  // bounded that for the five minutes a job may run.
+  const child = spawn(
+    process.execPath,
+    [`--max-old-space-size=${REMEDIATION.WORKER_HEAP_MB}`, "--import", "tsx", WORKER_PATH, jobId],
+    {
+      detached: true,
+      // stdin and stdout discarded; stderr to the error log (openWorkerStderr).
+      stdio: ["ignore", "ignore", stderr],
+      // Denylisted copy of the parent's env (see childSpawnEnv.ts): this
+      // worker parses an attacker-controlled PDF, so it must not hold the
+      // API's secrets while still getting everything it needs to boot
+      // (PATH/HOME/NODE_*/TSX_*) and to run the JVM pipeline (JAVA_*).
+      env: buildChildSpawnEnv(),
+    },
+  );
 
   // An ASYNCHRONOUS spawn failure (EAGAIN — out of processes, EMFILE — out of
   // descriptors, ENOMEM) arrives as an 'error' event, not a throw. With no

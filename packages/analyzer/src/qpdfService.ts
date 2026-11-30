@@ -6,6 +6,7 @@ import { ANALYSIS } from "#config";
 import { buildChildSpawnEnv } from "./childSpawnEnv.js";
 import { placeholderAltOf } from "./placeholderAlt.js";
 import { auditTempDir } from "./tempDir.js";
+import { limitedCommand } from "./limitedCommand.js";
 // Pure struct-tree walkers (reference normalization/resolution, the RoleMap
 // tag mapper, and the table/heading tree walkers) live in their own module —
 // see qpdfStructTree.ts for the v1.34.0 structural-split rationale. This file
@@ -381,6 +382,22 @@ export function countTextLineLikeImages(widths: readonly number[]): number {
   return count;
 }
 
+/**
+ * qpdf, started under the operating system's memory limit
+ * (ANALYSIS.QPDF_MAX_ADDRESS_SPACE_MB — limitedCommand.ts) and, when given,
+ * a limit on the size of the file it may write. Every qpdf call in the
+ * project goes through this.
+ */
+export function qpdfCommand(
+  args: readonly string[],
+  opts: { fileSizeMb?: number; bin?: string } = {},
+): { file: string; args: string[] } {
+  return limitedCommand(opts.bin ?? QPDF_BIN, args, {
+    addressSpaceMb: ANALYSIS.QPDF_MAX_ADDRESS_SPACE_MB,
+    fileSizeMb: opts.fileSizeMb,
+  });
+}
+
 export function analyzeWithQpdf(buffer: Buffer): QpdfResult {
   const tmpDir = auditTempDir();
   const tmpPath = path.join(tmpDir, `${randomUUID()}.pdf`);
@@ -388,7 +405,8 @@ export function analyzeWithQpdf(buffer: Buffer): QpdfResult {
   try {
     fs.writeFileSync(tmpPath, buffer, { mode: 0o600 });
 
-    const stdout = execFileSync(QPDF_BIN, ["--json", tmpPath], {
+    const cmd = qpdfCommand(["--json", tmpPath]);
+    const stdout = execFileSync(cmd.file, cmd.args, {
       timeout: ANALYSIS.QPDF_TIMEOUT_MS,
       maxBuffer: ANALYSIS.QPDF_MAX_BUFFER,
       encoding: "utf-8",
@@ -432,9 +450,10 @@ export async function analyzeWithQpdfAsync(buffer: Buffer): Promise<QpdfResult> 
 
 function execQpdfAsync(tmpPath: string): Promise<string> {
   return new Promise((resolve, reject) => {
+    const cmd = qpdfCommand(["--json", tmpPath]);
     execFile(
-      QPDF_BIN,
-      ["--json", tmpPath],
+      cmd.file,
+      cmd.args,
       {
         timeout: ANALYSIS.QPDF_TIMEOUT_MS,
         maxBuffer: ANALYSIS.QPDF_MAX_BUFFER,

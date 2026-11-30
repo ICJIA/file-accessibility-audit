@@ -2,7 +2,8 @@ import express, { type RequestHandler } from "express";
 import { BULK_INVENTORY } from "#config";
 
 /**
- * The API's request-body parsers, mounted once in index.ts and driven
+ * The API's request-body parsers, mounted in app.ts (JSON) and on the bulk
+ * route (text), and driven
  * directly by compressedBodyTrailingBytes.test.ts, so the test exercises the
  * parsers production runs rather than a copy of their options.
  *
@@ -12,11 +13,54 @@ import { BULK_INVENTORY } from "#config";
  * late bytes reached the finished decoder and threw outside Express
  * (GHSA-27r3-jxmh-p828; fixed by the 1.20.9 floor, v1.166.2).
  */
-export const bodyParsers: RequestHandler[] = [
-  // Byte counts from the root config, so the limits and the messages that
-  // describe them (middleware/errorHandler.ts, routes/bulk-from-inventory.ts)
-  // cannot drift: 1 MB of JSON, 5 MB of text.
-  express.json({ limit: BULK_INVENTORY.JSON_BODY_LIMIT_BYTES }),
-  // text/plain is used by bulk-from-inventory when the caller pipes NDJSON directly
-  express.text({ limit: BULK_INVENTORY.MAX_INVENTORY_BYTES, type: "text/plain" }),
-];
+/** 1 MB of JSON — mounted for every route, AFTER the global rate limiter. */
+export const jsonParser: RequestHandler = express.json({
+  limit: BULK_INVENTORY.JSON_BODY_LIMIT_BYTES,
+});
+
+/**
+ * 5 MB of text/plain — for bulk-from-inventory's piped NDJSON, and mounted
+ * on THAT ROUTE ONLY, after its own limiter (red/blue review, 2026-11-30).
+ * It used to be mounted for every path, ahead of every rate limiter: any
+ * address could open connections to any URL — one that does not exist would
+ * do — send 5 MB of text on each and never finish, and the API held it all
+ * without counting a single request. About 155 such connections took the
+ * process past its memory limit and restarted it.
+ */
+export const textParser: RequestHandler = express.text({
+  limit: BULK_INVENTORY.MAX_INVENTORY_BYTES,
+  type: "text/plain",
+});
+
+/**
+ * A JSON or text body must have fully arrived within `ms`, or the request is
+ * cut off (408). File uploads (multipart) are not timed here — they have
+ * their own limits while arriving (middleware/uploadGuard.ts).
+ */
+export function bodyDeadline(ms: number): RequestHandler {
+  return (req, res, next) => {
+    const type = String(req.headers["content-type"] ?? "");
+    if (req.method === "GET" || req.method === "HEAD" || /^multipart\//i.test(type)) {
+      next();
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (req.complete) return;
+      if (!res.headersSent) {
+        res.setHeader("Connection", "close");
+        res.status(408).json({ error: "The request body did not arrive in time." });
+      }
+      req.destroy();
+    }, ms);
+    timer.unref?.();
+    const clear = (): void => clearTimeout(timer);
+    req.once("end", clear);
+    req.once("close", clear);
+    res.once("close", clear);
+    next();
+  };
+}
+
+/** Both parsers, for the tests that drive them directly. The application
+ *  mounts them separately — see app.ts and routes/bulk-from-inventory.ts. */
+export const bodyParsers: RequestHandler[] = [jsonParser, textParser];

@@ -30,7 +30,7 @@ site is served from. In order:
 | `git pull origin main` | Moves the source. If `rebuild.sh` itself changed, the script restarts itself | Stops. |
 | `pnpm install --frozen-lockfile` | Relinks `node_modules` under the running site | Stops. Mixed state — the banner says what to do. |
 | Build | Typechecks, then `nuxt build` rewrites `apps/web/.output`. The previous build is parked first | Stops; the parked build is put back. |
-| Database snapshot | `scripts/backup-db.sh` into `backups/pre-deploy/` (newest 3 kept) | Stops. No restart without a snapshot unless `REBUILD_SKIP_DB_SNAPSHOT=1`. |
+| Database snapshot | `scripts/backup-db.sh` into `backups/pre-deploy/` (newest 3 kept; the nightly backup deletes any older than 5 days) | Stops. No restart without a snapshot unless `REBUILD_SKIP_DB_SNAPSHOT=1`. |
 | PM2 restart | `pm2 restart ecosystem.config.cjs --update-env` (re-registers if the start command changed) | Stops; state uncertain; the banner names the snapshot. |
 | Health gate | `http://127.0.0.1:5103/api/health` and `http://127.0.0.1:5102/healthz` must each answer 200 within 90 s | **Automatic rollback** — next section. |
 | Smoke checks | Public URL, `/status`, `robots.txt`, veraPDF, and that the version the live site reports matches this checkout (printed as `✓ app version -> vX.Y.Z`) | Warnings only. The deploy has succeeded. |

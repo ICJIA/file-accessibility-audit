@@ -216,7 +216,12 @@ export function runOoxmlInWorker<T extends OoxmlType>(
           scoring: result.scoring,
         });
       } else {
-        reject(Object.assign(new Error(result.message), { code: result.code }));
+        reject(
+          Object.assign(new Error(result.message), {
+            code: result.code,
+            ...(result.killed ? { killed: true } : {}),
+          }),
+        );
       }
     });
 

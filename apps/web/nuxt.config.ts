@@ -256,6 +256,13 @@ export default defineNuxtConfig({
           "Permissions-Policy": "geolocation=(), microphone=(), camera=(), payment=(), usb=()",
         },
       },
+      // The repair page's address carries the job's one-time key (?t=), and a
+      // report page is reachable only by its unlisted link: neither may be
+      // kept by a browser cache or any cache placed in front of the site
+      // (red/blue review 2026-11-30).
+      "/remediate/**": { headers: { "Cache-Control": "no-store" } },
+      "/report/**": { headers: { "Cache-Control": "no-store" } },
+      "/page-report/**": { headers: { "Cache-Control": "no-store" } },
     },
   },
 

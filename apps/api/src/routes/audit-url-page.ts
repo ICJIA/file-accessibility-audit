@@ -6,7 +6,7 @@ import {
   isPrivilegedRequest,
   markServedFromStore,
 } from "../middleware/rateLimiter.js";
-import { recordAudit, recordAuditFailure } from "../services/auditLog.js";
+import { recordAudit, recordAuditFailure, storedUrlLabel } from "../services/auditLog.js";
 import { DEPLOY, SHARED_REPORTS } from "#config";
 import db from "../db/sqlite.js";
 import { isAllowedPort, isAllowedUrl } from "../services/urlPolicy.js";
@@ -88,8 +88,11 @@ router.post("/audit-url-page", analyzeLimiter, async (req: Request, res: Respons
       res.status(400).json({ error: "Missing required field: url" });
       return;
     }
+    // `force` is for the service token only (red/blue review 2026-11-30):
+    // each forced call stores another report for a year.
     const force =
-      req.body?.force === true || req.body?.force === "true" || req.query?.force === "true";
+      isPrivilegedRequest(req) &&
+      (req.body?.force === true || req.body?.force === "true" || req.query?.force === "true");
 
     // Privileged (API_PRIVILEGED_TOKEN) callers may audit any public page;
     // anonymous callers are restricted to the ICJIA / illinois.gov allowlist.
@@ -240,8 +243,9 @@ router.post("/audit-url-page", analyzeLimiter, async (req: Request, res: Respons
       id,
       // For page audits we put the URL in the `filename` column. The
       // shared_reports table is intentionally generic; the column name
-      // is historical (it predates the page-audit route).
-      result.url,
+      // is historical (it predates the page-audit route). Stored without
+      // any sign-in details or fragment the address carried.
+      storedUrlLabel(result.url),
       JSON.stringify(reportToStore),
       contentHash,
       reportExpiresAt,

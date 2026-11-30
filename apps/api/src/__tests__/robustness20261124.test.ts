@@ -301,7 +301,9 @@ describe("g. /api/bulk-from-inventory", () => {
     expect(ANALYSIS.MAX_FILE_SIZE_MB).toBeGreaterThan(0);
     // The body parsers read the same numbers the messages quote.
     const parsers = readFileSync(new URL("../middleware/bodyParsers.ts", import.meta.url), "utf8");
-    expect(parsers).toContain("express.json({ limit: BULK_INVENTORY.JSON_BODY_LIMIT_BYTES })");
+    expect(parsers.replace(/\s+/g, " ")).toMatch(
+      /express\.json\(\{ limit: BULK_INVENTORY\.JSON_BODY_LIMIT_BYTES,? \}\)/,
+    );
     expect(parsers).toContain("limit: BULK_INVENTORY.MAX_INVENTORY_BYTES");
   });
 

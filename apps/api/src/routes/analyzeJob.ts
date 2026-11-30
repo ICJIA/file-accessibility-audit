@@ -19,6 +19,7 @@ import {
   analyzeLimiter,
   isPrivilegedRequest,
 } from "../middleware/rateLimiter.js";
+import { uploadGuardFor } from "../middleware/uploadGuard.js";
 import { uploadMiddleware } from "../middleware/uploadMiddleware.js";
 import { detectFileType } from "../services/analyzer.js";
 import { performAudit, mapAnalyzeError } from "../services/analyzeCore.js";
@@ -33,9 +34,12 @@ import {
 import { sealReport } from "../services/reportSeal.js";
 import { setBusyRetryAfter } from "../services/busy.js";
 import { inFlight } from "../services/shutdown.js";
-import { ANALYZE_JOB, REMEDIATION } from "#config";
+import { ANALYSIS, ANALYZE_JOB, REMEDIATION } from "#config";
 
 const router: IRouter = Router();
+
+// Limits while an upload is still arriving (middleware/uploadGuard.ts).
+const uploadGuard = uploadGuardFor(ANALYSIS.MAX_FILE_SIZE_MB * 1024 * 1024);
 
 const BUSY_BODY = {
   error: "The server is busy processing other files.",
@@ -72,6 +76,8 @@ export function requireJobCapacity(_req: Request, res: Response, next: NextFunct
 router.post(
   "/analyze-job",
   analyzeLimiter,
+  // Per-caller limit on uploads still arriving + stalled-body cut-off.
+  uploadGuard,
   requireJobCapacity,
   uploadMiddleware.single("file"),
   async (req: Request, res: Response): Promise<void> => {
@@ -139,6 +145,12 @@ router.post(
 // isAnalyzeJobStatusRequest), so this dedicated flood guard is the only cap
 // that applies. Authorisation is the job's own token, checked below.
 router.get("/analyze-job/:id", analyzeJobStatusLimiter, (req: Request, res: Response): void => {
+  // Express answers HEAD from the GET route, and a poll that finds a finished
+  // job hands the result over and forgets it. A HEAD must not use that up.
+  if (req.method === "HEAD") {
+    res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
   const token = typeof req.query.t === "string" ? req.query.t : "";
   const status = pollAnalyzeJob(String(req.params.id), token);
   if (!status) {

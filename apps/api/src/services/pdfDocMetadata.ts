@@ -23,6 +23,8 @@
 import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import { promisify } from "node:util";
+import { REMEDIATION } from "#config";
+import { qpdfCommand } from "@file-audit/analyzer/qpdfService";
 import { buildChildSpawnEnv } from "./childSpawnEnv.js";
 
 const execFileAsync = promisify(execFile);
@@ -79,7 +81,8 @@ type JsonDict = Record<string, unknown>;
 const isRef = (v: unknown): v is string => typeof v === "string" && / \d+ R$/.test(v);
 
 async function qpdfJson(path: string, timeoutMs: number): Promise<JsonDict> {
-  const { stdout } = await execFileAsync("qpdf", ["--json=2", "--json-key=qpdf", path], {
+  const readCmd = qpdfCommand(["--json=2", "--json-key=qpdf", path], { bin: "qpdf" });
+  const { stdout } = await execFileAsync(readCmd.file, readCmd.args, {
     maxBuffer: 256 * 1024 * 1024,
     timeout: timeoutMs,
     env: buildChildSpawnEnv(),
@@ -183,7 +186,11 @@ export async function applyPdfDocMetadata(
   await fs.writeFile(updatePath, JSON.stringify({ qpdf: [header, updates] }), { mode: 0o600 });
   try {
     try {
-      await execFileAsync("qpdf", [inPath, `--update-from-json=${updatePath}`, outPath], {
+      const writeCmd = qpdfCommand([inPath, `--update-from-json=${updatePath}`, outPath], {
+        bin: "qpdf",
+        fileSizeMb: REMEDIATION.MAX_WORKING_FILE_MB,
+      });
+      await execFileAsync(writeCmd.file, writeCmd.args, {
         maxBuffer: 16 * 1024 * 1024,
         timeout: timeoutMs,
         env: buildChildSpawnEnv(),

@@ -101,7 +101,10 @@ export function isAllowedUrl(rawUrl: string): { ok: boolean; reason?: string; pa
   if (!matched) {
     return {
       ok: false,
-      reason: `host '${host}' is not in the allowlist. Allowed: ${[...allowed].join(", ")}`,
+      // The built-in list only — it is public in this repository. Hosts a
+      // deployment added through ANALYZE_URL_ALLOWED_HOSTS are that
+      // deployment's own business and are not read out to a refused caller.
+      reason: `host '${host}' is not in the allowlist. Allowed: ${DEFAULT_ALLOWED_HOSTS.join(", ")}`,
       parsed,
     };
   }

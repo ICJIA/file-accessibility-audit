@@ -11,12 +11,9 @@
  * etc. It cannot judge alt-text quality or whether the reading order
  * makes sense to a sighted reader. Those still require manual review.
  */
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { REMEDIATION } from "#config";
 import { buildChildSpawnEnv } from "./childSpawnEnv.js";
-
-const execFileAsync = promisify(execFile);
+import { execFileKillingGroup } from "./execGroup.js";
 
 export interface VeraPdfRuleFailure {
   ruleId: string;
@@ -81,24 +78,27 @@ export async function runVeraPdf(
   let stdout: string;
   let exitWasError = false;
   try {
-    const result = await execFileAsync(
+    // Started in its own process group and killed as a group on timeout or
+    // abort (execGroup.ts): the launcher script's JVM must not outlive it.
+    // The JVM also gets a heap limit here, as it has in the remediation
+    // worker — without one it sizes its heap from the machine's memory.
+    const env = buildChildSpawnEnv();
+    const heapFlag = `-Xmx${REMEDIATION.JVM_HEAP_MB}m`;
+    if (!(env.JAVA_TOOL_OPTIONS ?? "").includes("-Xmx")) {
+      env.JAVA_TOOL_OPTIONS = `${env.JAVA_TOOL_OPTIONS ?? ""} ${heapFlag}`.trim();
+    }
+    const result = await execFileKillingGroup(
       bin,
       profileFile
         ? ["--profile", profileFile.path, "--format", "json", pdfPath]
         : ["--flavour", flavour, "--format", "json", pdfPath],
       // Bound the veraPDF JVM so a pathological tagged output can't hang the
-      // remediation pipeline. A timeout surfaces as a non-zero exit handled
-      // by the catch below (treated as "could not validate"), never blocking.
-      {
-        maxBuffer: 32 * 1024 * 1024,
-        timeout: timeoutMs,
-        // Same rationale as the qpdf spawn sites (RB3-2) and the OOXML /
-        // remediation workers (RB2-d): veraPDF is a JVM parsing
-        // ATTACKER-CONTROLLED PDF bytes and must not inherit the API's own
-        // secrets. It needs none of them — PATH/JAVA_HOME/TMPDIR survive.
-        env: buildChildSpawnEnv(),
-        ...(signal ? { signal, killSignal: "SIGKILL" as const } : {}),
-      },
+      // remediation pipeline. A timeout surfaces as a rejection handled by
+      // the catch below (treated as "could not validate"), never blocking.
+      // env: same rationale as the qpdf spawn sites (RB3-2) and the OOXML /
+      // remediation workers (RB2-d) — veraPDF parses ATTACKER-CONTROLLED PDF
+      // bytes and must not inherit the API's own secrets.
+      { maxBuffer: 32 * 1024 * 1024, timeoutMs, env, signal },
     );
     stdout = result.stdout;
   } catch (e) {

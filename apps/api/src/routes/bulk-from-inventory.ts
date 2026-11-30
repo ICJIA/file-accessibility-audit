@@ -2,18 +2,40 @@ import { Router, Request, Response, type IRouter } from "express";
 import { AUDIT_TIMEOUT_SUMMARY } from "@file-audit/shared";
 import crypto from "node:crypto";
 import { bulkLimiter, isPrivilegedRequest } from "../middleware/rateLimiter.js";
+import { textParser } from "../middleware/bodyParsers.js";
 import { forLog } from "../services/logSanitize.js";
 import { analyzeDocument, detectFileType } from "../services/analyzer.js";
-import { recordAudit, recordAuditFailure, sha256Hex } from "../services/auditLog.js";
+import {
+  recordAudit,
+  recordAuditFailure,
+  sanitizeStoredFilename,
+  sha256Hex,
+} from "../services/auditLog.js";
 import { safeFetch, SafeFetchError } from "../services/safeFetch.js";
 import { validateUrlForFetch } from "../services/urlPolicy.js";
-import { ANALYSIS, BULK_INVENTORY, DEPLOY, SHARED_REPORTS } from "#config";
+import { ANALYSIS, BULK_INVENTORY, DEPLOY, FILENAME, SHARED_REPORTS } from "#config";
 import { mapAnalyzeError } from "../services/analyzeCore.js";
 import type { ApiErrorCode } from "../services/apiError.js";
 import db from "../db/sqlite.js";
 import { sanitizeStoredReport } from "../services/reportSanitize.js";
 import { classifyAuditFailure } from "../services/auditFailure.js";
 import { engineVersion } from "../services/engineVersion.js";
+
+/**
+ * The name a bulk entry's report is stored under: the last part of the
+ * address it was fetched from, sanitized — the caller's label only when the
+ * address has no usable last part. Exported for the tests.
+ */
+export function storedNameFromUrl(url: string, fallbackLabel: string): string {
+  const lastSegment = (): string => {
+    try {
+      return new URL(url).pathname.split("/").pop() ?? "";
+    } catch {
+      return "";
+    }
+  };
+  return sanitizeStoredFilename(lastSegment().slice(0, 200) || fallbackLabel);
+}
 
 const router: IRouter = Router();
 
@@ -240,7 +262,12 @@ export function parseInventory(
 
     entries.push({
       path: entryPath,
-      filename: str(parsed.filename) ?? str(parsed.path) ?? `unnamed.${filterCategory}`,
+      // The caller's own label, echoed back in the results. Cut to a sane
+      // length here: a 4 MB "filename" used to be stored whole.
+      filename: (str(parsed.filename) ?? str(parsed.path) ?? `unnamed.${filterCategory}`).slice(
+        0,
+        FILENAME.MAX_LENGTH,
+      ),
       category: parsed.category,
       publicUrl,
       sha256,
@@ -315,6 +342,8 @@ export function mapEntryError(err: any): string | null {
 router.post(
   "/bulk-from-inventory",
   bulkLimiter,
+  // The 5 MB text/plain parser, here and nowhere else, after the limiter.
+  textParser,
   // Use text/plain body parsing with an expanded 5 MB limit for the inventory
   // payload. The global express.json({ limit: '1mb' }) does not cover this
   // route because the Content-Type here is text/plain, not application/json.
@@ -464,7 +493,9 @@ router.post(
               filename: entry.filename,
               reason: "fetch-failed",
             });
-            result.error = `fetch failed: ${fetched.status} ${fetched.statusText}`;
+            // The status NUMBER only — never the remote server's own status
+            // text, which is whatever that server chose to write.
+            result.error = `fetch failed: ${Number(fetched.status) || 0}`;
             result.errorCode = "FETCH_FAILED";
             results.push(result);
             continue;
@@ -489,7 +520,14 @@ router.post(
           }
 
           const contentHash = sha256Hex(buf);
-          const analysis = await analyzeDocument(buf, entry.filename);
+          // The name the report is STORED under comes from the address the
+          // document was fetched from, exactly as /api/audit-url derives it —
+          // not from the caller's label. A stored row answers later
+          // /api/audit-url requests for the same document (hash dedup), and
+          // an anonymous inventory line could otherwise decide what name, and
+          // which report, the fleet's next audit of that document was given.
+          const storedName = storedNameFromUrl(fetched.finalUrl ?? entry.publicUrl, entry.filename);
+          const analysis = await analyzeDocument(buf, storedName);
           // Nobody left to receive it: do not store a report for it either.
           if (clientGone) break;
 
@@ -522,7 +560,7 @@ router.post(
             "INSERT INTO shared_reports (id, filename, report_json, content_hash, expires_at, engine_version) VALUES (?, ?, ?, ?, ?, ?)",
           ).run(
             id,
-            entry.filename,
+            storedName,
             JSON.stringify(reportToStore),
             contentHash,
             expiresAt.toISOString(),
@@ -534,7 +572,7 @@ router.post(
           recordAudit({
             eventType: "bulk-from-inventory",
             privileged,
-            filename: entry.filename,
+            filename: storedName,
             score: analysis.overallScore,
             grade: analysis.grade,
             contentHash,

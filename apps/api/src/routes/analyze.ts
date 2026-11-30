@@ -1,5 +1,7 @@
 import { Router, Request, Response, type IRouter } from "express";
+import { ANALYSIS } from "#config";
 import { analyzeLimiter, isPrivilegedRequest } from "../middleware/rateLimiter.js";
+import { uploadGuardFor } from "../middleware/uploadGuard.js";
 import { uploadMiddleware } from "../middleware/uploadMiddleware.js";
 import { performAudit, mapAnalyzeError } from "../services/analyzeCore.js";
 import { sealReport } from "../services/reportSeal.js";
@@ -8,10 +10,16 @@ import { requireUploadCapacity } from "../services/uploadSlots.js";
 
 const router: IRouter = Router();
 
+// Limits while an upload is still arriving (middleware/uploadGuard.ts).
+const uploadGuard = uploadGuardFor(ANALYSIS.MAX_FILE_SIZE_MB * 1024 * 1024);
+
 // POST /api/analyze
 router.post(
   "/analyze",
   analyzeLimiter,
+  // First: per-caller limit on uploads still arriving, and the stalled-body
+  // cut-off (middleware/uploadGuard.ts).
+  uploadGuard,
   // Before the body is read: a saturated server answers 503 without first
   // buffering the upload (services/uploadSlots.ts).
   requireUploadCapacity,

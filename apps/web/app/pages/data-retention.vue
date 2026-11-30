@@ -43,11 +43,14 @@ useHead({
   ],
 });
 
-const POLICY_VERSION = "1.22";
+const POLICY_VERSION = "1.23";
 const POLICY_EFFECTIVE = "2026-08-09";
 // Must equal the date on § 14's newest entry — dataRetentionVersion.test.ts
 // holds both this and POLICY_VERSION to that entry.
-const POLICY_UPDATED = "2026-11-25";
+const POLICY_UPDATED = "2026-11-30";
+// The last full review of this policy against the code (§ 8a carries the
+// same date; dataRetentionReview2026_11_30.test.ts holds the two together).
+const POLICY_REVIEWED = "2026-11-30";
 const TOOL_VERSION = runtimeConfig.public.appVersion;
 
 // Mermaid diagram sources. Deliberately simple — flowchart TD only,
@@ -89,7 +92,9 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
       <h1 class="pk-page-title text-[var(--text-heading)]">Data Retention Policy</h1>
       <p class="mt-4 text-sm text-[var(--text-muted)]">
         Last updated <strong class="text-[var(--text-secondary)]">{{ POLICY_UPDATED }}</strong> ·
-        Effective <strong>{{ POLICY_EFFECTIVE }}</strong> · Applies to tool version
+        Last reviewed against the code
+        <strong class="text-[var(--text-secondary)]">{{ POLICY_REVIEWED }}</strong> · Effective
+        <strong>{{ POLICY_EFFECTIVE }}</strong> · Applies to tool version
         <strong>{{ TOOL_VERSION }}</strong> and newer · This document is part of the open-source
         project source code and is version-controlled at
         <code class="text-xs font-mono">apps/web/app/pages/data-retention.vue</code>.
@@ -266,7 +271,7 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
         </li>
         <li>
           <a href="#storage-verification" class="text-[var(--link)] hover:text-[var(--link-hover)]"
-            >8a. Storage verification — the evidence for § 8 (re-verified 2026-11-18)</a
+            >8a. Storage verification — the evidence for § 8 (re-verified 2026-11-30)</a
           >
         </li>
         <li>

@@ -5,9 +5,11 @@
  * disabled steps 6–7 too — retention must not hang off a feature flag).
  * Does nine things, in order:
  *
- *   1. Expire outputs past expires_at (delete file, mark row expired,
- *      record verified_absent for the auditor), then delete-and-verify the
- *      rest of the job's directory.
+ *   1. Expire outputs at expires_at (delete file, mark row expired, record
+ *      verified_absent for the auditor), then delete-and-verify the rest of
+ *      the job's directory. This step ALSO runs on its own timer every
+ *      REMEDIATION.EXPIRY_CHECK_INTERVAL_MS (expireOutputs), which is what
+ *      keeps a repaired PDF from outliving OUTPUT_TTL_MS.
  *   2. Mark stuck jobs failed — a worker dispatched more than 10 min ago that
  *      never finished, or a job that waited in the queue longer than
  *      REMEDIATION.MAX_QUEUE_WAIT_MS — and delete-and-verify the job's whole
@@ -147,6 +149,47 @@ export interface CleanupResult {
   errors: Array<{ step: string; message: string }>;
 }
 
+/**
+ * Step 1 on its own: delete every repaired PDF that has reached its limit —
+ * or will before the next check (REMEDIATION.EXPIRY_CHECK_INTERVAL_MS) — mark
+ * its row expired, record verified_absent for the auditor, then
+ * delete-and-verify the rest of the job's directory.
+ *
+ * Runs inside the full sweep and, more often, from its own timer
+ * (startCleanupInterval). The look-ahead is what makes OUTPUT_TTL_MS a true
+ * maximum: a check never leaves behind a file that would pass its limit
+ * before the next check looks.
+ */
+export async function expireOutputs(
+  now: number = Date.now(),
+): Promise<{ expired: number; errors: Array<{ step: string; message: string }> }> {
+  const out = { expired: 0, errors: [] as Array<{ step: string; message: string }> };
+  const outputRoot = resolve(REMEDIATION.OUTPUT_DIR);
+  try {
+    const expiring = selectExpiring.all(
+      now + REMEDIATION.EXPIRY_CHECK_INTERVAL_MS,
+    ) as ExpiringRow[];
+    for (const row of expiring) {
+      try {
+        if (row.output_path && existsSync(row.output_path)) {
+          await deleteAndVerify(row.id, row.output_path, "ttl_expired");
+        }
+        setExpired(row.id);
+        recordEvent(row.id, "expired", { reason: "ttl" });
+        // Then the rest of the job's directory — whatever is in it. (It used
+        // to be removed only when already empty.)
+        purgeJobDir(row.id, join(outputRoot, row.id), "ttl_expired");
+        out.expired++;
+      } catch (e) {
+        out.errors.push({ step: "expire", message: `${row.id}: ${(e as Error).message}` });
+      }
+    }
+  } catch (e) {
+    out.errors.push({ step: "expire_query", message: (e as Error).message });
+  }
+  return out;
+}
+
 export async function runCleanup(): Promise<CleanupResult> {
   const now = Date.now();
   const result: CleanupResult = {
@@ -167,29 +210,11 @@ export async function runCleanup(): Promise<CleanupResult> {
   };
   const outputRoot = resolve(REMEDIATION.OUTPUT_DIR);
 
-  /* 1. Expire outputs past TTL */
-  try {
-    const expiring = selectExpiring.all(now) as ExpiringRow[];
-    for (const row of expiring) {
-      try {
-        if (row.output_path && existsSync(row.output_path)) {
-          await deleteAndVerify(row.id, row.output_path, "ttl_expired");
-        }
-        setExpired(row.id);
-        recordEvent(row.id, "expired", { reason: "ttl" });
-        // Then the rest of the job's directory — whatever is in it. (It used
-        // to be removed only when already empty.)
-        purgeJobDir(row.id, join(outputRoot, row.id), "ttl_expired");
-        result.expiredOutputs++;
-      } catch (e) {
-        result.errors.push({
-          step: "expire",
-          message: `${row.id}: ${(e as Error).message}`,
-        });
-      }
-    }
-  } catch (e) {
-    result.errors.push({ step: "expire_query", message: (e as Error).message });
+  /* 1. Expire outputs at their limit (see expireOutputs). */
+  {
+    const r = await expireOutputs(now);
+    result.expiredOutputs = r.expired;
+    result.errors.push(...r.errors);
   }
 
   /* 2a. Rows whose worker process no longer exists (a restart tree-killed
@@ -496,6 +521,7 @@ export async function runScheduledSweep(
 }
 
 let intervalHandle: NodeJS.Timeout | null = null;
+let expiryHandle: NodeJS.Timeout | null = null;
 
 /**
  * Schedule the periodic sweep. Safe to call repeatedly; a second call is
@@ -516,12 +542,27 @@ export function startCleanupInterval(): void {
   }, REMEDIATION.CLEANUP_INTERVAL_MS);
   // Don't keep the event loop alive on its own account
   intervalHandle.unref?.();
+  // The output limit gets a check of its own, far more often than the full
+  // sweep, so a repaired PDF never outlives OUTPUT_TTL_MS (expireOutputs).
+  expiryHandle = setInterval(() => {
+    expireOutputs().then(
+      (r) => {
+        for (const e of r.errors) console.error(`[sweep] step ${e.step} failed: ${e.message}`);
+      },
+      (e) => console.error("Remediation output expiry check failed:", e),
+    );
+  }, REMEDIATION.EXPIRY_CHECK_INTERVAL_MS);
+  expiryHandle.unref?.();
 }
 
 export function stopCleanupInterval(): void {
   if (intervalHandle) {
     clearInterval(intervalHandle);
     intervalHandle = null;
+  }
+  if (expiryHandle) {
+    clearInterval(expiryHandle);
+    expiryHandle = null;
   }
 }
 

@@ -9,7 +9,8 @@
       <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-2">
         <strong
           >Audited 2026-08-05, against the source code at tool v1.49.0; re-verified 2026-08-09
-          against tool v1.68.0; re-verified 2026-11-18 against tool v1.173.4</strong
+          against tool v1.68.0; re-verified 2026-11-18 against tool v1.173.4; re-verified 2026-11-30
+          against tool v1.184.0</strong
         >
         after the identifier-removal release (accounts, sign-in, and every email / IP-address /
         user-agent column removed; migration 11 dropped the columns and their existing data from the
@@ -52,7 +53,9 @@
       Re-checked 2026-11-18: the migrations added since (14 through 18) add one index and three
       operational columns — when a remediation job started, its worker's process number, and the
       audit-engine version a shared report was made with — and nothing that can hold document
-      content or identify anyone.
+      content or identify anyone. Re-checked 2026-11-30: no migration has been added since (the
+      schema is at version 18); one database setting changed — a deleted row is now overwritten as
+      it is deleted (§ 7).
     </p>
     <div
       class="overflow-x-auto mb-4"
@@ -153,7 +156,7 @@ export const uploadMiddleware = multer({
   storage,
   limits: uploadLimits,   // fileSize: ANALYSIS.MAX_FILE_SIZE_MB MB, files: 1</pre>
     <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-2">
-      An exhaustive search for filesystem writes across the whole API (re-run 2026-11-18) finds
+      An exhaustive search for filesystem writes across the whole API (re-run 2026-11-30) finds
       <strong>every site accounted for</strong>: the database directory itself; the remediation
       pipeline's working files (§ 3 — deleted mid-job with deletion verified; since tool v1.174.0
       they include the title and language the person typed for the repaired PDF, and the qpdf
@@ -162,12 +165,17 @@ export const uploadMiddleware = multer({
       none of which holds document content — the daily activity file and the application error log
       (both tool v1.88.0, described with their retention in § 7), and, since tool v1.168.0, a
       one-time file holding the random secret key that seals shared reports (mode 0600, no user
-      data). There is no <code class="text-xs font-mono">createWriteStream</code> anywhere in the
-      server code, no cache, and no other write. The two analysis tools that need a file path get a
-      temp copy under a <em>random name</em> (the user's filename never appears on disk), deleted in
-      a <code class="text-xs font-mono">finally</code> block so failure cannot leak it. Since
-      2026-11-24 those copies live in one owner-only folder of their own, emptied of leftovers when
-      the service starts and swept of anything older than 15 minutes, so a copy orphaned by a
+      data). The 2026-11-30 re-run added one that earlier inventories had missed, because the
+      browser writes it and not the application's own code: the temporary profile folder of the
+      headless browser that checks a web page (§ 2) — now kept in the same owner-only folder as the
+      temp copies below, and deleted when the check ends. It also confirmed that the
+      automatic-repair worker's error output is appended to the application error log, as § 8 says.
+      There is no <code class="text-xs font-mono">createWriteStream</code> anywhere in the server
+      code, no cache of any document, and no other write. The two analysis tools that need a file
+      path get a temp copy under a <em>random name</em> (the user's filename never appears on disk),
+      deleted in a <code class="text-xs font-mono">finally</code> block so failure cannot leak it.
+      Since 2026-11-24 those copies live in one owner-only folder of their own, emptied of leftovers
+      when the service starts and swept of anything older than 15 minutes, so a copy orphaned by a
       restart mid-audit cannot linger — from
       <code class="text-xs font-mono">packages/analyzer/src/qpdfService.ts</code> (veraPDF uses the
       identical pattern in
@@ -253,8 +261,14 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
         no request logger (no morgan, pino, winston, or bunyan), and no middleware writes
         per-request lines. The process log accumulates: startup banners, cleanup-sweep counts, and
         error stack traces. Every <code class="text-xs font-mono">console.*</code>
-        call in the server was reviewed: in production, none interpolates a filename, an address, or
-        any document content.
+        call in the server was reviewed again on 2026-11-30: none writes an uploaded file's name,
+        the caller's address, a token, or document content. A line the service writes can carry the
+        path of the request — which may include a job or report identifier, never its token (tokens
+        travel in the query string, which is not logged) — and, for a document or page checked by
+        address, that address or the address of the server it led to (§ 8). An earlier wording here
+        said no line carries an address; that was true of the caller's address and not of the
+        address being checked — corrected 2026-11-30. These lines go to the application error log
+        and to the process manager's log, each with the retention listed in § 7.
       </li>
       <li>
         <strong>No email can leave the server at all</strong> — tool v1.68.0 removed the sign-in
@@ -308,7 +322,8 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
             <td class="py-2.5 pr-4">File content of audited documents is never stored</td>
             <td class="py-2.5 pr-4 text-emerald-300 font-semibold">Verified</td>
             <td class="py-2.5">
-              memory-only uploads; no BLOB column; all 8 filesystem writes accounted for
+              memory-only uploads; no BLOB column; every filesystem write accounted for (re-run
+              2026-11-30)
             </td>
           </tr>
           <tr class="border-b border-[var(--border)]/40">
@@ -364,7 +379,11 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
             <td class="py-2.5 pr-4 text-emerald-300 font-semibold">Verified</td>
             <td class="py-2.5">
               sanitizer lives inside the writer (cannot be bypassed by a new caller) + 512-char
-              clamp; remediation rows additionally keep the original name, length-limited
+              clamp; remediation rows additionally keep the original name, length-limited.
+              Re-checked 2026-11-30: this held for refused and failed uploads, but the writer for a
+              completed audit only cut the name to length and relied on its caller — and the
+              link-audit callers passed the last part of the address through uncleaned. The cleaning
+              now happens inside that writer as well (tool v1.184.0)
             </td>
           </tr>
           <tr class="border-b border-[var(--border)]/40">
@@ -376,11 +395,27 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
             </td>
           </tr>
           <tr>
-            <td class="py-2.5 pr-4">No backups leave the server</td>
-            <td class="py-2.5 pr-4 text-emerald-300 font-semibold">Verified</td>
+            <td class="py-2.5 pr-4">The application sends no backup off the server</td>
+            <td class="py-2.5 pr-4 text-amber-300 font-semibold">Qualified 2026-11-30</td>
             <td class="py-2.5">
-              nightly snapshots (v1.49.0) stay on-server, outside the application directory, only
-              the 5 newest kept (§ 7)
+              the application's nightly snapshots (v1.49.0) stay on-server, outside the application
+              directory, only the 5 newest kept, and its other whole copies of the database are now
+              deleted at 5 days (§ 7). Separately, the hosting provider backs up the server's whole
+              disk daily into ICJIA's own account there, each backup kept 7 days; this row used to
+              read &ldquo;no backups leave the server&rdquo;, which described the application and
+              not the host — § 7 now lists both
+            </td>
+          </tr>
+          <tr>
+            <td class="py-2.5 pr-4">Every period in § 7 is a true maximum</td>
+            <td class="py-2.5 pr-4 text-emerald-300 font-semibold">Corrected 2026-11-30</td>
+            <td class="py-2.5">
+              four were not, and are now (tool v1.184.0): a repaired PDF could stay up to 35 minutes
+              against a stated 30 — a check every 30 seconds now deletes it at the limit; an
+              uncollected report could stay in memory past 10 minutes on a quiet server — a timer
+              now removes it; a pre-update snapshot or a set-aside copy of the database had no limit
+              in time — now 5 days; and a purged row's bytes stayed in the database file — now
+              overwritten. Each is pinned by a test that fails if the limit stops holding
             </td>
           </tr>
         </tbody>
@@ -389,8 +424,13 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
 
     <p class="text-sm text-[var(--text-muted)] leading-relaxed">
       <strong>Limitations.</strong> This verification is a statement about the code as of tool
-      v1.173.4, re-verified 2026-11-18 (first audited 2026-08-05 at v1.49.0; re-verified 2026-08-09
-      at v1.68.0), not a permanent guarantee; it is re-verified when data handling changes, and any
+      v1.184.0, re-verified 2026-11-30 (first audited 2026-08-05 at v1.49.0; re-verified 2026-08-09
+      at v1.68.0 and 2026-11-18 at v1.173.4), not a permanent guarantee. It covers what the
+      application and its scripts do. Three things are set on the server or at the hosting provider,
+      outside this repository — the web server's logging (read from the live configuration on
+      2026-11-24), the process manager's log rotation, and the host's whole-disk backups (daily,
+      kept 7 days, as stated by the server's owner on 2026-11-30) — and are described from that
+      configuration and the project's runbook; it is re-verified when data handling changes, and any
       change would appear in § 14's change log. The full technical evidence pack — every write site
       with file and line numbers — is preserved in the project repository's history for this
       release.

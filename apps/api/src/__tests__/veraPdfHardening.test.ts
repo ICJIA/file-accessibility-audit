@@ -29,6 +29,19 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { execFileMock } = vi.hoisted(() => ({ execFileMock: vi.fn() }));
 vi.mock("node:child_process", () => ({ execFile: execFileMock }));
+// Since 2026-11-30 veraPDF is started through services/execGroup.ts (its own
+// process group, killed as a group). The same mock stands in for it, with the
+// callback turned into the promise the helper returns.
+vi.mock("../services/execGroup.js", () => ({
+  execFileKillingGroup: (bin: string, args: string[], opts: unknown) =>
+    new Promise((resolve, reject) => {
+      execFileMock(bin, args, opts, (err: unknown, stdout: unknown, stderr: unknown) => {
+        if (err) reject(err);
+        else if (stdout && typeof stdout === "object") resolve(stdout);
+        else resolve({ stdout: stdout ?? "", stderr: stderr ?? "" });
+      });
+    }),
+}));
 
 const { writeFileSync, unlinkSync } = vi.hoisted(() => ({
   writeFileSync: vi.fn(),

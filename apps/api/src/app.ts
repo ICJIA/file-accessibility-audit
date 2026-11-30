@@ -12,7 +12,7 @@ import helmet from "helmet";
 import cors from "cors";
 import { globalLimiter, tokenAuditMiddleware } from "./middleware/rateLimiter.js";
 import { errorHandler } from "./middleware/errorHandler.js";
-import { bodyParsers } from "./middleware/bodyParsers.js";
+import { bodyDeadline, jsonParser } from "./middleware/bodyParsers.js";
 import analyzeRoutes from "./routes/analyze.js";
 import analyzeJobRoutes from "./routes/analyzeJob.js";
 import reportsRoutes from "./routes/reports.js";
@@ -27,7 +27,7 @@ import { formatUptime } from "./services/status.js";
 import { stampErrorCodes } from "./services/apiError.js";
 import { REQUEST_ID_HEADER, requestIdMiddleware } from "./services/requestContext.js";
 import { drainMiddleware, inFlight, trackRequests } from "./services/shutdown.js";
-import { DEPLOY, SHUTDOWN } from "#config";
+import { DEPLOY, REQUEST_BODY, SHUTDOWN } from "#config";
 
 export interface CreateAppOptions {
   /** True once the process has been told to stop (services/shutdown.ts). */
@@ -65,9 +65,6 @@ export function createApp(opts: CreateAppOptions = {}): Express {
     }),
   );
 
-  // Body parsing (JSON, and text/plain for bulk-from-inventory's piped NDJSON)
-  app.use(bodyParsers);
-
   // Public status document. Mounted BEFORE globalLimiter and carrying its own
   // limiter: the Nitro tier proxies /status over loopback, so every browser hit
   // arrives as 127.0.0.1 and shares one global bucket. Under globalLimiter,
@@ -85,6 +82,15 @@ export function createApp(opts: CreateAppOptions = {}): Express {
 
   // Global rate limit
   app.use(globalLimiter);
+
+  // Body parsing — AFTER the global rate limit, so a request is counted
+  // before any of its body is held (it used to be the other way round, and a
+  // body could be buffered without limit by requests no limiter ever saw).
+  // JSON only: text/plain is accepted by the bulk route alone, behind that
+  // route's own limiter. A JSON or text body must arrive within
+  // REQUEST_BODY.DEADLINE_MS. (middleware/bodyParsers.ts)
+  app.use(bodyDeadline(REQUEST_BODY.DEADLINE_MS));
+  app.use(jsonParser);
 
   // Routes
   app.use("/api", analyzeRoutes);

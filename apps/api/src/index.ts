@@ -11,7 +11,8 @@ import { createShutdown, inFlight } from "./services/shutdown.js";
 
 // Import db to trigger table creation on startup
 import db from "./db/sqlite.js";
-import { ACTIVITY_EXPORT, DEPLOY, SHUTDOWN } from "#config";
+import { compactOnce } from "./db/secureDelete.js";
+import { ACTIVITY_EXPORT, DEPLOY, REQUEST_BODY, SHUTDOWN } from "#config";
 import { resolveBindHost } from "./bindHost.js";
 import { installErrorLogTee } from "./services/errorLog.js";
 import { activityLogDir } from "./services/dataDir.js";
@@ -33,6 +34,13 @@ const isProduction = process.env.NODE_ENV === "production";
 const staleTempFiles = purgeTempFilesAtBoot();
 if (staleTempFiles > 0) {
   console.log(`[API] Deleted ${staleTempFiles} temp file(s) left by a previous process`);
+}
+
+// Once per database file: rewrite it without the rows deleted before
+// secure_delete was turned on (db/secureDelete.ts). Never throws; a failure
+// is logged and tried again at the next start.
+if (compactOnce(db) === "compacted") {
+  console.log("[API] Database compacted once: rows deleted earlier are no longer in the file");
 }
 
 // Graceful shutdown (services/shutdown.ts). Declared before the app so the
@@ -88,6 +96,8 @@ const onListen = () => {
 // treats an explicit undefined in the host position.
 const server = HOST ? app.listen(PORT, HOST, onListen) : app.listen(PORT, onListen);
 listener.server = server;
+// A client gets this long to send its request headers (Node default: 60 s).
+server.headersTimeout = REQUEST_BODY.HEADERS_TIMEOUT_MS;
 
 // Stop signals. PM2 sends SIGINT on stop / restart / reload and waits
 // `kill_timeout` (ecosystem.config.cjs) before SIGKILL; SIGTERM is what

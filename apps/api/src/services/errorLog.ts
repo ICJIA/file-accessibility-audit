@@ -67,6 +67,30 @@ function stamp(ms: number): string {
   return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
+/**
+ * Make text safe to keep in a log an operator reads in a terminal (red/blue
+ * review 2026-11-30). Error text can carry bytes that came from a document or
+ * a remote server. Written raw, an escape sequence in it reached the
+ * operator's terminal through `logs.sh tail` (retitle the window, clear the
+ * screen, write the clipboard), and a newline followed by a timestamp read as
+ * a separate, genuine entry.
+ *
+ *   - control characters (C0 except tab and newline, DEL, C1) → \\xNN
+ *   - every later line that is not already indented (a stack trace's lines
+ *     are) is indented, so only a real entry starts at the left margin.
+ */
+// Built from a string so the pattern's control-character ranges are spelled
+// as escapes in the source: C0 except tab and newline, DEL, and C1.
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+const LOG_CONTROL_CHARS = new RegExp("[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f]", "g");
+
+export function neutralizeForLog(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(LOG_CONTROL_CHARS, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`)
+    .replace(/\n(?=\S)/g, "\n    ");
+}
+
 export function formatErrorLogEntry(
   level: ErrorLogLevel,
   args: unknown[],
@@ -76,7 +100,7 @@ export function formatErrorLogEntry(
   requestId?: string,
 ): string {
   const tag = requestId ? `[req ${requestId}] ` : "";
-  return `${stamp(nowMs)} [${level}] ${tag}${format(...(args as [unknown, ...unknown[]]))}\n`;
+  return `${stamp(nowMs)} [${level}] ${tag}${neutralizeForLog(format(...(args as [unknown, ...unknown[]])))}\n`;
 }
 
 export function installErrorLogTee(opts: ErrorLogOptions): ErrorLogTee {

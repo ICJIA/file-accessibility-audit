@@ -8,15 +8,21 @@
           Stored (metadata only)
         </h3>
         <ul class="space-y-1.5 text-xs text-[var(--text-secondary)] list-disc list-inside">
-          <li>Filename of the uploaded file (sanitized before storage)</li>
+          <li>
+            Filename of the uploaded file (sanitized before storage). For a document checked by
+            address (§ 2): the last part of that address, sanitized the same way. For a web page
+            checked by address: the address itself, on one line, without any sign-in details or
+            fragment it carried, and with its query string
+          </li>
           <li>
             For a refused upload (a file type the tool cannot check): the file name it was offered
             under (sanitized) and a timestamp — the file itself is never accepted, so no content and
             no content hash exist
           </li>
           <li>
-            For a failed audit (tool v1.88.0+): the file name or page address it was attempted on
-            (sanitized), a timestamp, the request tier, and a one-word reason code —
+            For a failed audit (tool v1.88.0+): the file name (sanitized) or the address it was
+            attempted on (kept as described above), a timestamp, the request tier, and a one-word
+            reason code —
             <code class="font-mono">unreadable</code>, <code class="font-mono">timeout</code>,
             <code class="font-mono">fetch-failed</code>,
             <code class="font-mono">navigation-failed</code> or
@@ -63,7 +69,16 @@
           </li>
           <li>Server-side timestamps for every lifecycle event</li>
           <li>Job status, step name, progress percentage</li>
-          <li>Failure reasons (string descriptions, no content)</li>
+          <li>
+            Failure reasons and error-event descriptions — a short account of the fault in the
+            failing tool's own words, at most 300 characters, with server paths reduced to a file's
+            own name (§ 6); a description of what went wrong, not of the document
+          </li>
+          <li>
+            Process log (listed here since 2026-11-30): the process manager's own copy of the
+            service's start-up lines, cleanup counts and error output — the same kind of content as
+            the application error log above, kept about 14 days (§ 7)
+          </li>
           <li>veraPDF verdict summary (passed/failed + rule IDs of failing rules, no content)</li>
           <li>SHA-256 hash of download token (token itself never stored)</li>
           <li>SHA-256 hash of deleted file paths (paths never stored)</li>
@@ -112,9 +127,11 @@
             URL only)
           </li>
           <li>
-            Backups on any external or cloud service — nightly snapshots (tool v1.49.0+) exist only
-            on the same server, in a directory outside the application, and only the 5 newest are
-            kept (see § 7); nothing is copied off the machine by the application
+            A copy of the database sent anywhere by this application — its nightly snapshots (tool
+            v1.49.0+) exist only on the same server, in a directory outside the application, and
+            only the 5 newest are kept (see § 7); the application copies nothing off the machine.
+            The hosting provider's whole-disk backups of the server are a separate thing, listed in
+            § 7
           </li>
           <li>
             Any document content inside those snapshots — a snapshot copies this database, and this
@@ -162,6 +179,17 @@
         <li>
           When you check a file again under the same name (since 2026-11-24): the
           <strong>earlier report</strong>, so the page can show what changed between the two
+        </li>
+        <li>
+          After you download a repaired PDF: a one-word note, for that tab, that the download
+          happened, so the page can say so (listed here since 2026-11-30)
+        </li>
+        <li>
+          Two small preferences are kept in the browser&rsquo;s <strong>local storage</strong>,
+          which — unlike session storage — outlasts the tab (listed here since 2026-11-30): the
+          identifiers of the announcement banners you have dismissed, so they stay dismissed, and
+          your light or dark theme if you change it. Neither says anything about a document, and
+          neither is sent anywhere. Clearing this site&rsquo;s data in your browser removes them
         </li>
         <li>
           Cleared when: the tab closes, you start another audit, you clear the results, or the app

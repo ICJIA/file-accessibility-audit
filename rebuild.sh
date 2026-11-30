@@ -489,6 +489,8 @@ fi
 
 if ! command -v pnpm &> /dev/null; then
   echo "ERROR: pnpm is not installed. Install with: npm install -g pnpm"
+  echo "  (any pnpm from 10 up: the exact version this project is pinned to in"
+  echo "  package.json's \"packageManager\" is fetched and used automatically.)"
   exit 1
 fi
 
@@ -761,6 +763,32 @@ if [ -z "${REBUILD_REEXECED:-}" ]; then
   fi
 fi
 
+# ---------------------------------------------------------------------
+# Is this the pnpm the project is pinned to? (2026-11-30)
+#
+# package.json's "packageManager" names one pnpm version, and the lockfile is
+# written by it. A pnpm from 10 up reads that field and fetches and runs the
+# pinned version by itself, so on an ordinary server there is nothing to do.
+# This check is for the server where that did not happen (a pnpm too old to
+# switch, or switching turned off): installing with the wrong major either
+# fails half-way or, worse, rewrites what was resolved. Stop here instead,
+# before anything is installed, with the one command that fixes it.
+# ---------------------------------------------------------------------
+_stage="pnpm-version"
+_pinned_pnpm=$(node -e '
+  const m = /^pnpm@(\d+)\.[\d.]+/.exec(require("./package.json").packageManager || "");
+  process.stdout.write(m ? m[0].slice(5) : "");
+' 2>/dev/null || true)
+_running_pnpm=$(pnpm --version 2>/dev/null || true)
+if [ -n "$_pinned_pnpm" ] && [ "${_running_pnpm%%.*}" != "${_pinned_pnpm%%.*}" ]; then
+  echo "ERROR: this checkout is pinned to pnpm ${_pinned_pnpm} (package.json \"packageManager\"),"
+  echo "  but pnpm ${_running_pnpm:-?} is what runs here. Nothing has been installed or restarted."
+  echo "  Fix:  npm install -g pnpm@${_pinned_pnpm%%.*}"
+  echo "  then run ./rebuild.sh again."
+  exit 1
+fi
+[ -n "$_pinned_pnpm" ] && echo "pnpm ${_running_pnpm} (pinned: ${_pinned_pnpm})"
+
 echo "Installing dependencies..."
 _stage="pnpm-install"
 _run pnpm install --frozen-lockfile
@@ -868,7 +896,11 @@ fi
 #     so the two sets never rotate each other away (each rotation only ever
 #     lists its own directory), and the nightly job's last-backup.json —
 #     what /status reports on — is not touched;
-#   - it keeps the newest 3 (REBUILD_SNAPSHOT_KEEP), not 5.
+#   - it keeps the newest 3 (REBUILD_SNAPSHOT_KEEP), not 5 — and the nightly
+#     backup deletes any of them older than 5 days
+#     (BACKUP_SET_ASIDE_MAX_AGE_DAYS in scripts/backup-db.sh, 2026-11-30), so
+#     a pre-deploy snapshot never outlives the retention the data-retention
+#     policy publishes, however long it is until the next deploy.
 #
 # A failed snapshot ABORTS the deploy: restarting without one is exactly
 # the gamble this step removes. First deploy on a new server (no database
@@ -1381,9 +1413,8 @@ if [ "$_robots_ok" -eq 0 ]; then
 
   Impact while broken: the entire robots.txt is missing in
   production, so no Disallow rule is being honoured by crawlers.
-  /status and /healthz are still protected by their X-Robots-Tag
-  response headers, but /login, /my-history, /history and /publist
-  have no such backstop.
+  /status, /healthz and /publist are still protected by their
+  X-Robots-Tag response headers; /api/ has no such backstop.
   ---------------------------------------------------------------
 
 ROBOTS_HINT

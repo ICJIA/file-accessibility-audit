@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import path from "node:path";
 import fs from "node:fs";
 import { runMigrations } from "./migrations.js";
+import { enableSecureDelete } from "./secureDelete.js";
 
 const dbPath = process.env.DB_PATH || "./data/audit.db";
 
@@ -16,6 +17,9 @@ const db: InstanceType<typeof Database> = new Database(dbPath);
 // Enable WAL mode for concurrent reads during writes
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
+// A deleted row's bytes are overwritten, not just marked free — so a purged
+// row is not left readable in the file or in a snapshot of it (secureDelete.ts).
+enableSecureDelete(db);
 
 // Numbered migrations keyed on PRAGMA user_version (see migrations.ts for
 // the full migration list and — critically — the legacy-database

@@ -212,6 +212,18 @@ ${BOLD}Examples:${RESET}
 // the web API's safeFetch.ts maxBytes handling, kept CLI-local (no server
 // import) via a small reader loop over resp.body's reader.
 export async function downloadFile(url: string): Promise<Buffer> {
+  // Only ever a web address. The list of files comes from a publications
+  // service or a file the operator names; a tampered one must not be able to
+  // point this at file:, data: or any other scheme.
+  let scheme: string;
+  try {
+    scheme = new URL(url).protocol;
+  } catch {
+    throw new Error("not a valid address");
+  }
+  if (scheme !== "https:" && scheme !== "http:") {
+    throw new Error(`refusing to fetch a ${scheme} address`);
+  }
   const resp = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT) });
 
   if (!resp.ok) {

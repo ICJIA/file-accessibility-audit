@@ -11,8 +11,10 @@
       <code class="text-xs font-mono">https://audit.icjia.app</code> and any derivative deployment
       running the same source code. The infrastructure is hosted on <strong>DigitalOcean</strong> (a
       U.S.-based cloud provider), managed via <strong>Laravel Forge</strong>, and runs on a single
-      virtual private server (VPS) located in a DigitalOcean data center. No content is replicated
-      to external storage, content delivery networks, or backup services.
+      virtual private server (VPS) located in a DigitalOcean data center. No uploaded document is
+      sent to external storage or to a content delivery network. The server's disk as a whole is
+      backed up daily by the hosting provider, in ICJIA's own account there, each backup kept 7
+      days; § 7 lists that beside the other systems that sit outside this application.
     </p>
     <p class="text-sm text-[var(--text-secondary)] mb-3 leading-relaxed">
       Two distinct processing pipelines exist within the tool:

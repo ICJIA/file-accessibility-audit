@@ -29,7 +29,12 @@ import { dirname, join, resolve } from "node:path";
 import { convert } from "@opendataloader/pdf";
 import { REMEDIATION } from "#config";
 import { analyzePDF } from "../services/pdfAnalyzer.js";
-import { recordEvent, deleteAndVerify, purgeJobDir } from "../services/remediationEvents.js";
+import {
+  recordEvent,
+  deleteAndVerify,
+  purgeJobDir,
+  eventErrorText,
+} from "../services/remediationEvents.js";
 import {
   getJob,
   getJobAuditPair,
@@ -42,6 +47,7 @@ import {
   setVeraPdfResult,
 } from "../services/remediationJobs.js";
 import { qpdfNormalize } from "../services/qpdfNormalize.js";
+import { qpdfCommand } from "@file-audit/analyzer/qpdfService";
 import { runVeraPdf } from "../services/veraPdf.js";
 import { veraPdfOutcome } from "./remediateVeraPdf.js";
 import { killWorkerGroup } from "../services/workerGroup.js";
@@ -105,7 +111,8 @@ async function qpdfCheckPasses(path: string): Promise<{
   reason?: string;
 }> {
   try {
-    const { stdout, stderr } = await execFileAsync("qpdf", ["--check", path], {
+    const cmd = qpdfCommand(["--check", path], { bin: "qpdf" });
+    const { stdout, stderr } = await execFileAsync(cmd.file, cmd.args, {
       maxBuffer: 8 * 1024 * 1024,
       timeout: REMEDIATION.WORKER_TIMEOUT_MS,
     });
@@ -237,7 +244,7 @@ export async function runRemediationJob(jobId: string): Promise<void> {
     } catch (e) {
       recordEvent(jobId, "error", {
         error_type: "qpdf_normalize_failed",
-        message: (e as Error).message,
+        message: eventErrorText(e),
       });
       setFailed(jobId, "qpdf normalization failed");
       return;
@@ -264,7 +271,7 @@ export async function runRemediationJob(jobId: string): Promise<void> {
     } catch (e) {
       recordEvent(jobId, "error", {
         error_type: "odl_convert_failed",
-        message: (e as Error).message,
+        message: eventErrorText(e),
       });
       setFailed(jobId, "OpenDataLoader tagging failed");
       return;
@@ -279,6 +286,19 @@ export async function runRemediationJob(jobId: string): Promise<void> {
       return;
     }
     let taggedPath = join(paths.odlOutDir, odlFiles[0]!);
+    // OpenDataLoader is a library call, so the operating system's file-size
+    // limit that holds qpdf cannot be put on it; its output is measured the
+    // moment it exists instead (REMEDIATION.MAX_WORKING_FILE_MB).
+    const taggedBytes = (await fs.stat(taggedPath)).size;
+    if (taggedBytes > REMEDIATION.MAX_WORKING_FILE_MB * 1024 * 1024) {
+      recordEvent(jobId, "error", {
+        error_type: "working_file_too_large",
+        size_bytes: taggedBytes,
+        message: "the tagged file is larger than a remediation step may write",
+      });
+      setFailed(jobId, "the repaired file would be larger than the checker allows");
+      return;
+    }
     recordEvent(jobId, "tagging_complete", {
       duration_ms: Date.now() - tagStart,
     });
@@ -319,7 +339,7 @@ export async function runRemediationJob(jobId: string): Promise<void> {
     } catch (e) {
       recordEvent(jobId, "error", {
         error_type: "metadata_failed",
-        message: (e as Error).message,
+        message: eventErrorText(e),
       });
       setFailed(jobId, "setting the title and language failed");
       return;
@@ -368,7 +388,7 @@ export async function runRemediationJob(jobId: string): Promise<void> {
     } catch (e) {
       recordEvent(jobId, "error", {
         error_type: "verapdf_threw",
-        message: (e as Error).message,
+        message: eventErrorText(e),
       });
       setVeraPdfResult(
         jobId,
@@ -404,7 +424,7 @@ export async function runRemediationJob(jobId: string): Promise<void> {
     } catch (e) {
       recordEvent(jobId, "error", {
         error_type: "reaudit_failed",
-        message: (e as Error).message,
+        message: eventErrorText(e),
       });
       await deleteAndVerify(jobId, taggedPath, "cleanup");
       setFailed(jobId, "re-audit of remediated output failed");
@@ -446,9 +466,9 @@ export async function runRemediationJob(jobId: string): Promise<void> {
   } catch (e) {
     recordEvent(jobId, "error", {
       error_type: "unhandled_exception",
-      message: (e as Error).message,
+      message: eventErrorText(e),
     });
-    setFailed(jobId, `worker crashed: ${(e as Error).message}`);
+    setFailed(jobId, `worker crashed: ${eventErrorText(e)}`);
   } finally {
     // Pipeline finished within budget — disarm the master kill timer.
     clearTimeout(killTimer);

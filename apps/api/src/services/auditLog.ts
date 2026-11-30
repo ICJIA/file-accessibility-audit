@@ -100,16 +100,53 @@ export function sanitizeStoredFilename(raw: unknown): string {
   return cleaned.trim() || "unnamed_file";
 }
 
+/** Event types whose "filename" is the address of a web PAGE, not a file. */
+const URL_LABEL_EVENTS: ReadonlySet<string> = new Set(["audit-url-page"]);
+
+/**
+ * An address made fit to be stored as a label: one line, and without the two
+ * parts of a URL that are never needed to say which page or document was
+ * checked — sign-in details written into the address (`user:password@`) and
+ * the fragment. The query string stays: it is often what tells two pages
+ * apart. An address with nothing to remove is returned exactly as given.
+ */
+export function storedUrlLabel(raw: unknown): string {
+  const text = (typeof raw === "string" ? raw : "").replace(/\s/g, " ").trim();
+  try {
+    const u = new URL(text);
+    if (!u.username && !u.password && !u.hash) return text;
+    u.username = "";
+    u.password = "";
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return text.replace(/\/\/[^/@\s]*@/, "//");
+  }
+}
+
+/**
+ * THE writer for a completed audit's row. The name is cleaned HERE, not by
+ * the caller (data-retention review 2026-11-30): the policy says the
+ * sanitizer lives inside the writer so a new caller cannot skip it, and for
+ * a while that was true only of the failure and refusal writers below — the
+ * link-audit routes passed a name taken from the address straight through.
+ * sanitizeStoredFilename is idempotent, so a caller that already cleaned the
+ * name changes nothing.
+ */
 export function recordAudit(input: RecordAuditInput): void {
   try {
+    const eventType = input.eventType ?? "analyze";
+    const filename = URL_LABEL_EVENTS.has(eventType)
+      ? storedUrlLabel(input.filename)
+      : sanitizeStoredFilename(input.filename);
     // The whole row is metadata ABOUT the audit event — file name, score,
     // grade, timestamp, content hash. Deliberately nothing about WHO:
     // v1.68.0 removed identity storage (no email, no IP address, no
     // user-agent), and this writer is where that guarantee is enforced for
     // every current and future call site.
     insertStmt.run(
-      input.eventType ?? "analyze",
-      clamp(input.filename, MAX_FILENAME_CHARS) ?? "",
+      eventType,
+      clamp(filename, MAX_FILENAME_CHARS) ?? "",
       input.score,
       input.grade,
       input.contentHash ?? null,
@@ -205,7 +242,7 @@ export function recordAuditFailure(input: RecordAuditFailureInput): void {
     // response" has to cover deriving the name too, not just the INSERT.
     const filename = FILE_NAME_EVENTS.has(input.eventType)
       ? sanitizeStoredFilename(input.filename)
-      : String(input.filename ?? "").replace(/\s/g, " ");
+      : storedUrlLabel(input.filename);
     insertStmt.run(
       `${input.eventType}-failed`,
       clamp(filename, MAX_FILENAME_CHARS) ?? "",

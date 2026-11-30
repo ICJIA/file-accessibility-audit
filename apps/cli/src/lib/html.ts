@@ -113,8 +113,10 @@ export function generateHtml(rows: CachedRow[], generatedAt: Date, csvContent?: 
 
   // Serialize row data for client-side rendering
   const clientRows = sorted.map(toClientRow);
-  // Escape </script> in JSON to prevent premature tag close
-  const rowsJson = JSON.stringify(clientRows).replace(/<\//g, "<\\/");
+  // Every "<" as \u003c: escaping only "</" still let a title containing
+  // "<!--<script" put the HTML parser into a state where the real </script>
+  // no longer closed the block, and the report rendered no rows at all.
+  const rowsJson = JSON.stringify(clientRows).replace(/</g, "\\u003c");
 
   // Serialize constants the client needs
   const catIdsJson = JSON.stringify(CATEGORY_IDS);
@@ -413,7 +415,13 @@ ${
     var color = GC[grade] || '#888';
     var bg = GB[grade] || '#fff';
     var link = r.u ? auditLink(r.u) : '';
-    var filename = r.u ? decodeURIComponent(r.u.split('/').pop() || '') : '';
+    var filename = '';
+    if (r.u) {
+      var last = r.u.split('/').pop() || '';
+      // A name with a stray "%" ("100%.pdf") is not valid percent-encoding;
+      // show it as written rather than let one row stop the whole report.
+      try { filename = decodeURIComponent(last); } catch (e) { filename = last; }
+    }
     var isExpanded = expandedSet.has(globalIdx);
 
     // Category cells

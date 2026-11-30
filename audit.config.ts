@@ -284,6 +284,22 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "retention-and-security-review-2026-11-30",
+    badge: "Reviewed",
+    /** What the landing-page banner shows — two sentences at most, see THE
+     *  BANNER RULE above. The full story is `text`, shown on /announcements. */
+    summary:
+      "The data-retention policy was checked line by line against the software, and the whole service was put through a security review. Every finding is fixed, and both reviews are written up in full.",
+    text: "Two reviews were carried out together. The first checked every statement in the data-retention policy against what the software actually does. It found four limits the software did not strictly keep, and each now holds: a repaired PDF that was never downloaded could stay on the server up to 35 minutes instead of 30, and is now deleted at 30; a finished report nobody collected could stay in memory past its 10 minutes on a quiet server, and a timer now removes it; two kinds of safety copy of the database had no time limit, and are now deleted after 5 days; and a record deleted on schedule left traces inside the database file, which is now overwritten. Less is stored than before: the note kept when a repair step fails is shorter and no longer carries server folder paths, and an address is stored without any sign-in details written into it. The policy also now lists four things it had left out — the hosting provider's whole-disk backups of the server (taken daily, each kept 7 days), the service's process log, the database's safety copies, and the two small preferences this site keeps in your own browser — and corrects several descriptions that had gone out of date. The second review attacked the service the way an outsider would. It found ways to make the service unavailable for everyone: uploads sent very slowly could hold every place in the queue, large requests could fill the server's memory before any limit counted them, and a small file built for the purpose could make an analysis tool use gigabytes of memory or disk. All are closed, each with a test that fails if the problem comes back. No stored data was exposed by any of them, and nothing about how documents are scored has changed. The policy's change log and the security page list every finding beside its fix.",
+    linkText: "Read what changed in the policy",
+    linkTo: "/data-retention#change-log",
+    /** In-app route — an ordinary router link. */
+    linkExternal: false,
+    wcagRefs: [],
+    date: "November 30, 2026",
+    requiresWcagVersion: null as "2.1" | "2.2" | null,
+  },
+  {
     id: "report-accessibility-2026-11-26",
     badge: "Fixed",
     /** What the landing-page banner shows — two sentences at most, see THE
@@ -2309,6 +2325,45 @@ export const ANALYSIS = {
   QPDF_MAX_BUFFER: 50 * 1024 * 1024,
 
   /**
+   * Address-space limit for every qpdf process, in megabytes — enforced by
+   * the operating system (packages/analyzer/src/limitedCommand.ts). A PDF
+   * built from object streams that inflate a thousand to one made qpdf use
+   * 3.3 GB from a 1.6 MB upload; with this limit it fails instead, and the
+   * audit carries on with what pdf.js could read.
+   *
+   * Address space is larger than memory actually used (it counts shared
+   * libraries and reserved-but-untouched ranges), so this sits well above
+   * what qpdf needs for a legitimate 25 MB PDF. Linux only: macOS does not
+   * support the limit and runs without it.
+   *
+   * SAFE TO CHANGE: Yes — raise it if a legitimate large PDF is reported as
+   * unreadable by qpdf on the server while pdf.js reads it; lower it on a
+   * small server. 0 turns the limit off.
+   */
+  QPDF_MAX_ADDRESS_SPACE_MB: 2048,
+
+  /**
+   * Longest single string an analysis result may carry, in characters. A
+   * document's own title, author or keywords are quoted in its report; this
+   * stops a file whose "title" is megabytes long from producing a report
+   * megabytes long (packages/analyzer/src/resultLimits.ts). Longer strings
+   * are cut and end in "…".
+   *
+   * SAFE TO CHANGE: Yes — the longest string across the reference documents
+   * is under 1,000 characters.
+   */
+  MAX_RESULT_STRING_CHARS: 4000,
+
+  /**
+   * Largest whole analysis result an analysis process may hand back, in
+   * bytes of JSON. Past it the audit ends as "needs more than the checker
+   * allows" (504) instead of the result being loaded into the API process.
+   *
+   * SAFE TO CHANGE: Yes — the largest real report measured is about 0.3 MB.
+   */
+  MAX_RESULT_BYTES: 4 * 1024 * 1024,
+
+  /**
    * Wall-clock cap for the pdfjs extraction pass, in milliseconds.
    * Unlike QPDF (a subprocess with its own timeout), pdfjs runs in-process,
    * so a pathological PDF — millions of operators, a huge page count — can
@@ -3203,6 +3258,90 @@ export const UI = {
 // after OUTPUT_TTL_MS, whichever comes first.
 
 // ---------------------------------------------------------------------------
+// JSON AND TEXT REQUEST BODIES (red/blue review, 2026-11-30)
+// ---------------------------------------------------------------------------
+export const REQUEST_BODY = {
+  /**
+   * A JSON or text request body must have fully arrived within this long, in
+   * milliseconds, or the request is cut off. These bodies are at most 1 MB
+   * (5 MB for a bulk inventory); file uploads have their own limits
+   * (UPLOAD_GUARD below).
+   *
+   * SAFE TO CHANGE: Yes — with the global rate limit, this bounds how much
+   * unfinished body one address can make the service hold.
+   */
+  DEADLINE_MS: 30_000,
+
+  /**
+   * How long a client may take to send its request HEADERS, in milliseconds
+   * (Node's `server.headersTimeout`; the default is 60 s).
+   *
+   * SAFE TO CHANGE: Yes.
+   */
+  HEADERS_TIMEOUT_MS: 20_000,
+} as const;
+
+// ---------------------------------------------------------------------------
+// UPLOADS WHILE THE BODY IS ARRIVING (red/blue review, 2026-11-30)
+// ---------------------------------------------------------------------------
+// Read by apps/api/src/middleware/uploadGuard.ts, mounted on every route that
+// takes a file. See that file for the attack these two numbers stop.
+// ---------------------------------------------------------------------------
+export const UPLOAD_GUARD = {
+  /**
+   * How many uploads from one address may be ARRIVING at the same moment.
+   * Counted only until the body has fully arrived — seconds, for a real
+   * upload — so it does not limit how many audits an office can have running.
+   *
+   * SAFE TO CHANGE: Yes — but keep it well under the analyzer's line
+   * (ANALYSIS.MAX_CONCURRENT_ANALYSES + MAX_QUEUED_ANALYSES = 12), or one
+   * address can hold the whole line again. The web page's batch upload sends
+   * files one or two at a time.
+   */
+  MAX_RECEIVING_PER_CALLER: 4,
+
+  /**
+   * An upload that delivers no bytes at all for this long is cancelled, in
+   * milliseconds. A slow connection is fine — only a silent one is cut off.
+   *
+   * SAFE TO CHANGE: Yes — shorter frees a stalled place sooner; too short
+   * cuts off a phone on a bad signal.
+   */
+  BODY_IDLE_TIMEOUT_MS: 20_000,
+
+  /**
+   * After this long, an upload must be arriving at MIN_BYTES_PER_SECOND or
+   * faster on average, or it is cancelled. Catches the upload that is never
+   * silent but never finishes — one byte every few seconds.
+   *
+   * SAFE TO CHANGE: Yes.
+   */
+  RATE_GRACE_MS: 20_000,
+
+  /**
+   * The slowest average rate an upload may arrive at, in bytes per second.
+   * 16 KB/s is about an eighth of a megabit: a 25 MB file at exactly this
+   * rate takes 26 minutes, so no real connection is turned away.
+   *
+   * SAFE TO CHANGE: Yes — raise it to free slow uploads' places sooner.
+   */
+  MIN_BYTES_PER_SECOND: 16 * 1024,
+
+  /**
+   * The most upload bytes that may be ARRIVING at once, all callers and all
+   * upload routes together. Uploads are held in memory; without a total,
+   * sixteen unfinished 50 MB remediation uploads took the API past its
+   * 768 MB restart limit. Past this, a new upload is answered 503 before
+   * its body is read.
+   *
+   * SAFE TO CHANGE: Yes — keep this plus the analyzer's waiting line
+   * (12 × ANALYSIS.MAX_FILE_SIZE_MB) plus the process's own ~250 MB under
+   * the PM2 memory limit in ecosystem.config.cjs.
+   */
+  MAX_RECEIVING_BYTES: 150 * 1024 * 1024,
+} as const;
+
+// ---------------------------------------------------------------------------
 // IN-PROGRESS AUDIT JOBS
 // ---------------------------------------------------------------------------
 // The progress-model audit (POST /api/analyze-job) keeps a job in the API's
@@ -3543,6 +3682,43 @@ export const REMEDIATION = {
    * the cost of CPU. 5 minutes is a reasonable default.
    */
   CLEANUP_INTERVAL_MS: 5 * 60_000,
+
+  /**
+   * Largest file any step of a remediation job may write, in megabytes
+   * (red/blue review 2026-11-30). qpdf is held to it by the operating system
+   * while it writes; OpenDataLoader's output is checked the moment it
+   * exists. A 1 MB upload built from compressed object streams used to
+   * normalize to a 1 GB file, and a 50 MB one would have filled the disk.
+   *
+   * SAFE TO CHANGE: Yes — keep it several times MAX_FILE_SIZE_MB: turning
+   * off object streams legitimately makes a PDF larger.
+   */
+  MAX_WORKING_FILE_MB: 400,
+
+  /**
+   * V8 heap limit for the remediation worker process itself (the Node
+   * process, not the Java tools it starts), in megabytes.
+   *
+   * SAFE TO CHANGE: Yes.
+   */
+  WORKER_HEAP_MB: 512,
+
+  /**
+   * How often the service checks for a repaired PDF that has reached
+   * OUTPUT_TTL_MS, in milliseconds — a small check of its own, separate from
+   * the full sweep above (data-retention review 2026-11-30).
+   *
+   * The full sweep used to be the only thing that enforced the limit, so a
+   * file could stay on disk for OUTPUT_TTL_MS plus up to one whole
+   * CLEANUP_INTERVAL_MS — 35 minutes against a published 30. Each check now
+   * deletes every output due to expire before the NEXT check, so a file is
+   * deleted at its limit or up to this long before it, never after.
+   *
+   * SAFE TO CHANGE: Yes — shorter is more exact at the cost of one small
+   * indexed query per check; the download window is shorter than
+   * OUTPUT_TTL_MS by at most this much.
+   */
+  EXPIRY_CHECK_INTERVAL_MS: 30_000,
 
   /**
    * Storage location for output PDFs (resolved relative to apps/api/).

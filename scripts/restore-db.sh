@@ -10,7 +10,10 @@
 # The script refuses nothing on its own — SQLite has no cross-process lock
 # it can take here — so stopping the writer is on the operator. Every step
 # is non-destructive: the current database (and its -wal/-shm) is moved
-# aside as <target>.pre-restore-<timestamp>*, never deleted.
+# aside as <target>.pre-restore-<timestamp>*, not deleted by this script. The
+# nightly backup deletes a set-aside copy once it is older than
+# BACKUP_SET_ASIDE_MAX_AGE_DAYS (default 5): it is a whole copy of the
+# database, and the data-retention policy gives every copy a limit.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -97,3 +100,4 @@ else
 fi
 echo "==> Next: pm2 start file-audit-api   (then check /status and spot-check history)"
 echo "==> The previous database is preserved at $TARGET.pre-restore-$STAMP"
+echo "    The nightly backup deletes it once it is older than ${BACKUP_SET_ASIDE_MAX_AGE_DAYS:-5} days. Copy it elsewhere first if you need it longer."

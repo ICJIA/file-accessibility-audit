@@ -45,6 +45,7 @@ import { analyzeWithQpdfAsync } from "./qpdfService.js";
 import { analyzeWithPdfjs, type PdfMetadata } from "./pdfjsService.js";
 import { scoreDocument, type ScoringResult } from "./scorer.js";
 import { ANALYSIS } from "#config";
+import { clipLongStrings, resultTooLarge, RESULT_TOO_LARGE_MESSAGE } from "./resultLimits.js";
 
 /** How long a timed-out pdfjs pass is given to notice its abort signal and
  *  tear down before the error is reported regardless. */
@@ -167,12 +168,15 @@ export async function analyzePdfInProcess(
     throw error;
   }
 
-  return {
-    ok: true,
+  // No single string in a result is longer than
+  // ANALYSIS.MAX_RESULT_STRING_CHARS — a document's "title" can be megabytes
+  // long, and the scorer repeats it (resultLimits.ts).
+  return clipLongStrings({
+    ok: true as const,
     pageCount: pdfjsResult.pageCount,
     metadata: pdfjsResult.metadata,
     scoring: scoreDocument(qpdfResult, pdfjsResult),
-  };
+  });
 }
 
 /**
@@ -228,6 +232,16 @@ if (startedAsProgram && typeof process.send === "function") {
         result = await analyzePdfInProcess(Buffer.from(msg.buffer), (stage) => {
           process.send!({ stage } satisfies PdfWorkerStage);
         });
+        // The result as a whole has a size limit too (resultLimits.ts): it
+        // is checked HERE, in the disposable process, never in the API's.
+        if (resultTooLarge(result)) {
+          result = {
+            ok: false,
+            code: "PDF_RESOURCE_LIMIT",
+            message: RESULT_TOO_LARGE_MESSAGE,
+            killed: true,
+          };
+        }
       } catch (err: unknown) {
         const e = err as
           { code?: string; message?: string; killed?: boolean; status?: number } | null | undefined;

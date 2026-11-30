@@ -16,7 +16,11 @@
 //   clamped to [0, 100]
 // Grade brackets: A 90-100 / B 80-89 / C 70-79 / D 60-69 / F < 60.
 
+import { randomUUID } from "node:crypto";
+import { mkdirSync, rmSync } from "node:fs";
+import path from "node:path";
 import puppeteer, { type Browser, type HTTPRequest } from "puppeteer";
+import { auditTempDir } from "@file-audit/analyzer/tempDir";
 import { AxePuppeteer } from "@axe-core/puppeteer";
 import { resolvePublicIp, safeFetch, SafeFetchError } from "./safeFetch.js";
 import { isAllowedPort } from "./urlPolicy.js";
@@ -61,16 +65,53 @@ export function chromiumLaunchArgs(pin?: { host: string; ip: string }): string[]
 // is noise beside the 30 s navigation budget and the axe pass.
 const activeBrowsers = new Set<Browser>();
 
+// Each browser's profile folder (data-retention review 2026-11-30). Chromium
+// keeps a profile on disk while it runs — including its cache of the page
+// being checked. Left to itself Puppeteer makes that folder in the shared
+// system temp directory and removes it when the browser closes; a browser
+// that is KILLED (the API restarted mid-audit) left it there for good, and
+// nothing knew to look. The folder is now `chromium-<uuid>` inside the
+// service's own owner-only temp directory: removed here when the audit ends,
+// and by the startup purge and the retention sweep if this never runs.
+const profileDirs = new WeakMap<Browser, string>();
+
+function removeProfileDir(browser: Browser): void {
+  const dir = profileDirs.get(browser);
+  if (!dir) return;
+  profileDirs.delete(browser);
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    // the retention sweep removes what could not be removed now
+  }
+}
+
+/** Close a browser and delete its profile folder. Never throws. */
+async function closeAndClean(browser: Browser): Promise<void> {
+  await browser.close().catch(() => {});
+  removeProfileDir(browser);
+}
+
 async function launchPinnedBrowser(pin?: { host: string; ip: string }): Promise<Browser> {
   // env: the one child that loads hostile web content (and runs without
   // Chromium's sandbox) must not inherit the API's secrets — the privileged
   // token, the report-seal secret. Every other spawn already strips them;
   // this one did not (security review 2026-11-18).
-  const browser = await puppeteer.launch({
-    headless: true,
-    args: chromiumLaunchArgs(pin),
-    env: buildChildSpawnEnv(),
-  });
+  const userDataDir = path.join(auditTempDir(), `chromium-${randomUUID()}`);
+  mkdirSync(userDataDir, { mode: 0o700 });
+  let browser: Browser;
+  try {
+    browser = await puppeteer.launch({
+      headless: true,
+      args: chromiumLaunchArgs(pin),
+      env: buildChildSpawnEnv(),
+      userDataDir,
+    });
+  } catch (e) {
+    rmSync(userDataDir, { recursive: true, force: true });
+    throw e;
+  }
+  profileDirs.set(browser, userDataDir);
   activeBrowsers.add(browser);
   return browser;
 }
@@ -80,7 +121,7 @@ async function launchPinnedBrowser(pin?: { host: string; ip: string }): Promise<
 export async function closeBrowser(): Promise<void> {
   const open = [...activeBrowsers];
   activeBrowsers.clear();
-  await Promise.all(open.map((b) => b.close().catch(() => {})));
+  await Promise.all(open.map((b) => closeAndClean(b)));
 }
 
 export interface PageAuditIssue {
@@ -391,6 +432,11 @@ function isServiceWorkerScriptRequest(req: HTTPRequest): boolean {
  *     interception at all; a page could open ws://10.0.0.5/ unchecked.
  *   RTCPeerConnection — ICE connectivity checks probe arbitrary addresses.
  *   SharedWorker — a separate target whose requests bypass page interception.
+ *   Worker — a dedicated worker has its own global scope, which this script
+ *     never runs in, so WebSocket was still there: a page could open
+ *     `new Worker(...)` and, inside it, a WebSocket to any address — the
+ *     loopback API included — past both this list and request interception,
+ *     which never sees a WebSocket handshake (red/blue review 2026-11-30).
  *   navigator.serviceWorker.register — an installed worker fetches from its
  *     own context, outside the interceptor.
  *   window.open — a popup is a separate page with no interceptor on it.
@@ -407,7 +453,7 @@ function isServiceWorkerScriptRequest(req: HTTPRequest): boolean {
 export const PAGE_HARDENING_SOURCE = `(() => {
   const g = globalThis;
   const names = ["WebSocket", "WebSocketStream", "WebTransport", "RTCPeerConnection",
-    "webkitRTCPeerConnection", "SharedWorker"];
+    "webkitRTCPeerConnection", "SharedWorker", "Worker"];
   for (const name of names) {
     try {
       Object.defineProperty(g, name, {
@@ -704,7 +750,7 @@ export async function auditPage(
     if (page) await page.close().catch(() => {});
     if (browser) {
       activeBrowsers.delete(browser);
-      await browser.close().catch(() => {});
+      await closeAndClean(browser);
     }
     activePageAudits--;
   }

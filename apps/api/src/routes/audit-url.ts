@@ -92,13 +92,19 @@ router.post("/audit-url", analyzeLimiter, async (req: Request, res: Response) =>
     }
 
     // Honor either body.force or ?force=true for CLI ergonomics.
-    const force =
+    const forceAsked =
       req.body?.force === true || req.body?.force === "true" || req.query?.force === "true";
 
     // Privileged (API_PRIVILEGED_TOKEN) callers may audit any public URL;
     // anonymous callers are restricted to the ICJIA / illinois.gov allowlist.
     // The private/reserved-IP SSRF block inside safeFetch stays on either way.
     const privileged = isPrivilegedRequest(req);
+    // `force` (skip the stored result, audit again, store a NEW report) is
+    // for the service token only (red/blue review 2026-11-30). Without it,
+    // each anonymous call wrote another ~80 KB row kept for a year, and
+    // nothing bounded how many: a repeat request is answered from the stored
+    // report instead, which is what dedup is for.
+    const force = forceAsked && privileged;
     const check = isAllowedUrl(url);
     if (!privileged && !check.ok) {
       res.status(400).json({
@@ -179,7 +185,9 @@ router.post("/audit-url", analyzeLimiter, async (req: Request, res: Response) =>
         });
 
         res.json({
-          filename: existing.filename,
+          // The name derived from THIS request's address — not the stored
+          // row's, which another route may have written.
+          filename,
           pageCount: cached.pageCount ?? null,
           audited: cached.audited ?? null,
           strict: extractProfileScore(cached),

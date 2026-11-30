@@ -72,8 +72,15 @@ describe("§ 8a accounts for every module that writes a file", () => {
     "apps/api/src/services/errorLog.ts": /application error log/,
     "apps/api/src/services/reportSeal.ts": /seals shared reports/,
     "apps/api/src/services/pdfDocMetadata.ts": /title and language the person typed/,
+    // Added by the 2026-11-30 review: the scan below used to miss a file
+    // opened with openSync (the repair worker's error output) and a folder
+    // made for the page-audit browser.
+    "apps/api/src/services/remediationQueue.ts":
+      /error output is appended to the application error log/,
+    "apps/api/src/services/pageAuditor.ts": /temporary profile folder/,
   };
-  const WRITE = /\b(writeFile(Sync)?|appendFile(Sync)?|createWriteStream|rename(Sync)?)\s*\(/;
+  const WRITE =
+    /\b(writeFile(Sync)?|appendFile(Sync)?|createWriteStream|rename(Sync)?|openSync|mkdtemp(Sync)?|copyFile(Sync)?|userDataDir)\s*[(,]/;
 
   function walk(dir: string, out: string[] = []): string[] {
     for (const name of readdirSync(dir)) {

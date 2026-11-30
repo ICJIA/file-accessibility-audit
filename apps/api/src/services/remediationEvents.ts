@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { promises as fs, existsSync, readdirSync, rmSync, unlinkSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import db from "../db/sqlite.js";
 import { REMEDIATION } from "#config";
@@ -52,6 +53,42 @@ interface EventRow {
   details: string | null;
 }
 
+/** Longest error text an event (or a job's failure reason) may carry. */
+export const EVENT_MESSAGE_MAX_CHARS = 300;
+
+/**
+ * The text of an error, made fit to be stored in an event for 7 years and
+ * shown on a receipt (data-retention review 2026-11-30).
+ *
+ * A failed child command's message is "Command failed: qpdf … <absolute
+ * input path> <absolute output path>" followed by everything the tool wrote
+ * to stderr. Stored as it came, that put the server's directory layout in
+ * the event log — which the policy says holds paths only as hashes — and an
+ * unbounded amount of tool output with it. Here every absolute path is cut
+ * down to its last segment ("input.pdf"), whitespace is collapsed, and the
+ * result stops at EVENT_MESSAGE_MAX_CHARS.
+ */
+export function eventErrorText(e: unknown): string {
+  const raw = e instanceof Error ? e.message : typeof e === "string" ? e : "unknown error";
+  // Known roots first, literally: they may contain spaces the pattern below
+  // would stop at.
+  let text = raw;
+  const roots = [path.resolve(REMEDIATION.OUTPUT_DIR), process.cwd(), os.tmpdir(), os.homedir()]
+    .filter((r) => r.length > 1)
+    .sort((a, b) => b.length - a.length);
+  for (const root of roots)
+    text = text
+      .split(root + path.sep)
+      .join("/_/")
+      .split(root)
+      .join("/_");
+  text = text.replace(/(?:[A-Za-z]:)?(?:[\\/][^\s"'`,;()\\/]+){2,}[\\/]?/g, (p) => {
+    const parts = p.split(/[\\/]/).filter(Boolean);
+    return parts[parts.length - 1] ?? "";
+  });
+  return text.replace(/\s+/g, " ").trim().slice(0, EVENT_MESSAGE_MAX_CHARS);
+}
+
 const insertStmt = db.prepare(
   "INSERT INTO remediation_events (job_id, event, occurred_at, details) VALUES (?, ?, ?, ?)",
 );
@@ -84,7 +121,7 @@ export function recordEvent(
         JSON.stringify({
           error_type: "event_details_serialize_failed",
           original_event: event,
-          message: (e as Error).message,
+          message: eventErrorText(e),
         }),
       );
     }
@@ -140,7 +177,7 @@ export async function verifyAbsent(jobId: string, filePath: string): Promise<boo
     recordEvent(jobId, "verify_failed", {
       path_hash: pathHash,
       reason: err.code ?? "stat failed",
-      message: err.message,
+      message: eventErrorText(err),
     });
     return false;
   }
@@ -175,7 +212,7 @@ export async function deleteAndVerify(
       recordEvent(jobId, "error", {
         error_type: "delete_failed",
         path_hash: hashPath(filePath),
-        message: err.message,
+        message: eventErrorText(err),
       });
     }
   }
@@ -253,7 +290,7 @@ export function purgeJobDir(
         recordEvent(jobId, "error", {
           error_type: "delete_failed",
           path_hash: pathHash,
-          message: err.message,
+          message: eventErrorText(err),
         });
       }
     }
@@ -275,7 +312,7 @@ export function purgeJobDir(
     recordEvent(jobId, "error", {
       error_type: "delete_failed",
       path_hash: dirHash,
-      message: (e as Error).message,
+      message: eventErrorText(e),
     });
   }
   if (existsSync(target)) {

@@ -42,7 +42,7 @@ outside.
 | Software | Version | Needed for | Check |
 | --- | --- | --- | --- |
 | Node.js | 22 or newer | Everything. `rebuild.sh` refuses older | `node --version` |
-| pnpm | 10 | Install and build (the lockfile is written by pnpm 10) | `pnpm --version` |
+| pnpm | 10 or newer installed; 12 is what runs | Install and build. `package.json` pins the exact version (`packageManager`), and an installed pnpm from 10 up fetches and runs it by itself — run `pnpm --version` INSIDE the checkout to see the pinned one. `rebuild.sh` stops before installing if the major does not match | `pnpm --version` |
 | PM2 | current (7.x was in use, 2026-11) | Process supervision. `rebuild.sh` refuses to start without it | `pm2 --version` |
 | pm2-logrotate | 3.x | Keeps PM2's logs from filling the disk — § 4 | `pm2 conf pm2-logrotate` |
 | qpdf | 10 or newer (11+ advised) | Every PDF audit, and remediation | `qpdf --version` |
@@ -285,7 +285,8 @@ du -sh ~/.pm2/logs ~/deploy-logs ~/audit.icjia.app/backups \
 - `apps/api/data/remediation` large: job files are not being deleted. Look in
   the error log for the sweep; restarting the API runs the sweep at once.
 - `apps/api/data/*.pre-restore-*`: copies set aside by an earlier restore.
-  Delete them once the restore is known to be good.
+  The nightly backup deletes them once they are older than 5 days; delete
+  them sooner once the restore is known to be good.
 - `apps/web/node_modules/.cache/rebuild-*`: a parked web build left by an
   interrupted deploy. The next `./rebuild.sh` tidies it.
 - `~/.cache/puppeteer`: old Chromium builds from earlier puppeteer versions.

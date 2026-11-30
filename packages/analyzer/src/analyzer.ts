@@ -19,6 +19,9 @@ import { runOoxmlInWorker } from "./ooxmlRunner.js";
 import { assertZipEntryCountBeforeParse, assertZipWithinLimits } from "./ooxml.js";
 import { DOCX, PPTX, XLSX, OOXML } from "#config";
 
+/** Largest [Content_Types].xml type detection will inflate. */
+export const CONTENT_TYPES_MAX_BYTES = 1024 * 1024;
+
 export type DetectedFileType = "pdf" | "docx" | "pptx" | "xlsx";
 
 /** True if the buffer starts with the ZIP local-file-header signature. */
@@ -72,9 +75,12 @@ export async function detectFileType(buffer: Buffer): Promise<DetectedFileType |
       // detection, before analyzeDocx's own caps ever run.
       let contentTypes: string;
       try {
+        // 1 MB, not the 30 MB a document part may be: this read happens in
+        // the API process, before any place in the line is taken. A real
+        // [Content_Types].xml is a few kilobytes (red/blue review 2026-11-30).
         contentTypes = await readCapped(
           ctEntry,
-          DOCX.MAX_UNCOMPRESSED_BYTES,
+          Math.min(DOCX.MAX_UNCOMPRESSED_BYTES, CONTENT_TYPES_MAX_BYTES),
           "[Content_Types].xml",
         );
       } catch {

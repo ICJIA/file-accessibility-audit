@@ -79,7 +79,23 @@
         transiently, written nowhere, reset on restart. Analysis concurrency is bounded globally at
         2 simultaneous documents.
       </li>
-      <li><strong>Rate limiting</strong> on upload endpoints to prevent abuse.</li>
+      <li>
+        <strong>Rate limiting</strong> on upload endpoints to prevent abuse. Every request is
+        counted before any of its content is held in memory (tool v1.184.0).
+      </li>
+      <li>
+        <strong>Limits while an upload is arriving</strong> (tool v1.184.0): one network address may
+        have at most 4 uploads arriving at once; an upload that sends nothing for 20 seconds, or
+        arrives too slowly ever to finish, is cancelled; and at most 150 MB of upload may be
+        arriving at one time across all visitors. The address is used in server memory only, as for
+        the other limits, and written nowhere.
+      </li>
+      <li>
+        <strong>Operating-system limits on the PDF tool</strong> (tool v1.184.0): qpdf runs under a
+        memory limit and, during a repair, a limit on the size of any file it writes, both enforced
+        by the server's operating system. A report cannot quote more than 4,000 characters of a
+        document in any one place or exceed 4 MB in all.
+      </li>
       <li>
         <strong>Encrypted PDFs are rejected</strong> with a clear error before any analysis is
         attempted.

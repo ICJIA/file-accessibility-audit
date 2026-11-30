@@ -75,7 +75,7 @@ beforeEach(() => {
   }));
 });
 
-async function call(body: Record<string, unknown> = {}) {
+async function call(body: Record<string, unknown> = {}, authorization?: string) {
   const res: any = {
     _status: 200,
     _json: null,
@@ -88,7 +88,14 @@ async function call(body: Record<string, unknown> = {}) {
       return res;
     },
   };
-  await handler({ body: { url: URL_A, ...body }, query: {}, headers: {} }, res);
+  await handler(
+    {
+      body: { url: URL_A, ...body },
+      query: {},
+      headers: authorization ? { authorization } : {},
+    },
+    res,
+  );
   return res;
 }
 const rows = () =>
@@ -146,11 +153,22 @@ describe("audit-url dedup is engine-version aware", () => {
     expect(analyzeDocument).toHaveBeenCalledTimes(2);
   });
 
-  it("force still bypasses the cache", async () => {
+  // Red/blue review 2026-11-30: `force` stores a new report on every call, so
+  // it is honoured for the service token only.
+  it("force bypasses the cache for the service token, and is ignored for an anonymous caller", async () => {
     await call();
-    const forced = await call({ force: true });
-    expect(forced._json.cached).toBe(false);
-    expect(analyzeDocument).toHaveBeenCalledTimes(2);
+    const anonymous = await call({ force: true });
+    expect(anonymous._json.cached).toBe(true);
+    expect(analyzeDocument).toHaveBeenCalledTimes(1);
+
+    process.env.API_PRIVILEGED_TOKEN = "engine-version-test-token";
+    try {
+      const forced = await call({ force: true }, "Bearer engine-version-test-token");
+      expect(forced._json.cached).toBe(false);
+      expect(analyzeDocument).toHaveBeenCalledTimes(2);
+    } finally {
+      delete process.env.API_PRIVILEGED_TOKEN;
+    }
   });
 });
 

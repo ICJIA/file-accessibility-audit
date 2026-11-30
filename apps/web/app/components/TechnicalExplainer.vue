@@ -353,8 +353,9 @@
               An <strong>Express</strong> (Node.js/TypeScript) server that handles file uploads,
               runs QPDF/PDF.js analysis on PDFs and a child-process OOXML parser on
               Word/PowerPoint/Excel files, scores the results, and stores shared reports in a
-              <strong>SQLite</strong> database (WAL mode). There are no accounts or sign-in — the
-              tool is free and open to use, and stores no email addresses, IP addresses, or browser
+              <strong>SQLite</strong> database (WAL mode; since v1.184.0 a deleted row is
+              overwritten, not just marked free). There are no accounts or sign-in — the tool is
+              free and open to use, and stores no email addresses, IP addresses, or browser
               identifiers. Managed by PM2 in production.
             </p>
           </div>
@@ -1670,8 +1671,8 @@
           flag. When enabled, the audit results page surfaces an <em>Attempt remediation</em> button
           further down the results page. Clicking it spawns a detached worker that runs a four-stage
           pipeline, validates the output, and either serves the remediated file to the user
-          (single-use download, deleted on stream close) or rejects it and surfaces a fallback
-          message. The user re-uploads to remediate; no PDF is cached between the audit and
+          (single-use download, deleted when the download completes) or rejects it and surfaces a
+          fallback message. The user re-uploads to remediate; no PDF is cached between the audit and
           remediation stages.
         </p>
         <pre
@@ -2156,6 +2157,7 @@ WCAG criterion failing in output, not in input
           <li>verapdf_failed</li>
           <li>verapdf_error</li>
           <li>verapdf_unavailable</li>
+          <li>metadata_applied</li>
           <li>output_ready</li>
           <li>downloaded</li>
           <li>output_deleted</li>
@@ -2171,7 +2173,8 @@ WCAG criterion failing in output, not in input
           <code class="font-mono">fs.stat</code> returns <code class="font-mono">ENOENT</code>. The
           details payload contains a SHA-256 hash of the deleted path string (not file content) so
           auditors can reconcile event entries against expected paths without storing the paths
-          themselves in the log.
+          themselves in the log. An <code class="font-mono">error</code> event's description is cut
+          at 300 characters with server paths reduced to the file's own name (v1.184.0).
         </p>
       </div>
 
@@ -2195,22 +2198,26 @@ WCAG criterion failing in output, not in input
             <code class="font-mono">work/normalized.pdf</code>, then
             <code class="font-mono">deleteAndVerify(work/input.pdf)</code>. Once ODL produces
             <code class="font-mono">work/odl/&lt;name&gt;_tagged.pdf</code>, the normalized
-            intermediate is deleted. At any moment, at most one copy of the PDF exists on disk per
-            job. The entire scratch dir is wiped in a <code class="font-mono">finally</code> block
-            regardless of pipeline outcome.
+            intermediate is deleted. Between stages exactly one copy of the PDF exists on disk per
+            job; while a stage runs, the copy it reads and the copy it writes exist together for the
+            seconds that stage takes. The entire scratch dir is wiped in a
+            <code class="font-mono">finally</code> block regardless of pipeline outcome.
           </li>
           <li>
-            <strong>Output deleted on first download.</strong>
+            <strong>Output deleted when its download completes.</strong>
             <code class="font-mono">GET /api/remediate/:id/download</code>
             streams via <code class="font-mono">createReadStream + pipe</code>
-            (no memory buffering); the response
-            <code class="font-mono">'close'</code> handler triggers
-            <code class="font-mono">deleteAndVerify(outputPath, 'download')</code>. The job row is
-            marked <code class="font-mono">status='expired'</code> <em>before</em> the stream
-            begins, so a concurrent second download request sees
-            <code class="font-mono">410 Gone</code>. Files not downloaded within
+            (no memory buffering). When every byte has been sent, the job row is marked
+            <code class="font-mono">status='expired'</code> and the response
+            <code class="font-mono">'close'</code> handler runs
+            <code class="font-mono">deleteAndVerify(outputPath, 'download')</code>; a later request
+            sees <code class="font-mono">410 Gone</code>. A second request made while the first is
+            still being sent gets <code class="font-mono">409</code>, and a download cut off
+            part-way leaves the file until its limit (v1.176.0). Files not downloaded within
             <code class="font-mono">REMEDIATION.OUTPUT_TTL_MS</code>
-            (30 min default) are deleted by the cleanup sweep.
+            (30 min default) are deleted by a check that runs every
+            <code class="font-mono">REMEDIATION.EXPIRY_CHECK_INTERVAL_MS</code> (30 seconds) and
+            deletes each file at its limit or just before it, never after (v1.184.0).
           </li>
         </ol>
         <p class="text-[var(--text-muted)] mt-3">
@@ -2559,8 +2566,9 @@ pm2 restart ecosystem.config.cjs</pre>
             ><span
               ><strong>Inputs deleted between pipeline stages.</strong>
               After qpdf normalizes the uploaded file, the original input is deleted. After
-              OpenDataLoader produces the tagged output, the normalized intermediate is deleted. At
-              any moment, at most one copy of the PDF exists on disk per job. The entire scratch
+              OpenDataLoader produces the tagged output, the normalized intermediate is deleted.
+              Between stages exactly one copy of the PDF exists on disk per job; while a stage runs,
+              its input and its result exist together for the seconds it takes. The entire scratch
               directory is wiped in a
               <code class="text-xs font-mono">finally</code> block regardless of pipeline outcome
               (including crashes).</span
@@ -2569,14 +2577,15 @@ pm2 restart ecosystem.config.cjs</pre>
           <li class="flex gap-2">
             <span class="text-[var(--text-muted)]">•</span
             ><span
-              ><strong>Output deleted on first download.</strong> The remediated PDF is served via a
-              single-use download token. The file is deleted as soon as the response stream closes,
-              and an <code class="text-xs font-mono">fs.stat</code> call verifies the deletion
-              succeeded (the
+              ><strong>Output deleted when its download completes.</strong> The remediated PDF is
+              served via a single-use download token. The file is deleted once every byte has been
+              sent (a download cut off part-way can be tried again until the 30-minute limit), and
+              an <code class="text-xs font-mono">fs.stat</code> call verifies the deletion succeeded
+              (the
               <code class="text-xs font-mono">verified_absent</code>
-              event in the audit log is the auditor evidence). Concurrent or repeat download
-              attempts return
-              <code class="text-xs font-mono">410 Gone</code>.</span
+              event in the audit log is the auditor evidence). A repeat download attempt returns
+              <code class="text-xs font-mono">410 Gone</code>; one made while the first is still
+              being sent returns <code class="text-xs font-mono">409</code>.</span
             >
           </li>
           <li class="flex gap-2">

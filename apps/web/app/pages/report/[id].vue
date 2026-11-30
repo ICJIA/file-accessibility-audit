@@ -388,7 +388,11 @@ interface SharedReportResponse {
   expiresAt: string;
 }
 
-const { data, pending, error } = await useFetch<SharedReportResponse>(`/api/reports/${id}`);
+const { data, pending, error } = await useFetch<SharedReportResponse>(
+  // Encoded: the id comes from the address bar, and an unencoded "../" in it
+  // would make this request a different API path.
+  `/api/reports/${encodeURIComponent(String(id))}`,
+);
 
 // This page is server-rendered (the fetch above is awaited in setup), so a
 // report that does not exist or has expired can and should answer with the

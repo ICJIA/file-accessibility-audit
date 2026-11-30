@@ -123,6 +123,8 @@ pm2 start file-audit-api
 
 The previous database is preserved as `audit.db.pre-restore-<timestamp>`
 (with its `-wal`/`-shm`), so a restore is itself reversible.
+The nightly backup deletes that set-aside copy once it is older than 5 days
+(`BACKUP_SET_ASIDE_MAX_AGE_DAYS`); copy it elsewhere first if you need it longer.
 
 **Restore drill — performed 2026-08-05** against the development database on
 the maintainer's machine: source had 68 `audit_log` rows → snapshot verified
@@ -140,7 +142,7 @@ There are two backups, and they answer different questions.
 | What it copies | The database only (`audit.db`), plus one copy of the report-seal key | The whole server disk: system, checkout, database, the snapshots, `/etc/environment` |
 | Where it lives | On the **same server**, in `/home/forge/audit.icjia.app/backups` | In DigitalOcean's backup storage, in the **same DigitalOcean account** |
 | How often | Nightly (Forge Scheduler), and once before every deploy (`backups/pre-deploy/`) | Daily |
-| How much is kept | The 5 newest nightly, the 3 newest pre-deploy | Set on DigitalOcean's side, outside this repository |
+| How much is kept | The 5 newest nightly; the 3 newest pre-deploy, none older than 5 days | 7 days: each daily backup expires after 7 days and the newest takes its place (stated by the owner, 2026-11-30; set in DigitalOcean, outside this repository) |
 | Run by | This repository's scripts | The server's owner, in DigitalOcean: **a backup is taken by hand every day** (stated by the owner on 2026-11-24) |
 | Restores | The database alone, in about a minute | The whole machine, to the state of the last daily backup |
 | Checked by | `/status` shows the last snapshot's age; marked stale after 30 hours | Nothing in this repository can see it — check the droplet's Backups tab |
@@ -238,6 +240,8 @@ curl -s http://127.0.0.1:5103/api/health          # then open /status and one sa
 The script verifies the snapshot before touching anything and moves the
 current database aside as `audit.db.pre-restore-<timestamp>` (with its
 `-wal`/`-shm`). To undo a restore, stop the API and move that file back.
+The set-aside copy is deleted by the nightly backup once it is older than 5
+days.
 
 If the restored database is **older than the code** expects, the API applies
 the missing migrations when it starts — that is normal. If it is **newer** than
@@ -305,3 +309,32 @@ the `BACKUP_KEEP_COUNT` (5) newest snapshots are retained, so with nightly
 runs a row purged by the 365-day retention sweep persists in snapshots for
 roughly 5 further days. (DigitalOcean's droplet backups have their own
 retention on DO's side, outside this repo's control.)
+
+## Every copy of the database has a limit in time (2026-11-30)
+
+The data-retention policy says a row the service has purged is gone from every
+copy the application makes about 5 days later. Three kinds of copy used to
+fall outside that:
+
+| Copy | Made by | Limit before | Limit now |
+| --- | --- | --- | --- |
+| `backups/pre-deploy/audit-*.db.gz` | `rebuild.sh`, before each restart | Newest 3 by count — with no further deploy, kept for ever | Newest 3, and none older than 5 days |
+| `apps/api/data/audit.db.pre-restore-*` | `scripts/restore-db.sh` | None | 5 days |
+| `apps/api/data/audit.db.bak-*` | `scripts/clear-fleet-data.sh` | None (the script asks you to delete it) | 5 days |
+
+The nightly `scripts/backup-db.sh` run does the deleting, after it has written
+that night's snapshot, and prints one line for each file it removes. Set
+`BACKUP_SET_ASIDE_MAX_AGE_DAYS` in the Scheduler job's environment to change
+the 5 days; `0` turns the deleting off. `backupSetAsideAge.test.ts` runs the
+real script against a temp tree.
+
+The database itself now overwrites a deleted row's bytes (`PRAGMA
+secure_delete = ON`, `apps/api/src/db/secureDelete.ts`), and the first start
+of v1.184.0 runs one `VACUUM` to clear rows deleted before then — so a
+snapshot taken after a purge does not carry the purged rows in its free
+pages. That first start takes a few seconds longer, once.
+
+DigitalOcean's whole-disk backups (layer 2 above) are outside all of this:
+they are taken daily and each is kept 7 days (set in the DigitalOcean account;
+stated by the owner on 2026-11-30). The policy's § 7 lists them as an adjacent
+system with that period.

@@ -283,3 +283,47 @@ describe("audit_log purge — the cutoff is in the format the rows are stored in
     expect(result.errors).toEqual([]);
   });
 });
+
+// Data-retention review 2026-11-30: the page-audit browser's profile folder
+// lives in the same directory and is swept by the same purge.
+describe("browser profile folders in the temp directory (2026-11-30)", () => {
+  it("purges an old chromium-<uuid> folder with its contents, keeps a young one and anything else", async () => {
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const { purgeAuditTempFiles, AUDIT_TEMP_PROFILE_PATTERN } =
+      await import("@file-audit/analyzer/tempDir");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "profile-purge-"));
+    try {
+      const old = path.join(dir, "chromium-11111111-2222-3333-4444-555555555555");
+      const young = path.join(dir, "chromium-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+      const other = path.join(dir, "chromium-notours");
+      for (const d of [old, young, other]) {
+        fs.mkdirSync(path.join(d, "Default", "Cache"), { recursive: true });
+        fs.writeFileSync(path.join(d, "Default", "Cache", "data_0"), "cached page");
+      }
+      const now = Date.now();
+      const past = new Date(now - 20 * 60_000);
+      fs.utimesSync(old, past, past);
+      fs.utimesSync(other, past, past);
+      expect(AUDIT_TEMP_PROFILE_PATTERN.test(path.basename(old))).toBe(true);
+      expect(purgeAuditTempFiles(15 * 60_000, now, dir)).toBe(1);
+      expect(fs.existsSync(old)).toBe(false);
+      expect(fs.existsSync(young)).toBe(true);
+      expect(fs.existsSync(other)).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("the page auditor launches Chromium with a profile inside that directory and removes it", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const src = fs.readFileSync(path.resolve(__dirname, "../services/pageAuditor.ts"), "utf8");
+    expect(src).toMatch(/path\.join\(auditTempDir\(\), `chromium-\$\{randomUUID\(\)\}`\)/);
+    expect(src).toMatch(/userDataDir,/);
+    // every close goes through the helper that deletes the folder
+    expect(src.match(/\.close\(\)\.catch/g)?.length).toBeLessThanOrEqual(3);
+    expect(src).toMatch(/await closeAndClean\(browser\)/);
+  });
+});

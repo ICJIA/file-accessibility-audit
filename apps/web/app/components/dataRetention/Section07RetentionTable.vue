@@ -16,8 +16,8 @@
     <p class="text-sm text-[var(--text-secondary)] mb-4 leading-relaxed">
       Three groups, by what the data <em>is</em>: the document you upload (held seconds, never
       kept), the service's own records about audits (metadata only, kept on the schedules below),
-      and systems adjacent to this application (the host's web server and ICJIA's self-hosted
-      page-view counter).
+      and systems adjacent to this application (the host's web server, the hosting provider's disk
+      backups and ICJIA's self-hosted page-view counter).
     </p>
 
     <!-- Group 1: the document itself -->
@@ -109,7 +109,7 @@
                   >≤ 30 min</span
                 >
                 <span class="block mt-1 text-[var(--text-muted)]"
-                  >First download OR 30 minutes (whichever first)</span
+                  >First completed download OR 30 minutes (whichever first)</span
                 >
               </td>
               <td class="px-4 py-3">
@@ -246,8 +246,34 @@
             </tr>
             <tr class="border-b border-[var(--border)]/40">
               <td class="px-4 py-3 font-medium">
+                Process log — what the process manager (PM2) captures from the service: start-up
+                lines, the cleanup's counts, and a second copy of the error output described in the
+                row above (no file content). Listed here since 2026-11-30
+              </td>
+              <td class="px-4 py-3">
+                On the same server, in the process manager's own log folder in the service account's
+                home directory; never served
+              </td>
+              <td class="px-4 py-3">
+                <span
+                  class="inline-block whitespace-nowrap rounded-full border border-emerald-700/50 bg-emerald-950/40 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-300"
+                  >14 rotations</span
+                >
+                <span class="block mt-1 text-[var(--text-muted)]"
+                  >Rotated every night, or sooner at 10 MB; 14 rotated files are kept for each
+                  stream — about 14 days — as set for the server in the project's runbook</span
+                >
+              </td>
+              <td class="px-4 py-3">
+                Yes — the server's <code class="font-mono">pm2-logrotate</code> settings (not this
+                application)
+              </td>
+            </tr>
+            <tr class="border-b border-[var(--border)]/40">
+              <td class="px-4 py-3 font-medium">
                 Nightly database backup snapshots (same metadata as the tables above — never any
-                file content, because none is stored to begin with)
+                file content, because none is stored to begin with), with one copy of the random key
+                that seals shared reports (no user data)
               </td>
               <td class="px-4 py-3">
                 On the same server, in a dedicated backups directory beside — but outside — the
@@ -265,6 +291,33 @@
               <td class="px-4 py-3">
                 Yes — <code class="font-mono">BACKUP_KEEP_COUNT</code> (backup script environment
                 variable, default 5 — not in <code class="font-mono">audit.config.ts</code>)
+              </td>
+            </tr>
+            <tr class="border-b border-[var(--border)]/40">
+              <td class="px-4 py-3 font-medium">
+                Other whole copies of the database — the snapshot taken before each software update,
+                and the copy set aside when a snapshot is restored (same metadata as the tables
+                above; no file content). Listed here since 2026-11-30
+              </td>
+              <td class="px-4 py-3">
+                On the same server: a <code class="font-mono">pre-deploy</code> folder inside the
+                backups directory, and beside the database file; unreachable from the web
+              </td>
+              <td class="px-4 py-3">
+                <span
+                  class="inline-block whitespace-nowrap rounded-full border border-emerald-700/50 bg-emerald-950/40 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-300"
+                  >≈ 5 days</span
+                >
+                <span class="block mt-1 text-[var(--text-muted)]"
+                  >The 3 newest pre-update snapshots are kept and, since tool v1.184.0, none older
+                  than 5 days; a set-aside copy is deleted at 5 days. The nightly backup job does
+                  the deleting, so at most about 6 days</span
+                >
+              </td>
+              <td class="px-4 py-3">
+                Yes — <code class="font-mono">REBUILD_SNAPSHOT_KEEP</code> and
+                <code class="font-mono">BACKUP_SET_ASIDE_MAX_AGE_DAYS</code> (script environment
+                variables — not in <code class="font-mono">audit.config.ts</code>)
               </td>
             </tr>
             <tr>
@@ -309,8 +362,9 @@
       >
         <table class="w-full text-sm">
           <caption class="sr-only">
-            Systems adjacent to the application (the host web server and the self-hosted analytics
-            counter): where each stores data, maximum retention, and whether it's configurable
+            Systems adjacent to the application (the host web server, the hosting provider's disk
+            backups and the self-hosted analytics counter): where each stores data, maximum
+            retention, and whether it's configurable
           </caption>
           <thead>
             <tr class="text-left text-[var(--text-muted)] border-b border-[var(--border)] text-xs">
@@ -349,6 +403,31 @@
                 >
               </td>
               <td class="px-4 py-3">Yes — host logrotate config (not this application)</td>
+            </tr>
+            <tr class="border-b border-[var(--border)]/40">
+              <td class="px-4 py-3 font-medium">
+                Whole-server disk backups (DigitalOcean — outside this application). The hosting
+                provider's backup feature copies the server's entire disk. That disk holds this
+                database, its snapshots and the log files listed above — so the same metadata, and
+                never a document that has already been deleted. Listed here since 2026-11-30;
+                earlier versions of this policy described only the application's own snapshots
+              </td>
+              <td class="px-4 py-3">
+                DigitalOcean's backup storage, inside ICJIA's own DigitalOcean account — the same
+                U.S. provider that hosts the server; never readable from the web
+              </td>
+              <td class="px-4 py-3">
+                <span
+                  class="inline-block whitespace-nowrap rounded-full border border-emerald-700/50 bg-emerald-950/40 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-300"
+                  >7 days</span
+                >
+                <span class="block mt-1 text-[var(--text-muted)]"
+                  >Taken daily; each is kept 7 days, then it expires and the newest takes its place.
+                  A row this application has purged is therefore gone from every disk backup 7 days
+                  later</span
+                >
+              </td>
+              <td class="px-4 py-3">Yes — DigitalOcean account settings (not this application)</td>
             </tr>
             <tr>
               <td class="px-4 py-3 font-medium">
@@ -393,7 +472,7 @@
     <p class="text-sm text-[var(--text-secondary)] mt-3 leading-relaxed">
       A <strong>periodic cleanup sweep</strong> runs every 5 minutes within the API process and on
       every API startup — regardless of whether the optional remediation feature is enabled (tool
-      v1.51.0+). It performs eight tasks idempotently: expire outputs past
+      v1.51.0+). It performs nine tasks idempotently: expire outputs past
       <code class="text-xs font-mono">expires_at</code>; mark stuck jobs as failed; remove orphan
       directories; purge old <code class="text-xs font-mono">remediation_jobs</code> rows; purge old
       <code class="text-xs font-mono">remediation_events</code> rows; purge
@@ -401,15 +480,32 @@
       <code class="text-xs font-mono">shared_reports</code> rows roughly 30 days after their link
       expires; and write the previous day's activity file, deleting activity files past the same
       365-day window, and delete application error-log files past their 30-day window (tool
-      v1.88.0+). Source:
+      v1.88.0+); and delete leftover temp copies of documents, and leftover browser profile folders,
+      older than 15 minutes (tool v1.176.0; this list said &ldquo;eight tasks&rdquo; and omitted it
+      until 2026-11-30). Separately, a smaller check runs every 30 seconds for one purpose: to
+      delete a repaired PDF at its 30-minute limit (tool v1.184.0). Source:
       <code class="text-xs font-mono">apps/api/src/services/remediationCleanup.ts</code>.
     </p>
     <p class="text-sm text-[var(--text-secondary)] mt-3 leading-relaxed">
       <strong>Backups interact with retention honestly:</strong> only the 5 newest nightly snapshots
       are kept (tool v1.49.0 and newer), so with one snapshot per night a row deleted by any purge
-      above persists inside a snapshot for roughly 5 further days before it is gone everywhere.
-      Snapshots contain exactly the database tables listed in this section — no file content,
-      because none is ever stored in the database.
+      above persists inside a snapshot for roughly 5 further days before it is gone from every copy
+      this application makes. Since tool v1.184.0 that holds for the application's other whole
+      copies too: the snapshot taken before each update and the copy a restore sets aside are
+      deleted once they are older than 5 days. Before, those were limited by count only, or not at
+      all, so one of them could outlast the periods above. The hosting provider's whole-disk backups
+      are outside this application and keep their own schedule: daily, each kept 7 days (see the
+      table). Taking every copy together, a purged row is gone from all of them about a week after
+      it is purged. Snapshots contain exactly the database tables listed in this section — no file
+      content, because none is ever stored in the database.
+    </p>
+    <p class="text-sm text-[var(--text-secondary)] mt-3 leading-relaxed">
+      <strong>A purged row is removed from the database file itself</strong> (tool v1.184.0). A
+      database normally only marks a deleted row's space as free and leaves the old bytes in the
+      file until something is written over them — so a purged file name could still be read out of
+      the raw file, or out of a snapshot copied from it, by someone holding that file. The database
+      now overwrites a deleted row with zeros as it deletes it, and the first start of tool v1.184.0
+      rewrites the whole file once to clear out rows deleted before then.
     </p>
 
     <!-- 7a. The question this page has to answer out loud.

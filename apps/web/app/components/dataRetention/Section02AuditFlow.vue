@@ -67,26 +67,43 @@ Node.js garbage collector reclaims the buffer
       can produce the PDF/UA machine-check verdict (PDF/UA-1, or PDF/UA-2 when the document declares
       it), and that copy is likewise deleted within the same request, even when the check fails.
       Both copies are written to one folder that only the service's own account can open. If the
-      service is stopped in the middle of an audit — a restart during a deploy, for example — the
-      copy that was in use can be left behind; the service deletes any such leftover when it next
-      starts, and the cleanup that runs in the background deletes any temp copy older than 15
-      minutes. For a Word, PowerPoint, or Excel file, analysis runs inside a dedicated child Node.js
-      process — spawned fresh for that request and terminated immediately afterward — which unzips
-      and parses the in-memory buffer directly with JSZip and fast-xml-parser (see § 5); no
-      temporary file is ever created for these formats. Since v1.100.0 the web page usually drives
-      an audit through a progress variant of this same pipeline (it shows per-step status while you
-      wait); the one retention difference is that the finished report — the same result the
-      synchronous path returns, never the file — waits in server process memory until the page
-      collects it, for at most 10 minutes, and delivery removes it immediately. The uploaded file's
-      own lifetime is unchanged. In every case, the uploaded content does not persist on disk, in a
-      cache, in a log file, or in any other location. The only thing a browser-upload audit produces
-      is metadata in the
+      service is stopped in the middle of an audit — a restart during a deploy, for example — or an
+      analysis is stopped because it ran past its time or memory limit, the copy that was in use can
+      be left behind; the service deletes any such leftover when it next starts, and the cleanup
+      that runs in the background every 5 minutes deletes any temp copy older than 15 minutes, so a
+      leftover is gone within about 20 minutes. For a Word, PowerPoint, or Excel file, analysis runs
+      inside a dedicated child Node.js process — spawned fresh for that request and terminated
+      immediately afterward — which unzips and parses the in-memory buffer directly with JSZip and
+      fast-xml-parser (see § 5); no temporary file is ever created for these formats. Since v1.100.0
+      the web page usually drives an audit through a progress variant of this same pipeline (it
+      shows per-step status while you wait); the one retention difference is that the finished
+      report — the same result the synchronous path returns, never the file — waits in server
+      process memory until the page collects it, for at most 10 minutes, and delivery removes it
+      immediately (since tool v1.184.0 a timer enforces that limit even when the site has no other
+      visitors; before, an uncollected report was dropped the next time anyone used the service).
+      The uploaded file's own lifetime is unchanged. In every case, the uploaded content does not
+      persist on disk, in a cache, in a log file, or in any other location. The only thing a
+      browser-upload audit produces is metadata in the
       <code class="text-xs font-mono">audit_log</code> table — described in § 8 — data about the
       file, never the file, and nothing about the caller (event type, filename, score, grade,
       timestamp, and SHA-256 hash of the file's bytes; the schema has no email, IP-address, or
       browser column — tool v1.68.0). Since tool v1.46.0 a <em>refused</em> upload also writes one
       row: the file name it was offered under (sanitized) and a timestamp, with no content hash,
       score, or grade — the file is never accepted, so there is nothing to hash or score.
+    </p>
+    <p class="text-sm text-[var(--text-secondary)] mt-3 leading-relaxed">
+      <strong>Documents and web pages checked by address.</strong> The site itself takes uploads
+      only. ICJIA's own inventory tools can also ask the service to check a document, or a web page,
+      at an address on the service's approved list of sites. A document fetched that way is
+      downloaded into server memory and from there handled exactly as an upload is — the same child
+      process, the same short-lived temp copies, nothing else on disk. A web page is opened in a
+      headless browser on this server. While it runs, the browser keeps a temporary profile folder —
+      its own cache of the page being checked — in the same owner-only folder as the temp copies;
+      the folder is deleted when the check ends, and swept like the temp copies if the check is cut
+      short (tool v1.184.0; before that the folder was made in the server's shared temporary
+      directory, where a browser stopped mid-check could leave it behind). What these requests store
+      is listed in § 8 and § 8a: the same metadata row, with the address as its name — kept without
+      any sign-in details or fragment the address carried — and a saved report.
     </p>
     <p class="text-sm text-[var(--text-secondary)] mt-3 leading-relaxed">
       <strong>Encrypted PDFs are rejected.</strong> A password-protected PDF cannot be analyzed

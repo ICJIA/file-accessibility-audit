@@ -70,6 +70,22 @@ function sweep(now = Date.now()): void {
   }
 }
 
+// The sweep above runs on every access — and, since the data-retention
+// review of 2026-11-30, on a timer as well. Without one, a finished report
+// nobody collected stayed in memory past its limit for as long as the server
+// went unvisited: the policy's "at most 10 minutes" depended on traffic.
+// unref'd, so it never keeps the process alive.
+const SWEEP_INTERVAL_MS = 60_000;
+// Each run looks one interval AHEAD, so a job is dropped at its limit or up
+// to a minute before it — never after.
+const sweepTimer = setInterval(() => sweep(Date.now() + SWEEP_INTERVAL_MS), SWEEP_INTERVAL_MS);
+sweepTimer.unref?.();
+
+/** Test seam: how many jobs the store holds right now, WITHOUT sweeping. */
+export function _jobCountNoSweep(): number {
+  return jobs.size;
+}
+
 // Uploads that passed the capacity check and are being received, but have no
 // job yet. Counted in every capacity test: without it, N simultaneous uploads
 // all passed the check before any of them had registered a job, and all N

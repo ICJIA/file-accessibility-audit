@@ -69,6 +69,7 @@
       <span>verapdf_failed</span>
       <span>verapdf_error</span>
       <span>verapdf_unavailable</span>
+      <span>metadata_applied</span>
       <span>output_ready</span>
       <span>downloaded</span>
       <span>output_deleted</span>
@@ -97,7 +98,17 @@
       File paths in event payloads are stored as
       <strong>SHA-256 hashes</strong>, not raw strings. This keeps the payload uniform-length,
       resistant to log-scraping, and ensures the audit trail cannot accidentally reveal directory
-      structure or user identifiers via path strings.
+      structure or user identifiers via path strings. An
+      <code class="text-xs font-mono">error</code> event also carries a short description of what
+      failed, in the failing tool's own words. Since tool v1.184.0 that description is cut at 300
+      characters and any server path in it is reduced to the file's own name (<code
+        class="text-xs font-mono"
+        >input.pdf</code
+      >). Before that, a failed command's message was stored as written, and it named the server's
+      working folder for the job — never the name of anyone's file, which is not used on disk.
+      Events recorded earlier keep the text they were written with. (<code class="text-xs font-mono"
+        >metadata_applied</code
+      >, added in tool v1.174.0, was missing from the list above until 2026-11-30.)
     </p>
     <p class="text-sm text-[var(--text-secondary)] mb-3 leading-relaxed">
       A sample event payload (the

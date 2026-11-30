@@ -6,6 +6,43 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.23 · 2026-11-30</strong> — A full review of this policy against the software
+        (tool v1.184.0): every statement in §§ 1–9 and § 11 was checked against the code, the
+        scripts that run on the server and the server's documented settings. No new kind of data is
+        collected. The review found places where the software kept something longer than this page
+        said, and places where this page described something inaccurately or left it out. Each is
+        listed with what was done. <em>Limits made true</em> (§§ 2, 3, 7): a repaired PDF that was
+        never downloaded was deleted by a cleanup that runs every 5 minutes, so it could stay up to
+        35 minutes against the 30 stated here — a check every 30 seconds now deletes it at the
+        limit, never after. A finished report nobody collected could stay in server memory past its
+        10 minutes on a quiet server — a timer now removes it. The snapshot of the database taken
+        before each software update, and the copy set aside when a snapshot is restored, had no
+        limit in time — the nightly backup now deletes them at 5 days. A row deleted on schedule
+        left its bytes readable in the raw database file — the database now overwrites a deleted
+        row, and rewrites the file once to clear earlier ones. <em>Less is stored</em> (§§ 6, 8,
+        8a): the description stored when a repair step fails is now cut at 300 characters with
+        server paths removed; a file name taken from an address is now cleaned inside the one
+        function that writes it, as this page already said; and an address is stored without any
+        sign-in details or fragment it carried. <em>One more file accounted for</em> (§§ 2, 8a): the
+        headless browser that checks a web page keeps a temporary profile folder; it is now inside
+        the service's own owner-only folder, deleted when the check ends and swept if it is not.
+        <em>Now listed</em> (§§ 1, 7, 8): the hosting provider's whole-disk backups of the server
+        (taken daily, each kept 7 days), which earlier versions did not mention; the process
+        manager's log, with its 14-rotation retention; the application's other copies of the
+        database; and the two preferences and one note the site keeps in your own browser.
+        <em>Corrections</em>: § 2 now covers documents and pages checked by address, and says a temp
+        copy can outlast its request by up to about 20 minutes when an analysis is stopped for
+        running too long; § 3 no longer says &ldquo;at any instant, at most one copy&rdquo; (a stage
+        briefly holds its input and its result), and describes the download as it has worked since
+        tool v1.176.0 — the one use is spent when every byte has been sent, not when the download
+        starts; § 6's list of events gains <code class="font-mono">metadata_applied</code>; § 7's
+        cleanup performs nine tasks, not eight; § 8a's statement about what the logs can carry is
+        narrowed to what is true. § 8a is re-verified as of 2026-11-30. <em>Safeguards</em> (§ 9): a
+        security review of the whole application ran the same day and added limits on uploads while
+        they arrive, on the PDF tool's memory and output size, and on the size of a report; none of
+        them stores anything new. They are listed in § 9, and the review itself is recorded in § 10.
+      </li>
+      <li>
         <strong>v1.22 · 2026-11-25</strong> — One change to where a document is processed, tool
         v1.183.0 (§§ 2, 5). A PDF used to be read by one of its two tools (pdfjs-dist) inside the
         main program that answers every visitor. It is now read in a separate, short-lived process

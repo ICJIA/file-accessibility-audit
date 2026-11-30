@@ -440,8 +440,9 @@ describe("analyze-job capacity is checked AND reserved before the upload is buff
       (l: any) => l.route?.path === "/analyze-job" && l.route.methods.post,
     );
     const handlers: unknown[] = layer.route.stack.map((s: any) => s.handle);
-    expect(handlers.indexOf(requireJobCapacity)).toBe(1);
-    expect(handlers).toHaveLength(4);
+    // limiter, upload guard (2026-11-30), capacity, multer, handler
+    expect(handlers.indexOf(requireJobCapacity)).toBe(2);
+    expect(handlers).toHaveLength(5);
     expect(typeof uploadMiddleware.single).toBe("function");
   });
 });

@@ -28,6 +28,17 @@ export const AUDIT_TEMP_DIR_NAME = "file-audit-tmp";
 export const AUDIT_TEMP_FILE_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$/i;
 
+/**
+ * The other thing kept here: the page-audit browser's profile folder,
+ * `chromium-<random UUID>` (apps/api services/pageAuditor.ts). Headless
+ * Chromium keeps a profile — its cache of the web page being checked — on
+ * disk while it runs. It used to be created in the shared system temp
+ * directory, where a browser killed mid-audit left it for good. Here it is
+ * deleted when the audit ends and, failing that, by the same purge.
+ */
+export const AUDIT_TEMP_PROFILE_PATTERN =
+  /^chromium-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Where the directory is (or will be). Creates nothing. */
 export function auditTempDirPath(): string {
   // Always our own subfolder — also when TMP_DIR is set. The shipped .env
@@ -69,7 +80,8 @@ export function auditTempDir(): string {
 
 /**
  * Delete temp copies in `dir` last modified more than `olderThanMs` ago
- * (0 = all of them). Only `<uuid>.pdf` regular files are considered; a
+ * (0 = all of them). Only `<uuid>.pdf` regular files and `chromium-<uuid>`
+ * browser-profile folders are considered; a
  * missing directory is nothing to do. Never throws. Returns how many files
  * were deleted.
  */
@@ -86,8 +98,23 @@ export function purgeAuditTempFiles(
   }
   let deleted = 0;
   for (const name of names) {
-    if (!AUDIT_TEMP_FILE_PATTERN.test(name)) continue;
     const file = path.join(dir, name);
+    if (AUDIT_TEMP_PROFILE_PATTERN.test(name)) {
+      // A browser profile folder. Its own modification time moves only when
+      // an entry is added directly inside it, which a running browser does
+      // often enough; an audit lasts a minute or two, far under the limit.
+      try {
+        const st = fs.lstatSync(file);
+        if (!st.isDirectory()) continue;
+        if (olderThanMs > 0 && nowMs - st.mtimeMs < olderThanMs) continue;
+        fs.rmSync(file, { recursive: true, force: true });
+        deleted++;
+      } catch {
+        // as below
+      }
+      continue;
+    }
+    if (!AUDIT_TEMP_FILE_PATTERN.test(name)) continue;
     try {
       const st = fs.lstatSync(file);
       if (!st.isFile()) continue;

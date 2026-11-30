@@ -371,7 +371,7 @@ const isVisuallyRunning = computed(() => {
 
 const downloadHref = computed(() =>
   status.value?.status === "complete" && downloadToken
-    ? `/api/remediate/${jobId}/download?token=${encodeURIComponent(downloadToken)}`
+    ? `/api/remediate/${encodeURIComponent(jobId)}/download?token=${encodeURIComponent(downloadToken)}`
     : null,
 );
 

@@ -5,6 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, promises as fs, existsSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { analyzeLimiter, remediationStatusLimiter } from "../middleware/rateLimiter.js";
+import { uploadGuardFor } from "../middleware/uploadGuard.js";
 import {
   FIELD_ARRAY_INDEX_LIMIT,
   UnsupportedFileTypeError,
@@ -30,6 +31,7 @@ import {
   deleteAndVerify,
   jobDirFor,
   purgeJobDir,
+  eventErrorText,
 } from "../services/remediationEvents.js";
 import { dispatchQueuedJobs, spawnWorker } from "../services/remediationQueue.js";
 import { DEPLOY, FILENAME, REMEDIATION } from "#config";
@@ -46,7 +48,19 @@ import { setBusyRetryAfter } from "../services/busy.js";
 import { mapAnalyzeError, sendMappedAnalyzeError } from "../services/analyzeCore.js";
 import { classifyAuditFailure } from "../services/auditFailure.js";
 
+/** A lone half of a surrogate pair replaced by U+FFFD, so the string can be
+ *  percent-encoded. Exported for the tests. */
+export function wellFormed(text: string): string {
+  return text.replace(
+    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+    "\uFFFD",
+  );
+}
+
 const router: IRouter = Router();
+
+// Limits while an upload is still arriving (middleware/uploadGuard.ts).
+const uploadGuard = uploadGuardFor(REMEDIATION.MAX_FILE_SIZE_MB * 1024 * 1024);
 
 const DAILY_CAP_WINDOW_MS = 24 * 60 * 60_000;
 
@@ -242,6 +256,8 @@ router.post(
   "/remediate",
   requireEnabled,
   analyzeLimiter,
+  // Per-caller limit on uploads still arriving + stalled-body cut-off.
+  uploadGuard,
   // Before the body is read (see refuseIfOverLimits).
   requireRemediationCapacity,
   remediateUpload.single("file"),
@@ -649,6 +665,21 @@ router.get("/remediate/:jobId/download", requireEnabled, async (req: Request, re
     }
     const outputPath = job.outputPath;
 
+    // Past its limit: the download window is over even if the check that
+    // deletes the file has not come round yet (it runs every
+    // REMEDIATION.EXPIRY_CHECK_INTERVAL_MS). Delete it now. A HEAD changes
+    // nothing, here as everywhere else.
+    if (Date.now() >= job.expiresAt) {
+      if (!isHead && !downloadsInProgress.has(job.id)) {
+        await deleteAndVerify(job.id, outputPath, "ttl_expired");
+        setExpired(job.id);
+        recordEvent(job.id, "expired", { reason: "ttl" });
+        purgeJobDir(job.id, jobDirFor(job.id), "ttl_expired");
+      }
+      res.status(410).json({ error: "Output expired and was deleted." });
+      return;
+    }
+
     let fileSize = -1;
     try {
       fileSize = statSync(outputPath).size;
@@ -698,7 +729,9 @@ router.get("/remediate/:jobId/download", requireEnabled, async (req: Request, re
     // the exact name including spaces. Modern browsers (and curl)
     // honor filename* and present the exact original name to the user.
     const asciiFallback = sanitizeFilename(downloadName);
-    const encodedName = encodeURIComponent(downloadName);
+    // wellFormed: cutting a name at 250 characters can split a surrogate
+    // pair, and encodeURIComponent throws on a lone half (it answered 500).
+    const encodedName = encodeURIComponent(wellFormed(downloadName));
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader(
       "Content-Disposition",
@@ -780,7 +813,7 @@ router.get("/remediate/:jobId/download", requireEnabled, async (req: Request, re
     stream.on("error", (err) => {
       recordEvent(job.id, "error", {
         error_type: "download_stream_failed",
-        message: err.message,
+        message: eventErrorText(err),
       });
       if (!res.headersSent) {
         res.removeHeader("Content-Length");

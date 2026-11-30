@@ -13,6 +13,8 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
+import { REMEDIATION } from "#config";
+import { qpdfCommand } from "@file-audit/analyzer/qpdfService";
 
 const execFileAsync = promisify(execFile);
 
@@ -27,7 +29,13 @@ export async function qpdfNormalize(
   timeoutMs?: number,
 ): Promise<NormalizeResult> {
   try {
-    await execFileAsync("qpdf", ["--object-streams=disable", input, output], {
+    // Under the operating system's limits: memory, and the size of the file
+    // it may write (a 1 MB upload can otherwise normalize to a gigabyte).
+    const cmd = qpdfCommand(["--object-streams=disable", input, output], {
+      bin: "qpdf",
+      fileSizeMb: REMEDIATION.MAX_WORKING_FILE_MB,
+    });
+    await execFileAsync(cmd.file, cmd.args, {
       maxBuffer: 16 * 1024 * 1024,
       // Bound the rewrite so an object-stream "bomb" (a small input whose
       // streams expand massively) can't pin CPU/disk indefinitely. Node
