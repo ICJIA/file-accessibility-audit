@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.184.0] - 2026-11-30
+
+### Security
+
+- **Data-retention review and red/blue review: every stated limit now holds, and four ways to exhaust the server are closed.** Two reviews, 2026-11-30. The data-retention policy was checked statement by statement against the code: four limits the software did not strictly keep now hold (a repaired PDF is deleted at 30 minutes, not up to 35; an uncollected report leaves memory on a timer; pre-deploy snapshots and set-aside database copies are deleted at 5 days; deleted rows are overwritten in the database file), less is stored (repair error text is cut to 300 characters with server paths removed; file names are cleaned inside the writer; stored addresses drop sign-in details), the page-audit browser's profile folder moved into the service's own swept folder, and the policy now lists the host's whole-disk backups (daily, kept 7 days), the PM2 process log, the other database copies and the browser's local storage. The red/blue review found four High and six Medium problems, all fixed: request bodies were buffered before any rate limit; a few-kilobyte file could produce a 70–145 MB report; qpdf had no memory limit and could write a gigabyte to disk; slow or stalled uploads could hold every upload place; an audited page could reach the loopback API through a Worker; veraPDF's JVM could outlive its timeout; anonymous callers could grow the database or relabel a fleet report. Also: pnpm is pinned to 12 with its settings moved to pnpm-workspace.yaml, and the README was corrected against the code. Scoring is unchanged; all accuracy gates pass.
+
+### Notes
+
+- Tests 5,628 across 326 files (API 2,979 · Web 2,477 · CLI 172).
+
 ## [1.183.4] - 2026-11-26
 
 ### Changed

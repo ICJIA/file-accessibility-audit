@@ -54,6 +54,108 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.184.0",
+    meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: a full review of this data-retention policy against the software, then a red/blue security review of the whole application.",
+    body: [
+      {
+        kind: "p",
+        html: "Two reviews were asked for and carried out together. <strong>Every finding below is fixed in this release</strong>, and each fix has an automated test that fails if the problem comes back. None of the findings exposed stored data, and nothing about how documents are scored changed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+      { kind: "h", text: "Part 1 — this policy, checked statement by statement" },
+      {
+        kind: "p",
+        html: "Every statement in §§ 1–9 and § 11 was checked against the code: the whole database, every place a row is written or deleted, every file the server or its tools create, every line the logs can receive, and everything kept in a visitor's browser. The policy is now version 1.23 (§ 14).",
+      },
+      {
+        kind: "findings",
+        items: [
+          {
+            badge: "Fix",
+            html: "<strong>A repaired PDF could stay on the server up to 35 minutes; the policy says 30.</strong> The cleanup that enforced the limit ran every 5 minutes. <em>Fixed:</em> a separate check every 30 seconds deletes each file at its limit or just before it, never after.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>A finished report nobody collected could stay in memory longer than 10 minutes</strong> when the site had no other visitors. <em>Fixed:</em> a timer removes it at the limit.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>Three kinds of safety copy of the database had no time limit</strong> — the snapshot taken before each software update, and the copies set aside by two maintenance scripts. A record deleted on schedule lived on in them. <em>Fixed:</em> the nightly backup deletes any of them older than 5 days.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>A record deleted on schedule left its bytes inside the database file.</strong> A database normally marks deleted space as free without wiping it, so a deleted file name could still be read out of the raw file, or a backup of it, by someone holding that file. <em>Fixed:</em> deleted records are now overwritten, and the file is rewritten once to clear earlier ones.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>More was stored than this page said, in two places.</strong> When a repair step failed, the tool's whole error message was kept, including the server's own folder path (this page says paths are kept only as fingerprints). And a file name taken from a web address was stored without being cleaned, although this page said every stored name is. <em>Fixed:</em> the message is cut to 300 characters with paths removed; every stored name is cleaned inside the one function that writes it; an address is stored without any sign-in details written into it.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>One temporary folder was not accounted for.</strong> The browser the service uses to check a web page keeps a temporary folder while it runs. It was created in the server's shared temporary area and could be left behind if a check was cut short. <em>Fixed:</em> it now lives in the service's own private folder, is deleted when the check ends, and is swept if it is not.",
+          },
+          {
+            badge: "Note",
+            html: "<strong>Four things were missing from this page and are now listed</strong> (§§ 1, 7, 8): the hosting provider's whole-disk backups of the server (taken daily, each kept 7 days), which earlier versions did not mention; the service's process log; the database's safety copies; and the two small preferences this site keeps in a visitor's own browser.",
+          },
+          {
+            badge: "Note",
+            html: "<strong>Descriptions that had gone out of date are corrected</strong>, each marked with its date: how a repaired PDF's one download is counted (§ 3), how many copies of a PDF exist during a repair (§ 3), the list of recorded events (§ 6), the cleanup's list of tasks (§ 7), and what the logs can contain (§ 8a).",
+          },
+        ],
+      },
+      { kind: "h", text: "Part 2 — red/blue security review of the whole application" },
+      {
+        kind: "p",
+        html: "Three independent reviewers attacked the service the way an outsider would — its public interface, the documents it accepts, and its web pages, command-line tool and server scripts — using files built for the purpose against a private copy of the application. Each finding was confirmed before it was fixed, and the reviewers' own demonstrations were re-run afterwards.",
+      },
+      {
+        kind: "findings",
+        items: [
+          {
+            badge: "Fix",
+            html: "<strong>High — large requests could fill the server's memory before any limit counted them</strong>, enough to make the service restart. <em>Fixed:</em> every request is now counted before any of its content is held, and a request that does not finish arriving is cut off.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>High — a file of a few kilobytes could produce a report over 100 MB</strong>, by giving the document an enormous title; a handful of them exhausted the service's memory. <em>Fixed:</em> a report cannot quote more than 4,000 characters in any one place or exceed 4 MB in all.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>High — a small PDF built for the purpose could make an analysis tool use gigabytes of memory, or write a gigabyte to disk.</strong> <em>Fixed:</em> the tool now runs under limits enforced by the operating system itself, on memory and on the size of any file it writes.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>Medium — uploads sent very slowly could hold every place in the queue</strong>, so everyone else was told the server was busy. <em>Fixed:</em> one network address may have only four uploads arriving at once; an upload that stalls, or arrives too slowly ever to finish, is cancelled; and the total arriving at one time is capped.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>Medium — a web page being checked could reach the service's own internal address</strong> by a route the existing protections did not cover. <em>Fixed:</em> that route is closed; the reviewer's demonstration no longer reaches anything.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>Medium — a validation tool could keep running after it had been timed out</strong>, one stray process per stalled document. <em>Fixed:</em> the tool and everything it starts are now stopped together.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>Medium — without signing in to anything, a caller could make the service store reports without limit, or change the name shown for a document</strong> in ICJIA's inventory reports (scores were never affected). <em>Fixed:</em> storing a fresh copy on demand now needs the service's own key, and a stored report takes its name from the address it was fetched from.",
+          },
+          {
+            badge: "Fix",
+            html: "<strong>A second check of the fixes themselves found five gaps, all closed before release.</strong> An automated review of the changes showed that one fix had moved a validation tool out of reach of an existing safety stop, that one network address could still use up the whole upload allowance, that the new time limit on requests missed one kind of request, that a web address was cleaned in one stored place but not another, and that one failure message still carried a server folder path. <em>Fixed:</em> each one, with its own test.",
+          },
+          {
+            badge: "Hardened",
+            html: "<strong>Lower-severity items, all fixed:</strong> error logs can no longer be made to display misleading lines to an operator; a remote server's wording is no longer passed back to callers; file-type detection reads far less before deciding; the command-line tool's report can no longer be blanked by one unusual title; report and repair pages are marked not to be kept by any cache.",
+          },
+        ],
+      },
+      {
+        kind: "p",
+        html: "<strong>Attacks that were tried and already resisted</strong> included forging or altering a saved report, reaching private network addresses through the address checks, running script through any report or export field, and several kinds of oversized or deeply nested archive. The full technical record, with each test named, is in the project README under Security.",
+      },
+    ],
+  },
+  {
     version: "v1.183.4",
     meta: "Reviewed <strong>2026-11-26</strong> &middot; scope: home page markup.",
     body: [

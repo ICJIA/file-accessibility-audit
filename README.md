@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.183.4-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5540%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.184.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5628%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1009,7 +1009,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**5,540 tests** across 314 test files (API 2,906 · Web 2,462 · CLI 172) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**5,628 tests** across 326 test files (API 2,979 · Web 2,477 · CLI 172) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -1043,18 +1043,18 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 ════════════════════════════════════════════════════════════
   TEST SUMMARY
 ════════════════════════════════════════════════════════════
-  ✔ API      2875 passed (165 files)
-  ✔ Web      2341 passed (128 files)
+  ✔ API      2979 passed (179 files)
+  ✔ Web      2477 passed (136 files)
   ✔ CLI      172 passed (11 files)
 ────────────────────────────────────────────────────────────
-  ✔ 5388 tests passed across 304 files
+  ✔ 5628 tests passed across 326 files
 ════════════════════════════════════════════════════════════
 ```
 
-### API Tests (2,875 tests)
+### API Tests (2,979 tests)
 
 <details>
-<summary><strong>Per-file coverage</strong> — all 165 test files — click to expand</summary>
+<summary><strong>Per-file coverage</strong> — all 179 test files — click to expand</summary>
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
@@ -1240,10 +1240,10 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 
 </details>
 
-### Web Tests (2,341 tests)
+### Web Tests (2,477 tests)
 
 <details>
-<summary><strong>Per-file coverage</strong> — all 128 test files — click to expand</summary>
+<summary><strong>Per-file coverage</strong> — all 136 test files — click to expand</summary>
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
@@ -1687,12 +1687,68 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.183.4 — 2026-11-26 · Larger text in the home page tiles (home page markup)
+### v1.184.0 — 2026-11-30 · Data-retention review and red/blue review: every stated limit now holds, and four ways to exhaust the server are closed (SECURITY RELEASE — a full review of the data-retention policy against the code (policy v1.23) and a red/blue review of the whole application; every finding fixed here)
 
-No new attack surface: two CSS size classes on the home page changed; no route, input, storage or scoring changed. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,540 green. Lint, format, typecheck and build green.
+**Two reviews, 2026-11-30, asked for by the owner: a full review of the data-retention policy against the code, then a red/blue review of the whole application.** Every finding below is fixed in this release, and each fix has a test that fails without it. Nothing about how documents are scored changed.
+
+#### Part 1 — the data-retention policy, statement by statement
+
+Every claim in §§ 1–9 and § 11 of the [policy](https://audit.icjia.app/data-retention) was checked against the code, the scripts that run on the server, and the server's documented settings: the whole schema, every `INSERT`/`UPDATE`/`DELETE`, every file the server or its tools write, every `console.*` line, every browser store, every outbound call. The policy is now v1.23.
+
+| # | Kind | Finding | Fix | Proved by |
+| --- | --- | --- | --- | --- |
+| 1 | Limit not kept | **A repaired PDF could stay on disk up to 35 minutes against a published 30.** Only the 5-minute sweep enforced the limit, and the download route did not check it. | A separate check every 30 seconds (`REMEDIATION.EXPIRY_CHECK_INTERVAL_MS`) deletes each output at its limit or up to 30 seconds before it, never after; the download route answers `410` past the limit. | `outputExpiryLimit.test.ts` |
+| 2 | Limit not kept | **A finished report nobody collected could stay in memory past its 10 minutes.** The store was swept only when someone used it, so on a quiet server the limit depended on traffic. | A timer sweeps it, looking one interval ahead. | `analyzeJobSweepTimer.test.ts` |
+| 3 | Limit missing | **Three kinds of whole copy of the database had no limit in time**: the pre-deploy snapshots (rotated by count, so the last three stayed for ever if deploys stopped), the copy `restore-db.sh` sets aside, and the copy `clear-fleet-data.sh` makes. A purged row lived on in them, outside every published period. | The nightly backup deletes any of them older than 5 days (`BACKUP_SET_ASIDE_MAX_AGE_DAYS`). | `backupSetAsideAge.test.ts` — runs the real script |
+| 4 | Deleted, not gone | **A purged row's bytes stayed in the database file.** SQLite marks deleted space free and leaves the bytes; the online backup copies free pages, so a purged file name was readable in the raw file and in every later snapshot. | `PRAGMA secure_delete = ON` on every connection, and one `VACUUM` on the first start of this version, recorded in the file itself (`application_id`) so a restored older file is compacted again. | `secureDelete.test.ts` — reads the raw file |
+| 5 | More stored than stated | **A failed repair step's error text was stored as the tool wrote it**, for 7 years and on the job's receipt: absolute server paths (the policy says the event log holds paths only as hashes) and unbounded tool output. | Cut at 300 characters, every absolute path reduced to its last segment (`eventErrorText`). | `eventErrorText.test.ts` — a real failed command |
+| 6 | Claim not true | **"The sanitizer lives inside the writer" was true of refusals and failures only.** `recordAudit` cut the name to length and trusted its caller; the link-audit routes passed the last segment of the address through uncleaned, and an address was stored with any `user:password@` it carried. | The name is cleaned inside `recordAudit`; a stored address drops userinfo and fragment (`storedUrlLabel`). | `auditLogSanitize.test.ts` |
+| 7 | File not accounted for | **The page-audit browser's profile folder** (its cache of the audited page) was made in the shared system temp directory by Puppeteer and left there for good if the browser was killed mid-audit. The policy's inventory of files did not list it. | Created as `chromium-<uuid>` inside the service's own 0700 temp directory, deleted when the audit ends, and purged at startup and by the sweep. | `tempFiles.test.ts`; a real page audit run with the folder observed and gone |
+| 8 | Not disclosed | **The hosting provider's whole-disk backups** (taken daily, held in ICJIA's DigitalOcean account) were not in the policy, which said no content is replicated to backup services and that no backups leave the server. | § 1, § 7, § 8 and § 8a now say so, as an adjacent system with its own period: 7 days. | `dataRetentionReview2026_11_30.test.ts` |
+| 9 | Not disclosed | **PM2's process log** (a second copy of the error output, 14 rotations), the application's other database copies, and what the site keeps in the browser's **local storage** (dismissed banners, theme) and one session-storage note were not listed. | Listed in §§ 7 and 8. | same |
+| 10 | Stale description | § 3 said "at any instant, at most one copy" (a stage holds its input and its result for seconds) and that the token is spent before streaming (since v1.176.0 it is spent when the transfer completes); § 6's event list lacked `metadata_applied`; § 7 said eight sweep tasks (nine); § 8a said no log line carries an address (the address being checked can appear; the caller's never does); § 2 did not cover documents and pages checked by address, or a temp copy outliving a stopped analysis by up to about 20 minutes. | All corrected, each noted as a correction with its date; `/technical-details` carried three of the same statements and is corrected too. | same |
+
+**What could not be checked from the repository**, and is described from configuration instead: the web server's logging (read from the live file on 2026-11-24), the process manager's log rotation (the runbook's settings), and DigitalOcean's whole-disk backups (daily, each kept 7 days — stated by the server's owner on 2026-11-30 and set in that account).
+
+#### Part 2 — red/blue review of the whole application
+
+Three independent red-team passes — the API surface, hostile documents and child processes, and the web tier with the CLI and operations scripts — each working dynamically with its own crafted files and a local copy of the app. Blue verified every finding before fixing it and re-ran the red team's own proofs afterwards where one existed.
+
+| # | Severity | Finding (red) | Fix (blue) | Proved by |
+| --- | --- | --- | --- | --- |
+| 1 | **High** | **Request bodies were buffered before any rate limiter.** The body parsers were mounted ahead of the global limiter, and the 5 MB `text/plain` parser answered on every path. Unfinished 5 MB requests to any URL were held without being counted: 300 of them held 1.5 GB with zero `429`s, enough to pass the API's 768 MB restart limit. | The limiter runs first; the text parser is on the bulk route only, behind its own limiter; a JSON or text body must arrive within 30 seconds; request headers get 20 seconds. | `redBlue20261130.test.ts` — the real app, raw sockets |
+| 2 | **High** | **A 5 KB PDF or 27 KB Word file returned a 70–145 MB result into the API process.** Document strings (title, author, keywords) were copied at any length and repeated by the scorer; six uploads took the API past its memory limit. | No string in a result is longer than 4,000 characters and no result larger than 4 MB, enforced inside the disposable analysis process. | `resultLimits.test.ts` — the red team's file, rebuilt |
+| 3 | **High** | **qpdf had no memory limit.** Object streams that inflate a thousand to one: a 1.6 MB PDF made it use 3.3 GB before printing anything. | Every qpdf process starts under an operating-system address-space limit (`ANALYSIS.QPDF_MAX_ADDRESS_SPACE_MB`, 2 GB), set by a shell that then `exec`s qpdf with its arguments as positional parameters. | `limitedCommand.test.ts` — the memory case runs on Linux (CI and production) |
+| 4 | **High** | **A 1 MB PDF passed the audit and normalized to a 1 GB file** in the remediation folder; a larger one would have filled the disk and stopped the database. | qpdf's writes are held to 400 MB by the operating system while it writes; OpenDataLoader's output is measured the moment it exists. | `limitedCommand.test.ts` — a real packed PDF, stopped mid-write |
+| 5 | Medium | **Stalled or trickled uploads held every place in the upload line.** A place is taken before the body is read, and nothing bounded how long a body could take: 12–16 connections from one address made every other upload answer 503. | While a body is arriving: at most 4 uploads per address (IPv6 by /56), cut off after 20 silent seconds, and cut off when slower on average than 16 KB/s. | `uploadGuard.test.ts` — real stalled, trickled and slow uploads |
+| 6 | Medium | **Unfinished uploads could pass the memory limit by themselves**: sixteen 49 MB remediation uploads held 814 MB. | At most 150 MB of upload may be arriving at once, all callers together. | `uploadGuard.test.ts` |
+| 7 | Medium | **A page being audited could reach the loopback API over a WebSocket opened inside a dedicated `Worker`**, past the hardening script and request interception. | `Worker` is removed with the other socket-capable globals. The red team's proof was re-run: nothing reached the internal service. | `redBlue20261130.test.ts`; the proof script |
+| 8 | Medium | **veraPDF's JVM could outlive its timeout.** `execFile` kills the launcher script; a launcher that does not `exec` leaves the JVM running. | veraPDF runs in its own process group, killed as a group on timeout, abort or failure, and gets the heap limit it already had in the repair worker. | `execGroup.test.ts` — a real launcher and child |
+| 9 | Medium | **Anonymous callers could grow the database without bound**: `force` stored a new ~80 KB report on every call, and a bulk inventory line could carry a 4 MB "filename" that was stored whole. | `force` is honoured for the service token only; the label is cut to 255 characters. | `redBlue20261130.test.ts` |
+| 10 | Medium | **An anonymous bulk line could choose the name, and the report, that the fleet's next audit of the same document was given** (hash dedup reused the row the bulk route had stored under the caller's label). | A bulk report is stored under the name in the address it was fetched from, as `/api/audit-url` does; a cached answer carries the name from its own request. | same |
+| 11 | Low | The bulk route relayed a remote server's status text; the error log wrote control characters raw (an escape sequence in error text would reach an operator's terminal through `logs.sh`, and a newline could forge an entry); type detection inflated up to 30 MB in the API process; the repair worker had no heap limit; the CLI's publication report could be emptied by one odd title and fetched any URL scheme. | Status number only; control characters written as `\xNN` and continuation lines indented; 1 MB; `--max-old-space-size`; `<` escaped as `<`, a guarded decode, and `http(s)` only. | `redBlue20261130.test.ts` |
+| 12 | Info | A `HEAD` used up a finished analyze job's result; a download name cut through a surrogate pair answered 500; route parameters reached API paths unencoded; the repair and report pages had no `Cache-Control`. | `405` for non-GET; lone surrogates replaced; `encodeURIComponent`; `no-store`. | same |
+
+**A second pass, by an automated review of the commit itself, found five gaps in the fixes above; all five are closed in this release too.** (1) veraPDF, moved into a process group of its own, was out of reach of the remediation worker's own group kill — inside the worker it now stays in the worker's group, and its launcher's children are killed by parent pid (`execGroup.test.ts`). (2) One address's four allowed uploads could declare enough to fill the 150 MB total for everyone — one address may now hold 60 MB of it (`uploadGuard.test.ts`). (3) The body deadline skipped `GET` and `HEAD`, though the JSON parser reads a body on any method — it is now decided by whether a body is coming. (4) A page audit's address was cleaned for the stored label but not inside the saved report — it is now cleaned on the result itself. (5) A failed `qpdf --check` put the raw command line, with its path, in the job's failure reason — it goes through the same path-stripping as every other event text (`redBlue20261130.test.ts`).
+
+**A second pass, by an automated review of the commit itself, found five gaps in the fixes above; all five are closed in this release too.** (1) veraPDF, moved into a process group of its own, was out of reach of the remediation worker's own group kill — inside the worker it now stays in the worker's group, and its launcher's children are killed by parent pid (`execGroup.test.ts`). (2) One address's four allowed uploads could declare enough to fill the 150 MB total for everyone — one address may now hold 60 MB of it (`uploadGuard.test.ts`). (3) The body deadline skipped `GET` and `HEAD`, though the JSON parser reads a body on any method — it is now decided by whether a body is coming. (4) A page audit's address was cleaned for the stored label but not inside the saved report — it is now cleaned on the result itself. (5) A failed `qpdf --check` put the raw command line, with its path, in the job's failure reason — it goes through the same path-stripping as every other event text (`redBlue20261130.test.ts`).
+
+**Looked at and left as they are, with what bounds them.** The general rate limiters key an IPv6 caller by /64 (the upload guard, where it mattered, uses /56). A refused address is told the built-in approved list, which is public in this repository (hosts a deployment adds through its environment are no longer read out). A sealed result can be saved more than once, bounded by the 10-an-hour share limit. A page audit is stored per address string, bounded by the approved list, its own rate limit, and `force` now needing the service token.
+
+**Attacks tried that the code already resisted**, confirmed dynamically unless noted: forging or altering a sealed report (changed score, nested change, added key, `__proto__`, duplicate key); the approved-list checks against userinfo, suffix, port, encoded-host and redirect tricks; spoofing the caller's address through `X-Forwarded-For`; XSS through every field of the HTML and Markdown exports, the `/status` page and every `v-html`; CSV formula injection; zip entry-count and per-part bombs, XML entity expansion and deep nesting; argument injection into qpdf, Java and veraPDF; the page guard against worker `fetch`, main-thread WebSocket, service workers, popups and non-http schemes.
+
+**What this review did not cover.** Whether OpenDataLoader or veraPDF make outbound requests driven by document content; regular-expression backtracking inside the child-process scorers; symlink races in the temp directory; the server's nginx beyond the copy in this repository.
+
+**Also in this release.** pnpm is pinned to 12 (`packageManager` in `package.json`) and its settings — the dependency overrides, each one a security floor, and the build-script allowlist — moved from `package.json`, which pnpm 11 and later no longer read, to `pnpm-workspace.yaml`; the resolved dependency tree is unchanged. `rebuild.sh` stops before installing if the running pnpm is not the pinned major. The README was checked against the code and about 35 statements corrected.
+
+`pnpm audit --prod`: no known advisories in production dependencies. Tests 5,628 green (one more, the Linux-only memory-limit case, runs in CI). All accuracy gates pass on the 367 reference documents. Lint, format check, typecheck and the production build were clean.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.183.4 — 2026-11-26 · Larger text in the home page tiles (home page markup)
+
+No new attack surface: two CSS size classes on the home page changed; no route, input, storage or scoring changed. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,540 green. Lint, format, typecheck and build green.
 
 ### v1.183.3 — 2026-11-26 · The information pages' titled boxes are real headings (information-page heading markup)
 
