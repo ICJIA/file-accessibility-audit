@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.184.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5634%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.184.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5650%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -37,7 +37,7 @@ The intended workflow is: **upload → review findings → either auto-remediate
 New here? The live tool is at **[audit.icjia.app](https://audit.icjia.app)**; this README is the technical companion. Jump to:
 
 - **Overview** — [What it does](#what-it-does) · [Scoring rubric](#scoring-rubric)
-- **Run it** — [Quick Start](#quick-start) · [No Accounts, No Sign-In](#no-accounts-no-sign-in) · [Configuration](#configuration) · [Deployment](#deployment)
+- **Run it** — [Quick Start](#quick-start) · [First-Time Install (Linux server)](#first-time-install-linux-server) · [No Accounts, No Sign-In](#no-accounts-no-sign-in) · [Configuration](#configuration) · [Deployment](#deployment)
 - **APIs & automation** — [Batch Upload](#batch-upload) · [Analyze from URL](#analyze-from-url) · [Fleet Document Auditing](#fleet-document-auditing) · [Bulk Inventory Scoring](#bulk-inventory-scoring) · [API Access & the Fleet Service Token](#api-access--the-fleet-service-token) · [CLI Tool](#cli-tool)
 - **Reports & data** — [Report Views](#report-views) · [Before and After](#before-and-after) · [Sample Report](#sample-report) · [Report Exports](#report-exports) · [Activity Export](#activity-export) · [Document Metadata](#document-metadata) · [SEO](#seo) · [AI Readiness](#ai-readiness)
 - **Project** — [Structure](#project-structure) · [Tech Stack](#tech-stack) · [Branding & White-Labeling](#branding-and-white-labeling) · [Design Documents](#design-documents) · [Tests](#tests) · [Accuracy gates](#accuracy-gates)
@@ -98,6 +98,326 @@ pnpm e2e        # Build first: headless-browser upload + axe check of the app's 
 pnpm release    # Prepare a release: versions, change log and security records, real test counts (docs/releasing.md)
 ./logs.sh       # The 500 most recent audits; ./logs.sh help for the rest — on the server, or from here over SSH
 ```
+
+## First-Time Install (Linux server)
+
+From an empty Linux machine to a working site over HTTPS, in order. For a copy on your own computer, [Quick Start](#quick-start) is enough.
+
+Run on a fresh machine on 2026-11-30: Ubuntu 24.04, every command except step 11 (firewall and HTTPS, which need a real domain), including a reboot and an update. The system packages, Node and Chromium were also checked on Ubuntu 22.04, Debian 12 and Debian 13 (Intel/AMD). Other distributions need the same software under their own package names.
+
+### What you need
+
+- **A server:** Ubuntu 22.04 or 24.04, or Debian 12 or 13, 64-bit Intel/AMD or ARM. 2 CPUs, 4 GB of memory and 20 GB of disk are a sensible start (production runs on 2 vCPU / 4 GB).
+- **A login that can use `sudo`.** The app itself runs as a separate user, `audit`, that cannot.
+- **A domain name** whose DNS record points at the server. Every command below says `audit.example.org`; **replace it with yours.**
+- **Outbound HTTPS,** for packages, the npm registry, Chromium, and Google Fonts (read once, during the build; visitors never contact it).
+
+| Software | Version | What it does here | Without it | Installed in |
+| --- | --- | --- | --- | --- |
+| Node.js | 22 or newer | Runs the API and the web app | Nothing runs | Step 2 |
+| pnpm | 12 (pinned in `package.json`) | Installs every library, and builds | Cannot install | Step 2 |
+| PM2, pm2-logrotate | current | Keeps both processes running, restarts them after a reboot, limits their logs | `rebuild.sh` refuses to run | Steps 2, 9 |
+| qpdf | 10 or newer (11+ advised) | Reads the structure of every PDF | PDF audits are limited; `/status` reports an outage | Step 1 |
+| Java (OpenJDK) | 17 or newer | Runs OpenDataLoader and veraPDF | No PDF repair, no PDF/UA check | Step 1 |
+| veraPDF | current (1.30.4 tested) | PDF/UA and WCAG machine checks | Reports say "Did not run" | Step 3 |
+| Chromium and its system libraries | the build puppeteer selects | Audits web pages (`/api/audit-url-page`) | No page audits | Steps 4, 7 |
+| nginx, certbot | distribution's | Public web server, HTTPS certificate | Not reachable from outside | Steps 1, 10, 11 |
+| cron | distribution's | Nightly backup | `/status` goes `degraded` | Steps 1, 12 |
+| git, curl, unzip, openssl | any | Download, unpack, make a token | | Step 1 |
+| build-essential, python3 | any | Compile a native library when no prebuilt one fits | `pnpm install` may fail | Step 1 |
+
+**Installed for you** by `pnpm install` (step 7): Nuxt 4, Nuxt UI 4, Vue 3, Tailwind CSS 4, Express, better-sqlite3, pdf.js, JSZip, axe-core, puppeteer with its Chromium, OpenDataLoader (its Java program is inside the npm package), TypeScript and tsx. **Not needed:** a database server (SQLite is a file), a mail server, Redis, Docker, or a separate copy of OpenDataLoader.
+
+### Step 1 — System packages
+
+Steps 1 to 5 run as your own `sudo` login.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git curl ca-certificates unzip openssl build-essential python3 \
+  qpdf nginx certbot python3-certbot-nginx cron
+sudo apt-get install -y openjdk-17-jre-headless || sudo apt-get install -y openjdk-21-jre-headless
+
+qpdf --version     # 10 or newer
+java -version      # 17 or newer
+```
+
+Debian 13 has no Java 17, so the second command installs 21 there.
+
+### Step 2 — Node.js, pnpm and PM2
+
+Node comes from NodeSource, because the distribution's own version may be too old.
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x -o ~/nodesource_setup.sh
+sudo -E bash ~/nodesource_setup.sh
+sudo apt-get install -y nodejs
+sudo npm install -g pnpm@12 pm2
+
+node --version     # v22 or newer
+pnpm --version     # 12.x
+pm2 --version
+```
+
+### Step 3 — veraPDF
+
+veraPDF ships as a graphical installer. The small answer file lets it run with no screen and no questions.
+
+```bash
+mkdir -p ~/verapdf-setup && cd ~/verapdf-setup
+curl -fL -o verapdf-installer.zip https://software.verapdf.org/rel/verapdf-installer.zip
+unzip -o verapdf-installer.zip
+
+cat > auto-install.xml <<'XML'
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<AutomatedInstallation langpack="eng">
+  <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
+  <com.izforge.izpack.panels.target.TargetPanel id="install_dir">
+    <installpath>/opt/verapdf</installpath>
+  </com.izforge.izpack.panels.target.TargetPanel>
+  <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
+    <pack index="0" name="veraPDF GUI" selected="true"/>
+    <pack index="1" name="veraPDF Batch files" selected="true"/>
+    <pack index="2" name="veraPDF Validation model" selected="false"/>
+    <pack index="3" name="veraPDF Documentation" selected="false"/>
+    <pack index="4" name="veraPDF Sample Plugins" selected="false"/>
+  </com.izforge.izpack.panels.packs.PacksPanel>
+  <com.izforge.izpack.panels.install.InstallPanel id="install"/>
+  <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
+</AutomatedInstallation>
+XML
+
+sudo java -jar verapdf-greenfield-*/verapdf-izpack-installer-*.jar auto-install.xml
+/opt/verapdf/verapdf --version
+```
+
+### Step 4 — Libraries Chromium needs
+
+Chromium itself arrives in step 7. A server image lacks the system libraries it loads, and some are named differently on newer releases (`t64`); this picks the right names.
+
+```bash
+. /etc/os-release
+case "$VERSION_ID" in 24.04|13) S=t64 ;; *) S= ;; esac
+sudo apt-get install -y fonts-liberation libasound2$S libatk-bridge2.0-0$S libatk1.0-0$S \
+  libatspi2.0-0$S libcairo2 libcups2$S libdbus-1-3 libdrm2 libgbm1 libglib2.0-0$S libnspr4 \
+  libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 \
+  libxkbcommon0 libxrandr2
+```
+
+### Step 5 — The app's user and its settings
+
+```bash
+sudo adduser --disabled-password --gecos "" audit
+
+sudo tee -a /etc/environment >/dev/null <<EOF
+REMEDIATION_ENABLED=true
+REMEDIATION_VERAPDF_PATH=/opt/verapdf/verapdf
+SMOKE_URL=https://audit.example.org
+API_PRIVILEGED_TOKEN=$(openssl rand -hex 32)
+EOF
+```
+
+- `REMEDIATION_ENABLED` — PDF auto-repair. `false` leaves it out. It is read during the build, so set it before step 8.
+- `REMEDIATION_VERAPDF_PATH` — where step 3 put veraPDF.
+- `SMOKE_URL` — the address `rebuild.sh` checks after an update. **Without it, the script checks ICJIA's site instead of yours.**
+- `API_PRIVILEGED_TOKEN` — **set it even if you will never use it.** Without one the app reports itself `degraded` on `/status` and in the page header. It is a secret: it gives its holder higher rate limits and audits of any public address. Every account on this machine can read `/etc/environment`, so use a server whose other users you trust.
+
+The optional settings are listed in [docs/runbook.md § 3](docs/runbook.md#3-environment-variables). The app reads the process environment; **no `.env` file is needed on a server.**
+
+On a machine with less than 4 GB of memory and no swap, add some: the web build is the step that needs it.
+
+```bash
+# optional
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+### Step 6 — Download the app and make it yours
+
+Become the app's user. Steps 6 to 9 run as `audit`, except where they say otherwise; this also loads the settings from step 5.
+
+```bash
+sudo -iu audit
+```
+
+Then set your address and turn off ICJIA's analytics, **or your visitors' page views are sent to ICJIA's server.**
+
+```bash
+# as audit
+mkdir -p ~/site && cd ~/site
+git clone https://github.com/ICJIA/file-accessibility-audit.git
+cd file-accessibility-audit
+
+sed -i 's#PRODUCTION_URL: "https://audit.icjia.app"#PRODUCTION_URL: "https://audit.example.org"#' audit.config.ts
+sed -i 's#PLAUSIBLE_HOST: "https://plausible.icjia.cloud"#PLAUSIBLE_HOST: ""#' audit.config.ts
+
+git config user.name "Server"
+git config user.email "server@audit.example.org"
+git config pull.rebase true
+git commit -am "Local settings"
+git show --stat     # audit.config.ts, 2 lines changed
+```
+
+**Commit your settings; do not just save them.** `rebuild.sh` discards uncommitted edits to the app's files. `pull.rebase` keeps your commit on top of each update. To put your own name on the site, see [Branding and White-Labeling](#branding-and-white-labeling), and commit those changes too. The policy pages describe ICJIA's own service and need your review before the public relies on them.
+
+### Step 7 — Install the libraries
+
+```bash
+# as audit
+cd ~/site/file-accessibility-audit
+pnpm install --frozen-lockfile
+
+# Chromium: no output means every library it needs was found
+find ~/.cache/puppeteer -type f -name 'chrome*' -perm -u+x -exec ldd {} \; 2>/dev/null | grep "not found" || true
+```
+
+**Do not use `--prod`, and do not set `NODE_ENV=production` for this step.** The running app needs `tsx` and OpenDataLoader, which are listed as development dependencies. If Chromium was not downloaded: `pnpm --filter api exec puppeteer browsers install chrome`.
+
+### Step 8 — Build
+
+```bash
+# as audit
+cd ~/site/file-accessibility-audit
+pnpm build
+```
+
+### Step 9 — Start it, and keep it running
+
+```bash
+# as audit
+cd ~/site/file-accessibility-audit
+pm2 start ecosystem.config.cjs
+pm2 install pm2-logrotate
+pm2 set pm2-logrotate:max_size 10M
+pm2 set pm2-logrotate:retain 14
+pm2 save
+sleep 10
+curl -s http://127.0.0.1:5102/healthz     # {"status":"ok", ...}
+```
+
+The database is created on this first start, in `apps/api/data/`. Type `exit` to return to your own login, then start PM2 at every boot:
+
+```bash
+sudo env PATH="$PATH" pm2 startup systemd -u audit --hp /home/audit
+```
+
+Both processes listen on this machine only (API 5103, web 5102). **Do not open those ports**; nginx is the only way in.
+
+### Step 10 — nginx
+
+As your own login. The two sizes and times in `/api/` are minimums: smaller values break large uploads and long audits.
+
+```bash
+echo 'limit_conn_zone $binary_remote_addr zone=file_audit_conn:10m;' \
+  | sudo tee /etc/nginx/conf.d/file-audit-limit.conf
+
+sudo tee /etc/nginx/sites-available/file-audit >/dev/null <<'NGINX'
+server {
+    listen 80;
+    listen [::]:80;
+    server_name audit.example.org;
+    server_tokens off;
+    access_log off;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # The API. X-Forwarded-For is required: without it every visitor
+    # shares one rate limit.
+    location /api/ {
+        proxy_pass http://127.0.0.1:5103;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_hide_header Strict-Transport-Security;
+        client_max_body_size 60M;
+        client_body_timeout 30s;
+        proxy_read_timeout 180s;
+        proxy_request_buffering off;
+        limit_conn file_audit_conn 30;
+        limit_conn_status 429;
+    }
+
+    # The website. Do not add robots.txt or favicon.ico blocks: the app
+    # serves both.
+    location / {
+        proxy_pass http://127.0.0.1:5102;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 90s;
+    }
+}
+NGINX
+
+sudo ln -sf /etc/nginx/sites-available/file-audit /etc/nginx/sites-enabled/file-audit
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+The `rm` line unlinks nginx's sample page; leave it out if this machine serves other sites. If the API runs behind a second proxy or a CDN, read the `trust proxy` note in [`ops/nginx/audit.icjia.app.conf.example`](ops/nginx/audit.icjia.app.conf.example).
+
+### Step 11 — Firewall and HTTPS
+
+Open SSH, HTTP and HTTPS in your hosting provider's firewall, and nothing else. If the machine uses `ufw`, allow SSH **before** enabling it (`sudo ufw allow OpenSSH`, `sudo ufw allow 'Nginx Full'`). Once DNS points here:
+
+```bash
+sudo certbot --nginx --redirect -d audit.example.org
+```
+
+certbot asks for an email address and agreement to its terms, edits the nginx file, and renews the certificate by itself.
+
+### Step 12 — Nightly backup
+
+```bash
+(sudo crontab -u audit -l 2>/dev/null; \
+ echo '0 0 * * * /home/audit/site/file-accessibility-audit/scripts/backup-db.sh >/dev/null 2>&1') \
+  | sudo crontab -u audit -
+sudo -iu audit /home/audit/site/file-accessibility-audit/scripts/backup-db.sh     # run it once now
+```
+
+Five snapshots are kept in `/home/audit/site/backups/`. They are on the same disk as the app: also turn on your provider's machine backups. **This step is not optional.** Once a backup has run, 30 hours without a new one makes the app report `degraded` on `/status`.
+
+### Step 13 — Check that everything works
+
+1. Open `https://audit.example.org/status`. The status should be `ok`, with qpdf, veraPDF and Chromium all working.
+2. Upload a PDF on the home page. The report should show a grade, and a PDF/UA section that does not say "Did not run".
+3. Upload a Word file.
+4. With repair on, choose **Auto-Remediate** on an untagged PDF. A refusal because the result would score lower means the repair pipeline ran and its safety check stopped it.
+5. `sudo reboot`, wait a minute, and open the site again.
+
+Then run the preflight, and one full update, so the update path is known to work:
+
+```bash
+# as audit
+cd ~/site/file-accessibility-audit
+./rebuild.sh --check
+./rebuild.sh
+```
+
+### Updating later
+
+Become `audit` (`sudo -iu audit`) and run `./rebuild.sh` in the checkout: it pulls `main`, installs, builds, snapshots the database, restarts, and puts the previous version back if the new one is not healthy. See [docs/deploys.md](docs/deploys.md). Update the rest with `sudo apt-get upgrade` and, for veraPDF, step 3 again.
+
+### If something is wrong
+
+| What you see | Cause and fix |
+| --- | --- |
+| `/healthz` says `"api":"down"` but the API answers on port 5103 | The database or qpdf is not working. `curl -s http://127.0.0.1:5103/api/health` names which |
+| `/status` or the page header says `degraded` | Audits work, but something beside them does not: `/status` names it. Usually no token (step 5), an overdue backup (step 12) or a disk almost full |
+| A setting in `/etc/environment` has no effect | It is read at login. `exit`, `sudo -iu audit`, then `pm2 restart ecosystem.config.cjs --update-env && pm2 save` in the checkout |
+| "PDF/UA … Did not run" | Java or veraPDF is missing, or the path is wrong (steps 1, 3, 5) |
+| Page audits fail with "error while loading shared libraries" | Step 4 |
+| `Cannot find package 'tsx'` or `'@opendataloader/pdf'` | Installed with `--prod` or `NODE_ENV=production`. Repeat step 7 |
+| Upload fails with 413, or long audits with 504 | The nginx sizes and times (step 10) |
+| 502 Bad Gateway | `pm2 status` and `pm2 logs --lines 80`, as `audit` |
+| The build stops with "Killed" | Out of memory: add swap (step 5) |
+
+More: [docs/runbook.md § 10](docs/runbook.md#10-what-to-check-when).
 
 ## No Accounts, No Sign-In
 
@@ -1009,7 +1329,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**5,634 tests** across 326 test files (API 2,979 · Web 2,479 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**5,650 tests** across 326 test files (API 2,980 · Web 2,494 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -1043,15 +1363,15 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 ════════════════════════════════════════════════════════════
   TEST SUMMARY
 ════════════════════════════════════════════════════════════
-  ✔ API      2979 passed (179 files)
-  ✔ Web      2479 passed (136 files)
+  ✔ API      2980 passed (179 files)
+  ✔ Web      2494 passed (136 files)
   ✔ CLI      176 passed (11 files)
 ────────────────────────────────────────────────────────────
-  ✔ 5634 tests passed across 326 files
+  ✔ 5650 tests passed across 326 files
 ════════════════════════════════════════════════════════════
 ```
 
-### API Tests (2,979 tests)
+### API Tests (2,980 tests)
 
 <details>
 <summary><strong>Per-file coverage</strong> — all 179 test files — click to expand</summary>
@@ -1240,7 +1560,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 
 </details>
 
-### Web Tests (2,479 tests)
+### Web Tests (2,494 tests)
 
 <details>
 <summary><strong>Per-file coverage</strong> — all 136 test files — click to expand</summary>
@@ -1312,7 +1632,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 | `formatScope.test.ts` | 9 | The note under the letter grade (v1.174.0): PDF says contrast is not in its grade; Word and PowerPoint say it is and a PDF differs; Excel adds the missing language half; old reports with no fileType are PDFs; web-page audits get no note — and the note renders in both the Visual-view hero and the Detailed-view score card. |
 | `remediateForm.test.ts` | 6 | The remediation form's title and language fields (v1.174.0): read from the audit's findings, prefilled (or empty + English (US) for an untitled PDF), sent with the upload, and absent on a file that already scores an A. |
 | `likelyLabels.test.ts` | 2 | The "Likely — please verify" label beside a likely failure in the score card (and not beside a confirmed one), and the two-standards strip's count of likely-only criteria. |
-| `healthz.test.ts` | 8 | `resolveHealthz`, the aggregation behind the `/healthz` liveness-fallback URL served by the Nuxt tier (superseded as the monitoring target by `/status`, but retained because it runs no probes and so still answers when `/status` cannot): 200 with both tiers ok (and the API's uptime echoed) only when the loopback `/api/health` probe answers `status:"ok"`; 503 with `api:"down"` when the probe rejects (unreachable/timeout) or returns a non-ok, empty, or null body; a 429 from the API's own rate limiter counts as alive (flooding `/healthz` can't fabricate an outage) while any other HTTP error stays down; `apiUptime` omitted when down |
+| `healthz.test.ts` | 23 | `resolveHealthz`, the aggregation behind the `/healthz` liveness-fallback URL served by the Nuxt tier (superseded as the monitoring target by `/status`, but retained because it runs no probes and so still answers when `/status` cannot): 200 with both tiers ok (and the API's uptime echoed) only when the loopback `/api/health` probe answers `status:"ok"`, or `degraded` naming only systems audits can run without (the core list is pinned to the API's own); 503 when the database or qpdf is named, or the list is unusable; 503 with `api:"down"` when the probe rejects (unreachable/timeout) or returns a non-ok, empty, or null body; a 429 from the API's own rate limiter counts as alive (flooding `/healthz` can't fabricate an outage) while any other HTTP error stays down; `apiUptime` omitted when down |
 | `csp.test.ts` | 9 | `buildCspHeader`: the per-request nonce lands in `script-src` with `'unsafe-inline'` dropped there (while `style-src` keeps it), the tight high-value directives are preserved, and no nonce value can cause `'unsafe-inline'` to leak into `script-src`. Since the Plausible snippet: the self-hosted analytics origin from `ANALYTICS` appears in **both** `script-src` and `connect-src` (allowing only one breaks analytics silently — the script loads but every event is refused), and it is the policy's **only** external origin — strip it and no `scheme://host` source remains anywhere |
 | `plausibleAnalytics.test.ts` | 4 | The Plausible wiring's silent failure modes: `nuxt.config.ts` builds the MANUAL script tag (`script.manual.js` — the stock auto-tracker would report per-file URLs and full query strings) from the `ANALYTICS` constants rather than a hardcoded copy that could drift from the CSP; the client plugin sends pageviews from normalized route paths via `analyticsPagePath` and never from `location.href` or the query; `data-domain` equals `DEPLOY.PRODUCTION_URL`'s hostname (the self-hosted instance discards events for any site it doesn't know); and the origin is https with no trailing slash, since it is used verbatim in both the CSP and the script URL |
 | `download.test.ts` | 5 | The native `downloadBlob` helper that replaced `file-saver`: creates an object URL from the blob, clicks a detached anchor with the given filename and href, sets the `download` attribute before clicking, revokes the object URL afterward, and never leaves the anchor attached to the document |
@@ -1459,6 +1779,8 @@ The same pass fixed what a review of the app's own pages found: a skip link as t
 One caveat on reading contrast output: over a gradient, `contrastcap` falls back to pixel-sampling and can report a glyph's own antialiased edge as its background — the tell is a reported background that is a lighter blend of the foreground, or identical to it (a ratio of exactly 1.00 on text that plainly renders). Nine such artifacts remain on `/data-retention` and 28 on `/trust`; all were recomputed by hand against the real composited grounds and measure 5.21–13.54:1. They appear identically in both themes.
 
 ## Deployment
+
+Setting up a new server? Start with [First-Time Install (Linux server)](#first-time-install-linux-server). This section describes the production server.
 
 **Target:** DigitalOcean droplet (2 vCPU / 4GB RAM, ~$24/mo) → Laravel Forge → PM2 → nginx
 
@@ -1651,7 +1973,7 @@ Excluded by design: **page-audit counts** (the document-vs-page distinction conf
 Other endpoints:
 
 - **`GET /api/health`** (Express) — `{"status":"ok","uptime":"…","systems":[{"id":"qpdf","label":"Document audits (qpdf)","ok":true,"state":"up"},…]}` (plus `degraded:[…]` when anything is). The per-tier smoke-test URL used after deploys, and the header indicator's source: `systems` names each part of the service with a tri-state — `ok: null` means *not established* (engine never probed, backup never recorded), which never degrades and is shown as its own thing.
-- **`GET /healthz`** (Nuxt) — a dependency-free liveness fallback that probes the API over loopback and 503s if either tier is down. It runs no engine probes and touches no database, so it still answers when `/status` cannot.
+- **`GET /healthz`** (Nuxt) — a dependency-free liveness fallback that probes the API over loopback and 503s if either tier is down, or the database or qpdf is. Other degradation (a late backup, low disk, veraPDF, Chromium, the service token) stays 200 here, because `rebuild.sh` gates deploys on this route; `/status` reports it. It runs no engine probes and touches no database, so it still answers when `/status` cannot.
 
 `robots.txt` disallows `/status` and `/healthz`, and both send `X-Robots-Tag: noindex, nofollow` — robots.txt is advisory, the header is not. Neither affects uptime monitors.
 

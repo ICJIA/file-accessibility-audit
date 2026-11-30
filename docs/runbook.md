@@ -239,7 +239,7 @@ log is kept. What must hold:
 | --- | --- | --- |
 | Uptime monitor | An external keyword monitor on `https://audit.icjia.app/status` | Alerts when the word **`degraded`** appears, and when the page does not answer. The account that owns the monitor is outside this repository — **record who holds it** |
 | `/status` | Public | Engines, disk, last backup, load. `?format=json` for machines |
-| `/healthz` | Public | Liveness of the web app and its view of the API |
+| `/healthz` | Public | Liveness of the web app and its view of the API. 503 only when audits cannot run (API, database or qpdf down); other degradation shows on `/status` |
 | CI | GitHub Actions | Every push and pull request |
 
 ## 8. Building a server from nothing
