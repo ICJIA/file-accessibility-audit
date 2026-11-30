@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.185.2",
+    meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: how large requests are received, the feedback email's layout and the update script.",
+    body: [
+      {
+        kind: "p",
+        html: "Completes the previous release before it went live. Requests that start but never finish can no longer use up the service's memory, the email from the feedback forms marks a visitor's words reliably whatever letters they use, and updating the service no longer hands the mail settings to tools that do not need them. What is collected, stored and deleted did not change. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.185.1",
     meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the feedback email and the proxy, body and rate-limit layers around it.",
     body: [

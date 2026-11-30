@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.185.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5785%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.185.2-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5798%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1353,7 +1353,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**5,785 tests** across 329 test files (API 3,078 · Web 2,531 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**5,798 tests** across 330 test files (API 3,091 · Web 2,531 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -1387,15 +1387,15 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 ════════════════════════════════════════════════════════════
   TEST SUMMARY
 ════════════════════════════════════════════════════════════
-  ✔ API      3078 passed (180 files)
+  ✔ API      3091 passed (181 files)
   ✔ Web      2531 passed (138 files)
   ✔ CLI      176 passed (11 files)
 ────────────────────────────────────────────────────────────
-  ✔ 5785 tests passed across 329 files
+  ✔ 5798 tests passed across 330 files
 ════════════════════════════════════════════════════════════
 ```
 
-### API Tests (3,078 tests)
+### API Tests (3,091 tests)
 
 <details>
 <summary><strong>Per-file coverage</strong> — all 179 test files — click to expand</summary>
@@ -2037,12 +2037,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.185.1 — 2026-11-30 · The feedback email, attacked on purpose and hardened (the feedback email and the proxy, body and rate-limit layers around it)
+### v1.185.2 — 2026-11-30 · Large requests are bounded while they arrive (how large requests are received, the feedback email's layout and the update script)
 
-SECURITY RELEASE, before the feature's first deploy. A separate red team attacked v1.185.0 locally with the mail provider replaced. **High, fixed:** the web app's internal API proxy accepted requests from outside and read their bodies without the API's limits; it now serves only the app's own page rendering (decided by the rule, not the spelling of the path), and answers 404 without reading the body. Replayed on the built server: eight 30 MB requests, memory unchanged at 117 MB. **High, hardened:** the reverse proxy's list of trusted addresses is narrowed for this site (`ops/nginx`, runbook § 6). **Medium, fixed:** refused mail calls were given back without any limit (calls are now limited to 30 an hour and 60 a day, pause for a minute after 401, 403 or 429, and only 401, 403 and 422 give a place back); one JSON value left a request unanswered; holding unfinished bodies could force a restart and clear the limits (send times, and nothing else, are kept in a 0600 file; JSON is limited to 64 KB on most routes); one IPv6 customer could use up everybody's share (6 a day per /48); a flood of refusals could fill the day's error log (one line a minute, with a count). **Low, fixed:** another site's page could use up a visitor's attempts; a clock set back freed places; encoded words, long lines and characters that draw nothing in the message; mail settings in the build's environment. **Tried, and it held:** other recipients, senders or headers; leakage of the key, the address or reports; cross-site sending; concurrency; forged forwarding headers; CPU and store growth; script injection through drafts, preview and status. **Inherent:** somebody with several networks can still use up the day's 20 messages, and people are then asked to try later or copy the text. 12 protections were removed one at a time and each failed tests. The settings file and the process manager's saved list are readable by accounts on the server, as documented in the README; the mail key can only send. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,785 green. Lint, format check, typecheck and the production build were clean.
+SECURITY RELEASE, completes v1.185.1 before its first deploy; found by an automated review of that commit. **Medium, fixed:** v1.185.1 limited most JSON bodies to 64 KB but still read 1 MB for the report and inventory routes ahead of their limiters, so unfinished requests there could still take the process to its memory limit. They are now read after the route's limiter, with at most 4 arriving per caller (an IPv6 block counts as one) and 20 in all. Replayed on the real server with 400 unfinished 1 MB requests from 200 addresses on each of three routes: 238 MB at most, against a limit of 768 MB. **Low, fixed:** a tab counted as one column where a mail program draws eight, and a wide letter as one where it takes two, so part of a message could wrap to the left margin. **Low, fixed:** a deploy's rollback ran its install and build with the mail settings in the environment. The reverse-proxy settings described for v1.185.1 were applied on the server and checked there on 2026-11-30; a 50 MB upload through the same configuration was accepted on a test machine, and a 1.7 MB PDF was audited on the live site. Nine protections were removed one at a time and each failed tests. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,798 green. Lint, format check, typecheck and the production build were clean.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.185.1 — 2026-11-30 · The feedback email, attacked on purpose and hardened (the feedback email and the proxy, body and rate-limit layers around it)
+
+SECURITY RELEASE, before the feature's first deploy. A separate red team attacked v1.185.0 locally with the mail provider replaced. **High, fixed:** the web app's internal API proxy accepted requests from outside and read their bodies without the API's limits; it now serves only the app's own page rendering (decided by the rule, not the spelling of the path), and answers 404 without reading the body. Replayed on the built server: eight 30 MB requests, memory unchanged at 117 MB. **High, hardened:** the reverse proxy's list of trusted addresses is narrowed for this site (`ops/nginx`, runbook § 6). **Medium, fixed:** refused mail calls were given back without any limit (calls are now limited to 30 an hour and 60 a day, pause for a minute after 401, 403 or 429, and only 401, 403 and 422 give a place back); one JSON value left a request unanswered; holding unfinished bodies could force a restart and clear the limits (send times, and nothing else, are kept in a 0600 file; JSON is limited to 64 KB on most routes); one IPv6 customer could use up everybody's share (6 a day per /48); a flood of refusals could fill the day's error log (one line a minute, with a count). **Low, fixed:** another site's page could use up a visitor's attempts; a clock set back freed places; encoded words, long lines and characters that draw nothing in the message; mail settings in the build's environment. **Tried, and it held:** other recipients, senders or headers; leakage of the key, the address or reports; cross-site sending; concurrency; forged forwarding headers; CPU and store growth; script injection through drafts, preview and status. **Inherent:** somebody with several networks can still use up the day's 20 messages, and people are then asked to try later or copy the text. 12 protections were removed one at a time and each failed tests. The settings file and the process manager's saved list are readable by accounts on the server, as documented in the README; the mail key can only send. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,785 green. Lint, format check, typecheck and the production build were clean.
 
 ### v1.185.0 — 2026-11-30 · An About menu, Report an issue and Request a feature (the new About menu, the issue and feature-request forms, and the route that sends their email)
 

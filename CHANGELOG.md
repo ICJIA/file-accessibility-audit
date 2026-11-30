@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.185.2] - 2026-11-30
+
+### Security
+
+- **Large requests are bounded while they arrive.** Completes v1.185.1, before its first deploy. JSON larger than 64 KB is read only on the two routes that carry a whole report or inventory, after those routes' own limiter, and only 4 may be arriving from one caller and 20 in all. A tab or a wide letter in a feedback message no longer moves where its lines wrap. A rollback's install and build no longer receive the mail settings.
+
+### Notes
+
+- Tests 5,798 across 330 files (API 3,091 · Web 2,531 · CLI 176).
+
 ## [1.185.1] - 2026-11-30
 
 ### Security
