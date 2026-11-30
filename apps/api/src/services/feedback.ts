@@ -102,18 +102,20 @@ export function quoted(text: string): string {
 /**
  * A reply address: one ordinary address or nothing. Deliberately narrower than
  * the standard — plain letters, digits and a few marks, one "@", a dotted
- * domain — so that it cannot carry a second address, a display name, a header
+ * domain, no encoded "xn--" names — so that it cannot carry a second address, a display name, a header
  * or look-alike letters.
  */
 const REPLY_TO =
-  /^[A-Za-z0-9](?:[A-Za-z0-9._%+'-]{0,62}[A-Za-z0-9_+-])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$/;
+  /^[A-Za-z0-9](?:[A-Za-z0-9._+'-]{0,62}[A-Za-z0-9_+-])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$/;
 
 export function parseReplyTo(value: unknown): { ok: true; address: string } | { ok: false } {
   if (value === undefined || value === null) return { ok: true, address: "" };
   if (typeof value !== "string" || value.length > FEEDBACK.MAX.replyTo) return { ok: false };
   const address = value.replace(/^ +| +$/g, "");
   if (!address) return { ok: true, address: "" };
-  return REPLY_TO.test(address) && !address.includes("..") ? { ok: true, address } : { ok: false };
+  return REPLY_TO.test(address) && !address.includes("..") && !/[@.]xn--/i.test(address)
+    ? { ok: true, address }
+    : { ok: false };
 }
 
 export interface FeedbackMessage {

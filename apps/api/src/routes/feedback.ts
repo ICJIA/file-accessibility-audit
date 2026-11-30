@@ -81,7 +81,11 @@ async function handlePost(req: Request, res: Response): Promise<void> {
   if (!sent.ok) {
     // Only these say the message was certainly not sent. Anything else (a
     // timeout, 408, 409, a 5xx) keeps the place, because it may have gone.
-    if (sent.status === 401 || sent.status === 403 || sent.status === 422) place.release();
+    // A 422 gives the place back only when nothing the visitor chose could have
+    // caused it: a reply address the mail service dislikes must not be a way
+    // to call it again and again.
+    const ours = sent.status === 422 && parsed.message.replyTo === "";
+    if (sent.status === 401 || sent.status === 403 || ours) place.release();
     if (sent.status === 401 || sent.status === 403 || sent.status === 429) {
       currentLimits().pause(Date.now());
     }

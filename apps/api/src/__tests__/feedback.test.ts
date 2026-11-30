@@ -335,6 +335,13 @@ describe("the route", () => {
       expect(res.status).toBe(400);
     }
   });
+  it("a 422 with a reply address keeps the place: the visitor may have caused it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mail.mockImplementation(async () => new Response("", { status: 422 }));
+    for (let i = 0; i < 6; i++) await post({ ...GOOD, replyTo: "me@example.net" });
+    expect(mail).toHaveBeenCalledTimes(FEEDBACK.PER_ADDRESS_PER_DAY);
+    log.mockRestore();
+  });
   it("a hidden-field answer uses no place", async () => {
     for (let i = 0; i < 6; i++) await post({ ...GOOD, website: "x" });
     expect((await post(GOOD)).status).toBe(200);
@@ -383,6 +390,9 @@ describe("the optional reply address", () => {
     "a@b.org\u202e",
     "=?utf-8?q?a?=@b.org",
     "a:b@c.org",
+    "a%b@c.org",
+    "a@xn--e1afmkfd.org",
+    "a@mail.XN--80ak6aa92e.com",
     "a\\@b.org",
   ])("refuses %j", (v) => expect(parseReplyTo(v)).toEqual({ ok: false }));
   it.each([[["a@b.org"]], [{ a: 1 }], [5], [true]])("refuses a value that is not text: %j", (v) => {
