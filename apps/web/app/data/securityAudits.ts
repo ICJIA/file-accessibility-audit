@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.184.2",
+    meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the website's liveness check and the install instructions.",
+    body: [
+      {
+        kind: "p",
+        html: "No new way in was added. When the website is updated, an automatic check confirms that it is working and puts the old version back if it is not. That check was too strict: a late backup or a nearly full disk, which do not stop documents being checked, could undo a good update. It now acts only when documents cannot be checked, and the public status page still reports the other conditions. What is collected, stored and deleted did not change. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.184.1",
     meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the /publist page and the command-line tool's publication report.",
     body: [

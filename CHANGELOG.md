@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.184.2] - 2026-11-30
+
+### Fixed
+
+- **A late backup or a low disk no longer undoes a healthy update.** `/healthz` answers 503 only when audits cannot run: the API is unreachable, or the database or qpdf is down. It used to answer 503 for any `degraded` verdict, so a late backup, low disk, missing veraPDF or Chromium, or an unset service token failed the deploy script's health gate and rolled back a healthy release. An unusable answer still counts as down, and `/status` still reports every degradation. The README has a First-Time Install section for a new Linux server; its commands were run on a blank Ubuntu 24.04 machine (the firewall and HTTPS step was not).
+
+### Notes
+
+- Tests 5,650 across 326 files (API 2,980 · Web 2,494 · CLI 176).
+
 ## [1.184.1] - 2026-11-30
 
 ### Fixed
