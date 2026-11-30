@@ -284,6 +284,22 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "about-menu-feedback-2026-11-30",
+    badge: "New",
+    /** What the landing-page banner shows — two sentences at most, see THE
+     *  BANNER RULE above. The full story is `text`, shown on /announcements. */
+    summary:
+      "You can now report an issue or request a feature from the new About menu. The forms ask for no name and no email address.",
+    text: "The header has a new About menu. From it you can read about this tool, report an issue, request a feature and open the status page, which has moved there from the top row. If a newer version is released while you have a page open, the menu says so and lets you reload when you are ready. It asks first if you have an audit or a report open. The two forms send an email to the people who run this tool. They ask for no name and no email address, so there is no reply. Before anything is sent you see the words that will go, and you can leave out the technical details, such as your browser and screen size. Your document, its name and its report are never added. Until now this service sent no email, so the data-retention policy has been updated to say what this email holds, who carries it and how long they keep it. The feature was reviewed by a separate security reviewer before release, and every defect found was fixed.",
+    linkText: "Report an issue",
+    linkTo: "/report-issue",
+    /** In-app route — an ordinary router link. */
+    linkExternal: false,
+    wcagRefs: [],
+    date: "November 30, 2026",
+    requiresWcagVersion: null as "2.1" | "2.2" | null,
+  },
+  {
     id: "verapdf-1-30-4-2026-11-30",
     badge: "Updated",
     /** What the landing-page banner shows — two sentences at most, see THE
@@ -2569,10 +2585,14 @@ export const FEEDBACK = {
   MAX: { title: 150, description: 6000, expected: 3000, details: 3000 },
   /** A form sent sooner than this after it opened was not typed by a person. */
   MIN_ELAPSED_MS: 3_000,
-  /** Everyone together: at most TOTAL_MAX reports per window, so
-   *  that a flood cannot fill the mailboxes. A report is one email per recipient. */
-  TOTAL_MAX: 20,
-  TOTAL_WINDOW_MS: 24 * 60 * 60 * 1000,
+  /** Reports sent, over rolling windows kept in memory (a restart clears
+   *  them). The per-address limit is what keeps one person from using up
+   *  everybody's. A report is one email per recipient. */
+  PER_ADDRESS_PER_DAY: 3,
+  TOTAL_PER_HOUR: 8,
+  TOTAL_PER_DAY: 20,
+  HOUR_MS: 60 * 60 * 1000,
+  DAY_MS: 24 * 60 * 60 * 1000,
   SEND_TIMEOUT_MS: 10_000,
 } as const;
 

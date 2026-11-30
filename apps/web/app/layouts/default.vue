@@ -662,6 +662,13 @@
             </svg>
           </a>
           <span class="text-[var(--border)]">|</span>
+          <!-- Reachable without script, unlike the header's About menu. -->
+          <a
+            href="/about"
+            class="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors whitespace-nowrap"
+            >About</a
+          >
+          <span class="text-[var(--border)]">|</span>
           <span class="text-xs text-[var(--text-muted)]">v{{ config.public.appVersion }}</span>
         </div>
       </div>

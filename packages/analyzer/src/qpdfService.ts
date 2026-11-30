@@ -35,17 +35,21 @@ export const QPDF_BIN =
   process.env.QPDF_PATH ||
   (() => {
     try {
-      execFileSync("qpdf", ["--version"], { stdio: "ignore" });
+      execFileSync("qpdf", ["--version"], { stdio: "ignore", env: buildChildSpawnEnv() });
       return "qpdf";
     } catch {}
     try {
       execFileSync("/opt/homebrew/bin/qpdf", ["--version"], {
         stdio: "ignore",
+        env: buildChildSpawnEnv(),
       });
       return "/opt/homebrew/bin/qpdf";
     } catch {}
     try {
-      execFileSync("/usr/local/bin/qpdf", ["--version"], { stdio: "ignore" });
+      execFileSync("/usr/local/bin/qpdf", ["--version"], {
+        stdio: "ignore",
+        env: buildChildSpawnEnv(),
+      });
       return "/usr/local/bin/qpdf";
     } catch {}
     return "qpdf";

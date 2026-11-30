@@ -22,7 +22,8 @@
     <p class="mt-3 text-base text-[var(--text-secondary)]" data-testid="about-version">
       You are using version {{ config.public.appVersion }}.
       <template v-if="updateReady"
-        >Version {{ liveVersion }} is available: reload this page to use it.</template
+        >Version {{ liveVersion }} is available. Reload this page to use it, after saving any report
+        you have open.</template
       >
     </p>
 

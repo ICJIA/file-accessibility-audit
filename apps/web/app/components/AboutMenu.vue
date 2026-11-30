@@ -28,11 +28,13 @@
       </svg>
     </button>
     <ul v-show="open" :id="listId" class="about-menu-list" data-testid="about-menu-list">
-      <li><NuxtLink to="/about" @click="open = false">About this tool</NuxtLink></li>
-      <li><NuxtLink to="/report-issue" @click="open = false">Report an issue</NuxtLink></li>
-      <li><NuxtLink to="/request-feature" @click="open = false">Request a feature</NuxtLink></li>
+      <li><NuxtLink to="/about" @click="go">About this tool</NuxtLink></li>
+      <li><NuxtLink to="/report-issue" @click="go">Report an issue</NuxtLink></li>
+      <li><NuxtLink to="/request-feature" @click="go">Request a feature</NuxtLink></li>
       <li v-if="updateReady" data-testid="about-menu-update">
-        <!-- Reloading would cancel an audit that cannot be rejoined. -->
+        <!-- Reloading would cancel an audit that cannot be rejoined. A finished
+             report, or an audit that could be rejoined on THIS version, is lost
+             too: reload() asks first. -->
         <span v-if="auditInProgress" class="about-menu-note"
           >Version {{ liveVersion }} is available when your audit finishes</span
         >
@@ -59,7 +61,9 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+
+import { UPDATE_WARNING, holdsWork } from "~/utils/feedback";
 
 const auditInProgress = useAuditInProgress();
 const { liveVersion, updateReady } = useLiveVersion();
@@ -90,7 +94,14 @@ function onPointer(e: Event) {
   if (!root.value?.contains(e.target as Node)) open.value = false;
 }
 function reload() {
+  if (holdsWork() && !window.confirm(UPDATE_WARNING)) return;
   window.location.reload();
+}
+/** The link just used is hidden with the list; put focus on the page. */
+async function go() {
+  open.value = false;
+  await nextTick();
+  document.getElementById("main-content")?.focus({ preventScroll: true });
 }
 onMounted(() => document.addEventListener("pointerdown", onPointer));
 onBeforeUnmount(() => document.removeEventListener("pointerdown", onPointer));
@@ -101,6 +112,12 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onPointer));
   width: 0.5rem;
   height: 0.5rem;
   background: var(--link);
+}
+@media (forced-colors: active) {
+  .about-menu-dot {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 .about-menu-list {
   position: absolute;

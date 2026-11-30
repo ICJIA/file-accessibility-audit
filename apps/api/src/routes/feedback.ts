@@ -2,35 +2,49 @@
 // POST /api/feedback — send one (services/feedback.ts).
 //
 // A public form that sends email is an abuse target, so: the recipients are
-// fixed; only this site's own page may post, as JSON; a hidden field and a
-// minimum time turn bots away; every field has a size limit; and there is a
-// limit per address and one for everybody together.
+// fixed; a page on another site cannot post it from a visitor's browser
+// (Origin and JSON — a script can name any origin, so this is not the limit
+// on volume); a hidden field and a minimum time turn simple bots away; every
+// field has a size limit; and there are limits per address and for everybody
+// together. The shared limits protect the mailbox; somebody with many
+// addresses can still use them up, and people are then asked to try later.
 import { Router, type IRouter, type Request, type Response } from "express";
 import { DEPLOY, FEEDBACK } from "#config";
-import { feedbackLimiter } from "../middleware/rateLimiter.js";
+import { feedbackLimiter, ipKey } from "../middleware/rateLimiter.js";
 import { feedbackConfig, parseFeedback, sendFeedback } from "../services/feedback.js";
 import { sendApiError } from "../services/apiError.js";
 
 const router: IRouter = Router();
 
-/** Reports sent, or being sent, in the current window — everyone together. */
-let windowStart = 0;
-let sentInWindow = 0;
+/** Reports sent, or being sent, in the last 24 hours: when, and the
+ *  rate-limit bucket. Process memory only, like every other bucket. */
+interface Slot {
+  at: number;
+  who: string;
+}
+let slots: Slot[] = [];
 
 /** Test seam. */
 export function resetFeedbackTotal(): void {
-  windowStart = 0;
-  sentInWindow = 0;
+  slots = [];
 }
 
-function takeFromTotal(now: number): boolean {
-  if (now - windowStart >= FEEDBACK.TOTAL_WINDOW_MS) {
-    windowStart = now;
-    sentInWindow = 0;
-  }
-  if (sentInWindow >= FEEDBACK.TOTAL_MAX) return false;
-  sentInWindow += 1;
-  return true;
+const oldest = (list: Slot[]): number => Math.min(...list.map((s) => s.at));
+
+/** A place to send, or how long until there is one. The windows ROLL: no
+ *  moment at which everything is free again. */
+export function takeSlot(who: string, now: number): { slot: Slot } | { waitMs: number } {
+  slots = slots.filter((s) => now - s.at < FEEDBACK.DAY_MS && s.at <= now);
+  const mine = slots.filter((s) => s.who === who);
+  const hour = slots.filter((s) => now - s.at < FEEDBACK.HOUR_MS);
+  const waits: number[] = [];
+  if (mine.length >= FEEDBACK.PER_ADDRESS_PER_DAY) waits.push(oldest(mine) + FEEDBACK.DAY_MS - now);
+  if (slots.length >= FEEDBACK.TOTAL_PER_DAY) waits.push(oldest(slots) + FEEDBACK.DAY_MS - now);
+  if (hour.length >= FEEDBACK.TOTAL_PER_HOUR) waits.push(oldest(hour) + FEEDBACK.HOUR_MS - now);
+  if (waits.length > 0) return { waitMs: Math.max(...waits) };
+  const slot = { at: now, who };
+  slots.push(slot);
+  return { slot };
 }
 
 router.get("/feedback", (_req: Request, res: Response) => {
@@ -66,16 +80,22 @@ router.post("/feedback", feedbackLimiter, async (req: Request, res: Response) =>
     res.json({ ok: true });
     return;
   }
-  if (!takeFromTotal(Date.now())) {
-    console.warn("[feedback] total limit reached; a report was refused");
-    res.set("Retry-After", String(Math.ceil(FEEDBACK.TOTAL_WINDOW_MS / 1000)));
+  const place = takeSlot(ipKey(req), Date.now());
+  if ("waitMs" in place) {
+    console.warn("[feedback] a sending limit was reached; a report was refused");
+    res.set("Retry-After", String(Math.max(1, Math.ceil(place.waitMs / 1000))));
     sendApiError(res, 429, {
-      error: "Too many reports are arriving just now. Please try again later.",
+      error: "No more reports can be sent just now. Please try again later.",
     });
     return;
   }
   const sent = await sendFeedback(config, parsed.message);
   if (!sent.ok) {
+    // Definitely not sent: give the place back. A timeout or a 5xx keeps it,
+    // because the message may have gone.
+    if (sent.status !== null && sent.status >= 400 && sent.status < 500) {
+      slots = slots.filter((s) => s !== place.slot);
+    }
     // The status only: never the text, the address or Resend's answer.
     console.error(`[feedback] Resend did not accept a report (status ${sent.status ?? "none"})`);
     sendApiError(res, 502, { error: "The report could not be sent just now." });

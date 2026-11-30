@@ -271,9 +271,10 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
         and to the process manager's log, each with the retention listed in § 7.
       </li>
       <li>
-        <strong>No email can leave the server at all</strong> — tool v1.68.0 removed the sign-in
-        system, which was the only thing that ever sent mail, along with the mail-sending code and
-        its credentials. There is no mailer left to misuse.
+        <strong>Email has one use and fixed destinations</strong> — tool v1.68.0 removed the sign-in
+        system and the mail-sending code it used. Since tool v1.185.0 the server can send one kind
+        of email: an issue report or feature request that a visitor writes and sends (§ 7). It goes
+        only to addresses set on the server. Nothing the visitor wrote is stored or logged.
       </li>
       <li>
         <strong>The web server keeps no access log for this site.</strong> The site runs behind

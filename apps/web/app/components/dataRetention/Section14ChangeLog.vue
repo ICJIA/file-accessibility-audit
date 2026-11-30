@@ -11,8 +11,10 @@
         saying what it holds, who carries it (Resend, a U.S. email provider, which keeps its copy 30
         days) and what is never added to it; § 8 gains the draft kept in the visitor&rsquo;s own
         browser until it is sent or cleared. The form asks for no name and no email address, so
-        there is no reply. This service stores nothing about it. Documents are not affected: nothing
-        about an uploaded file is ever sent.
+        there is no reply. This service stores nothing about it. Documents are not affected: the
+        service adds nothing about an uploaded file. Statements elsewhere on this page that the
+        service sends no email (§§ 5, 8a) are corrected to match, and the tile that counted
+        third-party transmissions now says what it counts: documents.
       </li>
       <li>
         <strong>v1.23 · 2026-11-30</strong> — A full review of this policy against the software

@@ -953,7 +953,7 @@
             $0
           </div>
           <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            No AI, no third-party APIs
+            No AI, no third-party document APIs
           </h3>
           <p class="text-base text-[var(--text-muted)] leading-relaxed">
             Every audit step runs on this server. No data is sent to vision models, hosted AI

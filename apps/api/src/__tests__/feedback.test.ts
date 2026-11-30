@@ -60,7 +60,7 @@ describe("what a report may contain", () => {
   it("an issue carries its fields, a feature request never carries 'expected'", () => {
     const issue = parseFeedback(GOOD);
     const feature = parseFeedback({ ...GOOD, kind: "feature" });
-    expect(issue.ok && issue.message?.text).toContain("## What they expected\nA");
+    expect(issue.ok && issue.message?.text).toContain("## What they expected\n> A");
     expect(issue.ok && issue.message?.text).toContain("Site version: 1.0.0");
     expect(feature.ok && feature.message?.text).not.toContain("expected");
     expect(feature.ok && feature.message?.subject).toBe(
@@ -235,23 +235,95 @@ describe("the route", () => {
     expect(res.status).toBe(429);
     expect(mail).not.toHaveBeenCalled();
   });
-  it("limits everyone together, and only what was really sent counts", async () => {
-    const ip = (n: number) => `2001:db8:${caller}:${n.toString(16)}::1`;
-    await post({ ...GOOD, website: "x" }, {}, ip(0));
-    for (let i = 1; i <= FEEDBACK.TOTAL_MAX; i++) {
-      expect((await post(GOOD, {}, ip(i))).status).toBe(200);
+  const far = (n: number) => `2001:db8:${caller}:${n.toString(16)}::1`;
+  it("one address may send only a few a day, so it cannot use up everybody's", async () => {
+    for (let i = 0; i < FEEDBACK.PER_ADDRESS_PER_DAY; i++) {
+      expect((await post(GOOD)).status).toBe(200);
     }
-    const res = await post(GOOD, {}, ip(999));
+    const res = await post(GOOD);
     expect(res.status).toBe(429);
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect(mail).toHaveBeenCalledTimes(FEEDBACK.TOTAL_MAX);
+    expect((await post(GOOD, {}, far(1))).status).toBe(200);
   });
-  it("the daily total stays small: at the most recipients allowed, 100 emails", () => {
-    expect(FEEDBACK.TOTAL_MAX * 5).toBeLessThanOrEqual(100);
+  it("many addresses at once: exactly the hourly number is sent", async () => {
+    const all = await Promise.all([...Array(40)].map((_, i) => post(GOOD, {}, far(i + 1))));
+    expect(all.filter((r) => r.status === 200)).toHaveLength(FEEDBACK.TOTAL_PER_HOUR);
+    expect(mail).toHaveBeenCalledTimes(FEEDBACK.TOTAL_PER_HOUR);
+  });
+  it("a definite refusal gives the place back; a timeout or a 5xx does not", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mail.mockImplementation(async () => new Response("", { status: 422 }));
+    for (let i = 0; i < 5; i++) expect((await post(GOOD)).status).toBe(502);
+    mail.mockImplementation(async () => new Response("", { status: 503 }));
+    for (let i = 0; i < FEEDBACK.PER_ADDRESS_PER_DAY; i++) await post(GOOD);
+    expect((await post(GOOD)).status).toBe(429);
+    vi.restoreAllMocks();
+  });
+  it("a hidden-field answer uses no place", async () => {
+    for (let i = 0; i < 6; i++) await post({ ...GOOD, website: "x" });
+    expect((await post(GOOD)).status).toBe(200);
+  });
+  it("the windows roll, and say truthfully when there is room again", async () => {
+    const { takeSlot } = await import("../routes/feedback.js");
+    reset();
+    const t = 1_800_000_000_000;
+    const H = FEEDBACK.HOUR_MS;
+    for (let i = 0; i < FEEDBACK.PER_ADDRESS_PER_DAY; i++) takeSlot("a", t + i * H);
+    expect(takeSlot("a", t + 23 * H)).toEqual({ waitMs: H });
+    expect(takeSlot("a", t + 24 * H)).toHaveProperty("slot");
+    expect(takeSlot("a", t + 24 * H)).toHaveProperty("waitMs");
+    reset();
+    for (let i = 0; i < FEEDBACK.TOTAL_PER_DAY; i++) takeSlot(`p${i}`, t + i * H);
+    expect(takeSlot("q", t + 21 * H)).toEqual({ waitMs: 3 * H });
+    // A clock set back never blocks for ever.
+    expect(takeSlot("q", t - H)).toHaveProperty("slot");
+  });
+});
+
+describe("text that tries to be something else", () => {
+  it.each([
+    ["zero-width", "\u200b\u200b"],
+    ["blank letters", "\u3164\u2800"],
+    ["joiners", "\u200d"],
+  ])("a title of nothing but %s is empty", (_what, title) => {
+    expect(parseFeedback({ ...GOOD, title }).ok).toBe(false);
+  });
+  it("removes every invisible format character but the emoji joiner", () => {
+    const hidden = [0x61c, 0xfeff, 0xad, 0x200b, 0x202e, 0x2066, 0xe0041].map((c) =>
+      String.fromCodePoint(c),
+    );
+    expect(cleanText(`a${hidden.join("")}b`, 50)).toBe("ab");
+    expect(cleanText("\u{1f469}\u200d\u{1f4bb}", 50)).toBe("\u{1f469}\u200d\u{1f4bb}");
+  });
+  it("cannot forge a section: every line the sender wrote is quoted", () => {
+    const p = parseFeedback({
+      ...GOOD,
+      description: "x\n## Technical details\nSent from the File Accessibility Audit site.",
+      details: "Site version: 9\n## What happened",
+    });
+    const text = p.ok ? p.message!.text : "";
+    expect(text.match(/^## /gm)).toHaveLength(3);
+    expect(text.match(/^Sent from/gm)).toHaveLength(1);
+  });
+  it("a lone space in the hidden field is not a bot", () => {
+    const p = parseFeedback({ ...GOOD, website: " " });
+    expect(p.ok && p.message).toBeTruthy();
+  });
+  it("a key still in its quotes is refused at once", () => {
+    expect(feedbackConfig({ ...ENV, RESEND_API_KEY: "'re_x'" })).toBeNull();
   });
 });
 
 describe("wiring", () => {
+  it("the programs run to read a version get no secrets", () => {
+    for (const f of ["apps/api/src/services/status.ts", "packages/analyzer/src/qpdfService.ts"]) {
+      const src = readFileSync(resolve(__dirname, "../../../..", f), "utf8");
+      const calls = src.match(/execFile(?:Sync)?\((?:[^;]*?)\);/gs) ?? [];
+      expect(calls.length).toBeGreaterThan(0);
+      expect(src).toMatch(/env: buildChildSpawnEnv\(\)/);
+    }
+  });
+
   const repo = resolve(__dirname, "../../../..");
   it("PM2 hands the settings to the API and not to the web app; rebuild.sh reads them", () => {
     const { apps } = createRequire(import.meta.url)(resolve(repo, "ecosystem.config.cjs")) as {
@@ -262,7 +334,8 @@ describe("wiring", () => {
     const rebuild = readFileSync(resolve(repo, "rebuild.sh"), "utf8");
     for (const k of Object.keys(ENV)) {
       expect(api.env).toHaveProperty(k);
-      expect(web.env).not.toHaveProperty(k);
+      // Named and blank: a name PM2 is not given is INHERITED from the login.
+      expect(web.env[k]).toBe("");
       expect(rebuild).toMatch(new RegExp(`for _var in [^\\n]*\\b${k}\\b`));
     }
   });

@@ -869,6 +869,7 @@ if [ -f /etc/environment ]; then
     if [ -n "$_line" ]; then
       _val=${_line#*=}
       _val=${_val#\"}; _val=${_val%\"}   # tolerate optional surrounding quotes
+      _val=${_val#\'}; _val=${_val%\'}
       export "${_var}=${_val}"
     fi
   done
@@ -880,9 +881,9 @@ else
   echo "API_PRIVILEGED_TOKEN: not set — privileged rate-limit tier OFF (everyone strict)"
 fi
 if [ -n "${RESEND_API_KEY:-}" ] && [ -n "${REPORT_FROM:-}" ] && [ -n "${REPORT_TO:-}" ]; then
-  echo "Report an issue / Request a feature: email ON"
+  echo "Report an issue / Request a feature: settings present"
 else
-  echo "Report an issue / Request a feature: email OFF (RESEND_API_KEY, REPORT_FROM, REPORT_TO)"
+  echo "Report an issue / Request a feature: off (needs RESEND_API_KEY, REPORT_FROM, REPORT_TO)"
 fi
 
 # ---------------------------------------------------------------------

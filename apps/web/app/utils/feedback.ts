@@ -1,7 +1,8 @@
 /**
  * Report an issue / Request a feature — the parts with no page in them.
- * What is sent is exactly `feedbackText`: the form shows it first, and adds
- * nothing afterwards.
+ * The form shows `feedbackText` and sends those words and no others. The
+ * server puts them under headings, quotes them, removes invisible characters
+ * and adds a closing line that says nothing about the sender.
  */
 export type FeedbackKind = "issue" | "feature";
 
@@ -22,7 +23,7 @@ export const emptyDraft = (): FeedbackDraft => ({
 /** Must equal FEEDBACK.MAX in audit.config.ts (feedback.test.ts). */
 export const FEEDBACK_MAX = { title: 150, description: 6000, expected: 3000, details: 3000 };
 
-const storageKey = (kind: FeedbackKind) => `fa:feedback-draft:${kind}:v1`;
+export const storageKey = (kind: FeedbackKind) => `fa:feedback-draft:${kind}:v1`;
 
 /** Kept in this browser until sent or cleared. Storage may be unavailable. */
 export function loadDraft(kind: FeedbackKind): FeedbackDraft {
@@ -43,7 +44,8 @@ export function loadDraft(kind: FeedbackKind): FeedbackDraft {
 
 export function saveDraft(kind: FeedbackKind, draft: FeedbackDraft): void {
   try {
-    if (draft.title || draft.description || draft.expected) {
+    // The opt-out is kept too: it must not come back on by itself.
+    if (draft.title || draft.description || draft.expected || !draft.includeDetails) {
       localStorage.setItem(storageKey(kind), JSON.stringify(draft));
     } else {
       localStorage.removeItem(storageKey(kind));
@@ -157,3 +159,23 @@ export function isNewerVersion(live: unknown, mine: unknown): boolean {
   for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! > b[i]!;
   return false;
 }
+
+/**
+ * Does this tab hold an audit, a report, a batch or a comparison? A reload
+ * onto a NEWER version drops every one of them (each is stored with the
+ * version that made it, and refused by another — utils/auditSession.ts,
+ * batchSession.ts, comparePrevious.ts), so the update notice must ask first.
+ */
+export function holdsWork(store?: Pick<Storage, "getItem">): boolean {
+  try {
+    const st = store ?? sessionStorage;
+    return ["fa:audit-session:v1", "fa:batch-session:v1", "fa:audit-previous:v1"].some(
+      (key) => st.getItem(key) !== null,
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const UPDATE_WARNING =
+  "Reloading for the new version closes the audit or report open in this tab. Download or share the report first if you want to keep it. Reload now?";

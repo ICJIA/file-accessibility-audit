@@ -21,6 +21,7 @@
 // payload can be built in tests without a live database, an installed engine,
 // or real elapsed time.
 
+import { buildChildSpawnEnv } from "./childSpawnEnv.js";
 import { execFile } from "node:child_process";
 import { readFileSync, statfsSync } from "node:fs";
 import os from "node:os";
@@ -896,7 +897,9 @@ export function collectAggregates(db: StatusDb, nowMs: number): AggregateSnapsho
  *  escapes, because subprocess stderr routinely contains absolute paths. */
 function probeVersion(bin: string, args: string[] = ["--version"]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(bin, args, { timeout: STATUS.PROBE_TIMEOUT_MS }, (err, stdout) => {
+    // No child is handed the API's secrets, not even to print its version.
+    const opts = { timeout: STATUS.PROBE_TIMEOUT_MS, env: buildChildSpawnEnv() };
+    execFile(bin, args, opts, (err, stdout) => {
       if (err) reject(err);
       else resolve(String(stdout).trim());
     });

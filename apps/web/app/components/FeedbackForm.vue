@@ -1,6 +1,6 @@
 <!-- Report an issue / Request a feature. One form, two pages.
-     Nothing is sent until Send is pressed, and what is sent is what "What will
-     be sent" shows. No email address is asked for: there is no reply. -->
+     Nothing is sent until Send is pressed, and the words sent are the ones
+     "What will be sent" shows. No email address is asked for: there is no reply. -->
 <template>
   <div>
     <div v-if="sent" data-testid="feedback-sent" class="mt-8">
@@ -36,6 +36,7 @@
           autocomplete="off"
           required
           :maxlength="FEEDBACK_MAX.title"
+          :readonly="sending"
           :aria-invalid="errors.title ? 'true' : undefined"
           :aria-describedby="errors.title ? ids.titleError : undefined"
         />
@@ -54,6 +55,7 @@
           class="fb-field"
           required
           :maxlength="FEEDBACK_MAX.description"
+          :readonly="sending"
           :aria-invalid="errors.description ? 'true' : undefined"
           :aria-describedby="errors.description ? ids.descriptionError : undefined"
         />
@@ -70,17 +72,33 @@
           rows="4"
           class="fb-field"
           :maxlength="FEEDBACK_MAX.expected"
+          :readonly="sending"
         />
       </div>
 
       <div class="fb-trap" aria-hidden="true">
         <label :for="ids.website">Leave this empty</label>
-        <input :id="ids.website" v-model="website" type="text" tabindex="-1" autocomplete="off" />
+        <input
+          :id="ids.website"
+          v-model="website"
+          type="text"
+          tabindex="-1"
+          autocomplete="off"
+          data-1p-ignore
+          data-lpignore="true"
+          data-bwignore
+          data-form-type="other"
+        />
       </div>
 
       <div>
         <label class="inline-flex min-h-11 items-center gap-3 font-bold">
-          <input v-model="draft.includeDetails" type="checkbox" class="h-5 w-5" />
+          <input
+            v-model="draft.includeDetails"
+            type="checkbox"
+            class="h-5 w-5"
+            :disabled="sending"
+          />
           Include technical details
         </label>
         <p class="text-sm text-[var(--text-secondary)]">
@@ -124,7 +142,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, useId, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from "vue";
 import {
   FEEDBACK_MAX,
   browserName,
@@ -135,6 +153,7 @@ import {
   loadDraft,
   platformName,
   saveDraft,
+  storageKey,
   type FeedbackKind,
 } from "~/utils/feedback";
 
@@ -147,7 +166,7 @@ const ids = {
   description: `${uid}-description`,
   descriptionError: `${uid}-description-error`,
   expected: `${uid}-expected`,
-  website: `${uid}-website`,
+  website: `${uid}-blank`,
   preview: `${uid}-preview`,
 };
 
@@ -215,7 +234,7 @@ function readDetails(status: Record<string, any> | null): string {
 }
 
 onMounted(async () => {
-  openedAt = Date.now();
+  openedAt = performance.now();
   Object.assign(draft, loadDraft(props.kind));
   details.value = readDetails(null);
   const [feedback, status] = await Promise.all([
@@ -226,6 +245,14 @@ onMounted(async () => {
   if (typeof feedback?.ready === "boolean") ready.value = feedback.ready;
   details.value = readDetails(status);
 });
+
+// Sent or cleared in another tab: gone here too, or one keystroke would store
+// the whole text again.
+function onStorage(e: StorageEvent) {
+  if (e.key === storageKey(props.kind) && e.newValue === null && !sending.value) emptyWords();
+}
+onMounted(() => window.addEventListener("storage", onStorage));
+onBeforeUnmount(() => window.removeEventListener("storage", onStorage));
 
 watch(draft, (value) => {
   if (!sent.value) saveDraft(props.kind, { ...value });
@@ -262,7 +289,7 @@ async function submit() {
         expected: draft.expected,
         details: draft.includeDetails ? details.value : "",
         website: website.value,
-        elapsedMs: Date.now() - openedAt,
+        elapsedMs: Math.round(performance.now() - openedAt),
       }),
     });
     if (!res.ok) {
@@ -284,6 +311,9 @@ async function submit() {
 }
 
 async function copy() {
+  // Emptied first, so that a second "Copied." is announced again.
+  notice.value = "";
+  await nextTick();
   try {
     await navigator.clipboard.writeText(preview.value);
     notice.value = "Copied.";
@@ -292,20 +322,26 @@ async function copy() {
   }
 }
 
+/** Empties the words, and leaves the technical-details choice as it was. */
+function emptyWords() {
+  Object.assign(draft, emptyDraft(), { includeDetails: draft.includeDetails });
+}
+
 async function clear() {
-  Object.assign(draft, emptyDraft());
+  if (sending.value) return;
   clearDraft(props.kind);
+  emptyWords();
   problem.value = "";
   await nextTick();
   titleEl.value?.focus();
 }
 
 async function again() {
-  Object.assign(draft, emptyDraft());
+  emptyWords();
   await nextTick();
   sent.value = false;
   problem.value = "";
-  openedAt = Date.now();
+  openedAt = performance.now();
   await nextTick();
   titleEl.value?.focus();
 }

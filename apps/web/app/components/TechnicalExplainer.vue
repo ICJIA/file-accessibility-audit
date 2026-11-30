@@ -248,8 +248,8 @@
           they're already ZIP archives of XML, so the server unzips them with JSZip and reads the
           relevant parts with fast-xml-parser inside a dedicated, short-lived child process (no
           external binary; killed on timeout), then scores the result against a category set adapted
-          for that format (see "How Scores Are Calculated" below). No data is sent to third-party
-          services or AI models — all processing happens on the server (hosted on
+          for that format (see "How Scores Are Calculated" below). No document data is sent to
+          third-party services or AI models — all processing happens on the server (hosted on
           <a
             href="https://www.digitalocean.com/"
             target="_blank"

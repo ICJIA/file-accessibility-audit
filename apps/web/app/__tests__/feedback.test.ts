@@ -1,4 +1,6 @@
 import "./test-helpers";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick, reactive } from "vue";
@@ -220,6 +222,98 @@ describe("the form", () => {
     expect(
       ((await open("feature")).find('input[type="text"]').element as HTMLInputElement).value,
     ).toBe("");
+  });
+});
+
+describe("what the review found (2026-11-30)", () => {
+  const post = () =>
+    new Promise<Response>((done) => (release = () => done(new Response('{"ok":true}'))));
+  let release = () => {};
+  const open = async () => {
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? post()
+        : new Response(url === "/api/feedback" ? '{"ready":true}' : "{}"),
+    );
+    const w = mount(FeedbackForm, { props: { kind: "issue" }, attachTo: document.body });
+    await flushPromises();
+    return w;
+  };
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+  it("Clear leaves the technical-details choice off, and the choice survives a reload", async () => {
+    const w = await open();
+    await w.find('input[type="checkbox"]').setValue(false);
+    expect(loadDraft("issue").includeDetails).toBe(false);
+    await w.find("textarea").setValue("x");
+    await w
+      .findAll("button")
+      .find((b) => b.text() === "Clear")!
+      .trigger("click");
+    await flushPromises();
+    expect((w.find('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(false);
+    expect((w.find("textarea").element as HTMLTextAreaElement).value).toBe("");
+  });
+  it("nothing can be typed while it is being sent", async () => {
+    const w = await open();
+    await w.find('input[type="text"]').setValue("T");
+    await w.find("textarea").setValue("D");
+    await w.find("form").trigger("submit");
+    await nextTick();
+    for (const el of w.findAll("textarea")) expect(el.attributes("readonly")).toBeDefined();
+    expect(w.find('input[type="checkbox"]').attributes("disabled")).toBeDefined();
+    release();
+    await flushPromises();
+  });
+  it("text sent in another tab is dropped here, not stored again", async () => {
+    const w = await open();
+    await w.find("textarea").setValue("sent elsewhere");
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "fa:feedback-draft:issue:v1", newValue: null }),
+    );
+    await flushPromises();
+    expect((w.find("textarea").element as HTMLTextAreaElement).value).toBe("");
+    expect(localStorage.getItem("fa:feedback-draft:issue:v1")).toBeNull();
+  });
+  it("the update asks first whenever this tab holds work, using the real stored forms", async () => {
+    const { holdsWork } = await import("../utils/feedback");
+    const key = (f: string) =>
+      readFileSync(resolve(__dirname, "../utils", f), "utf8").match(/const KEY = "([^"]+)"/)![1]!;
+    sessionStorage.clear();
+    expect(holdsWork()).toBe(false);
+    for (const f of ["auditSession.ts", "batchSession.ts", "comparePrevious.ts"]) {
+      sessionStorage.setItem(key(f), "{}");
+      expect(holdsWork(), f).toBe(true);
+      sessionStorage.clear();
+    }
+    expect(
+      holdsWork({
+        getItem: () => {
+          throw new Error("blocked");
+        },
+      }),
+    ).toBe(false);
+  });
+  it("declining keeps the page; with no work there is no question", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload, href: "http://localhost/" });
+    const ask = vi.fn(() => false);
+    window.confirm = ask;
+    g.useState("live-version").value = "9.0.0";
+    const stubs = { NuxtLink: { template: "<a><slot /></a>" } };
+    const w = mount(AboutMenu, { global: { stubs } });
+    const button = w.find('[data-testid="about-menu-update"] button');
+    sessionStorage.setItem("fa:audit-session:v1", "{}");
+    await button.trigger("click");
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+    sessionStorage.clear();
+    await button.trigger("click");
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 

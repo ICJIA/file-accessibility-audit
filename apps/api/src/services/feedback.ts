@@ -35,7 +35,7 @@ export function feedbackConfig(env: NodeJS.ProcessEnv = process.env): FeedbackCo
   const key = env.RESEND_API_KEY?.trim() ?? "";
   const from = env.REPORT_FROM?.trim() ?? "";
   const to = [...new Set((env.REPORT_TO ?? "").split(",").map((a) => a.trim()))].filter(Boolean);
-  if (!key || /[^\x21-\x7e]/.test(key) || !ADDRESS.test(from)) return null;
+  if (!key || /[^\x21-\x7e]|["'`]/.test(key) || !ADDRESS.test(from)) return null;
   if (to.length === 0 || to.length > MAX_RECIPIENTS || !to.every((a) => ADDRESS.test(a))) {
     return null;
   }
@@ -43,17 +43,28 @@ export function feedbackConfig(env: NodeJS.ProcessEnv = process.env): FeedbackCo
 }
 
 /** Text as it may go in an email: plain line ends, no control characters but
- *  tab and newline, no invisible direction overrides, cut to `max`. */
+ *  tab and newline, and no invisible "format" characters (direction marks and
+ *  overrides, zero-width spaces, tags) except the joiner emoji need. Cut to
+ *  `max` whole characters. */
 export function cleanText(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   // A round trip through UTF-8 turns a broken half-character into U+FFFD.
   const plain = Buffer.from(value, "utf8")
     .toString("utf8")
     .replace(/\r\n?/g, "\n")
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F‎‏‪-‮⁦-⁩]/g, "");
+    .replace(/(?![\t\n])\p{Cc}|(?!‍)\p{Cf}/gu, "");
   return Array.from(plain).slice(0, max).join("").trim();
 }
+
+/** Nothing anyone can see: only spaces, joiners or blank letters. */
+const isBlank = (text: string): boolean => !/[^\s‍ᅟᅠ⠀ㅤﾠ]/.test(text);
+
+/** Visitor text is quoted line by line, so it cannot pass for our headings. */
+const quoted = (text: string): string =>
+  text
+    .split(/\n|\p{Zl}|\p{Zp}/u)
+    .map((line) => `> ${line}`)
+    .join("\n");
 
 export interface FeedbackMessage {
   subject: string;
@@ -71,7 +82,8 @@ export function parseFeedback(body: unknown): ParsedFeedback {
     return { ok: false, error: "That was not a report." };
   }
   const b = body as Record<string, unknown>;
-  if (b.website) return { ok: true, message: null };
+  if (typeof b.website === "string" ? b.website.trim() : b.website)
+    return { ok: true, message: null };
   if (!(Number(b.elapsedMs) >= FEEDBACK.MIN_ELAPSED_MS)) {
     return { ok: false, error: "That was sent too quickly. Please wait a moment and try again." };
   }
@@ -83,8 +95,8 @@ export function parseFeedback(body: unknown): ParsedFeedback {
   const description = cleanText(b.description, FEEDBACK.MAX.description);
   const expected = kind === "issue" ? cleanText(b.expected, FEEDBACK.MAX.expected) : "";
   const details = cleanText(b.details, FEEDBACK.MAX.details);
-  if (!title) return { ok: false, error: "Please give it a short title." };
-  if (!description) {
+  if (isBlank(title)) return { ok: false, error: "Please give it a short title." };
+  if (isBlank(description)) {
     return {
       ok: false,
       error: kind === "issue" ? "Please say what happened." : "Please say what you would like.",
@@ -95,11 +107,11 @@ export function parseFeedback(body: unknown): ParsedFeedback {
     `${label}: ${title}`,
     "",
     kind === "issue" ? "## What happened" : "## What they would like",
-    description,
+    quoted(description),
     "",
-    ...(expected ? ["## What they expected", expected, ""] : []),
-    ...(details ? ["## Technical details", details, ""] : []),
-    "Sent from the File Accessibility Audit site. No reply address is collected.",
+    ...(expected ? ["## What they expected", quoted(expected), ""] : []),
+    ...(details ? ["## Technical details (from the sender's browser)", quoted(details), ""] : []),
+    "Sent from the File Accessibility Audit site. No reply address is collected. Quoted lines were written or supplied by the sender and are not verified.",
   ];
   return {
     ok: true,

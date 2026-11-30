@@ -146,10 +146,10 @@
       one is also terminated if it uses more memory than it is allowed. (For a PDF, the child writes
       the short-lived temporary copy that qpdf reads, described in § 8a; for Word, PowerPoint, and
       Excel no temporary file is written at all.) None of these tools opens an outbound network
-      connection during processing. During a remediation job the API process makes no outbound
-      network connections at all — the only data store is the local SQLite database (no network),
-      and since tool v1.68.0 the service sends no email either: the sign-in system, the one thing
-      that ever emailed anyone, was removed along with the mail-sending code.
+      connection during processing. The code that runs a remediation job makes no outbound network
+      connection: the only data store is the local SQLite database (no network), and no email is
+      sent about it. (The same service can email an issue report or feature request a visitor
+      writes, which is unrelated to any document; § 7.)
     </p>
   </section>
 </template>

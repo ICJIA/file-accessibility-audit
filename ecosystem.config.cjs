@@ -162,6 +162,14 @@ module.exports = {
         // deploy must refresh the process env (pm2 restart --update-env) for
         // it to take effect.
         HOST: "127.0.0.1",
+        // BLANK ON PURPOSE. PM2 hands a process everything in the environment it
+        // was registered from, listed here or not; naming a variable is the only
+        // way to withhold it (filter_env does nothing on a restart — measured
+        // 2026-11-30). The web app needs none of these.
+        API_PRIVILEGED_TOKEN: "",
+        RESEND_API_KEY: "",
+        REPORT_FROM: "",
+        REPORT_TO: "",
         // Web doesn't read the API-side paths but forwarding is harmless
         // and keeps both processes in sync if the flag ever moves.
         ...remediationEnv,

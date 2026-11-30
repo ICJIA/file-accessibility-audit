@@ -209,7 +209,7 @@ export function buildOpenApiDocument(): Json {
           tags: ["Service"],
           operationId: "sendFeedback",
           summary:
-            "Email an issue or feature request to the maintainers. For this site's own pages only.",
+            "Email an issue or feature request to the maintainers. Meant for this site's own pages.",
           requestBody: {
             required: true,
             content: jsonContent({
@@ -232,7 +232,7 @@ export function buildOpenApiDocument(): Json {
               properties: { ok: { type: "boolean" } },
             }),
             "400": errorResponse("Something required is missing."),
-            "403": errorResponse("Not posted from this site's own page."),
+            "403": errorResponse("The Origin header does not name this site."),
             "415": errorResponse("Not JSON."),
             "429": RATE_LIMITED,
             "502": errorResponse("The mail service did not accept it."),

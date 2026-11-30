@@ -465,12 +465,14 @@
                 Issue reports and feature requests (policy v1.24, only if you send one)
               </td>
               <td class="px-4 py-3">
-                Not stored by this service: no database row, no file, no log line. The text you were
-                shown is emailed through <strong>Resend</strong>, a U.S. email provider, to the
-                mailboxes of the people who run this tool. It holds what you typed and, unless you
-                untick the box, technical details: versions, engine status, the kind of page you
-                came from, browser, system, screen, theme, language and time zone. The form asks for
-                no name and no email address, and adds no document, file name, report or IP address
+                Not stored by this service: no database row and no file, and nothing the visitor
+                wrote is logged. The text you were shown is emailed through <strong>Resend</strong>,
+                a U.S. email provider, to the mailboxes of the people who run this tool. It holds
+                what you typed and, unless you untick the box, technical details: versions, engine
+                status, the kind of page you came from, browser, system, screen, theme, language and
+                time zone. The form asks for no name and no email address, and the service adds no
+                document, file name, report or IP address; whatever the visitor types is sent as
+                typed
               </td>
               <td class="px-4 py-3">
                 Resend keeps its copy 30 days. The received email is kept as ordinary agency

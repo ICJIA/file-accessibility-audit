@@ -37,9 +37,11 @@
       </li>
       <li>
         <strong>Email that can go to one place only</strong>: issue reports and feature requests are
-        sent by the server to addresses fixed in its settings, never to one a visitor supplies. Only
-        this site's own pages may send one, each address may try 10 an hour, and everyone together
-        may send 20 a day. The programs that open documents never receive the mail key.
+        sent by the server to addresses fixed in its settings, never to one a visitor supplies. A
+        page on another website cannot send one from a visitor's browser. The number is limited: 10
+        attempts an hour and 3 sent a day from one address, and 8 an hour and 20 a day from everyone
+        together, counted in memory since the service last started. The programs that open documents
+        never receive the mail key.
       </li>
       <li>
         <strong>Restrictive filesystem permissions</strong> on remediation data:

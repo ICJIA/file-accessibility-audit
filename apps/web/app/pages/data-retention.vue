@@ -181,7 +181,7 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
             0
           </div>
           <p class="text-xs text-[var(--text-muted)] leading-tight">
-            Third-party data transmissions
+            Documents sent to third parties
           </p>
         </div>
         <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-4">
