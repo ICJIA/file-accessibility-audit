@@ -40,15 +40,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # pnpm major pinned to match this repo's pnpm-lock.yaml
-      # (lockfileVersion: '9.0', produced by locally-installed pnpm 10.x).
-      # No `packageManager` field is added to package.json for this — that
-      # field changes local corepack behavior for every contributor, which
-      # is a bigger change than this CI-only pin needs.
+      # No `version:` here: the action reads the exact pnpm version from
+      # package.json's "packageManager" (pinned 2026-11-30, when pnpm 11+
+      # stopped reading the "pnpm" settings block in package.json and the
+      # settings moved to pnpm-workspace.yaml). One pin, in one place, for
+      # CI, the server and every contributor.
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -201,8 +199,6 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

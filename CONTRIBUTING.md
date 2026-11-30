@@ -9,7 +9,7 @@ the conventions that have each been learned the hard way.
 
 ## Set up
 
-You need Node.js 22 or newer, pnpm 10, and qpdf 10 or newer. Java 17 and
+You need Node.js 22 or newer, pnpm (the version pinned in `package.json`'s `packageManager` — any pnpm from 10 up switches to it by itself), and qpdf 10 or newer. Java 17 and
 veraPDF are optional: they are needed only for the PDF remediation feature and
 the PDF/UA machine checks.
 

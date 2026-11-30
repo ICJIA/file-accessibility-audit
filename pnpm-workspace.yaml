@@ -1,3 +1,60 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# pnpm's own settings. They lived under "pnpm" in package.json until pnpm 11
+# stopped reading that field (2026-11-30: moved here, pnpm pinned to 12 in
+# package.json's "packageManager").
+
+# Packages allowed to run their install scripts (pnpm 11+ spelling; an
+# install fails on any package with a build script that is not listed).
+allowBuilds:
+  "better-sqlite3": true
+  "esbuild": true
+  "@parcel/watcher": true
+  "puppeteer": true
+  "vue-demi": true
+
+# Minimum versions forced across the whole dependency tree — each one closes
+# a published advisory. See the dependency playbook before changing any.
+overrides:
+  "postcss": "^8.5.18"
+  "tar": "^7.5.21"
+  "brace-expansion@2": "^2.1.7"
+  "brace-expansion@5": "^5.0.12"
+  "picomatch@2": "^2.3.2"
+  "picomatch@4": "^4.0.4"
+  "ws": "^8.21.0"
+  "linkify-it": "^5.0.2"
+  "shell-quote": "^1.11.0"
+  "dompurify": "^3.4.17"
+  "markdown-it": "^14.3.3"
+  "qs": "^6.16.1"
+  "defu": "^6.1.5"
+  "js-cookie": "^3.0.7"
+  "path-to-regexp@0.1": "^0.1.13"
+  "launch-editor": "^2.14.2"
+  "body-parser": "^1.20.9"
+  "@babel/core": "^7.29.6"
+  "esbuild": "^0.28.1"
+  "h3@1": "^1.15.9"
+  "unhead@2": "^2.1.13"
+  "vite@7": "^7.3.7"
+  "vite@8": "^8.2.4"
+  "@nuxt/devtools": "^3.4.4"
+  "nanoid@3": "^3.3.18"
+  "svgo": "^4.1.0"
+  "devalue@5": "^5.9.3"
+  "undici@8": "^8.12.2"
+  "proxy-addr": "^2.0.8"
+  "vue": "^3.5.42"
+  "seroval": "^1.6.11"
+  "node-forge": "^1.4.3"
+  "glob@13": "^14.0.2"
+  "minimatch@10": "^11.0.1"
+  "source-map-js": "^1.2.2"
+  "postcss-selector-parser@7": "^7.1.6"
+  "serialize-javascript": "^7.1.3"
+  "@nuxt/kit": "^4.6.4"
+  "@nuxt/schema": "^4.6.4"
+  "katex": "^0.18.2"
