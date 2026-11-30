@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.185.0] - 2026-11-30
+
+### Added
+
+- **An About menu, Report an issue and Request a feature.** The header has an About menu: About this tool, Report an issue, Request a feature, a notice when a newer version is live, and Status (moved from the top row). The two forms email fixed recipients through Resend; they ask for no name and no email address, show what will be sent, and the server stores nothing. They are off unless `RESEND_API_KEY`, `REPORT_FROM` and `REPORT_TO` are set. `/api/health` gains `version`; new route `/api/feedback`. Data-retention policy v1.24. Also: the version probes and the web app no longer receive the API's secrets.
+
+### Notes
+
+- Tests 5,735 across 328 files (API 3,031 · Web 2,528 · CLI 176).
+
 ## [1.184.3] - 2026-11-30
 
 ### Changed

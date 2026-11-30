@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.185.0",
+    meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the new About menu, the issue and feature-request forms, and the route that sends their email.",
+    body: [
+      {
+        kind: "p",
+        html: "One thing was added that can be reached from outside: two forms that send an email to the people who run this tool. Before release, a separate reviewer attacked them. Everything found was fixed first: the update notice now asks before closing an open report, one person can no longer use up everyone's share of the forms, sender text in the email is marked as such, and helper programs and the web pages' process no longer receive the mail key. Places in this policy that still said the service sends no email were corrected. The forms ask for no name and no email address, and this service stores nothing about them. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.184.3",
     meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the veraPDF update on the server, a What's New entry and the server documentation.",
     body: [

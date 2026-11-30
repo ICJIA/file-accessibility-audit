@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.184.3-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5650%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.185.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5735%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1353,7 +1353,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**5,650 tests** across 326 test files (API 2,980 · Web 2,494 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**5,735 tests** across 328 test files (API 3,031 · Web 2,528 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -1387,15 +1387,15 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 ════════════════════════════════════════════════════════════
   TEST SUMMARY
 ════════════════════════════════════════════════════════════
-  ✔ API      2980 passed (179 files)
-  ✔ Web      2494 passed (136 files)
+  ✔ API      3031 passed (180 files)
+  ✔ Web      2528 passed (137 files)
   ✔ CLI      176 passed (11 files)
 ────────────────────────────────────────────────────────────
-  ✔ 5650 tests passed across 326 files
+  ✔ 5735 tests passed across 328 files
 ════════════════════════════════════════════════════════════
 ```
 
-### API Tests (2,980 tests)
+### API Tests (3,031 tests)
 
 <details>
 <summary><strong>Per-file coverage</strong> — all 179 test files — click to expand</summary>
@@ -1585,7 +1585,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 
 </details>
 
-### Web Tests (2,494 tests)
+### Web Tests (2,528 tests)
 
 <details>
 <summary><strong>Per-file coverage</strong> — all 136 test files — click to expand</summary>
@@ -2035,12 +2035,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.184.3 — 2026-11-30 · veraPDF updated to 1.30.4 on the server (the veraPDF update on the server, a What's New entry and the server documentation)
+### v1.185.0 — 2026-11-30 · An About menu, Report an issue and Request a feature (the new About menu, the issue and feature-request forms, and the route that sends their email)
 
-No new attack surface: a What's New entry and documentation; no application code changed. **Third-party fixes applied on the server, 2026-11-30:** veraPDF 1.30.1 to 1.30.4, which includes 1.30.2 (unsafe parsing of rich text values, XFA forms, and PostScript syntax in ToUnicode CMaps and Type 1 fonts, all reachable from an uploaded PDF) and 1.30.4 (local file disclosure through a custom XSLT policy; this app passes no policy file). veraPDF already ran with a heap limit, a time limit and no secrets in its environment. The installer's SHA-256 was compared with the copy tested beforehand; its PGP signature was not checked. Both versions were compared on 110 PDFs; the live site reported 1.30.4 afterwards and the three production sentinels passed. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,650 green. Lint, format check, typecheck and the production build were clean.
+SECURITY-RELEVANT: one new public route that sends email (`GET`/`POST /api/feedback`), reviewed before release by a separate reviewer and by an automated review of the commit; every defect found is fixed in this release. **High, fixed:** pressing the update notice would have discarded the report, batch or comparison open in the tab, because each is refused by a newer version; it now asks first. **High, fixed:** one person could use up the day's reports for everyone, and failed sends used them up too; limits are now 3 sent a day per address, 8 an hour and 20 a day in all, over rolling windows, and a definite refusal gives the place back (many addresses can still reach the shared limit, which protects the mailbox). **High, fixed:** policy §§ 5, 8a and several pages still said the service sends no email. **Medium, fixed:** the commands that read qpdf's and veraPDF's version were started with the API's whole environment (true of `API_PRIVILEGED_TOKEN` before this release); they now get the stripped one. **Medium, fixed:** PM2 hands a process everything in the environment it was registered from, so the web app could hold the mail key and the service token; `ecosystem.config.cjs` now blanks them there (`filter_env` was measured and has no effect on a restart). **Low, fixed:** forged report sections (sender text is now quoted), invisible characters, blank titles, the technical-details opt-out turning itself back on, typing lost during a send, a sent draft returning from a second tab, focus lost after a menu link, forced colours, a clock change, the hidden field, `Retry-After`, and a status line in `rebuild.sh`. **Tried, and it held:** recipient and header injection, 60 concurrent posts against the limit, forged `X-Forwarded-For`, foreign and null origins, oversized and malformed bodies, regular-expression cost, redirects, and key or address leakage in answers and logs. A script can name any origin, so the origin check stops other sites' pages and is not a limit on volume. Counts are in memory; a restart clears them. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,735 green. Lint, format check, typecheck and the production build were clean.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.184.3 — 2026-11-30 · veraPDF updated to 1.30.4 on the server (the veraPDF update on the server, a What's New entry and the server documentation)
+
+No new attack surface: a What's New entry and documentation; no application code changed. **Third-party fixes applied on the server, 2026-11-30:** veraPDF 1.30.1 to 1.30.4, which includes 1.30.2 (unsafe parsing of rich text values, XFA forms, and PostScript syntax in ToUnicode CMaps and Type 1 fonts, all reachable from an uploaded PDF) and 1.30.4 (local file disclosure through a custom XSLT policy; this app passes no policy file). veraPDF already ran with a heap limit, a time limit and no secrets in its environment. The installer's SHA-256 was compared with the copy tested beforehand; its PGP signature was not checked. Both versions were compared on 110 PDFs; the live site reported 1.30.4 afterwards and the three production sentinels passed. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,650 green. Lint, format check, typecheck and the production build were clean.
 
 ### v1.184.2 — 2026-11-30 · A late backup or a low disk no longer undoes a healthy update (the website's liveness check and the install instructions)
 
