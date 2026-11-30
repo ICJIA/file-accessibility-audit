@@ -71,17 +71,25 @@ const isBlank = (text: string): boolean =>
 
 const LINE = 74;
 
+/** Columns a character takes: wide scripts and emoji take two. */
+const columns = (c: string): number => (c.codePointAt(0)! >= 0x1100 ? 2 : 1);
+
 /** Visitor text, quoted line by line and wrapped by us, so that no part of it
- *  can stand at the left margin and pass for the app's own words. */
+ *  can stand at the left margin and pass for the app's own words. A tab is one
+ *  space: a mail program may draw it eight wide, and wrap where we did not. */
 export function quoted(text: string): string {
   const out: string[] = [];
-  for (const line of text.split("\n")) {
+  for (const line of text.replace(/\t/g, " ").split("\n")) {
     let rest = Array.from(line);
     do {
-      let cut = rest.length;
-      if (rest.length > LINE) {
-        const space = rest.slice(0, LINE).lastIndexOf(" ");
-        cut = space > LINE / 2 ? space + 1 : LINE;
+      let cut = 0;
+      for (let width = 0; cut < rest.length; cut++) {
+        width += columns(rest[cut]!);
+        if (width > LINE) break;
+      }
+      if (cut < rest.length) {
+        const space = rest.slice(0, cut).lastIndexOf(" ");
+        if (space > cut / 2) cut = space + 1;
       }
       out.push(`> ${rest.slice(0, cut).join("").trimEnd()}`.trimEnd());
       rest = rest.slice(cut);

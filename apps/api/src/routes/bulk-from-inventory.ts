@@ -2,7 +2,7 @@ import { Router, Request, Response, type IRouter } from "express";
 import { AUDIT_TIMEOUT_SUMMARY } from "@file-audit/shared";
 import crypto from "node:crypto";
 import { bulkLimiter, isPrivilegedRequest } from "../middleware/rateLimiter.js";
-import { textParser } from "../middleware/bodyParsers.js";
+import { largeBodyGuard, largeJson, textParser } from "../middleware/bodyParsers.js";
 import { forLog } from "../services/logSanitize.js";
 import { analyzeDocument, detectFileType } from "../services/analyzer.js";
 import {
@@ -343,6 +343,8 @@ router.post(
   "/bulk-from-inventory",
   bulkLimiter,
   // The 5 MB text/plain parser, here and nowhere else, after the limiter.
+  largeBodyGuard,
+  largeJson,
   textParser,
   // Use text/plain body parsing with an expanded 5 MB limit for the inventory
   // payload. The global express.json({ limit: '1mb' }) does not cover this

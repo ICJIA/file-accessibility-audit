@@ -123,7 +123,7 @@ describe("rebuild.sh contract", () => {
       const order = [
         'git reset --hard "$_pre_pull_sha" || return 2',
         'mv "$_rollback_output_dir" apps/web/.output',
-        "_run pnpm install --frozen-lockfile || return 2",
+        "_run env -u RESEND_API_KEY -u REPORT_FROM -u REPORT_TO pnpm install --frozen-lockfile || return 2",
         "pm2 restart ecosystem.config.cjs --update-env || return 2",
         '_wait_healthy "the API (previous version)" "$API_HEALTH_URL" || return 2',
         '_wait_healthy "the web app (previous version)" "$WEB_HEALTH_URL" || return 2',

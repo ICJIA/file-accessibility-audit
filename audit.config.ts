@@ -3339,6 +3339,16 @@ export const REQUEST_BODY = {
   SMALL_JSON_BYTES: 64 * 1024,
 
   /**
+   * How many of those larger bodies may be ARRIVING at once: from one caller,
+   * and from everybody. Released as soon as the body is in.
+   *
+   * SAFE TO CHANGE: With care — MAX_LARGE_ARRIVING times the largest body
+   * (5 MB) is memory the API must have to spare.
+   */
+  MAX_LARGE_ARRIVING_PER_CALLER: 4,
+  MAX_LARGE_ARRIVING: 20,
+
+  /**
    * A JSON or text request body must have fully arrived within this long, in
    * milliseconds, or the request is cut off. These bodies are at most 1 MB
    * (5 MB for a bulk inventory); file uploads have their own limits

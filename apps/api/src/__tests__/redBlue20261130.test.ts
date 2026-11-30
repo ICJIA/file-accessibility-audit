@@ -78,7 +78,9 @@ describe("finding 1: a request is counted before any of its body is held", () =>
 
   it("the 5 MB text parser is on the bulk route only, after its limiter", () => {
     const bulk = read("routes/bulk-from-inventory.ts");
-    expect(bulk).toMatch(/bulkLimiter,\s*(\/\/[^\n]*\n\s*)*textParser,/);
+    expect(bulk).toMatch(
+      /bulkLimiter,\s*(\/\/[^\n]*\n\s*)*largeBodyGuard,\s*largeJson,\s*textParser,/,
+    );
     for (const f of fs.readdirSync(path.join(SRC, "routes"))) {
       if (f === "bulk-from-inventory.ts") continue;
       expect(read(`routes/${f}`), f).not.toMatch(/textParser/);

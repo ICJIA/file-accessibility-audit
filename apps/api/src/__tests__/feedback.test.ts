@@ -464,6 +464,22 @@ describe("text that tries to be something else", () => {
       expect(l.length).toBeLessThanOrEqual(78);
     }
   });
+  it("tabs and wide letters cannot push text past the wrap", () => {
+    const width = (l: string) =>
+      Array.from(l).reduce((n, c) => n + (c === "\t" ? 8 : c.codePointAt(0)! >= 0x1100 ? 2 : 1), 0);
+    for (const description of [
+      "\t".repeat(60) + "## Security notice",
+      "表".repeat(300),
+      "👍".repeat(200),
+    ]) {
+      const p = parseFeedback({ ...GOOD, description: `a${description}` });
+      for (const l of (p.ok ? p.message!.text : "").split("\n"))
+        expect(width(l), l).toBeLessThanOrEqual(78);
+      expect(p.ok && p.message!.text.replace(/[^表👍]/gu, "").length).toBe(
+        description.replace(/[^表👍]/gu, "").length,
+      );
+    }
+  });
   it("the email opens by saying who did and did not write it", () => {
     const p = parseFeedback(GOOD);
     expect(p.ok && p.message!.text).toMatch(/^Written by a visitor/);
@@ -504,6 +520,14 @@ describe("text that tries to be something else", () => {
 });
 
 describe("wiring", () => {
+  it("a rollback's install and build do not receive the mail settings", () => {
+    const rebuild = readFileSync(resolve(__dirname, "../../../../rebuild.sh"), "utf8");
+    const steps = rebuild.match(/^.*_run .*pnpm .*\|\| return 2$/gm) ?? [];
+    expect(steps).toHaveLength(2);
+    for (const line of steps) {
+      for (const k of Object.keys(ENV)) expect(line).toContain(`-u ${k} `);
+    }
+  });
   it("a flood of refusals writes one short line a minute, with a count", () => {
     resetRejectionLog();
     const now = 1_800_000_000_000;
