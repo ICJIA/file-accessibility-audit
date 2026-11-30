@@ -81,6 +81,18 @@ describe("the nginx reference template agrees with the code", () => {
     expect(directives).toMatch(/^\s*error_log\s+\S+ error;$/m);
   });
 
+  // Added on the live server 2026-11-30 (red/blue review), then copied here.
+  it("limits requests in progress per address on /api/, and says where the zone lives", () => {
+    expect(api).toMatch(/^\s*limit_conn audit_icjia_app_conn \d+;$/m);
+    expect(api).toMatch(/^\s*limit_conn_status 429;$/m);
+    expect(api).toMatch(/^\s*client_body_timeout \d+s;$/m);
+    // The zone cannot be in the part Forge edits; the copy must say where it is.
+    expect(template).toMatch(/forge-conf\/3073957\/before\/limit-conn\.conf/);
+    expect(template).toMatch(/limit_conn_zone \$binary_remote_addr zone=audit_icjia_app_conn:10m;/);
+    // …and the web app's block is not limited (page loads are not uploads).
+    expect(web).not.toMatch(/limit_conn/);
+  });
+
   it("passes uploads straight through and sends each security header once", () => {
     // Without this line nginx writes every upload over 16 KB to a temporary
     // file of its own — which the data-retention policy says never happens.

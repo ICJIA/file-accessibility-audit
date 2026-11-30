@@ -3,13 +3,15 @@
 # =============================================================================
 #
 # This is a copy of what the server really runs, taken from `sudo nginx -T`
-# and from the site's nginx editor in Laravel Forge on 2026-11-24. (Before
-# that date this file was a reconstruction from what the code assumes.)
+# and from the site's nginx editor in Laravel Forge on 2026-11-24, and
+# brought up to date on 2026-11-30 from the editor's contents after the
+# per-address connection limit was added. (Before 2026-11-24 this file was a
+# reconstruction from what the code assumes.)
 #
 # Nothing reads this file. Editing it changes nothing on the server: the live
 # file is edited in Forge. When the live file changes, update this copy.
 #
-# The live configuration is in three pieces:
+# The live configuration is in four pieces:
 #   1. /etc/nginx/nginx.conf                       — the whole server (shared
 #      with the other sites on this droplet)
 #   2. /etc/nginx/sites-enabled/audit.icjia.app    — Forge's wrapper: the
@@ -17,6 +19,20 @@
 #      for plain HTTP and for www
 #   3. /etc/nginx/forge-conf/3073957/site.conf     — everything below the
 #      line "SITE.CONF". This is the part edited in Forge.
+#   4. /etc/nginx/forge-conf/3073957/before/limit-conn.conf  (2026-11-30) —
+#      ONE line, loaded ahead of the server block by Forge's own
+#      `include forge-conf/3073957/before/*;`:
+#
+#          limit_conn_zone $binary_remote_addr zone=audit_icjia_app_conn:10m;
+#
+#      It has to live there: nginx accepts `limit_conn_zone` only OUTSIDE a
+#      `server { }` block, and Forge's editor edits only the inside of one.
+#      The file was created by hand over SSH (the `before` folder did not
+#      exist). ORDER MATTERS when changing this: the zone file must exist
+#      before a `limit_conn` line that names it is saved in Forge, and must
+#      be removed only after that line is gone — otherwise `nginx -t` fails
+#      ("zero size shared memory zone") and the next reload of nginx fails
+#      for every site on the machine.
 #
 # WHAT THE CODE ASSUMES
 #
@@ -127,6 +143,18 @@ server {
         # The data-retention policy says an upload is never written to disk;
         # this line is what makes that true of the web server as well.
         proxy_request_buffering off;
+
+        # At most 30 requests in progress per address; over that, "try again"
+        # (429, so it is not confused with the API's own 503 "server busy").
+        # A second layer in front of the application's own limits
+        # (middleware/uploadGuard.ts, the rate limiters): a flood of
+        # connections is turned away before it reaches Node. The zone is
+        # defined in piece 4 (see the top of this file).
+        limit_conn audit_icjia_app_conn 30;
+        limit_conn_status 429;
+
+        # Drop an upload that sends nothing for 30 seconds.
+        client_body_timeout 30s;
 
         # The API sends these too; keep only the copies added above.
         proxy_hide_header Strict-Transport-Security;

@@ -1236,7 +1236,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 | `rebuildScript.test.ts` | 22 | `rebuild.sh` as a contract: passes `bash -n`; `--check` exits before anything is pulled, installed, built or restarted and writes no log; local edits are saved as a patch before being discarded; the previous web build is kept until the health gate passes; automatic rollback runs its steps in order, checks each one, can be switched off, and never touches the database |
 | `releaseScript.test.ts` | 31 | `pnpm release` (`scripts/releaseLib.ts`) against fixture files: version arithmetic, the six `package.json` writers, the README badge, the CHANGELOG / README § Security / security-log scaffolds with marked placeholders, refusal of a duplicate version, and the test counts written into the README badge and Tests line |
 | `versionSync.test.ts` | 11 | The release version is written the same everywhere: the six `package.json` files, the README version badge, the newest CHANGELOG heading, the newest security-log entry and the newest README § Security entry |
-| `opsNginxTemplate.test.ts` | 9 | The nginx reference copy (`ops/nginx/audit.icjia.app.conf.example`) agrees with the code: ports, upload size and read timeout at least the documented proxy contract, forwarded address, HSTS at server level, no access log for the site with the error log kept, uploads passed straight through and each security header sent once — and it says at the top that it is a copy nothing reads |
+| `opsNginxTemplate.test.ts` | 10 | The nginx reference copy (`ops/nginx/audit.icjia.app.conf.example`) agrees with the code: ports, upload size and read timeout at least the documented proxy contract, forwarded address, HSTS at server level, no access log for the site with the error log kept, uploads passed straight through and each security header sent once — and it says at the top that it is a copy nothing reads |
 
 </details>
 
@@ -1462,7 +1462,7 @@ One caveat on reading contrast output: over a gradient, `contrastcap` falls back
 
 **Target:** DigitalOcean droplet (2 vCPU / 4GB RAM, ~$24/mo) → Laravel Forge → PM2 → nginx
 
-The current operations documents are [docs/runbook.md](docs/runbook.md) (the server: software, environment, PM2, Forge, nginx, monitoring, and what to check when something is wrong) and [docs/deploys.md](docs/deploys.md) (the deploy, step by step). A copy of the live nginx configuration (taken 2026-11-24) is in [`ops/nginx/audit.icjia.app.conf.example`](ops/nginx/audit.icjia.app.conf.example) — nothing reads it; the live file is edited in Forge. The original setup guide is kept in [docs/archive/04-deployment-guide.md](docs/archive/04-deployment-guide.md).
+The current operations documents are [docs/runbook.md](docs/runbook.md) (the server: software, environment, PM2, Forge, nginx, monitoring, and what to check when something is wrong) and [docs/deploys.md](docs/deploys.md) (the deploy, step by step). A copy of the live nginx configuration (taken 2026-11-24, brought up to date 2026-11-30) is in [`ops/nginx/audit.icjia.app.conf.example`](ops/nginx/audit.icjia.app.conf.example) — nothing reads it; the live file is edited in Forge. The original setup guide is kept in [docs/archive/04-deployment-guide.md](docs/archive/04-deployment-guide.md).
 
 A deploy is one script, run on the server in the live checkout:
 

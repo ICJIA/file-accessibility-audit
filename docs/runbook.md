@@ -200,7 +200,8 @@ may share this PM2.
 ## 6. nginx
 
 `ops/nginx/audit.icjia.app.conf.example` is a copy of the live configuration,
-taken from `sudo nginx -T` on 2026-11-24. The live file is edited in Forge;
+taken from `sudo nginx -T` on 2026-11-24 and brought up to date on 2026-11-30.
+The live file is edited in Forge;
 when it changes, update the copy. This site has `access_log off`; its error
 log is kept. What must hold:
 
@@ -214,6 +215,23 @@ log is kept. What must hold:
 - HSTS.
 - **No** `location = /robots.txt` or `location = /favicon.ico` block (Forge's
   default template adds them; they make both files 404).
+- In `location /api/` (since 2026-11-30): `limit_conn audit_icjia_app_conn 30;`,
+  `limit_conn_status 429;` and `client_body_timeout 30s;`. The zone they name
+  is ONE line in a file of its own, because nginx accepts it only outside a
+  `server { }` block and Forge's editor edits only the inside of one:
+
+  ```bash
+  sudo mkdir -p /etc/nginx/forge-conf/3073957/before
+  echo 'limit_conn_zone $binary_remote_addr zone=audit_icjia_app_conn:10m;' \
+    | sudo tee /etc/nginx/forge-conf/3073957/before/limit-conn.conf
+  sudo nginx -t
+  ```
+
+  **Create that file BEFORE saving the `limit_conn` lines in Forge, and remove
+  it only AFTER they are gone.** In the other order `nginx -t` fails ("zero
+  size shared memory zone") and the next nginx reload fails for every site on
+  the machine. On a rebuilt server the folder will not exist: this is a step
+  to redo.
 
 ## 7. Monitoring
 
