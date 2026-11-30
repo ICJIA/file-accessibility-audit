@@ -161,3 +161,29 @@ describe("publist HTML: grade palette sourced from @file-audit/shared (A6)", () 
     }
   });
 });
+
+// 2026-11-30: /publist is served under the site's content-security policy,
+// which runs an inline script only with the request's nonce and never runs
+// an inline event handler. The page was written before that policy existed.
+describe("the report can run under the site's content-security policy", () => {
+  const html = generateHtml([baseRow()], new Date("2026-01-01"), "x,y\n1,2\n");
+
+  it("its own scripts are marked so the server can give them the nonce", () => {
+    const scripts = html.match(/<script[^>]*>/g) ?? [];
+    expect(scripts.length).toBeGreaterThanOrEqual(1);
+    for (const tag of scripts) expect(tag).toBe("<script data-publist>");
+  });
+
+  it("there is no inline event handler anywhere in the page or in what its script writes", () => {
+    expect(html).not.toMatch(/\son[a-z]+\s*=\s*\\?["']/i);
+  });
+
+  it("a click on a link does not toggle the row (handled in the row listener, not inline)", () => {
+    expect(html).toContain("if (e.target.closest('a')) return;");
+  });
+
+  it("the analysis link uses the parameter the site reads", () => {
+    expect(html).toContain("AUDIT_BASE + '?prefill=' + encodeURIComponent(url)");
+    expect(html).not.toContain("'?url='");
+  });
+});

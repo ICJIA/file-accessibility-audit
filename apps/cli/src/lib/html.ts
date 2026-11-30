@@ -41,7 +41,7 @@ function esc(value: string | number | null | undefined): string {
 // require an http(s) protocol, treat a parse failure as unsafe.
 //
 // Kept as a single real, independently unit-tested function and embedded
-// into the generated page's <script> via isSafeHttpUrl.toString() (see
+// into the generated page's <script data-publist> via isSafeHttpUrl.toString() (see
 // below) — plain text generation identical in kind to how rowsJson/
 // catIdsJson are already embedded below; nothing here is dynamically
 // executed or evaluated — so the exact tested implementation is what ships
@@ -364,7 +364,7 @@ ${
 
 ${
   csvContent
-    ? `<script>
+    ? `<script data-publist>
 (function() {
   var csv = decodeURIComponent("${encodeURIComponent(csvContent)}");
   var blob = new Blob([csv], { type: 'text/csv' });
@@ -373,7 +373,7 @@ ${
 </script>`
     : ""
 }
-<script>
+<script data-publist>
 (function() {
   var DATA = ${rowsJson};
   var CAT_IDS = ${catIdsJson};
@@ -393,7 +393,7 @@ ${
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
-  function auditLink(url) { return AUDIT_BASE + '?url=' + encodeURIComponent(url); }
+  function auditLink(url) { return AUDIT_BASE + '?prefill=' + encodeURIComponent(url); }
 
   // F1 [MEDIUM, re-audit finding]: scheme guard for the Download link below
   // (r.u is a row's file_url, sourced from an external publications API).
@@ -480,7 +480,7 @@ ${
       '<td class="date-cell">' + h(r.d) + '</td>' +
       '<td class="grade-cell" style="background:' + bg + ';color:' + color + ';">' + h(grade) + '</td>' +
       '<td class="score-cell" style="color:' + color + ';">' + (r.s != null ? r.s : '') + '</td>' +
-      '<td class="link-cell"><a href="' + h(link) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">View Full Analysis</a></td>' +
+      '<td class="link-cell"><a href="' + h(link) + '" target="_blank" rel="noopener">View Full Analysis</a></td>' +
       catCells +
       '<td class="critical-cell"><span class="crit-text">' + h(r.c) + '</span></td>' +
       '</tr>' +
@@ -570,6 +570,10 @@ ${
 
   // --- Expand / Collapse ---
   document.getElementById('report-tbody').addEventListener('click', function(e) {
+    // A click on a link is the link's own business, not a request to open
+    // the row. (This used to be an inline onclick on each link; the site's
+    // content-security policy does not run inline handlers.)
+    if (e.target.closest('a')) return;
     var mainRow = e.target.closest('tr.main-row');
     if (!mainRow) return;
     if (e.target.tagName === 'A') return;

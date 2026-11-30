@@ -32,7 +32,8 @@ export function escapeCsvField(value: string | number | null | undefined): strin
 }
 
 export function auditToolLink(fileUrl: string): string {
-  return `${AUDIT_TOOL_BASE}?url=${encodeURIComponent(fileUrl)}`;
+  // `prefill` is the parameter the site reads (it never read `url`).
+  return `${AUDIT_TOOL_BASE}?prefill=${encodeURIComponent(fileUrl)}`;
 }
 
 /** Sort rows by publication_date descending (newest first), nulls last */

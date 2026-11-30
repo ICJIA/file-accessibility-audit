@@ -66,3 +66,26 @@ describe("buildCspHeader", () => {
     expect(scriptSrc).not.toContain("unsafe-inline");
   });
 });
+
+// 2026-11-30: /publist serves a ready-made HTML file whose own scripts are
+// inline. Under this policy they run only with the request's nonce.
+describe("stampPublistNonce", () => {
+  it("gives the report's own scripts the nonce, and no other script", async () => {
+    const { stampPublistNonce } = await import("../../server/utils/publistNonce");
+    const page =
+      "<script data-publist>var a = 1;</script><p>&lt;script&gt;</p><script>injected()</script><script data-publist>var b = 2;</script>";
+    const out = stampPublistNonce(page, "N0nce==");
+    expect(out.match(/<script data-publist nonce="N0nce==">/g)).toHaveLength(2);
+    expect(out).toContain("<script>injected()</script>");
+    expect(stampPublistNonce(page, undefined)).toBe(page);
+  });
+
+  it("the route stamps the file it serves", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const route = readFileSync(resolve(__dirname, "../../server/routes/publist.get.ts"), "utf8");
+    expect(route).toMatch(
+      /stampPublistNonce\(\s*readFileSync\(filePath, "utf-8"\),\s*event\.context\.cspNonce/,
+    );
+  });
+});
