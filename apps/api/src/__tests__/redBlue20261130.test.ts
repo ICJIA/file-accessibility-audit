@@ -98,6 +98,35 @@ describe("finding 1: a request is counted before any of its body is held", () =>
     expect(r.ms).toBeLessThan(2500);
   });
 
+  it("a body on a GET is held to the same deadline (decided by the body, not the method)", async () => {
+    const r = await new Promise<{ reply: string; ms: number }>((resolve) => {
+      const started = Date.now();
+      let reply = "";
+      const s = net.connect(port, "127.0.0.1", () => {
+        s.write(
+          "GET /api/health HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 900000\r\n\r\n{",
+        );
+      });
+      s.on("data", (d) => (reply += d.toString()));
+      s.on("error", () => {});
+      s.on("close", () => resolve({ reply, ms: Date.now() - started }));
+      setTimeout(() => s.destroy(), 4000);
+    });
+    expect(r.reply).toMatch(/^HTTP\/1\.1 408/);
+    expect(r.ms).toBeLessThan(2500);
+  });
+
+  it("a page audit's address is cleaned on the result itself, before it is stored or returned", () => {
+    const page = read("routes/audit-url-page.ts");
+    const clean = page.indexOf("result.url = storedUrlLabel(result.url);");
+    expect(clean).toBeGreaterThan(0);
+    expect(clean).toBeLessThan(page.indexOf("INSERT INTO shared_reports"));
+  });
+
+  it("a failed qpdf check's reason goes through the same path-stripping as every other event text", () => {
+    expect(read("jobs/remediate.ts")).not.toMatch(/reason: \(e as Error\)\.message/);
+  });
+
   it("headers get 20 seconds, not Node's 60", () => {
     expect(read("index.ts")).toMatch(/server\.headersTimeout = REQUEST_BODY\.HEADERS_TIMEOUT_MS/);
   });

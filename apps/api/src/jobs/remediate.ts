@@ -48,7 +48,7 @@ import {
 } from "../services/remediationJobs.js";
 import { qpdfNormalize } from "../services/qpdfNormalize.js";
 import { qpdfCommand } from "@file-audit/analyzer/qpdfService";
-import { runVeraPdf } from "../services/veraPdf.js";
+import { keepVeraPdfInCallersGroup, runVeraPdf } from "../services/veraPdf.js";
 import { veraPdfOutcome } from "./remediateVeraPdf.js";
 import { killWorkerGroup } from "../services/workerGroup.js";
 import {
@@ -122,7 +122,9 @@ async function qpdfCheckPasses(path: string): Promise<{
     }
     return { ok: true };
   } catch (e) {
-    return { ok: false, reason: (e as Error).message.split("\n")[0] };
+    // Never the raw message: it is "Command failed: … <absolute path>" and
+    // ends up in the job's failure reason and an event (eventErrorText).
+    return { ok: false, reason: eventErrorText(e) };
   }
 }
 
@@ -506,6 +508,9 @@ const isMain =
   })();
 
 if (isMain) {
+  // This process is killed as one group (its own timeout, the retention
+  // sweep, the restart reconcile): veraPDF must stay inside that group.
+  keepVeraPdfInCallersGroup();
   const jobId = process.argv[2];
   if (!jobId) {
     console.error("usage: tsx src/jobs/remediate.ts <jobId>");

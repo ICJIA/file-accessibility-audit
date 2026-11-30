@@ -81,7 +81,7 @@ describe("limits the page states are the limits the software keeps", () => {
 
 describe("things the page now accounts for", () => {
   it("§ 1 and § 7 name the hosting provider's whole-disk backups; nothing says no backup leaves the server", () => {
-    expect(S1).toMatch(/backed up by the hosting provider/);
+    expect(S1).toMatch(/backed up daily by the hosting provider/);
     expect(S7).toMatch(/Whole-server disk backups \(DigitalOcean/);
     // The period the owner stated on 2026-11-30: daily, each kept 7 days.
     expect(S7).toMatch(/each is kept 7 days/);

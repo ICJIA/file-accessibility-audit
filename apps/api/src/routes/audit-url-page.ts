@@ -214,6 +214,11 @@ router.post("/audit-url-page", analyzeLimiter, async (req: Request, res: Respons
       return;
     }
 
+    // From here on the address is the one that may be STORED and shown: no
+    // sign-in details, no fragment. Set on the result itself, so the saved
+    // report, the usage row and the reply all carry the same cleaned address.
+    result.url = storedUrlLabel(result.url);
+
     const id = crypto.randomBytes(16).toString("hex");
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + SHARED_REPORTS.EXPIRY_DAYS);

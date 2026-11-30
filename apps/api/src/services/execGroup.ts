@@ -18,13 +18,25 @@
  * killed), so a caller written for execFile reads them unchanged. It is built
  * on spawn because execFile does not pass `detached` through.
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 
 export interface ExecGroupOptions {
   timeoutMs: number;
   maxBuffer: number;
   env: NodeJS.ProcessEnv;
   signal?: AbortSignal;
+  /**
+   * true (the default): start the command in a process group of its own and
+   * kill that group. Right for the API process, which nothing else would
+   * clean up after.
+   *
+   * false: stay in the CALLER's process group. The remediation worker must
+   * use this — the worker is itself killed as a group (its timeout, the
+   * retention sweep, the restart reconcile), and a command moved into a
+   * group of its own would be out of reach of all three. Its direct children
+   * are killed by parent pid instead before it is.
+   */
+  ownGroup?: boolean;
 }
 
 export interface ExecGroupError extends Error {
@@ -41,10 +53,12 @@ export function execFileKillingGroup(
   opts: ExecGroupOptions,
 ): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
+    const ownGroup = opts.ownGroup !== false;
     const child = spawn(bin, args, {
       env: opts.env,
-      // Its own process group, so the group can be killed as one.
-      detached: true,
+      // Its own process group, so the group can be killed as one — unless the
+      // caller is itself killed as a group (see ExecGroupOptions.ownGroup).
+      detached: ownGroup,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
@@ -57,6 +71,20 @@ export function execFileKillingGroup(
       killed = true;
       const pid = child.pid;
       if (!pid) return;
+      if (!ownGroup) {
+        // The launcher's children first (the JVM), then the launcher.
+        try {
+          execFileSync("pkill", ["-KILL", "-P", String(pid)], { stdio: "ignore", timeout: 2000 });
+        } catch {
+          // no children, or no pkill: the caller's own group kill covers it
+        }
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // already gone
+        }
+        return;
+      }
       try {
         process.kill(-pid, "SIGKILL");
       } catch {

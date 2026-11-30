@@ -21,7 +21,10 @@
  *      not help. Past the limit: 429 + Retry-After, and no place is taken.
  *   2. ALL CALLERS TOGETHER: the bytes of every upload still arriving
  *      (taken from Content-Length; the route's maximum when it is absent)
- *      may not pass UPLOAD_GUARD.MAX_RECEIVING_BYTES. Past it: 503.
+ *      may not pass UPLOAD_GUARD.MAX_RECEIVING_BYTES (503), and one address
+ *      may hold only UPLOAD_GUARD.MAX_RECEIVING_BYTES_PER_CALLER of it (429)
+ *      — otherwise one caller's few uploads could fill the total for
+ *      everyone.
  *   3. STALLED: no bytes at all for UPLOAD_GUARD.BODY_IDLE_TIMEOUT_MS → 408.
  *   4. TOO SLOW TO BE AN UPLOAD: after UPLOAD_GUARD.RATE_GRACE_MS, a body
  *      arriving slower on average than UPLOAD_GUARD.MIN_BYTES_PER_SECOND →
@@ -44,6 +47,7 @@ import { setBusyRetryAfter } from "../services/busy.js";
 import { ipKey, isPrivilegedRequest } from "./rateLimiter.js";
 
 const receiving = new Map<string, number>();
+const receivingBytesBy = new Map<string, number>();
 let receivingBytes = 0;
 
 /** Test hooks. */
@@ -55,6 +59,7 @@ export function _receivingBytes(): number {
 }
 export function _resetUploadGuard(): void {
   receiving.clear();
+  receivingBytesBy.clear();
   receivingBytes = 0;
 }
 
@@ -99,6 +104,18 @@ export function uploadGuardFor(maxBytes: number): RequestHandler {
     const declared = Number(req.headers["content-length"]);
     const weight =
       Number.isFinite(declared) && declared > 0 ? Math.min(declared, maxBytes) : maxBytes;
+    // One address may hold only a share of the total (the service token is
+    // exempt, as it is from the per-caller count).
+    const mine = receivingBytesBy.get(key) ?? 0;
+    if (!privileged && mine > 0 && mine + weight > UPLOAD_GUARD.MAX_RECEIVING_BYTES_PER_CALLER) {
+      refuse(
+        res,
+        429,
+        "Too many uploads at once.",
+        "Files from your network are still being received. Wait a few seconds and try again.",
+      );
+      return;
+    }
     if (receivingBytes + weight > UPLOAD_GUARD.MAX_RECEIVING_BYTES && receivingBytes > 0) {
       refuse(
         res,
@@ -111,12 +128,18 @@ export function uploadGuardFor(maxBytes: number): RequestHandler {
 
     let counted = true;
     receivingBytes += weight;
-    if (!privileged) receiving.set(key, (receiving.get(key) ?? 0) + 1);
+    if (!privileged) {
+      receiving.set(key, (receiving.get(key) ?? 0) + 1);
+      receivingBytesBy.set(key, mine + weight);
+    }
     const uncount = (): void => {
       if (!counted) return;
       counted = false;
       receivingBytes = Math.max(0, receivingBytes - weight);
       if (privileged) return;
+      const b = (receivingBytesBy.get(key) ?? weight) - weight;
+      if (b <= 0) receivingBytesBy.delete(key);
+      else receivingBytesBy.set(key, b);
       const n = (receiving.get(key) ?? 1) - 1;
       if (n <= 0) receiving.delete(key);
       else receiving.set(key, n);

@@ -33,14 +33,19 @@ export const textParser: RequestHandler = express.text({
 });
 
 /**
- * A JSON or text body must have fully arrived within `ms`, or the request is
- * cut off (408). File uploads (multipart) are not timed here — they have
+ * A request body — on any method — must have fully arrived within `ms`, or
+ * the request is cut off (408). File uploads (multipart) are not timed here — they have
  * their own limits while arriving (middleware/uploadGuard.ts).
  */
 export function bodyDeadline(ms: number): RequestHandler {
   return (req, res, next) => {
+    // Decided by whether a body is coming, never by the method: the JSON
+    // parser reads a body on a GET as readily as on a POST.
     const type = String(req.headers["content-type"] ?? "");
-    if (req.method === "GET" || req.method === "HEAD" || /^multipart\//i.test(type)) {
+    const length = Number(req.headers["content-length"]);
+    const hasBody =
+      (Number.isFinite(length) && length > 0) || req.headers["transfer-encoding"] !== undefined;
+    if (!hasBody || /^multipart\//i.test(type)) {
       next();
       return;
     }

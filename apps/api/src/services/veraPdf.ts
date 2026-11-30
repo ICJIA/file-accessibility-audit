@@ -40,6 +40,16 @@ export interface VeraPdfVerdict {
 }
 
 /**
+ * Whether veraPDF is started in a process group of its own (execGroup.ts).
+ * True in the API process. The remediation worker turns it off: the worker
+ * is killed as one group, and veraPDF must stay inside that group.
+ */
+let veraPdfOwnGroup = true;
+export function keepVeraPdfInCallersGroup(): void {
+  veraPdfOwnGroup = false;
+}
+
+/**
  * Run veraPDF against a PDF and return a structured verdict.
  * Never throws — returns `available: false` if veraPDF isn't installed
  * or any error happens. Callers should record the verdict regardless.
@@ -98,7 +108,7 @@ export async function runVeraPdf(
       // env: same rationale as the qpdf spawn sites (RB3-2) and the OOXML /
       // remediation workers (RB2-d) — veraPDF parses ATTACKER-CONTROLLED PDF
       // bytes and must not inherit the API's own secrets.
-      { maxBuffer: 32 * 1024 * 1024, timeoutMs, env, signal },
+      { maxBuffer: 32 * 1024 * 1024, timeoutMs, env, signal, ownGroup: veraPdfOwnGroup },
     );
     stdout = result.stdout;
   } catch (e) {

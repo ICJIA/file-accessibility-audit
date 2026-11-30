@@ -3339,6 +3339,16 @@ export const UPLOAD_GUARD = {
    * the PM2 memory limit in ecosystem.config.cjs.
    */
   MAX_RECEIVING_BYTES: 150 * 1024 * 1024,
+
+  /**
+   * The share of that total ONE address may hold. Without it a single
+   * caller's four allowed uploads could declare enough between them to fill
+   * the whole total, and every other visitor would be answered 503.
+   *
+   * SAFE TO CHANGE: Yes — keep it at or above REMEDIATION.MAX_FILE_SIZE_MB
+   * (one remediation upload must fit) and well under MAX_RECEIVING_BYTES.
+   */
+  MAX_RECEIVING_BYTES_PER_CALLER: 60 * 1024 * 1024,
 } as const;
 
 // ---------------------------------------------------------------------------

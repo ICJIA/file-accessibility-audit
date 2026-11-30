@@ -19,6 +19,7 @@ vi.mock("#config", async (orig) => {
       RATE_GRACE_MS: 1_500,
       MIN_BYTES_PER_SECOND: 500,
       MAX_RECEIVING_BYTES: 250_000,
+      MAX_RECEIVING_BYTES_PER_CALLER: 205_000,
     },
   };
 });
@@ -182,6 +183,16 @@ describe("upload guard", () => {
       delete process.env.API_PRIVILEGED_TOKEN;
     }
     expect(_reservedUploadSlots()).toBe(4);
+  });
+
+  it("one address may hold only a share of the byte total", async () => {
+    // Three ~50 KB uploads from this address: ~150 KB of its 205 KB share.
+    for (let i = 0; i < 3; i++) await stalled();
+    // A fourth, of 58 KB, would pass the share (the per-address COUNT of 4
+    // would still allow it): 429, and the total is left for other callers.
+    const r = await upload(58_000);
+    expect(r.status).toBe(429);
+    expect(_receivingBytes()).toBeLessThan(250_000 - 58_000);
   });
 
   it("an IPv6 caller is counted by its /56, an IPv4 caller by its address", () => {
