@@ -26,6 +26,7 @@ g.useLiveVersion = useLiveVersion;
 const baseConfig = g.useRuntimeConfig();
 g.useRuntimeConfig = () => ({ public: { ...baseConfig.public, appVersion: "1.0.0" } });
 const FeedbackForm = (await import("../components/FeedbackForm.vue")).default;
+const UpdateCheck = (await import("../components/UpdateCheck.vue")).default;
 const AboutMenu = (await import("../components/AboutMenu.vue")).default;
 
 describe("the shared rules", () => {
@@ -407,6 +408,131 @@ describe("the optional email address", () => {
       .map((id) => w.find(`#${CSS.escape(id)}`).text());
     expect(text.join(" ")).toContain("leave this empty");
     expect(document.activeElement).toBe(el.element);
+  });
+});
+
+describe("the update check on /about", () => {
+  const reload = vi.fn();
+  let answer: () => Promise<Response>;
+  const says =
+    (body: unknown, status = 200) =>
+    async () =>
+      new Response(JSON.stringify(body), { status });
+  beforeEach(() => {
+    sessionStorage.clear();
+    reload.mockReset();
+    window.confirm = vi.fn(() => true);
+    g.useState("live-version").value = "";
+    g.useAuditInProgress().value = false;
+    vi.stubGlobal("location", { reload, href: "http://localhost/" });
+    vi.stubGlobal("fetch", (...a: unknown[]) => (calls.push(a), answer()));
+    calls.length = 0;
+  });
+  const calls: unknown[][] = [];
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    document.body.innerHTML = "";
+  });
+  const press = async () => {
+    const w = mount(UpdateCheck, { attachTo: document.body });
+    expect(w.find("button").text()).toBe("Check for the latest update");
+    await w.find("button").trigger("click");
+    await flushPromises();
+    return w;
+  };
+  const status = (w: Awaited<ReturnType<typeof press>>) => w.find('[role="status"]').text();
+
+  it("the same version: the button says so, and nothing reloads", async () => {
+    answer = says({ version: "1.0.0" });
+    const w = await press();
+    expect(w.find("button").text()).toBe("You have the latest update");
+    expect(status(w)).toContain("version 1.0.0");
+    expect(reload).not.toHaveBeenCalled();
+    expect(calls[0]![0]).toBe("/api/health");
+    expect((calls[0]![1] as RequestInit).cache).toBe("no-store");
+  });
+  it("an older version on the server (a rollback) is not an update", async () => {
+    answer = says({ version: "0.9.0" });
+    await press();
+    expect(reload).not.toHaveBeenCalled();
+  });
+  it("a newer version: reloads at once when nothing is open", async () => {
+    answer = says({ version: "1.0.1" });
+    const w = await press();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(status(w)).toContain("Version 1.0.1 found");
+  });
+  it.each(["report", "audit"])(
+    "a newer version with an open %s: asks, and No keeps the page",
+    async (what) => {
+      if (what === "report") sessionStorage.setItem("fa:audit-session:v1", "{}");
+      else g.useAuditInProgress().value = true;
+      window.confirm = vi.fn(() => false);
+      answer = says({ version: "1.0.1" });
+      const w = await press();
+      expect(window.confirm).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+      expect(w.find("button").text()).toBe("Update to version 1.0.1");
+      expect(status(w)).toContain("Nothing was changed");
+      window.confirm = vi.fn(() => true);
+      await w.find("button").trigger("click");
+      await flushPromises();
+      expect(reload).toHaveBeenCalledTimes(1);
+    },
+  );
+  it.each([
+    ["no answer", async () => Promise.reject(new Error("offline"))],
+    ["an error", says({ version: "9.0.0" }, 503)],
+    ["no version", says({ status: "ok" })],
+    ["something that is not a version", says({ version: "<b>9</b>" })],
+    ["nothing", says(null)],
+    ["a page, not JSON", async () => new Response("<html>")],
+  ])("%s: says it could not check, never 'latest', and never reloads", async (_what, a) => {
+    answer = a as typeof answer;
+    const w = await press();
+    expect(w.find("button").text()).toBe("Try again");
+    expect(status(w)).toContain("Could not check");
+    expect(reload).not.toHaveBeenCalled();
+  });
+  it("gives up on a server that never answers", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      (_u: unknown, init: RequestInit) =>
+        new Promise((_r, no) =>
+          init.signal!.addEventListener("abort", () => no(new Error("aborted"))),
+        ),
+    );
+    const w = mount(UpdateCheck);
+    await w.find("button").trigger("click");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(w.find("button").text()).toBe("Checking…");
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(w.find("button").text()).toBe("Try again");
+  });
+  it("a second press while checking asks only once", async () => {
+    let done = (_r: Response) => {};
+    answer = () => new Promise((r) => (done = r));
+    const w = mount(UpdateCheck);
+    await w.find("button").trigger("click");
+    await flushPromises();
+    await w.find("button").trigger("click");
+    await flushPromises();
+    expect(calls).toHaveLength(1);
+    expect(w.find("button").attributes("aria-disabled")).toBe("true");
+    done(new Response('{"version":"1.0.0"}'));
+    await flushPromises();
+    expect(w.find("button").attributes("aria-disabled")).toBeUndefined();
+  });
+  it("keeps keyboard focus on the button through the check", async () => {
+    answer = says({ version: "1.0.0" });
+    const w = mount(UpdateCheck, { attachTo: document.body });
+    (w.find("button").element as HTMLElement).focus();
+    await w.find("button").trigger("click");
+    await flushPromises();
+    expect(document.activeElement).toBe(w.find("button").element);
   });
 });
 

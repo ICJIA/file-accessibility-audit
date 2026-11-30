@@ -21,11 +21,8 @@
     <h2 class="mt-10 text-2xl font-extrabold">Version</h2>
     <p class="mt-3 text-base text-[var(--text-secondary)]" data-testid="about-version">
       You are using version {{ config.public.appVersion }}.
-      <template v-if="updateReady"
-        >Version {{ liveVersion }} is available. Reload this page to use it, after saving any report
-        you have open.</template
-      >
     </p>
+    <UpdateCheck />
 
     <h2 class="mt-10 text-2xl font-extrabold">Tell us something</h2>
     <ul class="mt-3 list-disc space-y-2 pl-6 text-base">
@@ -54,7 +51,6 @@
 
 <script setup lang="ts">
 const config = useRuntimeConfig();
-const { liveVersion, updateReady } = useLiveVersion();
 const link = "underline text-[var(--link)] hover:text-[var(--link-hover)]";
 
 useHead({

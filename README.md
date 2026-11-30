@@ -604,7 +604,7 @@ Since v1.185.0 the header's last item is an **About** menu: a button that shows 
 
 | Entry | What it does |
 | --- | --- |
-| **About this tool** (`/about`) | What the tool does, who runs it, its version, and where to read more |
+| **About this tool** (`/about`) | What the tool does, who runs it, its version, and where to read more. A button checks for the latest update: if there is one the page reloads onto it (asking first when an audit or a report is open), and if not it says "You have the latest update" |
 | **Report an issue** (`/report-issue`) | Emails a problem to the people who run the tool |
 | **Request a feature** (`/request-feature`) | Emails a suggestion |
 | **Update available** | Shown only when the server is running a newer version than the open page (`version` in `/api/health`). It never reloads by itself, it is not offered while leaving would cancel an audit, and it asks first when the tab holds an audit, a report, a batch or a comparison, because a new version cannot reopen them |
