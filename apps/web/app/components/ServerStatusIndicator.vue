@@ -2,6 +2,8 @@
 // New tab only while leaving would destroy a running audit — see
 // composables/useAuditInProgress.ts and layouts/default.vue for the reasoning.
 const auditInProgress = useAuditInProgress();
+// What the server says it is running; the About menu compares it (useLiveVersion).
+const liveVersion = useState<string>("live-version", () => "");
 
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 
@@ -75,12 +77,14 @@ async function probe(): Promise<void> {
   const json = (await res.json().catch(() => null)) as {
     status?: string;
     uptime?: string;
+    version?: string;
     degraded?: string[];
     systems?: HealthSystem[];
   } | null;
   if (json?.status === "ok" || json?.status === "degraded") {
     status.value = json.status === "degraded" ? "degraded" : "ok";
     uptime.value = json.uptime ?? null;
+    if (typeof json.version === "string") liveVersion.value = json.version;
     degraded.value = Array.isArray(json.degraded) ? json.degraded : [];
     systems.value = Array.isArray(json.systems)
       ? json.systems.filter((s) => s && typeof s.label === "string")

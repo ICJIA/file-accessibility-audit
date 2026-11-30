@@ -46,10 +46,12 @@ Repo: <https://github.com/ICJIA/file-accessibility-audit>
   timestamp — never the file, never the caller. The one credential
   is the optional `API_PRIVILEGED_TOKEN` fleet **service** token
   (rate tier + URL-allowlist bypass), not a user account.
-- **Email: none.** The mailer left with the OTP flow — the app sends
-  no email and reads no `SMTP_*`/`MAILGUN_*` env vars (the analyzer's
-  child-process env DENY-list still strips those names, kept as
-  defense in depth).
+- **Email: feedback only.** `/api/feedback` (services/feedback.ts) sends an
+  issue report or feature request through Resend to addresses fixed in the
+  environment (`RESEND_API_KEY`, `REPORT_FROM`, `REPORT_TO`; off when unset).
+  It stores and logs nothing and collects no reply address. The repository is
+  public: never commit a recipient. Children never receive `RESEND_*` or
+  `REPORT_*` (the analyzer's env DENY-list).
 - **Java tools:** OpenDataLoader (PDF auto-tagging) and veraPDF
   (PDF/UA-1 conformance) are shelled-out as Java JARs. JDK 17+
   required for the remediation feature; not needed for audit-only.
@@ -290,6 +292,7 @@ generous rate tier and the URL-allowlist bypass):
 | `/api/remediate/:id/status` | GET | Job status polling (authorized by the job's download token) |
 | `/api/remediate/:id/download` | GET | Download remediated PDF (single-use token) |
 | `/api/remediate/:id/receipt` | GET | Lifecycle audit trail JSON (authorized by the job's download token) |
+| `/api/feedback` | GET, POST | Email an issue or feature request to the maintainers (this site's own pages only; `{ ready }` on GET) |
 | `/api/status` | GET | Service status JSON — engines, DB, usage aggregates (public, v1.39.0+) |
 | `/api/health` | GET | Always HTTP 200 while the process is up. The body carries the SAME verdict `/status` computes, read from already-cached state: `{ status: "ok" \| "degraded", uptime, degraded?: [...], systems: [...] }` — it runs no probe of its own. Also served at `/` and `/api`. `rebuild.sh`'s health gate reads only the status code |
 | `/api/openapi.json` | GET | Machine-readable description of every route above (hand-written in `services/openapi.ts`, pinned to the real router by `openapi.test.ts`) |

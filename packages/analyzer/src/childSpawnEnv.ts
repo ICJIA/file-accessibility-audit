@@ -24,6 +24,8 @@
  *   - SMTP_* / SMTP2GO_* / MAILGUN_* — mail relay credentials (mailer.ts); the
  *     whole families are dropped (not just *_USER/*_PASS) since neither
  *     child ever sends email
+ *   - RESEND_* / REPORT_*            — the feedback form's mail key, sender and
+ *     recipients (services/feedback.ts); no child ever sends email
  *   - ADMIN_*                        — admin-email allowlist (authMiddleware.ts /
  *     auth.ts); neither child makes authorization decisions
  *   - generic *_SECRET / *_TOKEN / *_PASSWORD / *_PASS / *_KEY suffixes —
@@ -40,7 +42,7 @@
  */
 
 const DENY_EXACT = new Set(["JWT_SECRET", "API_PRIVILEGED_TOKEN"]);
-const DENY_PREFIXES = ["SMTP_", "SMTP2GO_", "MAILGUN_", "ADMIN_"];
+const DENY_PREFIXES = ["SMTP_", "SMTP2GO_", "MAILGUN_", "RESEND_", "REPORT_", "ADMIN_"];
 const DENY_SUFFIXES = ["_SECRET", "_TOKEN", "_PASSWORD", "_PASS", "_KEY"];
 
 function isSensitiveEnvKey(key: string): boolean {

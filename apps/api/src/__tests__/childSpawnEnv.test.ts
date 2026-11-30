@@ -27,6 +27,9 @@ const SAMPLE_SOURCE_ENV = {
   SMTP_FROM: "admin@icjia.cloud",
   SMTP2GO_API_KEY: "smtp2go-key-value",
   MAILGUN_API_KEY: "mailgun-key-value",
+  RESEND_API_KEY: "resend-key-value",
+  REPORT_FROM: "reports@example.org",
+  REPORT_TO: "someone@example.org",
   ADMIN_EMAILS: "admin@illinois.gov",
   // --- generic suffix families: must be stripped even though this app
   // doesn't define these specific names today (defense in depth for
@@ -64,6 +67,9 @@ describe("buildChildSpawnEnv", () => {
       "SMTP_FROM",
       "SMTP2GO_API_KEY",
       "MAILGUN_API_KEY",
+      "RESEND_API_KEY",
+      "REPORT_FROM",
+      "REPORT_TO",
       "ADMIN_EMAILS",
     ]) {
       expect(env[key]).toBeUndefined();

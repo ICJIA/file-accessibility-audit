@@ -59,7 +59,7 @@ npm install -g pnpm@10 pm2
 ```
 
 Node 22 is installed through Forge (or NodeSource). **Not needed:** a database
-server (SQLite is a file), a mail server (the app sends no email), Redis.
+server (SQLite is a file), a mail server (feedback is sent through Resend), Redis.
 
 ### 2.1 veraPDF
 
@@ -181,6 +181,9 @@ restarts with `--update-env`.
 
 | Name | Secret? | Purpose |
 | --- | --- | --- |
+| `RESEND_API_KEY` | **Yes** | Report an issue / Request a feature, by email. All three or it is off |
+| `REPORT_FROM` | No | The sender, on a domain verified in Resend |
+| `REPORT_TO` | Private | The recipients, separated by commas, no spaces |
 | `REMEDIATION_JAVA_PATH` | No | Path to `java` if it is not on `PATH` |
 | `QPDF_PATH` | No | Path to `qpdf` if it is not on `PATH` |
 | `REPORT_SEAL_SECRET` | **Yes** | Replaces the generated `report-seal.key` file. Leave unset unless there is a reason |

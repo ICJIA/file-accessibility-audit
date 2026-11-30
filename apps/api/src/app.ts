@@ -21,9 +21,10 @@ import analyzeUrlRoutes from "./routes/analyze-url.js";
 import auditUrlRoutes from "./routes/audit-url.js";
 import auditUrlPageRoutes from "./routes/audit-url-page.js";
 import remediateRoutes from "./routes/remediate.js";
+import feedbackRoutes from "./routes/feedback.js";
 import openApiRoutes from "./routes/openapi.js";
 import statusRoutes, { service as statusService } from "./routes/status.js";
-import { formatUptime } from "./services/status.js";
+import { formatUptime, readApiVersion } from "./services/status.js";
 import { stampErrorCodes } from "./services/apiError.js";
 import { REQUEST_ID_HEADER, requestIdMiddleware } from "./services/requestContext.js";
 import { drainMiddleware, inFlight, trackRequests } from "./services/shutdown.js";
@@ -101,11 +102,13 @@ export function createApp(opts: CreateAppOptions = {}): Express {
   app.use("/api", auditUrlRoutes);
   app.use("/api", auditUrlPageRoutes);
   app.use("/api", remediateRoutes);
+  app.use("/api", feedbackRoutes);
   // The machine-readable description of all of the above (GET /api/openapi.json).
   app.use("/api", openApiRoutes);
 
   // Health check — also serves as the root API response
   const startedAt = new Date();
+  const version = readApiVersion();
 
   function healthPayload() {
     const uptimeSec = Math.floor((Date.now() - startedAt.getTime()) / 1000);
@@ -121,6 +124,8 @@ export function createApp(opts: CreateAppOptions = {}): Express {
     return {
       status: summary.status,
       uptime: formatUptime(uptimeSec),
+      // So an open page can tell that a newer version has been deployed.
+      version,
       ...(summary.degraded.length > 0 ? { degraded: summary.degraded } : {}),
       // The per-system list behind the verdict, so the header's tooltip can name
       // what "online" is actually claiming. Static labels and one-word states

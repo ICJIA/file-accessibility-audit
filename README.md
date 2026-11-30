@@ -81,7 +81,7 @@ It auto-detects your Java install (brew openjdk on macOS, apt openjdk on Ubuntu)
 - **Frontend:** http://localhost:5102
 - **API:** http://localhost:5103
 
-That's it — the app works immediately. There are no accounts to create, no sign-in, and no email provider to configure (the tool sends no email at all).
+That's it — the app works immediately. There are no accounts to create and no sign-in. Email is optional: it is used only by Report an issue and Request a feature (see [Configuration](#configuration)).
 
 ### Utility Scripts
 
@@ -424,7 +424,7 @@ More: [docs/runbook.md § 10](docs/runbook.md#10-what-to-check-when).
 Since **v1.68.0** the tool has no authentication system at all — removed deliberately, because keeping the tool free of stored identifiers matters more than gating a free service:
 
 - **No accounts, no sign-in.** No OTP codes, no JWT sessions, no personal access tokens (`fap_`), no admin role, and no login / My History / Admin Logs pages. Every endpoint is public and **rate-limited per IP**.
-- **No email sending.** The mailer was removed with the OTP flow (login codes were the only email the service ever sent). There is no email provider to configure and no SMTP credential to hold.
+- **No sign-in email.** The mailer was removed with the OTP flow. The only email the service can send is an issue report or feature request a visitor writes (`services/feedback.ts`, through Resend, to addresses fixed on the server). It collects no reply address and stores nothing, and it is off unless configured.
 - **No identifier storage, at the schema level.** Migration 11 dropped the `email`, `ip_address`, and `user_agent` columns — and their data — from every table, and deleted the `otp_codes`, `revoked_jtis`, and `access_tokens` tables outright. An `audit_log` row is now: event type, file name (sanitized), score, grade, content hash, timestamp — **metadata about the audit, never the file, never the caller**.
 - **What the usage record holds, and where you can read it.** Every audit, URL audit, page audit, refused upload and — since v1.88.0 — **failed audit** is one `audit_log` row: event type, file name or URL (a file name is sanitized inside the one function that writes the row; a URL is stored without any sign-in details or fragment it carried), score, grade, content hash, request tier, timestamp, and for a failure a one-word reason (`unreadable`, `timeout`, `fetch-failed`, `navigation-failed`, `internal` — never the error text). Rows are purged after 365 days. The same rows are written out as one CSV per day on the server — see [Activity Export](#activity-export) — and the file name is the one field that can carry personal information, if a person put it there; the [data-retention policy](https://audit.icjia.app/data-retention) says so rather than claiming otherwise.
 - **Env vars no longer read:** `JWT_SECRET`, `SMTP_*`, `MAILGUN_*`, `ADMIN_EMAILS`, `ALLOWED_DOMAINS`. The child-process env DENY-list in `packages/analyzer` still strips those names before spawning qpdf / the OOXML worker / veraPDF — defense in depth kept even though nothing sets them anymore.
@@ -433,7 +433,7 @@ Since **v1.68.0** the tool has no authentication system at all — removed delib
 
 One credential still exists and is unchanged: the optional **`API_PRIVILEGED_TOKEN`** fleet service token — a rate-tier/allowlist bypass for server-to-server fleet automation, **a service credential, not a user account**. See [API Access & the Fleet Service Token](#api-access--the-fleet-service-token).
 
-The plain-language version of all of this lives on the in-app [data-retention policy](https://audit.icjia.app/data-retention) (v1.23, 2026-11-30 — the date of its last full review against the code); precise wording matters there — the schema has no email, IP-address, or browser column, but the tool deliberately never claims "no personal data" (a file name as uploaded can itself name a person, and shared reports quote short labels from documents).
+The plain-language version of all of this lives on the in-app [data-retention policy](https://audit.icjia.app/data-retention) (v1.24; last reviewed 2026-11-30, the date of its last full review against the code); precise wording matters there — the schema has no email, IP-address, or browser column, but the tool deliberately never claims "no personal data" (a file name as uploaded can itself name a person, and shared reports quote short labels from documents).
 
 ## Scoring Rubric
 
@@ -1235,7 +1235,17 @@ All magic numbers, thresholds, weights, and limits are in **`audit.config.ts`** 
 - **Landing-page “What's New” entries** → `ANNOUNCEMENTS` (prepend to announce; index 0 is the one the banner shows), each with a short `summary` for the banner and a full `text` for the archive. The banner shows two sentences at most: `ANNOUNCEMENT_BANNER_SENTENCES` (2) and `ANNOUNCEMENT_BANNER_MAX_WORDS` (40) are enforced by `AnnouncementBanner.test.ts`, and `/announcements` always holds every entry in full
 - **Dev/prod URLs** → automatic based on `NODE_ENV`
 
-The one secret (`API_PRIVILEGED_TOKEN`, optional) stays in the environment — never in config.
+The secrets (`API_PRIVILEGED_TOKEN` and `RESEND_API_KEY`, both optional) stay in the environment — never in config.
+
+**Report an issue / Request a feature** (the header's About menu) email the maintainers through [Resend](https://resend.com). Set three variables for the API, in `/etc/environment` on a server, then run `./rebuild.sh`. With any of them missing, the pages say email is not set up and offer Copy.
+
+| Variable | Value |
+| --- | --- |
+| `RESEND_API_KEY` | A Resend key with sending access only (secret) |
+| `REPORT_FROM` | The sender: an address on a domain verified in Resend |
+| `REPORT_TO` | Who receives reports: one address, or up to five separated by commas, without spaces. Never put them in the repository |
+
+Limits are `FEEDBACK` and `RATE_LIMITS.feedback` in `audit.config.ts`: 10 attempts an hour per address, and 20 reports a day in all.
 
 ## Branding and White-Labeling
 

@@ -864,7 +864,7 @@ fi
 # whole file, so a PATH= line there can't clobber the PATH that resolves pnpm/pm2.
 _stage="load-secrets"
 if [ -f /etc/environment ]; then
-  for _var in API_PRIVILEGED_TOKEN; do
+  for _var in API_PRIVILEGED_TOKEN RESEND_API_KEY REPORT_FROM REPORT_TO; do
     _line=$(grep -E "^${_var}=" /etc/environment | tail -n1 || true)
     if [ -n "$_line" ]; then
       _val=${_line#*=}
@@ -878,6 +878,11 @@ if [ -n "$API_PRIVILEGED_TOKEN" ]; then
   echo "API_PRIVILEGED_TOKEN: set (${#API_PRIVILEGED_TOKEN} chars) — privileged rate-limit tier ON"
 else
   echo "API_PRIVILEGED_TOKEN: not set — privileged rate-limit tier OFF (everyone strict)"
+fi
+if [ -n "${RESEND_API_KEY:-}" ] && [ -n "${REPORT_FROM:-}" ] && [ -n "${REPORT_TO:-}" ]; then
+  echo "Report an issue / Request a feature: email ON"
+else
+  echo "Report an issue / Request a feature: email OFF (RESEND_API_KEY, REPORT_FROM, REPORT_TO)"
 fi
 
 # ---------------------------------------------------------------------

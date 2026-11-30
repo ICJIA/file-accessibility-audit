@@ -66,6 +66,9 @@ const AXE_PAGES = [
   "/announcements",
   "/wcag-2-2",
   "/sample-report",
+  "/about",
+  "/report-issue",
+  "/request-feature",
   "/status",
 ];
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];

@@ -136,7 +136,7 @@ describe("the Status link opens a new tab only when leaving would cost something
   // a stray tab behind on every visit". Conditional pays that cost only when
   // it buys something.
   const files = [
-    ["../layouts/default.vue", "the header nav"],
+    ["../components/AboutMenu.vue", "the About menu"],
     ["../components/ServerStatusIndicator.vue", "the status dot"],
   ] as const;
 
@@ -153,7 +153,7 @@ describe("the Status link opens a new tab only when leaving would cost something
   it("the header announces the new tab to screen readers", () => {
     // An accessibility checker that opens unannounced tabs is exactly the one
     // finding a reviewer would lead with.
-    const src = readFileSync(resolve(__dirname, "../layouts/default.vue"), "utf8");
+    const src = readFileSync(resolve(__dirname, "../components/AboutMenu.vue"), "utf8");
     expect(src).toMatch(/v-if="auditInProgress" class="sr-only"[\s\S]{0,80}opens in a new tab/);
   });
 });

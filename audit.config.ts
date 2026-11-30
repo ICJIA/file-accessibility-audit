@@ -2558,7 +2558,28 @@ export const ANALYSIS = {
 // which reads process.env directly at request time.
 // ---------------------------------------------------------------------------
 
+/**
+ * Report an issue / Request a feature (routes/feedback.ts). The key,
+ * the sender and the recipients are environment variables, never config.
+ *
+ * SAFE TO CHANGE: Yes. Keep the two limits low: this is a public form that
+ * sends email. MAX is in characters; the pages enforce the same numbers.
+ */
+export const FEEDBACK = {
+  MAX: { title: 150, description: 6000, expected: 3000, details: 3000 },
+  /** A form sent sooner than this after it opened was not typed by a person. */
+  MIN_ELAPSED_MS: 3_000,
+  /** Everyone together: at most TOTAL_MAX reports per window, so
+   *  that a flood cannot fill the mailboxes. A report is one email per recipient. */
+  TOTAL_MAX: 20,
+  TOTAL_WINDOW_MS: 24 * 60 * 60 * 1000,
+  SEND_TIMEOUT_MS: 10_000,
+} as const;
+
 export const RATE_LIMITS = {
+  /** POST /api/feedback — keyed by IP. Every attempt counts, sent or not. */
+  feedback: { max: 10, windowMs: 60 * 60 * 1000 }, // 10 per hour
+
   /**
    * The four audit endpoints — /api/analyze, /api/analyze-url,
    * /api/audit-url, /api/audit-url-page. Two-tier (see the privileged-token

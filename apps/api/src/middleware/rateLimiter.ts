@@ -363,6 +363,18 @@ export const reportsLimiter = rateLimit({
   handler: loggedHandler("reports", REPORTS_MESSAGE),
 });
 
+const FEEDBACK_MESSAGE = { error: "Too many reports from here. Please try again later." };
+/** POST /api/feedback — a form that sends email, so a small budget of its own. */
+export const feedbackLimiter = rateLimit({
+  windowMs: RATE_LIMITS.feedback.windowMs,
+  max: RATE_LIMITS.feedback.max,
+  keyGenerator: ipKey,
+  message: FEEDBACK_MESSAGE,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: loggedHandler("feedback", FEEDBACK_MESSAGE),
+});
+
 const BULK_MESSAGE = { error: "Bulk audit limit reached. Please try again later." };
 /** /api/bulk-from-inventory: 100 fetches + analyses per request, so a
  *  budget of its own (2026-09-02). */

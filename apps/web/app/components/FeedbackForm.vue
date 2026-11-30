@@ -1,0 +1,355 @@
+<!-- Report an issue / Request a feature. One form, two pages.
+     Nothing is sent until Send is pressed, and what is sent is what "What will
+     be sent" shows. No email address is asked for: there is no reply. -->
+<template>
+  <div>
+    <div v-if="sent" data-testid="feedback-sent" class="mt-8">
+      <h2 ref="sentHeading" tabindex="-1" class="text-2xl font-extrabold">Sent. Thank you.</h2>
+      <p class="mt-3 text-base leading-relaxed text-[var(--text-secondary)]">
+        It went to the people who run this tool. No address was collected, so there will be no
+        reply.
+      </p>
+      <button type="button" class="pk-btn mt-5" @click="again">Send another</button>
+    </div>
+
+    <form v-else class="mt-8 space-y-6" novalidate @submit.prevent="submit">
+      <p
+        v-if="ready === false"
+        data-testid="feedback-off"
+        class="border-l-4 border-[var(--brand)] pl-4"
+      >
+        Email is not set up on this server, so this form cannot send. You can still fill it in and
+        copy the text.
+      </p>
+      <p class="text-sm text-[var(--text-secondary)]">
+        Please leave out names and anything private. Fields marked “required” must be filled in.
+      </p>
+
+      <div>
+        <label :for="ids.title" class="block font-bold">Short title (required)</label>
+        <input
+          :id="ids.title"
+          ref="titleEl"
+          v-model="draft.title"
+          type="text"
+          class="fb-field"
+          autocomplete="off"
+          required
+          :maxlength="FEEDBACK_MAX.title"
+          :aria-invalid="errors.title ? 'true' : undefined"
+          :aria-describedby="errors.title ? ids.titleError : undefined"
+        />
+        <p v-if="errors.title" :id="ids.titleError" class="fb-error">{{ errors.title }}</p>
+      </div>
+
+      <div>
+        <label :for="ids.description" class="block font-bold">{{
+          kind === "issue" ? "What happened? (required)" : "What would you like? (required)"
+        }}</label>
+        <textarea
+          :id="ids.description"
+          ref="descriptionEl"
+          v-model="draft.description"
+          rows="7"
+          class="fb-field"
+          required
+          :maxlength="FEEDBACK_MAX.description"
+          :aria-invalid="errors.description ? 'true' : undefined"
+          :aria-describedby="errors.description ? ids.descriptionError : undefined"
+        />
+        <p v-if="errors.description" :id="ids.descriptionError" class="fb-error">
+          {{ errors.description }}
+        </p>
+      </div>
+
+      <div v-if="kind === 'issue'">
+        <label :for="ids.expected" class="block font-bold">What did you expect? (optional)</label>
+        <textarea
+          :id="ids.expected"
+          v-model="draft.expected"
+          rows="4"
+          class="fb-field"
+          :maxlength="FEEDBACK_MAX.expected"
+        />
+      </div>
+
+      <div class="fb-trap" aria-hidden="true">
+        <label :for="ids.website">Leave this empty</label>
+        <input :id="ids.website" v-model="website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <div>
+        <label class="inline-flex min-h-11 items-center gap-3 font-bold">
+          <input v-model="draft.includeDetails" type="checkbox" class="h-5 w-5" />
+          Include technical details
+        </label>
+        <p class="text-sm text-[var(--text-secondary)]">
+          Site version, server engines, browser, system, screen, and the kind of page you came from.
+          Never your document, its name, your report or your address.
+        </p>
+      </div>
+
+      <div>
+        <h2 :id="ids.preview" class="text-lg font-extrabold">What will be sent</h2>
+        <pre
+          class="fb-preview"
+          tabindex="0"
+          role="region"
+          :aria-labelledby="ids.preview"
+          data-testid="feedback-preview"
+          >{{ preview }}</pre>
+      </div>
+
+      <div class="flex flex-wrap gap-3">
+        <button
+          v-if="ready !== false"
+          type="submit"
+          class="pk-btn pk-btn-brand"
+          :aria-disabled="sending ? 'true' : undefined"
+        >
+          {{ sending ? "Sending…" : "Send" }}
+        </button>
+        <button type="button" class="pk-btn" @click="copy">Copy the text</button>
+        <button v-if="typed" type="button" class="pk-btn" @click="clear">Clear</button>
+      </div>
+      <p v-if="typed" class="text-sm text-[var(--text-secondary)]">
+        Kept in this browser until you send it or clear it.
+      </p>
+      <p role="alert" data-testid="feedback-problem" :class="problem ? 'fb-error' : ''">
+        {{ problem }}
+      </p>
+      <p role="status" data-testid="feedback-notice">{{ notice }}</p>
+    </form>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onMounted, reactive, ref, useId, watch } from "vue";
+import {
+  FEEDBACK_MAX,
+  browserName,
+  clearDraft,
+  detailsText,
+  emptyDraft,
+  feedbackText,
+  loadDraft,
+  platformName,
+  saveDraft,
+  type FeedbackKind,
+} from "~/utils/feedback";
+
+const props = defineProps<{ kind: FeedbackKind }>();
+
+const uid = useId();
+const ids = {
+  title: `${uid}-title`,
+  titleError: `${uid}-title-error`,
+  description: `${uid}-description`,
+  descriptionError: `${uid}-description-error`,
+  expected: `${uid}-expected`,
+  website: `${uid}-website`,
+  preview: `${uid}-preview`,
+};
+
+const config = useRuntimeConfig();
+const fromPage = useState<string>("feedback-from", () => "");
+
+const draft = reactive(emptyDraft());
+const details = ref("");
+/** null until the server has answered. */
+const ready = ref<boolean | null>(null);
+const website = ref("");
+const sending = ref(false);
+const sent = ref(false);
+const problem = ref("");
+const notice = ref("");
+const errors = reactive({ title: "", description: "" });
+const titleEl = ref<HTMLInputElement | null>(null);
+const descriptionEl = ref<HTMLTextAreaElement | null>(null);
+const sentHeading = ref<HTMLElement | null>(null);
+let openedAt = 0;
+
+const typed = computed(() => Boolean(draft.title || draft.description || draft.expected));
+const preview = computed(() => feedbackText(props.kind, draft, details.value));
+
+async function getJson(url: string): Promise<Record<string, any> | null> {
+  try {
+    const res = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
+    return (await res.json()) as Record<string, any>;
+  } catch {
+    return null;
+  }
+}
+
+function readDetails(status: Record<string, any> | null): string {
+  const ua = navigator.userAgent;
+  const engines = ["qpdf", "verapdf", "chromium"]
+    .map((name) => {
+      const e = status?.engines?.[name];
+      return e ? `${name} ${e.version ?? ""} ${e.ok ? "ok" : "not ok"}`.replace(/\s+/g, " ") : "";
+    })
+    .filter(Boolean)
+    .join(", ");
+  const media = (q: string) => window.matchMedia?.(q).matches ?? false;
+  return detailsText({
+    appVersion: String(config.public.appVersion ?? ""),
+    liveVersion: String(status?.version ?? "not known"),
+    serverStatus: [status?.status ?? "not known", ...(status?.degraded ?? [])].join(" "),
+    engines,
+    fromPage: fromPage.value || "not known",
+    browser: `${browserName(ua)} (${ua})`,
+    platform: platformName(ua),
+    screen: `${screen.width} x ${screen.height} at ${window.devicePixelRatio}x`,
+    window: `${window.innerWidth} x ${window.innerHeight}`,
+    theme: document.documentElement.classList.contains("light") ? "light" : "dark",
+    language: navigator.language,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    preferences: [
+      media("(prefers-reduced-motion: reduce)") ? "reduced motion" : "",
+      media("(forced-colors: active)") ? "forced colors" : "",
+      media("(prefers-contrast: more)") ? "more contrast" : "",
+    ]
+      .filter(Boolean)
+      .join(", "),
+  });
+}
+
+onMounted(async () => {
+  openedAt = Date.now();
+  Object.assign(draft, loadDraft(props.kind));
+  details.value = readDetails(null);
+  const [feedback, status] = await Promise.all([
+    getJson("/api/feedback"),
+    getJson("/status?format=json"),
+  ]);
+  // Unknown is not "off": with no answer the button stays, and says so if it fails.
+  if (typeof feedback?.ready === "boolean") ready.value = feedback.ready;
+  details.value = readDetails(status);
+});
+
+watch(draft, (value) => {
+  if (!sent.value) saveDraft(props.kind, { ...value });
+  notice.value = "";
+  if (value.title.trim()) errors.title = "";
+  if (value.description.trim()) errors.description = "";
+});
+
+async function submit() {
+  if (sending.value || ready.value === false) return;
+  problem.value = "";
+  notice.value = "";
+  errors.title = draft.title.trim() ? "" : "Enter a short title.";
+  errors.description = draft.description.trim()
+    ? ""
+    : props.kind === "issue"
+      ? "Say what happened."
+      : "Say what you would like.";
+  if (errors.title || errors.description) {
+    await nextTick();
+    (errors.title ? titleEl.value : descriptionEl.value)?.focus();
+    return;
+  }
+  sending.value = true;
+  let failure = "";
+  try {
+    const res = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: props.kind,
+        title: draft.title,
+        description: draft.description,
+        expected: draft.expected,
+        details: draft.includeDetails ? details.value : "",
+        website: website.value,
+        elapsedMs: Date.now() - openedAt,
+      }),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      failure = body?.error ?? "The report could not be sent just now.";
+    }
+  } catch {
+    failure = "The server could not be reached.";
+  }
+  sending.value = false;
+  if (failure) {
+    problem.value = `${failure} Your text is still here, and you can copy it.`;
+    return;
+  }
+  sent.value = true;
+  clearDraft(props.kind);
+  await nextTick();
+  sentHeading.value?.focus();
+}
+
+async function copy() {
+  try {
+    await navigator.clipboard.writeText(preview.value);
+    notice.value = "Copied.";
+  } catch {
+    notice.value = "Could not copy. Select the text above and copy it yourself.";
+  }
+}
+
+async function clear() {
+  Object.assign(draft, emptyDraft());
+  clearDraft(props.kind);
+  problem.value = "";
+  await nextTick();
+  titleEl.value?.focus();
+}
+
+async function again() {
+  Object.assign(draft, emptyDraft());
+  await nextTick();
+  sent.value = false;
+  problem.value = "";
+  openedAt = Date.now();
+  await nextTick();
+  titleEl.value?.focus();
+}
+</script>
+
+<style scoped>
+.fb-field {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 2px solid var(--text-heading);
+  background: var(--surface-body);
+  color: var(--text-heading);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.fb-field:focus-visible,
+.fb-preview:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+.fb-error {
+  margin-top: 0.375rem;
+  font-weight: 700;
+  color: var(--status-error);
+}
+.fb-preview {
+  margin-top: 0.5rem;
+  max-height: 22rem;
+  overflow: auto;
+  padding: 1rem;
+  border: 2px solid var(--border-alt);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fb-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+</style>

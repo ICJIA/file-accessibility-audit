@@ -91,9 +91,9 @@
                the tool has no accounts or sign-in (v1.68.0) — so every
                header link renders for every visitor, always.
 
-               Two of the links use DIFFERENT elements on purpose:
+               Two kinds of link use DIFFERENT elements on purpose:
                  /announcements is a Vue page  -> NuxtLink (SPA navigation)
-                 /status is a Nitro SERVER route -> plain <a>
+                 /status is a Nitro SERVER route -> plain <a> (AboutMenu.vue)
 
                A NuxtLink to /status would navigate client-side, find no
                matching Vue route, and render the SPA "Page not found:
@@ -142,29 +142,8 @@
             >
               Data policy
             </NuxtLink>
-            <!-- Plain <a>, NOT NuxtLink — see the note above.
-                 Same tab, deliberately: this opened in a new one originally,
-                 to protect an in-progress audit, but that left a stray tab
-                 behind on every visit. The status page now carries its own
-                 link back to the app, so the round trip is a normal one.
-
-                 The ONE exception, since v1.147.0: while an audit is running
-                 that leaving would actually destroy. A resumable audit is
-                 rejoined on return (utils/auditSession.ts) and needs no tab of
-                 its own; an unresumable one has nothing else protecting it.
-                 The stray-tab cost is now paid only when it buys something. -->
-            <a
-              href="/status?html"
-              :target="auditInProgress ? '_blank' : undefined"
-              :rel="auditInProgress ? 'noopener noreferrer' : undefined"
-              class="text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-heading)] transition-colors whitespace-nowrap"
-            >
-              Status<span v-if="auditInProgress" class="sr-only">
-                (opens in a new tab so your audit keeps running)</span
-              >
-            </a>
-            <!-- LAST on purpose (user request, 2026-11-25): it is the one link
-                 here that leaves this site. -->
+            <!-- Last of the LINKS on purpose (user request, 2026-11-25): it is
+                 the one that leaves this site. The About menu follows it. -->
             <a
               v-if="config.public.faqsUrl"
               :href="config.public.faqsUrl"
@@ -191,6 +170,8 @@
               </svg>
               <span class="sr-only">(opens in a new tab)</span>
             </a>
+            <!-- About, the two feedback forms, the update notice and Status. -->
+            <AboutMenu />
           </nav>
           <!-- The theme switch and the status light. On a narrow screen they
                belong to the menu: hidden until it is open, then on a row of
@@ -689,11 +670,6 @@
 </template>
 
 <script setup lang="ts">
-// Only to decide whether the "Status" link should open in a new tab: the flag
-// means "leaving would destroy a running audit", so it is false for the
-// ordinary case and for an audit the page can rejoin.
-const auditInProgress = useAuditInProgress();
-
 import { SCORING_PROFILES, GRADE_THRESHOLDS } from "@file-audit/shared";
 
 const config = useRuntimeConfig();

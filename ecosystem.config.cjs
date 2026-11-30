@@ -135,6 +135,11 @@ module.exports = {
         // Privileged rate-limit + allowlist-bypass token (see audit.config.ts).
         // Forwarded from the shell / Forge / /etc/environment; empty = off.
         API_PRIVILEGED_TOKEN: process.env.API_PRIVILEGED_TOKEN || "",
+        // Report an issue / Request a feature (routes/feedback.ts). API only;
+        // empty = off, and the pages offer Copy instead.
+        RESEND_API_KEY: process.env.RESEND_API_KEY || "",
+        REPORT_FROM: process.env.REPORT_FROM || "",
+        REPORT_TO: process.env.REPORT_TO || "",
         ...remediationEnv,
       },
       watch: false,

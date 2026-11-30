@@ -191,6 +191,55 @@ export function buildOpenApiDocument(): Json {
           responses: { "200": ok("Health summary.", ref("Health")), "429": RATE_LIMITED },
         },
       },
+      "/api/feedback": {
+        get: {
+          tags: ["Service"],
+          operationId: "getFeedbackReady",
+          summary: "Whether this server can email an issue or feature request.",
+          responses: {
+            "200": ok("Readiness.", {
+              type: "object",
+              required: ["ready"],
+              properties: { ready: { type: "boolean" } },
+            }),
+            "429": RATE_LIMITED,
+          },
+        },
+        post: {
+          tags: ["Service"],
+          operationId: "sendFeedback",
+          summary:
+            "Email an issue or feature request to the maintainers. For this site's own pages only.",
+          requestBody: {
+            required: true,
+            content: jsonContent({
+              type: "object",
+              required: ["kind", "title", "description", "elapsedMs"],
+              properties: {
+                kind: { type: "string", enum: ["issue", "feature"] },
+                title: { type: "string" },
+                description: { type: "string" },
+                expected: { type: "string" },
+                details: { type: "string" },
+                elapsedMs: { type: "number" },
+              },
+            }),
+          },
+          responses: {
+            "200": ok("Sent.", {
+              type: "object",
+              required: ["ok"],
+              properties: { ok: { type: "boolean" } },
+            }),
+            "400": errorResponse("Something required is missing."),
+            "403": errorResponse("Not posted from this site's own page."),
+            "415": errorResponse("Not JSON."),
+            "429": RATE_LIMITED,
+            "502": errorResponse("The mail service did not accept it."),
+            "503": BUSY,
+          },
+        },
+      },
       "/api/status": {
         get: {
           tags: ["Service"],
@@ -602,6 +651,7 @@ export function buildOpenApiDocument(): Json {
           properties: {
             status: { type: "string" },
             uptime: { type: "string" },
+            version: { type: "string" },
             degraded: { type: "array", items: { type: "string" } },
             systems: { type: "array", items: { type: "object", additionalProperties: true } },
           },

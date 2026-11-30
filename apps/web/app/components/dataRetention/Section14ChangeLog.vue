@@ -6,6 +6,15 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.24 · 2026-11-30</strong> — The site can now send email, for one purpose: an issue
+        report or a feature request that a visitor writes and chooses to send. § 7 gains a row
+        saying what it holds, who carries it (Resend, a U.S. email provider, which keeps its copy 30
+        days) and what is never added to it; § 8 gains the draft kept in the visitor&rsquo;s own
+        browser until it is sent or cleared. The form asks for no name and no email address, so
+        there is no reply. This service stores nothing about it. Documents are not affected: nothing
+        about an uploaded file is ever sent.
+      </li>
+      <li>
         <strong>v1.23 · 2026-11-30</strong> — A full review of this policy against the software
         (tool v1.184.0): every statement in §§ 1–9 and § 11 was checked against the code, the
         scripts that run on the server and the server's documented settings. No new kind of data is

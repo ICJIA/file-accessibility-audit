@@ -17,7 +17,8 @@
       Three groups, by what the data <em>is</em>: the document you upload (held seconds, never
       kept), the service's own records about audits (metadata only, kept on the schedules below),
       and systems adjacent to this application (the host's web server, the hosting provider's disk
-      backups and ICJIA's self-hosted page-view counter).
+      backups, ICJIA's self-hosted page-view counter, and the email provider that carries an issue
+      report or feature request).
     </p>
 
     <!-- Group 1: the document itself -->
@@ -458,6 +459,27 @@
                 <code class="font-mono">audit.config.ts</code> (an empty
                 <code class="font-mono">PLAUSIBLE_HOST</code> removes the counting script entirely)
               </td>
+            </tr>
+            <tr class="border-t border-[var(--border)]/40">
+              <td class="px-4 py-3 font-medium">
+                Issue reports and feature requests (policy v1.24, only if you send one)
+              </td>
+              <td class="px-4 py-3">
+                Not stored by this service: no database row, no file, no log line. The text you were
+                shown is emailed through <strong>Resend</strong>, a U.S. email provider, to the
+                mailboxes of the people who run this tool. It holds what you typed and, unless you
+                untick the box, technical details: versions, engine status, the kind of page you
+                came from, browser, system, screen, theme, language and time zone. The form asks for
+                no name and no email address, and adds no document, file name, report or IP address
+              </td>
+              <td class="px-4 py-3">
+                Resend keeps its copy 30 days. The received email is kept as ordinary agency
+                correspondence
+                <span class="block mt-1 text-[var(--text-muted)]"
+                  >Your address is used in server memory only, to limit how many can be sent</span
+                >
+              </td>
+              <td class="px-4 py-3">No</td>
             </tr>
           </tbody>
         </table>

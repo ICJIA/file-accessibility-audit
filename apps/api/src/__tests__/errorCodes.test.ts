@@ -232,6 +232,13 @@ const cases: Case[] = [
     error: "request entity too large",
   },
   {
+    name: "POST /api/feedback with email not set up",
+    send: () => json("/api/feedback", { kind: "issue" }),
+    status: 503,
+    code: "SERVER_BUSY",
+    error: "Reports by email are not set up on this server.",
+  },
+  {
     name: "GET /api/reports/:id with a malformed id",
     send: () => fetch(`${baseUrl}/api/reports/nope`),
     status: 400,
@@ -335,6 +342,7 @@ describe("every error body has `error` and `code`", () => {
       "bulk-from-inventory.ts": /\/api\/bulk-from-inventory/,
       "reports.ts": /\/api\/reports/,
       "remediate.ts": /remediation/,
+      "feedback.ts": /\/api\/feedback/,
       // No error body of its own: 503 here is the status document itself.
       "status.ts": /./,
       // Cannot fail: a static document.

@@ -36,6 +36,12 @@
         allows that single external origin and no other (§ 7, § 8).
       </li>
       <li>
+        <strong>Email that can go to one place only</strong>: issue reports and feature requests are
+        sent by the server to addresses fixed in its settings, never to one a visitor supplies. Only
+        this site's own pages may send one, each address may try 10 an hour, and everyone together
+        may send 20 a day. The programs that open documents never receive the mail key.
+      </li>
+      <li>
         <strong>Restrictive filesystem permissions</strong> on remediation data:
         <code class="text-xs font-mono">0700</code> on directories,
         <code class="text-xs font-mono">0600</code> on output files. Only the process owner can read

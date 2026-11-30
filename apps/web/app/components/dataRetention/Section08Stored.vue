@@ -192,6 +192,11 @@
           neither is sent anywhere. Clearing this site&rsquo;s data in your browser removes them
         </li>
         <li>
+          If you start an issue report or a feature request: the text you typed, in
+          <strong>local storage</strong>, so it is not lost. It is removed when you send it or clear
+          it, and it is sent only when you press Send (new in policy v1.24)
+        </li>
+        <li>
           Cleared when: the tab closes, you start another audit, you clear the results, or the app
           is updated to a new version. The earlier report kept for a comparison is cleared when you
           hide the comparison, check a file with a different name, close the tab, or the app is

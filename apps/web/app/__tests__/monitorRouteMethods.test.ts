@@ -67,7 +67,8 @@ describe("uptime-monitor routes answer HEAD as well as GET", () => {
     // "Page not found: /status" without ever contacting the server — the
     // exact bug that shipped in v1.39.0. Typing the URL directly still
     // worked, which is what disguised a link bug as a deploy failure.
-    const layout = readFileSync(resolve(__dirname, "..", "layouts", "default.vue"), "utf-8");
+    // The link lives in the header's About menu.
+    const layout = readFileSync(resolve(__dirname, "..", "components", "AboutMenu.vue"), "utf-8");
     expect(layout).toMatch(/<a\s[^>]*href="\/status(\?html)?"/);
     expect(layout).not.toMatch(/<NuxtLink[^>]*to="\/status/);
     expect(layout).not.toMatch(/:to="'\/status/);
@@ -83,7 +84,8 @@ describe("uptime-monitor routes answer HEAD as well as GET", () => {
     // shape: the target may be BOUND to `auditInProgress` — true only while an
     // audit is running that leaving would genuinely destroy — and may never be
     // a static attribute again, which is what brought the stray tabs.
-    const layout = readFileSync(resolve(__dirname, "..", "layouts", "default.vue"), "utf-8");
+    // The link lives in the header's About menu.
+    const layout = readFileSync(resolve(__dirname, "..", "components", "AboutMenu.vue"), "utf-8");
     // `[^<>]*` deliberately: a lazy `[\s\S]*?` walks past earlier tags and
     // matches an unrelated anchor, which made this assert about the wrong one.
     const statusAnchor = layout.match(/<a[^<>]*href="\/status\?html"[^<>]*>/);
@@ -103,7 +105,8 @@ describe("uptime-monitor routes answer HEAD as well as GET", () => {
     // braces — but it makes the intent readable in the markup and survives any
     // future change to how negotiation works. It also mirrors ?json, which is
     // the monitor URL, so both audiences have an explicit address.
-    const layout = readFileSync(resolve(__dirname, "..", "layouts", "default.vue"), "utf-8");
+    // The link lives in the header's About menu.
+    const layout = readFileSync(resolve(__dirname, "..", "components", "AboutMenu.vue"), "utf-8");
     const config = readFileSync(
       resolve(__dirname, "..", "..", "..", "..", "audit.config.ts"),
       "utf-8",
