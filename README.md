@@ -401,7 +401,7 @@ cd ~/site/file-accessibility-audit
 
 ### Updating later
 
-Become `audit` (`sudo -iu audit`) and run `./rebuild.sh` in the checkout: it pulls `main`, installs, builds, snapshots the database, restarts, and puts the previous version back if the new one is not healthy. See [docs/deploys.md](docs/deploys.md). Update the rest with `sudo apt-get upgrade` and, for veraPDF, step 3 again.
+Become `audit` (`sudo -iu audit`) and run `./rebuild.sh` in the checkout: it pulls `main`, installs, builds, snapshots the database, restarts, and puts the previous version back if the new one is not healthy. See [docs/deploys.md](docs/deploys.md). Update the rest with `sudo apt-get upgrade`. For veraPDF, follow [docs/runbook.md § 2.1](docs/runbook.md#21-verapdf), which installs the new version beside the old one and swaps them; do not run step 3 again, because the installer empties the live folder first.
 
 ### If something is wrong
 

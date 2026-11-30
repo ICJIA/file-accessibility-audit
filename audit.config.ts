@@ -284,6 +284,22 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "verapdf-1-30-4-2026-11-30",
+    badge: "Updated",
+    /** What the landing-page banner shows — two sentences at most, see THE
+     *  BANNER RULE above. The full story is `text`, shown on /announcements. */
+    summary:
+      "veraPDF, the independent program that checks every PDF against PDF/UA and WCAG, has been updated to its current version. Grades are not affected.",
+    text: "veraPDF, the independent program that gives a second opinion on every PDF report, has been updated on this server from version 1.30.1 to 1.30.4. The newer versions include security fixes for how documents are read, and corrections to some of its checks. Before the update, both versions were run on 110 PDFs and the results compared: the PDF/UA results were identical for 108 of them and the WCAG machine checks for 109. One older test file that used to pass the WCAG machine checks now fails one of them. We examined it and the new version is right: a required entry is missing from the file, and the older version did not notice. If a PDF you checked before now shows a new veraPDF finding, this may be why. Grades are not affected, because veraPDF's result is shown beside the grade and is never part of it.",
+    linkText: "View the status page",
+    linkTo: "/status?html",
+    /** /status is a server route, so a full page load. */
+    linkExternal: true,
+    wcagRefs: [],
+    date: "November 30, 2026",
+    requiresWcagVersion: null as "2.1" | "2.2" | null,
+  },
+  {
     id: "retention-and-security-review-2026-11-30",
     badge: "Reviewed",
     /** What the landing-page banner shows — two sentences at most, see THE

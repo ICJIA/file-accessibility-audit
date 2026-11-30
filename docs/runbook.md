@@ -47,7 +47,7 @@ outside.
 | pm2-logrotate | 3.x | Keeps PM2's logs from filling the disk — § 4 | `pm2 conf pm2-logrotate` |
 | qpdf | 10 or newer (11+ advised) | Every PDF audit, and remediation | `qpdf --version` |
 | Java (OpenJDK) | 17 or newer advised; 11 is the floor | PDF remediation (OpenDataLoader) and veraPDF | `java -version` |
-| veraPDF | A current release. The parser handles the 1.26.x and 1.30.x output formats; **check on the server** which is installed and record it here | PDF/UA and WCAG machine checks on PDF reports. Optional: without it reports say "Did not run" | `/opt/verapdf/verapdf --version` |
+| veraPDF | A current release. **1.30.4** on the server since 2026-11-30 (1.30.1 before). The parser handles the 1.26.x and 1.30.x output formats. Updating: § 2.1 | PDF/UA and WCAG machine checks on PDF reports. Optional: without it reports say "Did not run" | `/opt/verapdf/verapdf --version` |
 | Chromium | The build puppeteer downloads during `pnpm install` | The web-page audit service (`/api/audit-url-page`) only | § 2.2 |
 | git, curl, unzip | any | Deploys, smoke checks, installing veraPDF | |
 | nginx | Forge's | Reverse proxy, TLS | `sudo nginx -t` |
@@ -69,6 +69,55 @@ missing. In short: download the installer from
 installer in console mode into `/opt/verapdf`, then persist the path (§ 3).
 The WCAG checks also need the profile file that ships in the repository at
 `apps/api/resources/verapdf/WCAG-2-2-Machine.xml`.
+
+**Updating it.** Install the new version beside the old one, then swap the two
+folders. Never install over `/opt/verapdf`: the installer empties its target
+first. The steps below are the ones used on 2026-11-30 (1.30.1 to 1.30.4), and
+were rehearsed, with the undo, on a blank Ubuntu 24.04 machine. Set `NEW` and
+`OLD` for the update being made; do not run `rebuild.sh` at the same time.
+
+```bash
+NEW=1.30.4
+OLD=1.30.1
+mkdir -p ~/verapdf-update && cd ~/verapdf-update
+curl -fL -o verapdf.zip "https://software.verapdf.org/rel/${NEW%.*}/verapdf-greenfield-$NEW-installer.zip"
+sha256sum verapdf.zip      # 1.30.4: 04415ef3f149526a3048b9889723e81320ddf013bd891bcc7f0f297f3eadcc23
+unzip -o verapdf.zip
+
+# the answer file: /opt/verapdf/auto-install.xml here; ~/verapdf-setup/ on a
+# server set up from the README
+sed "s#<installpath>.*</installpath>#<installpath>/opt/verapdf-$NEW</installpath>#" \
+  /opt/verapdf/auto-install.xml > auto.xml
+grep installpath auto.xml  # must name the NEW folder. If not, stop
+sudo java -jar "verapdf-greenfield-$NEW/verapdf-izpack-installer-$NEW.jar" auto.xml
+"/opt/verapdf-$NEW/verapdf" --version      # must name the new version. If not, stop
+```
+
+Keep the answer file for the next update, then swap:
+
+```bash
+sudo cp auto.xml "/opt/verapdf-$NEW/auto-install.xml"
+sudo mv /opt/verapdf "/opt/verapdf-$OLD" && sudo mv "/opt/verapdf-$NEW" /opt/verapdf
+/opt/verapdf/verapdf --version
+```
+
+No rebuild or restart: the path is unchanged and each check starts a new
+process. `/status` can show the old version for 10 minutes. Undo, at any time
+before the old folder is deleted:
+
+```bash
+sudo mv /opt/verapdf "/opt/verapdf-$NEW" && sudo mv "/opt/verapdf-$OLD" /opt/verapdf
+```
+
+Before an update, run both versions on the control PDFs and look at every
+changed verdict. For 1.30.4, 110 PDFs: 108 identical for PDF/UA and 109 for the
+WCAG checks, no PDF/UA verdict changed, and one WCAG verdict did.
+`ILHEALSFallWinter2022FINAL-remediated.pdf` now fails 7.1 test 12, and **the new
+version is right**: its root `Document` element is written inside the structure
+tree root and has no `/P` (parent) entry, which ISO 32000-1 requires (14.7.2).
+1.30.1 missed it. Adding only that entry makes 7.1-12 pass. A file repaired
+today is not affected: four files put through OpenDataLoader 2.4.3 all had the
+entry. Grades do not move: the veraPDF result is reported beside the grade.
 
 ### 2.1a The web font (build time only)
 
