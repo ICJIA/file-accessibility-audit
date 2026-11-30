@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.184.1",
+    meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the /publist page and the command-line tool's publication report.",
+    body: [
+      {
+        kind: "p",
+        html: "No new attack surface. A report page for ICJIA's own publications could not run under the site's security rules; it now can, without loosening those rules. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.184.0",
     meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: a full review of this data-retention policy against the software, then a red/blue security review of the whole application.",
     body: [

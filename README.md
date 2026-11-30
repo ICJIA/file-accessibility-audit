@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.184.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5628%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.184.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5634%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1009,7 +1009,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**5,628 tests** across 326 test files (API 2,979 · Web 2,477 · CLI 172) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**5,634 tests** across 326 test files (API 2,979 · Web 2,479 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -1044,10 +1044,10 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
   TEST SUMMARY
 ════════════════════════════════════════════════════════════
   ✔ API      2979 passed (179 files)
-  ✔ Web      2477 passed (136 files)
-  ✔ CLI      172 passed (11 files)
+  ✔ Web      2479 passed (136 files)
+  ✔ CLI      176 passed (11 files)
 ────────────────────────────────────────────────────────────
-  ✔ 5628 tests passed across 326 files
+  ✔ 5634 tests passed across 326 files
 ════════════════════════════════════════════════════════════
 ```
 
@@ -1240,7 +1240,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 
 </details>
 
-### Web Tests (2,477 tests)
+### Web Tests (2,479 tests)
 
 <details>
 <summary><strong>Per-file coverage</strong> — all 136 test files — click to expand</summary>
@@ -1313,7 +1313,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 | `remediateForm.test.ts` | 6 | The remediation form's title and language fields (v1.174.0): read from the audit's findings, prefilled (or empty + English (US) for an untitled PDF), sent with the upload, and absent on a file that already scores an A. |
 | `likelyLabels.test.ts` | 2 | The "Likely — please verify" label beside a likely failure in the score card (and not beside a confirmed one), and the two-standards strip's count of likely-only criteria. |
 | `healthz.test.ts` | 8 | `resolveHealthz`, the aggregation behind the `/healthz` liveness-fallback URL served by the Nuxt tier (superseded as the monitoring target by `/status`, but retained because it runs no probes and so still answers when `/status` cannot): 200 with both tiers ok (and the API's uptime echoed) only when the loopback `/api/health` probe answers `status:"ok"`; 503 with `api:"down"` when the probe rejects (unreachable/timeout) or returns a non-ok, empty, or null body; a 429 from the API's own rate limiter counts as alive (flooding `/healthz` can't fabricate an outage) while any other HTTP error stays down; `apiUptime` omitted when down |
-| `csp.test.ts` | 7 | `buildCspHeader`: the per-request nonce lands in `script-src` with `'unsafe-inline'` dropped there (while `style-src` keeps it), the tight high-value directives are preserved, and no nonce value can cause `'unsafe-inline'` to leak into `script-src`. Since the Plausible snippet: the self-hosted analytics origin from `ANALYTICS` appears in **both** `script-src` and `connect-src` (allowing only one breaks analytics silently — the script loads but every event is refused), and it is the policy's **only** external origin — strip it and no `scheme://host` source remains anywhere |
+| `csp.test.ts` | 9 | `buildCspHeader`: the per-request nonce lands in `script-src` with `'unsafe-inline'` dropped there (while `style-src` keeps it), the tight high-value directives are preserved, and no nonce value can cause `'unsafe-inline'` to leak into `script-src`. Since the Plausible snippet: the self-hosted analytics origin from `ANALYTICS` appears in **both** `script-src` and `connect-src` (allowing only one breaks analytics silently — the script loads but every event is refused), and it is the policy's **only** external origin — strip it and no `scheme://host` source remains anywhere |
 | `plausibleAnalytics.test.ts` | 4 | The Plausible wiring's silent failure modes: `nuxt.config.ts` builds the MANUAL script tag (`script.manual.js` — the stock auto-tracker would report per-file URLs and full query strings) from the `ANALYTICS` constants rather than a hardcoded copy that could drift from the CSP; the client plugin sends pageviews from normalized route paths via `analyticsPagePath` and never from `location.href` or the query; `data-domain` equals `DEPLOY.PRODUCTION_URL`'s hostname (the self-hosted instance discards events for any site it doesn't know); and the origin is https with no trailing slash, since it is used verbatim in both the CSP and the script URL |
 | `download.test.ts` | 5 | The native `downloadBlob` helper that replaced `file-saver`: creates an object URL from the blob, clicks a detached anchor with the given filename and href, sets the `download` attribute before clicking, revokes the object URL afterward, and never leaves the anchor attached to the document |
 | `escapeHtml.test.ts` | 5 | `escapeHtml`: escapes all five HTML-significant characters, neutralizes `<script>` and quote-breakout payloads, leaves benign text untouched, and escapes `&` first so entities aren't double-encoded |
@@ -1386,7 +1386,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 
 </details>
 
-### CLI Tests (172 tests)
+### CLI Tests (176 tests)
 
 `apps/cli` (`@icjia/a11y-audit`) has its own vitest suite. `pnpm test` at the repo root runs it too (alongside API and Web, with the unified summary above); `cd apps/cli && pnpm test` still works standalone.
 
@@ -1397,7 +1397,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 | --- | ---: | --- |
 | `graphql.test.ts` | 19 | The publications-source GraphQL/file loader: `SUPPORTED_EXTENSIONS`/`hasSupportedExtension` now matches all four audited formats (case-insensitively), and both `fetchPublications` (API) and `loadPublicationsFromFile` (local) keep all four formats and drop the rest while staying backward-compatible with PDF-only lists and the `{ publications: [...] }` wrapper shape |
 | `csv.test.ts` | 12 | `escapeCsvField`'s CSV formula-injection guard: prefixes a leading `=`/`+`/`-`/`@`/tab/CR (the OWASP trigger set) with a single quote so spreadsheet apps treat it as text, composes correctly with the existing comma/quote/newline quoting, and leaves normal fields, numbers, and null/undefined untouched |
-| `html.test.ts` | 8 | The `publist` HTML report's download-link scheme guard: `isSafeHttpUrl` rejects `javascript:`/`data:`/`vbscript:` and malformed URLs, the guard function is embedded verbatim into the generated page's client-side script, and the Download anchor is gated on it (not bare truthiness) while the already-safe "View Full Analysis" link is untouched, and the report's grade color palette is sourced from `@file-audit/shared`'s `GRADE_COLORS` (verified byte-identical in both the summary cards and legend) |
+| `html.test.ts` | 12 | The `publist` HTML report's download-link scheme guard: `isSafeHttpUrl` rejects `javascript:`/`data:`/`vbscript:` and malformed URLs, the guard function is embedded verbatim into the generated page's client-side script, and the Download anchor is gated on it (not bare truthiness) while the already-safe "View Full Analysis" link is untouched, and the report's grade color palette is sourced from `@file-audit/shared`'s `GRADE_COLORS` (verified byte-identical in both the summary cards and legend) |
 | `publist.test.ts` | 6 | `downloadFile`'s streaming download guard: reassembles chunked responses into a Buffer, rejects on a non-ok HTTP status, and enforces the size cap both from a `content-length` header and from cumulative streamed bytes — cancelling the reader (not draining an unbounded body) the moment either is exceeded |
 | `version.test.ts` | 3 | The CLI's reported `--version` matches `apps/cli/package.json` (no longer the stale hardcoded `1.0.0`), and neither `index.ts` nor `commands/audit.ts` hardcodes its own `VERSION` literal |
 | `auditPrint.test.ts` | 1 | The human-readable printout's category table is Category/Score/Severity with NO per-category letter (2026-09-01 — a letter beside a category score gets read as the document's grade); the overall "Grade: B" line keeps the document's letter |
@@ -1687,6 +1687,13 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
+### v1.184.1 — 2026-11-30 · The publication report page works under the site's security policy (the /publist page and the command-line tool's publication report)
+
+No new attack surface. The content-security policy is unchanged: the fix gives the request's nonce to the two scripts the report generator itself writes and marks, and to nothing else, and removes an inline event handler rather than allowing it. Found by the 2026-11-30 red/blue review (reported there, fixed here). Proved in a real browser under the real policy header, including a title containing "<!--<script" and a file name with a stray "%". `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,634 green. Lint, format check, typecheck and the production build were clean.
+
+<details>
+<summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
 ### v1.184.0 — 2026-11-30 · Data-retention review and red/blue review: every stated limit now holds, and four ways to exhaust the server are closed (SECURITY RELEASE — a full review of the data-retention policy against the code (policy v1.23) and a red/blue review of the whole application; every finding fixed here)
 
 **Two reviews, 2026-11-30, asked for by the owner: a full review of the data-retention policy against the code, then a red/blue review of the whole application.** Every finding below is fixed in this release, and each fix has a test that fails without it. Nothing about how documents are scored changed.
@@ -1742,9 +1749,6 @@ Three independent red-team passes — the API surface, hostile documents and chi
 **Also in this release.** pnpm is pinned to 12 (`packageManager` in `package.json`) and its settings — the dependency overrides, each one a security floor, and the build-script allowlist — moved from `package.json`, which pnpm 11 and later no longer read, to `pnpm-workspace.yaml`; the resolved dependency tree is unchanged. `rebuild.sh` stops before installing if the running pnpm is not the pinned major. The README was checked against the code and about 35 statements corrected.
 
 `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,628 green (one more, the Linux-only memory-limit case, runs in CI). All accuracy gates pass on the 367 reference documents. Lint, format check, typecheck and the production build were clean.
-
-<details>
-<summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
 
 ### v1.183.4 — 2026-11-26 · Larger text in the home page tiles (home page markup)
 

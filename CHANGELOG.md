@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.184.1] - 2026-11-30
+
+### Fixed
+
+- **The publication report page works under the site's security policy.** The /publist page serves a ready-made report whose scripts are inline; the site's content-security policy did not run them, so the page showed no rows. The report's own scripts now receive the request's nonce (only those the generator marks, never a script arriving in the data), its one inline click handler is replaced by the row listener, and its "View Full Analysis" links — in the HTML report and the CSV — use ?prefill=, the parameter the site reads, instead of ?url=, which it never read. Also: one test from v1.184.0 that depended on a file outside the repository now builds its own.
+
+### Notes
+
+- Tests 5,634 across 326 files (API 2,979 · Web 2,479 · CLI 176).
+
 ## [1.184.0] - 2026-11-30
 
 ### Security
