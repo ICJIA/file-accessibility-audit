@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.185.1",
+    meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the feedback email and the proxy, body and rate-limit layers around it.",
+    body: [
+      {
+        kind: "p",
+        html: "Before the new forms went live, a separate reviewer tried to abuse them. Nobody could change who receives the email, read the mail key, or see anyone's report. They did find ways around some limits, and ways to burden the service, and these are fixed: the limits now survive a restart, larger networks count as one sender, oversized requests are refused early, and the email plainly says that an unidentified visitor wrote it. To keep the limits across a restart, this service now keeps the times of the last day's messages in one small file, with no address and no text. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.185.0",
     meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the new About menu, the issue and feature-request forms, and the route that sends their email.",
     body: [

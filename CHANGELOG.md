@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.185.1] - 2026-11-30
+
+### Security
+
+- **The feedback email, attacked on purpose and hardened.** A red team attacked the feedback email before its first deploy, and what it found is fixed: the sending limits survive a restart and count calls as well as messages, an IPv6 customer counts as one, visitor text is wrapped and quoted line by line under a notice that an unidentified visitor wrote it, and every request is answered. Around it: the web app's internal API proxy serves only its own page rendering, JSON bodies are limited to 64 KB except where a whole report or inventory is carried, and a flood of refused requests writes one log line a minute.
+
+### Notes
+
+- Tests 5,785 across 329 files (API 3,078 · Web 2,531 · CLI 176).
+
 ## [1.185.0] - 2026-11-30
 
 ### Added
