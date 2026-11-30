@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.184.2-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5650%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.184.3-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5650%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -2009,12 +2009,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.184.2 — 2026-11-30 · A late backup or a low disk no longer undoes a healthy update (the website's liveness check and the install instructions)
+### v1.184.3 — 2026-11-30 · veraPDF updated to 1.30.4 on the server (the veraPDF update on the server, a What's New entry and the server documentation)
 
-No new attack surface: one decision in an existing public read-only route (`apps/web/server/utils/health.ts`) and documentation. **Availability finding, fixed here:** `/healthz` read every degradation as an outage, so a deploy, including one carrying a security fix, could be rolled back because of a late backup. It now separates core systems (database, qpdf) from the rest, with the list pinned by test to the API's own `CORE_ENGINES`, and fails closed on an empty, malformed or missing list. Checked on the built servers: no token 200, broken qpdf 503, API stopped 503; the database case is covered by unit tests. The body is unchanged and names no system. Restoring the old rule fails 6 of the 23 tests; emptying the core list fails 5. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,650 green. Lint, format check, typecheck and the production build were clean.
+No new attack surface: a What's New entry and documentation; no application code changed. **Third-party fixes applied on the server, 2026-11-30:** veraPDF 1.30.1 to 1.30.4, which includes 1.30.2 (unsafe parsing of rich text values, XFA forms, and PostScript syntax in ToUnicode CMaps and Type 1 fonts, all reachable from an uploaded PDF) and 1.30.4 (local file disclosure through a custom XSLT policy; this app passes no policy file). veraPDF already ran with a heap limit, a time limit and no secrets in its environment. The installer's SHA-256 was compared with the copy tested beforehand; its PGP signature was not checked. Both versions were compared on 110 PDFs; the live site reported 1.30.4 afterwards and the three production sentinels passed. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,650 green. Lint, format check, typecheck and the production build were clean.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.184.2 — 2026-11-30 · A late backup or a low disk no longer undoes a healthy update (the website's liveness check and the install instructions)
+
+No new attack surface: one decision in an existing public read-only route (`apps/web/server/utils/health.ts`) and documentation. **Availability finding, fixed here:** `/healthz` read every degradation as an outage, so a deploy, including one carrying a security fix, could be rolled back because of a late backup. It now separates core systems (database, qpdf) from the rest, with the list pinned by test to the API's own `CORE_ENGINES`, and fails closed on an empty, malformed or missing list. Checked on the built servers: no token 200, broken qpdf 503, API stopped 503; the database case is covered by unit tests. The body is unchanged and names no system. Restoring the old rule fails 6 of the 23 tests; emptying the core list fails 5. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,650 green. Lint, format check, typecheck and the production build were clean.
 
 ### v1.184.1 — 2026-11-30 · The publication report page works under the site's security policy (the /publist page and the command-line tool's publication report)
 

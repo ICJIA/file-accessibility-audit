@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.184.3] - 2026-11-30
+
+### Changed
+
+- **veraPDF updated to 1.30.4 on the server.** The server's veraPDF is 1.30.4 (from 1.30.1), and What's New says so. docs/runbook.md has the update and undo steps, which install the new version beside the old one, and the result of comparing both versions on 110 PDFs: 108 identical for PDF/UA and 109 for the WCAG machine checks. The one changed verdict is a correct new finding (a missing parent entry, 7.1 test 12). Grades do not move. No application code changed.
+
+### Notes
+
+- Tests 5,650 across 326 files (API 2,980 · Web 2,494 · CLI 176).
+
 ## [1.184.2] - 2026-11-30
 
 ### Fixed

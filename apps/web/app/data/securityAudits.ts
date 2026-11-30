@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.184.3",
+    meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the veraPDF update on the server, a What's New entry and the server documentation.",
+    body: [
+      {
+        kind: "p",
+        html: "No new way in was added. veraPDF, the separate program that gives a second opinion on each PDF, was updated on the server from version 1.30.1 to 1.30.4, which includes its makers' security fixes for how documents are read. Both versions were first compared on 110 PDFs. What is collected, stored and deleted did not change, and grades are not affected. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.184.2",
     meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the website's liveness check and the install instructions.",
     body: [
