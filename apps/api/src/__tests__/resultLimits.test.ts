@@ -3,11 +3,9 @@
  * the analysis hand a 70–145 MB result to the API process. Real child
  * processes, hostile files built here.
  */
-import fs from "node:fs";
-import path from "node:path";
-import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { ANALYSIS } from "#config";
+import { buildDocx } from "./helpers/minimalDocx.js";
 import { analyzeDocument } from "@file-audit/analyzer";
 import { clipLongStrings, resultByteSize, resultTooLarge } from "@file-audit/analyzer/resultLimits";
 
@@ -57,14 +55,14 @@ describe("a document's own strings cannot inflate its report", () => {
   }, 60_000);
 
   it("Word: a 6 MB title in docProps/core.xml gives a normal-sized report", async () => {
-    const controls = path.resolve(__dirname, "../../../../controls");
-    const docx = fs.readdirSync(controls).find((f) => f.toLowerCase().endsWith(".docx"))!;
-    const zip = await JSZip.loadAsync(fs.readFileSync(path.join(controls, docx)));
-    zip.file(
-      "docProps/core.xml",
-      `<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${"T".repeat(6 * 1024 * 1024)}</dc:title><dc:creator>${"C".repeat(6 * 1024 * 1024)}</dc:creator></cp:coreProperties>`,
-    );
-    const buf = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    // Built here, from nothing: a test may not depend on a document that is
+    // only on one person's machine (the first version of this test borrowed
+    // one from controls/, which is not in the repository, and failed in CI).
+    const buf = await buildDocx({
+      coreXml: `<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${"T".repeat(6 * 1024 * 1024)}</dc:title><dc:creator>${"C".repeat(6 * 1024 * 1024)}</dc:creator></cp:coreProperties>`,
+    });
+    // (stored uncompressed, about 12 MB: still inside the 25 MB upload limit)
+    expect(buf.length).toBeLessThan(ANALYSIS.MAX_FILE_SIZE_MB * 1024 * 1024);
     const result = await analyzeDocument(buf, "bomb.docx");
     expect(resultByteSize(result)).toBeLessThan(1_000_000);
     expect(longestString(result)).toBeLessThanOrEqual(ANALYSIS.MAX_RESULT_STRING_CHARS);
