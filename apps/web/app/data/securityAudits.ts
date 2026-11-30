@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.186.0",
+    meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the optional email address on the two feedback forms.",
+    body: [
+      {
+        kind: "p",
+        html: "The forms for reporting an issue and requesting a feature now have an optional email address, only for someone who wants a response. It is checked to be one ordinary address, is used only as the place a reply goes, and is not stored or logged by this service or saved in the visitor's browser. The email says that nobody has checked it. A way to misuse the new field to use up the form's limits was found and closed before release. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.185.2",
     meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: how large requests are received, the feedback email's layout and the update script.",
     body: [

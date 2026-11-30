@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.185.2-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5798%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.186.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5856%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1353,7 +1353,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**5,798 tests** across 330 test files (API 3,091 · Web 2,531 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**5,856 tests** across 330 test files (API 3,143 · Web 2,537 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -1387,15 +1387,15 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 ════════════════════════════════════════════════════════════
   TEST SUMMARY
 ════════════════════════════════════════════════════════════
-  ✔ API      3091 passed (181 files)
-  ✔ Web      2531 passed (138 files)
+  ✔ API      3143 passed (181 files)
+  ✔ Web      2537 passed (138 files)
   ✔ CLI      176 passed (11 files)
 ────────────────────────────────────────────────────────────
-  ✔ 5798 tests passed across 330 files
+  ✔ 5856 tests passed across 330 files
 ════════════════════════════════════════════════════════════
 ```
 
-### API Tests (3,091 tests)
+### API Tests (3,143 tests)
 
 <details>
 <summary><strong>Per-file coverage</strong> — all 179 test files — click to expand</summary>
@@ -1586,7 +1586,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 
 </details>
 
-### Web Tests (2,531 tests)
+### Web Tests (2,537 tests)
 
 <details>
 <summary><strong>Per-file coverage</strong> — all 136 test files — click to expand</summary>
@@ -2037,12 +2037,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.185.2 — 2026-11-30 · Large requests are bounded while they arrive (how large requests are received, the feedback email's layout and the update script)
+### v1.186.0 — 2026-11-30 · An optional email address on the feedback forms (the optional email address on the two feedback forms)
 
-SECURITY RELEASE, completes v1.185.1 before its first deploy; found by an automated review of that commit. **Medium, fixed:** v1.185.1 limited most JSON bodies to 64 KB but still read 1 MB for the report and inventory routes ahead of their limiters, so unfinished requests there could still take the process to its memory limit. They are now read after the route's limiter, with at most 4 arriving per caller (an IPv6 block counts as one) and 20 in all. Replayed on the real server with 400 unfinished 1 MB requests from 200 addresses on each of three routes: 238 MB at most, against a limit of 768 MB. **Low, fixed:** a tab counted as one column where a mail program draws eight, and a wide letter as one where it takes two, so part of a message could wrap to the left margin. **Low, fixed:** a deploy's rollback ran its install and build with the mail settings in the environment. The reverse-proxy settings described for v1.185.1 were applied on the server and checked there on 2026-11-30; a 50 MB upload through the same configuration was accepted on a test machine, and a 1.7 MB PDF was audited on the live site. Nine protections were removed one at a time and each failed tests. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,798 green. Lint, format check, typecheck and the production build were clean.
+SECURITY-RELEVANT: one new visitor-controlled field on `POST /api/feedback`, which reaches the mail service as `reply_to` and nowhere else. It accepts one plain address or nothing: no second address, display name, header, control or look-alike character, encoded (`xn--`) domain, or anything over 254 characters. The message says that nobody has checked it and that it may belong to someone else. **Medium, fixed before release (found by an automated review of the commit):** an address the mail service refuses (422) would have given the sending place back, so it could be repeated until the call limit was used up for everyone; a refused message that carries a reply address now keeps its place. Protections were removed one at a time and each failed tests, after one missing length test was added. Browser flow and axe (WCAG 2.1 A/AA and best practice) clean with the field's error showing. **Inherent:** a visitor can type somebody else's address, and a reply would go there. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,856 green. Lint, format check, typecheck and the production build were clean.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.185.2 — 2026-11-30 · Large requests are bounded while they arrive (how large requests are received, the feedback email's layout and the update script)
+
+SECURITY RELEASE, completes v1.185.1 before its first deploy; found by an automated review of that commit. **Medium, fixed:** v1.185.1 limited most JSON bodies to 64 KB but still read 1 MB for the report and inventory routes ahead of their limiters, so unfinished requests there could still take the process to its memory limit. They are now read after the route's limiter, with at most 4 arriving per caller (an IPv6 block counts as one) and 20 in all. Replayed on the real server with 400 unfinished 1 MB requests from 200 addresses on each of three routes: 238 MB at most, against a limit of 768 MB. **Low, fixed:** a tab counted as one column where a mail program draws eight, and a wide letter as one where it takes two, so part of a message could wrap to the left margin. **Low, fixed:** a deploy's rollback ran its install and build with the mail settings in the environment. The reverse-proxy settings described for v1.185.1 were applied on the server and checked there on 2026-11-30; a 50 MB upload through the same configuration was accepted on a test machine, and a 1.7 MB PDF was audited on the live site. Nine protections were removed one at a time and each failed tests. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,798 green. Lint, format check, typecheck and the production build were clean.
 
 ### v1.185.1 — 2026-11-30 · The feedback email, attacked on purpose and hardened (the feedback email and the proxy, body and rate-limit layers around it)
 

@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.186.0] - 2026-11-30
+
+### Added
+
+- **An optional email address on the feedback forms.** Report an issue and Request a feature have an optional email address, only for a visitor who wants a response. It becomes the message's Reply-To; it is never a recipient, is not stored or logged by the service, and is not saved with the draft in the browser. Data-retention policy v1.25. The screen scale in the technical details is rounded.
+
+### Notes
+
+- Tests 5,856 across 330 files (API 3,143 · Web 2,537 · CLI 176).
+
 ## [1.185.2] - 2026-11-30
 
 ### Security
