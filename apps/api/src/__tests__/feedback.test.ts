@@ -20,7 +20,13 @@ const { root } = vi.hoisted(() => {
 import { DEPLOY, FEEDBACK, RATE_LIMITS } from "#config";
 import { rejectionsToLog, resetRejectionLog } from "../middleware/rateLimiter.js";
 import { createFeedbackLimits, widerNetwork } from "../services/feedbackLimits.js";
-import { cleanText, feedbackConfig, parseFeedback, sendFeedback } from "../services/feedback.js";
+import {
+  cleanText,
+  feedbackConfig,
+  parseFeedback,
+  parseReplyTo,
+  sendFeedback,
+} from "../services/feedback.js";
 
 const ENV = {
   RESEND_API_KEY: "re_test_secret",
@@ -102,7 +108,7 @@ describe("what a report may contain", () => {
 
 describe("sending", () => {
   const config = feedbackConfig(ENV)!;
-  const message = { subject: "s", text: "t" };
+  const message = { subject: "s", text: "t", replyTo: "" };
   it("goes to the one provider address, in one email to every recipient, as plain text", async () => {
     const send = vi.fn(async () => new Response("{}", { status: 200 }));
     expect(await sendFeedback(config, message, send as never)).toEqual({ ok: true, status: 200 });
@@ -228,11 +234,11 @@ describe("the route", () => {
   it("a failed send is 502, and neither the answer nor the log quotes anything", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     mail.mockImplementation(async () => new Response("one@example.org", { status: 403 }));
-    const res = await post(GOOD);
+    const res = await post({ ...GOOD, replyTo: "private@example.net" });
     expect(res.status).toBe(502);
     const said = (await res.text()) + JSON.stringify(log.mock.calls);
     log.mockRestore();
-    expect(said).not.toMatch(/one@example|re_test|Grade looks wrong/);
+    expect(said).not.toMatch(/one@example|re_test|Grade looks wrong|private@example/);
   });
   it("limits each address", async () => {
     for (let i = 0; i < RATE_LIMITS.feedback.max; i++) await post({ ...GOOD, title: "" });
@@ -332,6 +338,105 @@ describe("the route", () => {
   it("a hidden-field answer uses no place", async () => {
     for (let i = 0; i < 6; i++) await post({ ...GOOD, website: "x" });
     expect((await post(GOOD)).status).toBe(200);
+  });
+});
+
+describe("the optional reply address", () => {
+  it.each([
+    "a@b.org",
+    "First.Last+tag@mail.example.co.uk",
+    "o'neil_1@x-y.gov",
+    " pad@example.org ",
+  ])("accepts %s", (v) => expect(parseReplyTo(v)).toEqual({ ok: true, address: v.trim() }));
+  it.each([undefined, null, "", "   "])("is optional: %j", (v) => {
+    expect(parseReplyTo(v)).toEqual({ ok: true, address: "" });
+  });
+  it.each([
+    "nonsense",
+    "@b.org",
+    "a@",
+    "a@b",
+    "a b@c.org",
+    "a@b.org,c@d.org",
+    "a@b.org;c@d.org",
+    "a@b.org c@d.org",
+    "X <a@b.org>",
+    "<a@b.org>",
+    '"a"@b.org',
+    "a@b.org\r\nBcc: c@d.org",
+    "a@b.org\n",
+    "\ta@b.org",
+    "a@@b.org",
+    "a@b@c.org",
+    "a..b@c.org",
+    ".a@b.org",
+    "a.@b.org",
+    "a@-b.org",
+    "a@b-.org",
+    "a@b..org",
+    "a@[127.0.0.1]",
+    "a@b.o",
+    "a(c)@b.org",
+    "a@b.org\u0000",
+    "\u0430@b.org",
+    "a@b\u043er.org",
+    "a@b.org\u202e",
+    "=?utf-8?q?a?=@b.org",
+    "a:b@c.org",
+    "a\\@b.org",
+  ])("refuses %j", (v) => expect(parseReplyTo(v)).toEqual({ ok: false }));
+  it.each([[["a@b.org"]], [{ a: 1 }], [5], [true]])("refuses a value that is not text: %j", (v) => {
+    expect(parseReplyTo(v)).toEqual({ ok: false });
+  });
+  it("refuses an address longer than any mail system takes, however well formed", () => {
+    const at = (n: number) =>
+      `a@${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(60)}.${"e".repeat(n)}.org`;
+    expect(at(50).length).toBeLessThan(254);
+    expect(parseReplyTo(at(50)).ok).toBe(true);
+    const long = `${"a".repeat(60)}@${at(60).slice(2)}`;
+    expect(long.length).toBeGreaterThan(254);
+    expect(parseReplyTo(long)).toEqual({ ok: false });
+  });
+  it("is quick on hostile input, and refuses anything longer than an address can be", () => {
+    for (const v of [
+      "a".repeat(254),
+      "a-".repeat(127),
+      `${"a.".repeat(126)}@`,
+      `a@${"b.".repeat(125)}`,
+      "a".repeat(1e6),
+    ]) {
+      const t = performance.now();
+      expect(parseReplyTo(v)).toEqual({ ok: false });
+      expect(performance.now() - t).toBeLessThan(50);
+    }
+  });
+  it("becomes Reply-To and nothing else; without one there is no such field", async () => {
+    const config = feedbackConfig(ENV)!;
+    const bodies: any[] = [];
+    const message = { subject: "", text: "", replyTo: "" };
+    const send = async (_u: unknown, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return new Response("{}");
+    };
+    for (const replyTo of ["me@example.net", ""]) {
+      const p = parseFeedback({ ...GOOD, replyTo });
+      await sendFeedback(config, p.ok ? p.message! : message, send as never);
+    }
+    expect(bodies[0].reply_to).toBe("me@example.net");
+    expect(bodies[1]).not.toHaveProperty("reply_to");
+    for (const b of bodies) {
+      expect(b.to).toEqual(["one@example.org", "two@example.org"]);
+      expect(b.from).toContain("reports@mail.example.org");
+      expect(JSON.stringify([b.to, b.from, b.subject])).not.toContain("me@example.net");
+    }
+    expect(bodies[0].text).toContain("> me@example.net");
+    expect(bodies[0].text).toMatch(/nobody has checked/);
+    expect(bodies[1].text).toContain("No response was asked for");
+  });
+  it("a bad one is refused with words that do not repeat it", () => {
+    const p = parseFeedback({ ...GOOD, replyTo: "evil@example.net,x@y.org" });
+    expect(p.ok).toBe(false);
+    expect(JSON.stringify(p)).not.toContain("evil");
   });
 });
 

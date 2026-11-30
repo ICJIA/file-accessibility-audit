@@ -192,7 +192,8 @@
           neither is sent anywhere. Clearing this site&rsquo;s data in your browser removes them
         </li>
         <li>
-          If you start an issue report or a feature request: the text you typed, in
+          If you start an issue report or a feature request: the text you typed (not the email
+          address, which is never saved there), in
           <strong>local storage</strong>, so it is not lost. It is removed when you send it or clear
           it, and it is sent only when you press Send. The clearing rules in the next item are for
           the audit data above, not for this text (new in policy v1.24)

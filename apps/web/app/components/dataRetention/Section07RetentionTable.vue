@@ -472,9 +472,11 @@
                 <strong>Resend</strong>, a U.S. email provider, to the mailboxes of the people who
                 run this tool. It holds what you typed and, unless you untick the box, technical
                 details: versions, engine status, the kind of page you came from, browser, system,
-                screen, theme, language and time zone. The form asks for no name and no email
-                address, and the service adds no document, file name, report or IP address; whatever
-                the visitor types is sent as typed
+                screen, theme, language and time zone. The form asks for no name. An email address
+                is optional: if you type one, so that you can be answered, it is sent with the
+                message and kept wherever the message is kept, and this service does not store or
+                log it. The service adds no document, file name, report or IP address; whatever the
+                visitor types is sent as typed
               </td>
               <td class="px-4 py-3">
                 Resend keeps its copy 30 days. The received email is kept as ordinary agency

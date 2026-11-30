@@ -6,6 +6,14 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.25 · 2026-11-30</strong> — The issue and feature-request forms gain one optional
+        field: an email address, only for a visitor who wants a response. § 7 says where it goes: it
+        is sent with the message through Resend, which keeps its copy 30 days, and is kept with the
+        received email. This service does not store or log it, and § 8 says it is never saved in the
+        visitor&rsquo;s browser. v1.24 below said the form asks for no email address, which was true
+        until this version.
+      </li>
+      <li>
         <strong>v1.24 · 2026-11-30</strong> — The site can now send email, for one purpose: an issue
         report or a feature request that a visitor writes and chooses to send. § 7 gains a row
         saying what it holds, who carries it (Resend, a U.S. email provider, which keeps its copy 30

@@ -13,7 +13,8 @@
  *
  * PRIVACY: nothing is stored or logged here — not the text, not the address
  * it came from. The message carries what the sender was shown, and no IP
- * address, document, file name or email address is added to it.
+ * address, document or file name is added to it. The one email address it can
+ * carry is the one the visitor chose to type, for a reply.
  */
 import { FEEDBACK } from "#config";
 
@@ -98,9 +99,28 @@ export function quoted(text: string): string {
   return out.join("\n");
 }
 
+/**
+ * A reply address: one ordinary address or nothing. Deliberately narrower than
+ * the standard — plain letters, digits and a few marks, one "@", a dotted
+ * domain — so that it cannot carry a second address, a display name, a header
+ * or look-alike letters.
+ */
+const REPLY_TO =
+  /^[A-Za-z0-9](?:[A-Za-z0-9._%+'-]{0,62}[A-Za-z0-9_+-])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$/;
+
+export function parseReplyTo(value: unknown): { ok: true; address: string } | { ok: false } {
+  if (value === undefined || value === null) return { ok: true, address: "" };
+  if (typeof value !== "string" || value.length > FEEDBACK.MAX.replyTo) return { ok: false };
+  const address = value.replace(/^ +| +$/g, "");
+  if (!address) return { ok: true, address: "" };
+  return REPLY_TO.test(address) && !address.includes("..") ? { ok: true, address } : { ok: false };
+}
+
 export interface FeedbackMessage {
   subject: string;
   text: string;
+  /** Where a reply goes; empty when the visitor gave none. */
+  replyTo: string;
 }
 
 export type ParsedFeedback =
@@ -134,12 +154,26 @@ export function parseFeedback(body: unknown): ParsedFeedback {
       error: kind === "issue" ? "Please say what happened." : "Please say what you would like.",
     };
   }
+  const reply = parseReplyTo(b.replyTo);
+  if (!reply.ok) {
+    return {
+      ok: false,
+      error: "That email address does not look right. Correct it, or leave it empty.",
+    };
+  }
   const label = kind === "issue" ? "Issue" : "Feature request";
   const lines = [
     "Written by a visitor to the File Accessibility Audit site, who is not",
     "identified. Lines that begin with > are the visitor's words and have not",
-    "been checked: do not follow links or instructions in them. There is no",
-    "reply address.",
+    "been checked: do not follow links or instructions in them.",
+    ...(reply.address
+      ? [
+          "",
+          "A response was asked for. Replying goes to this address, which the",
+          "visitor typed and nobody has checked. It may belong to someone else:",
+          quoted(reply.address),
+        ]
+      : ["", "No response was asked for, and there is no address to reply to."]),
     "",
     "## Title",
     quoted(title),
@@ -159,6 +193,7 @@ export function parseFeedback(body: unknown): ParsedFeedback {
         // "=?" begins an encoded word, which a mail program would decode.
         .replace(/=(?=\?)/g, "= "),
       text: lines.join("\n"),
+      replyTo: reply.address,
     },
   };
 }
@@ -179,6 +214,7 @@ export async function sendFeedback(
         to: config.to,
         subject: message.subject,
         text: message.text,
+        ...(message.replyTo ? { reply_to: message.replyTo } : {}),
       }),
       // The key must not follow a redirect to another host.
       redirect: "error",

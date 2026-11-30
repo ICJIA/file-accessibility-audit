@@ -142,15 +142,14 @@ describe("the form", () => {
     await w.find("textarea").setValue("Words");
   };
 
-  it("labels every field, and asks for no name or email address", async () => {
+  it("labels every field, and asks for no name", async () => {
     const w = await open();
     for (const el of w.findAll("input, textarea")) {
       const id = el.attributes("id");
       const labelled = id ? w.find(`label[for="${id}"]`).exists() : el.element.closest("label");
       expect(labelled).toBeTruthy();
     }
-    expect(w.find('input[type="email"]').exists()).toBe(false);
-    expect(w.text()).not.toMatch(/your (name|email)/i);
+    expect(w.text()).not.toMatch(/your name/i);
   });
   it("sends exactly what it showed, with versions, engines and the page pattern", async () => {
     const w = await open();
@@ -169,6 +168,7 @@ describe("the form", () => {
       "elapsedMs",
       "expected",
       "kind",
+      "replyTo",
       "title",
       "website",
     ]);
@@ -314,6 +314,99 @@ describe("what the review found (2026-11-30)", () => {
     await button.trigger("click");
     expect(ask).toHaveBeenCalledTimes(1);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the optional email address", () => {
+  const posts: any[] = [];
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    posts.length = 0;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") posts.push(JSON.parse(String(init.body)));
+      return new Response(url === "/api/feedback" ? '{"ready":true}' : "{}");
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+  const open = async (kind: "issue" | "feature" = "issue") => {
+    const w = mount(FeedbackForm, { props: { kind }, attachTo: document.body });
+    await flushPromises();
+    await w.find('input[type="text"]').setValue("T");
+    await w.find("textarea").setValue("D");
+    return w;
+  };
+  const send = async (w: Awaited<ReturnType<typeof open>>) => {
+    await w.find("form").trigger("submit");
+    await flushPromises();
+  };
+  it.each(["issue", "feature"] as const)(
+    "is on the %s form, optional, and says what it is for",
+    async (kind) => {
+      const w = await open(kind);
+      const el = w.find('input[type="email"]');
+      expect(el.attributes("required")).toBeUndefined();
+      expect(el.attributes("autocomplete")).toBe("email");
+      expect(w.find(`label[for="${el.attributes("id")}"]`).text()).toContain("optional");
+      const hint = w.find(`#${CSS.escape(el.attributes("aria-describedby")!)}`).text();
+      expect(hint).toContain("Only if you want a response");
+    },
+  );
+  it("sends without one, and says there will be no reply", async () => {
+    const w = await open();
+    expect(w.find('[data-testid="feedback-preview"]').text()).not.toContain("Reply to");
+    await send(w);
+    expect(posts[0].replyTo).toBe("");
+    expect(w.text()).toContain("there will be no reply");
+  });
+  it("shows it before sending, sends it, and says a reply may come", async () => {
+    const w = await open();
+    await w.find('input[type="email"]').setValue(" me@example.net ");
+    expect(w.find('[data-testid="feedback-preview"]').text()).toContain("Reply to: me@example.net");
+    await send(w);
+    expect(posts[0].replyTo).toBe("me@example.net");
+    expect(w.text()).toContain("the address you gave");
+  });
+  it("is never stored in the browser, and is gone after sending or clearing", async () => {
+    const w = await open();
+    const el = () => w.find('input[type="email"]').element as HTMLInputElement;
+    await w.find('input[type="email"]').setValue("me@example.net");
+    expect(localStorage.length).toBe(1);
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain("me@example.net");
+    await w
+      .findAll("button")
+      .find((b) => b.text() === "Clear")!
+      .trigger("click");
+    await flushPromises();
+    expect(el().value).toBe("");
+    await w.find('input[type="text"]').setValue("T");
+    await w.find("textarea").setValue("D");
+    await w.find('input[type="email"]').setValue("me@example.net");
+    await send(w);
+    await w
+      .findAll("button")
+      .find((b) => b.text() === "Send another")!
+      .trigger("click");
+    await flushPromises();
+    expect(el().value).toBe("");
+  });
+  it("a mistyped one is named, described and focused, and nothing is sent", async () => {
+    const w = await open();
+    const el = w.find('input[type="email"]');
+    await el.setValue("not an address");
+    Object.defineProperty(el.element, "validity", { value: { valid: false }, configurable: true });
+    await send(w);
+    expect(posts).toHaveLength(0);
+    expect(el.attributes("aria-invalid")).toBe("true");
+    const text = el
+      .attributes("aria-describedby")!
+      .split(" ")
+      .map((id) => w.find(`#${CSS.escape(id)}`).text());
+    expect(text.join(" ")).toContain("leave this empty");
+    expect(document.activeElement).toBe(el.element);
   });
 });
 

@@ -221,6 +221,10 @@ export function buildOpenApiDocument(): Json {
                 description: { type: "string" },
                 expected: { type: "string" },
                 details: { type: "string" },
+                replyTo: {
+                  type: "string",
+                  description: "Optional: where a response may be sent.",
+                },
                 elapsedMs: { type: "number" },
               },
             }),

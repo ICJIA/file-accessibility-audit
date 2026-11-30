@@ -21,7 +21,13 @@ export const emptyDraft = (): FeedbackDraft => ({
 });
 
 /** Must equal FEEDBACK.MAX in audit.config.ts (feedback.test.ts). */
-export const FEEDBACK_MAX = { title: 150, description: 6000, expected: 3000, details: 3000 };
+export const FEEDBACK_MAX = {
+  title: 150,
+  description: 6000,
+  expected: 3000,
+  details: 3000,
+  replyTo: 254,
+};
 
 export const storageKey = (kind: FeedbackKind) => `fa:feedback-draft:${kind}:v1`;
 
@@ -135,7 +141,12 @@ export function detailsText(env: FeedbackEnvironment): string {
 }
 
 /** Everything that will be sent, as the form shows it and Copy copies it. */
-export function feedbackText(kind: FeedbackKind, draft: FeedbackDraft, details: string): string {
+export function feedbackText(
+  kind: FeedbackKind,
+  draft: FeedbackDraft,
+  details: string,
+  replyTo = "",
+): string {
   const parts = [
     `${kind === "issue" ? "Issue" : "Feature request"}: ${draft.title.trim()}`,
     `${kind === "issue" ? "What happened" : "What they would like"}:\n${draft.description.trim()}`,
@@ -143,6 +154,7 @@ export function feedbackText(kind: FeedbackKind, draft: FeedbackDraft, details: 
   if (kind === "issue" && draft.expected.trim()) {
     parts.push(`What they expected:\n${draft.expected.trim()}`);
   }
+  if (replyTo.trim()) parts.push(`Reply to: ${replyTo.trim()}`);
   if (draft.includeDetails && details) parts.push(`Technical details:\n${details}`);
   return parts.join("\n\n");
 }

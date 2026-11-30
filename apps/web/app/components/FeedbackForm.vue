@@ -1,13 +1,18 @@
 <!-- Report an issue / Request a feature. One form, two pages.
      Nothing is sent until Send is pressed, and the words sent are the ones
-     "What will be sent" shows. No email address is asked for: there is no reply. -->
+     "What will be sent" shows. An email address is optional, only for a reply; it is
+     never kept in the browser with the draft. -->
 <template>
   <div>
     <div v-if="sent" data-testid="feedback-sent" class="mt-8">
       <h2 ref="sentHeading" tabindex="-1" class="text-2xl font-extrabold">Sent. Thank you.</h2>
       <p class="mt-3 text-base leading-relaxed text-[var(--text-secondary)]">
-        It went to the people who run this tool. No address was collected, so there will be no
-        reply.
+        It went to the people who run this tool.
+        {{
+          replied
+            ? "If they can respond, they will write to the address you gave."
+            : "You did not leave an email address, so there will be no reply."
+        }}
       </p>
       <button type="button" class="pk-btn mt-5" @click="again">Send another</button>
     </div>
@@ -76,6 +81,29 @@
         />
       </div>
 
+      <div>
+        <label :for="ids.replyTo" class="block font-bold">Your email address (optional)</label>
+        <p :id="ids.replyToHint" class="text-sm text-[var(--text-secondary)]">
+          Only if you want a response. It is sent with your message and used for nothing else. This
+          site does not save it in your browser.
+        </p>
+        <input
+          :id="ids.replyTo"
+          ref="replyToEl"
+          v-model="replyTo"
+          type="email"
+          class="fb-field"
+          autocomplete="email"
+          :maxlength="FEEDBACK_MAX.replyTo"
+          :readonly="sending"
+          :aria-invalid="errors.replyTo ? 'true' : undefined"
+          :aria-describedby="
+            errors.replyTo ? `${ids.replyToHint} ${ids.replyToError}` : ids.replyToHint
+          "
+        />
+        <p v-if="errors.replyTo" :id="ids.replyToError" class="fb-error">{{ errors.replyTo }}</p>
+      </div>
+
       <div class="fb-trap" aria-hidden="true">
         <label :for="ids.website">Leave this empty</label>
         <input
@@ -103,7 +131,7 @@
         </label>
         <p class="text-sm text-[var(--text-secondary)]">
           Site version, server engines, browser, system, screen, and the kind of page you came from.
-          Never your document, its name, your report or your address.
+          Never your document, its name, your report or your IP address.
         </p>
       </div>
 
@@ -131,7 +159,8 @@
         <button v-if="typed" type="button" class="pk-btn" @click="clear">Clear</button>
       </div>
       <p v-if="typed" class="text-sm text-[var(--text-secondary)]">
-        Kept in this browser until you send it or clear it.
+        This site keeps what you typed in your browser until you send it or clear it, except your
+        email address, which it does not keep.
       </p>
       <p role="alert" data-testid="feedback-problem" :class="problem ? 'fb-error' : ''">
         {{ problem }}
@@ -166,6 +195,9 @@ const ids = {
   description: `${uid}-description`,
   descriptionError: `${uid}-description-error`,
   expected: `${uid}-expected`,
+  replyTo: `${uid}-reply`,
+  replyToHint: `${uid}-reply-hint`,
+  replyToError: `${uid}-reply-error`,
   website: `${uid}-blank`,
   preview: `${uid}-preview`,
 };
@@ -177,19 +209,26 @@ const draft = reactive(emptyDraft());
 const details = ref("");
 /** null until the server has answered. */
 const ready = ref<boolean | null>(null);
+/** Never part of the draft: an address is not kept in the browser. */
+const replyTo = ref("");
+/** Whether the message just sent carried an address. */
+const replied = ref(false);
 const website = ref("");
 const sending = ref(false);
 const sent = ref(false);
 const problem = ref("");
 const notice = ref("");
-const errors = reactive({ title: "", description: "" });
+const errors = reactive({ title: "", description: "", replyTo: "" });
 const titleEl = ref<HTMLInputElement | null>(null);
 const descriptionEl = ref<HTMLTextAreaElement | null>(null);
+const replyToEl = ref<HTMLInputElement | null>(null);
 const sentHeading = ref<HTMLElement | null>(null);
 let openedAt = 0;
 
-const typed = computed(() => Boolean(draft.title || draft.description || draft.expected));
-const preview = computed(() => feedbackText(props.kind, draft, details.value));
+const typed = computed(() =>
+  Boolean(draft.title || draft.description || draft.expected || replyTo.value),
+);
+const preview = computed(() => feedbackText(props.kind, draft, details.value, replyTo.value));
 
 async function getJson(url: string): Promise<Record<string, any> | null> {
   try {
@@ -218,7 +257,7 @@ function readDetails(status: Record<string, any> | null): string {
     fromPage: fromPage.value || "not known",
     browser: `${browserName(ua)} (${ua})`,
     platform: platformName(ua),
-    screen: `${screen.width} x ${screen.height} at ${window.devicePixelRatio}x`,
+    screen: `${screen.width} x ${screen.height} at ${Math.round(window.devicePixelRatio * 100) / 100}x`,
     window: `${window.innerWidth} x ${window.innerHeight}`,
     theme: document.documentElement.classList.contains("light") ? "light" : "dark",
     language: navigator.language,
@@ -254,6 +293,11 @@ function onStorage(e: StorageEvent) {
 onMounted(() => window.addEventListener("storage", onStorage));
 onBeforeUnmount(() => window.removeEventListener("storage", onStorage));
 
+watch(replyTo, () => {
+  errors.replyTo = "";
+  notice.value = "";
+});
+
 watch(draft, (value) => {
   if (!sent.value) saveDraft(props.kind, { ...value });
   notice.value = "";
@@ -271,9 +315,19 @@ async function submit() {
     : props.kind === "issue"
       ? "Say what happened."
       : "Say what you would like.";
-  if (errors.title || errors.description) {
+  // The browser's own idea of an address; the server checks it again.
+  errors.replyTo =
+    replyTo.value.trim() && replyToEl.value?.validity?.valid === false
+      ? "Enter an address such as name@example.org, or leave this empty."
+      : "";
+  if (errors.title || errors.description || errors.replyTo) {
     await nextTick();
-    (errors.title ? titleEl.value : descriptionEl.value)?.focus();
+    (errors.title
+      ? titleEl.value
+      : errors.description
+        ? descriptionEl.value
+        : replyToEl.value
+    )?.focus();
     return;
   }
   sending.value = true;
@@ -288,6 +342,7 @@ async function submit() {
         description: draft.description,
         expected: draft.expected,
         details: draft.includeDetails ? details.value : "",
+        replyTo: replyTo.value.trim(),
         website: website.value,
         elapsedMs: Math.round(performance.now() - openedAt),
       }),
@@ -304,6 +359,8 @@ async function submit() {
     problem.value = `${failure} Your text is still here, and you can copy it.`;
     return;
   }
+  replied.value = replyTo.value.trim() !== "";
+  replyTo.value = "";
   sent.value = true;
   clearDraft(props.kind);
   await nextTick();
@@ -331,6 +388,8 @@ async function clear() {
   if (sending.value) return;
   clearDraft(props.kind);
   emptyWords();
+  replyTo.value = "";
+  errors.replyTo = "";
   problem.value = "";
   await nextTick();
   titleEl.value?.focus();

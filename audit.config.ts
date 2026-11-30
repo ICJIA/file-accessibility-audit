@@ -284,6 +284,22 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "feedback-reply-address-2026-11-30",
+    badge: "New",
+    /** What the landing-page banner shows — two sentences at most, see THE
+     *  BANNER RULE above. The full story is `text`, shown on /announcements. */
+    summary:
+      "You can now report an issue or request a feature from the About menu. Leave an email address only if you want a response.",
+    text: "The forms for reporting an issue and requesting a feature now have a place for your email address. It is optional, and is there only if you want a response. When the forms were added they did not ask for one. If you give an address it is sent with your message to the people who run this tool, and used only to answer you. This service does not store it or write it to a log, and it is not saved in your browser with the rest of what you typed. The email provider that carries the message keeps its copy for 30 days. You still see everything that will be sent before you send it. The data-retention policy has been updated to say this.",
+    linkText: "Report an issue",
+    linkTo: "/report-issue",
+    /** In-app route — an ordinary router link. */
+    linkExternal: false,
+    wcagRefs: [],
+    date: "November 30, 2026",
+    requiresWcagVersion: null as "2.1" | "2.2" | null,
+  },
+  {
     id: "about-menu-feedback-2026-11-30",
     badge: "New",
     /** What the landing-page banner shows — two sentences at most, see THE
@@ -2582,7 +2598,7 @@ export const ANALYSIS = {
  * sends email. MAX is in characters; the pages enforce the same numbers.
  */
 export const FEEDBACK = {
-  MAX: { title: 150, description: 6000, expected: 3000, details: 3000 },
+  MAX: { title: 150, description: 6000, expected: 3000, details: 3000, replyTo: 254 },
   /** A form sent sooner than this after it opened was not typed by a person. */
   MIN_ELAPSED_MS: 3_000,
   /** Reports sent, over rolling windows (services/feedbackLimits.ts). The

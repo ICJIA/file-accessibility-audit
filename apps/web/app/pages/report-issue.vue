@@ -3,8 +3,9 @@
     <p class="pk-label text-[var(--text-secondary)]">About</p>
     <h1 class="pk-page-title mt-2">Report an issue</h1>
     <p class="mt-5 text-base leading-relaxed text-[var(--text-secondary)]">
-      Something wrong with the site, or with what a report says? Tell us here. It is emailed to the
-      people who run this tool. It asks for no name and no email address, so there is no reply.
+      Something wrong with the site, or with what a report says? Tell us here. Your message is
+      emailed to the people who run this tool. You do not need to give your name. An email address
+      is optional: leave one only if you want a response.
     </p>
     <FeedbackForm kind="issue" />
   </div>
