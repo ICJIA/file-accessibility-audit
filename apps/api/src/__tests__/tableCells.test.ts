@@ -103,6 +103,49 @@ describe("which cell", () => {
     expect(contentOf(loop, "1 0 R", reader)).toEqual({ ids: [], pages: [] });
     expect(locate({}, { "/K": null }, null, row())).toEqual([]);
   });
+
+  it("does bounded work for rows that all share cells of enormous content", () => {
+    let leaves = 0;
+    const counting: CellReader = {
+      ...reader,
+      contentId: (p, m) => (leaves++, reader.contentId(p, m)),
+    };
+    const huge = () => ({ "/S": "/TH", "/Pg": "1 0 R", "/K": Array(100_000).fill(1) });
+    const shared = Array.from({ length: 200 }, huge);
+    const t0 = Date.now();
+    const rows = Array.from({ length: 2_000 }, () => ({ "/K": shared }));
+    locateUnscopedHeaders(rows, null, counting);
+    locateUnscopedHeaders([...rows, ...Array(5_000).fill(rows[0])], null, counting);
+    expect(Date.now() - t0).toBeLessThan(1_500);
+    expect(leaves).toBeLessThan(20_000);
+    const empty = Array.from({ length: 300 }, () => ({
+      "/K": Array.from({ length: 300 }, () => ({ "/S": "/TD", "/K": Array(5_000).fill("no") })),
+    }));
+    const t1 = Date.now();
+    locateUnscopedHeaders(empty, null, counting);
+    expect(Date.now() - t1).toBeLessThan(1_500);
+  });
+
+  it("a cell or row listed twice is one cell", () => {
+    const r1 = row(hs, hs);
+    const r2 = row(h, d);
+    expect(locate(r1, r2, r2)).toEqual(["2,1 p1 Row"]);
+  });
+
+  it("never reads a table inside the cell", () => {
+    const inner = (s: string, id: number) => ({ "/S": s, "/Pg": "1 0 R", "/K": id });
+    const cell: any = {
+      "/S": "/TH",
+      "/Pg": "1 0 R",
+      "/K": [
+        1,
+        inner("/P", 2),
+        { "/S": "/Table", "/K": [{ "/S": "/TR", "/K": [inner("/TD", 3)] }] },
+        inner("/TD", 4),
+      ],
+    };
+    expect(contentOf(cell, null, reader).ids).toEqual(["p1R_mc1", "p1R_mc2"]);
+  });
 });
 
 describe("reading order", () => {

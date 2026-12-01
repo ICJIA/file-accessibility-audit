@@ -1,5 +1,5 @@
 {
-  "count": 140,
+  "count": 141,
   "generated": "2026-12-01",
   "items": [
     {
@@ -702,6 +702,11 @@
     {
       "file": "synthetic-253-unscoped-cell-page-not-recorded.pdf",
       "label": "A header cell whose page the file does not record — say so, never guess",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-255-table-inside-an-unscoped-cell.pdf",
+      "label": "A header cell holding a table of its own — the inner cells are never quoted",
       "chip": "held"
     },
     {

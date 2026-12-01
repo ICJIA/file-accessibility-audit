@@ -43,35 +43,62 @@ export interface CellReader {
   pageNumber(pageRef: string): number | undefined;
 }
 
+/** Work left for one table: every node and every content leaf costs one. A
+ *  cell shared by many rows is read once and then costs nothing. */
+export interface WorkBudget {
+  left: number;
+}
+export const MAX_TABLE_WORK = 100_000;
+export const tableBudget = (): WorkBudget => ({ left: MAX_TABLE_WORK });
+
+/** A table inside a cell holds other people's cells: never read as part of
+ *  this one. The policy says data cells are not quoted. */
+const NOT_THIS_CELL: ReadonlySet<string | null> = new Set(["/Table", "/TR", "/TD", "/TH"]);
+
 /** The content of one element: pdf.js ids, and the page of the first. */
 export function contentOf(
   node: unknown,
   inheritedPage: unknown,
   r: CellReader,
+  budget: WorkBudget = tableBudget(),
 ): { ids: string[]; pages: number[] } {
   const ids: string[] = [];
   const pages: number[] = [];
   const seen = new Set<unknown>();
   let visits = 0;
+  const spent = (): boolean => {
+    visits += 1;
+    budget.left -= 1;
+    return visits > MAX_CONTENT_NODES || budget.left < 0;
+  };
   const leaf = (pageRef: unknown, mcid: unknown): void => {
-    const id = r.contentId(pageRef, mcid);
-    if (id && ids.length < MAX_CELL_IDS) ids.push(id);
+    if (ids.length < MAX_CELL_IDS) {
+      const id = r.contentId(pageRef, mcid);
+      if (id) ids.push(id);
+    }
     const page = typeof pageRef === "string" ? r.pageNumber(normRef(pageRef)) : undefined;
     if (page !== undefined && !pages.includes(page)) pages.push(page);
   };
-  const walk = (n: unknown, pg: unknown, depth: number): void => {
-    if (depth > 15 || visits++ > MAX_CONTENT_NODES) return;
+  /** False when the work is spent: nothing more is read. */
+  const walk = (n: unknown, pg: unknown, depth: number): boolean => {
+    if (depth > 15) return true;
+    if (spent()) return false;
     const x = r.resolve(n);
-    if (!x || typeof x !== "object" || seen.has(x)) return;
+    if (!x || typeof x !== "object" || seen.has(x)) return true;
     seen.add(x);
+    if (depth > 0 && NOT_THIS_CELL.has(r.tag(x))) return true;
     const page = typeof x["/Pg"] === "string" ? x["/Pg"] : pg;
     const k = x["/K"];
     for (const kid of Array.isArray(k) ? k : k === undefined ? [] : [k]) {
-      if (typeof kid === "number") leaf(page, kid);
-      else if (kid && typeof kid === "object" && kid["/MCID"] !== undefined) {
+      if (typeof kid === "number") {
+        if (spent()) return false;
+        leaf(page, kid);
+      } else if (kid && typeof kid === "object" && kid["/MCID"] !== undefined) {
+        if (spent()) return false;
         leaf(typeof kid["/Pg"] === "string" ? kid["/Pg"] : page, kid["/MCID"]);
-      } else walk(kid, page, depth + 1);
+      } else if (!walk(kid, page, depth + 1)) return false;
     }
+    return true;
   };
   walk(node, inheritedPage, 0);
   return { ids, pages };
@@ -92,8 +119,20 @@ export function locateUnscopedHeaders(
   let covered: number[] = [];
   const rowPages: Array<number | undefined> = [];
   const pending: Array<HeaderCellLocation & { rowIndex: number }> = [];
+  const budget = tableBudget();
+  const rowsSeen = new Set<unknown>();
+  const cellsSeen = new Set<unknown>();
   for (const [rowIndex, tr] of trNodes.slice(0, MAX_GRID_ROWS).entries()) {
+    if (budget.left <= 0) break;
+    budget.left -= 1;
     const rowObj = r.resolve(tr);
+    // The same row or cell listed again is not another one (analyzeTable's
+    // own walk counts it once).
+    if (!rowObj || rowsSeen.has(rowObj)) {
+      rowPages.push(undefined);
+      continue;
+    }
+    rowsSeen.add(rowObj);
     const kids = rowObj?.["/K"];
     const pageRef = typeof rowObj?.["/Pg"] === "string" ? rowObj["/Pg"] : tablePage;
     const rowCells = (Array.isArray(kids) ? kids : kids === undefined ? [] : [kids]).filter(
@@ -107,12 +146,17 @@ export function locateUnscopedHeaders(
       while ((covered[col] ?? 0) > 0) col++;
       const cs = Math.min(r.span(cell, "/ColSpan"), MAX_GRID_COLUMNS);
       const rs = Math.min(r.span(cell, "/RowSpan"), MAX_GRID_ROWS);
-      const needsIds = r.tag(cell) === "/TH" && !r.hasScope(cell);
+      const obj = r.resolve(cell);
+      const again = cellsSeen.has(obj);
+      cellsSeen.add(obj);
+      budget.left -= 1;
+      const needsIds =
+        !again && pending.length < MAX_CELL_LOCATIONS && r.tag(cell) === "/TH" && !r.hasScope(cell);
       // The page of a row is the page of its first cell that has content.
-      if (rowPage === undefined || needsIds) {
-        const { ids, pages } = contentOf(cell, pageRef, r);
+      if ((!again && rowPage === undefined) || needsIds) {
+        const { ids, pages } = contentOf(cell, pageRef, r, budget);
         rowPage ??= pages[0];
-        if (needsIds && pending.length < MAX_CELL_LOCATIONS) {
+        if (needsIds) {
           pending.push({
             rowIndex,
             row: rowIndex + 1,
@@ -134,7 +178,7 @@ export function locateUnscopedHeaders(
         if (rs > 1) next[c] = Math.max(next[c] ?? 0, rs - 1);
       }
       col += cs;
-      if (col > MAX_GRID_COLUMNS) break;
+      if (col > MAX_GRID_COLUMNS || budget.left <= 0) break;
     }
     rowPages.push(rowPage);
     covered = next;

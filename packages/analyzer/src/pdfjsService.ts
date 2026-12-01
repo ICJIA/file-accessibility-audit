@@ -1193,7 +1193,10 @@ function collectTableCellText(
   let held = Object.keys(out).length;
   const visit = (n: any, wanted: boolean, depth: number): void => {
     if (!n || typeof n !== "object" || depth > 200 || held >= MAX_TABLE_CELL_TEXTS) return;
-    const take = wanted || n.role === "TH" || n.role === "Caption";
+    // A table inside a header cell or a caption holds data of its own, which
+    // is never quoted: only a header cell or a caption turns the reading on.
+    const take =
+      n.role === "TH" || n.role === "Caption" || (wanted && n.role !== "Table" && n.role !== "TD");
     if (n.type === "content" && typeof n.id === "string" && take) {
       const text = textById.get(n.id);
       // The id is pdf.js's own form: never a name that could reach a prototype.

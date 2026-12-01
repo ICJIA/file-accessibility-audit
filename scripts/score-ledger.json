@@ -4742,6 +4742,22 @@
         "form_accessibility": "null|none"
       }
     },
+    "synthetic-255-table-inside-an-unscoped-cell.pdf": {
+      "score": 89,
+      "grade": "B",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "85|Minor",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
     "synthetic-26-nested-table.pdf": {
       "score": 100,
       "grade": "A",

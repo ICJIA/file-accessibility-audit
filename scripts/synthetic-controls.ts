@@ -360,6 +360,8 @@ interface GridCell {
   th?: boolean;
   rowSpan?: number;
   colSpan?: number;
+  /** A one-cell table inside this cell: its text. */
+  inner?: string;
   /** Leave /Pg off the cell, its row and its table: the file does not say. */
   noPage?: boolean;
 }
@@ -444,8 +446,18 @@ function gridDoc(tables: GridTable[], title: string, opts: { backwards?: boolean
           c.rowSpan ? `/RowSpan ${c.rowSpan}` : "",
           c.colSpan ? `/ColSpan ${c.colSpan}` : "",
         ].join(" ");
+        let k = `${mcid}`;
+        if (c.inner) {
+          const [it, ir, id] = [add(), add(), add()];
+          p.y -= 12;
+          const im = paint(p, "TD", 80 + n * 120, c.inner, id);
+          objs[id - 1] = `<< /Type /StructElem /S /TD /P ${ir} 0 R /Pg ${p.obj} 0 R /K ${im} >>`;
+          objs[ir - 1] = `<< /Type /StructElem /S /TR /P ${it} 0 R /K [${id} 0 R] >>`;
+          objs[it - 1] = `<< /Type /StructElem /S /Table /P ${el} 0 R /K [${ir} 0 R] >>`;
+          k = `[${mcid} ${it} 0 R]`;
+        }
         objs[el - 1] =
-          `<< /Type /StructElem /S /${tag} /P ${tr} 0 R ${c.noPage ? "" : `/Pg ${p.obj} 0 R`} /K ${mcid}` +
+          `<< /Type /StructElem /S /${tag} /P ${tr} 0 R ${c.noPage ? "" : `/Pg ${p.obj} 0 R`} /K ${k}` +
           `${attrs.trim() ? ` /A << /O /Table ${attrs} >>` : ""} >>`;
         return el;
       });
@@ -5318,6 +5330,35 @@ const SAMPLES: Sample[] = [
     },
   },
   {
+    file: "synthetic-255-table-inside-an-unscoped-cell.pdf",
+    truth:
+      "An unscoped header cell that holds a small table of its own. The report quotes the header's words so the author can find it, and the data-retention policy says data cells are never quoted: the inner table's cell must appear nowhere in the report, though it sits inside the cell being quoted.",
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: [H("Shape", "Column"), H("Red", "Column"), H("Gray", "Column")] },
+              { page: 1, cells: [H("Square", "Row"), ...D("61", "62")] },
+              {
+                page: 1,
+                cells: [H("Triangle", undefined, { inner: "QUOTEDNOWHERE" }), ...D("71", "72")],
+              },
+            ],
+          },
+        ],
+        "Painted Blocks",
+      ),
+    check: (r) => {
+      if (JSON.stringify(r).includes("QUOTEDNOWHERE")) return "a data cell was quoted";
+      const got = placesOf(r);
+      return got.length === 1 &&
+        got[0] === "Page 1 \u00b7 Row 3 \u00b7 Column 1 | Triangle | Set its Scope to Row"
+        ? null
+        : `named: ${got.join(" ;; ") || "nothing"}`;
+    },
+  },
+  {
     file: "synthetic-254-many-unscoped-cells.pdf",
     truth:
       "The three-page table with all 36 bed labels unscoped. Listing every one would bury the report, and stopping at some without saying so would send the author away with the job half done: the first 25 are named one by one, and the other 11 are counted by page. The two numbers must add up to the number reported.",
@@ -5424,6 +5465,10 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-253-unscoped-cell-page-not-recorded.pdf": {
     label: "A header cell whose page the file does not record — say so, never guess",
+    chip: "held",
+  },
+  "synthetic-255-table-inside-an-unscoped-cell.pdf": {
+    label: "A header cell holding a table of its own — the inner cells are never quoted",
     chip: "held",
   },
   "synthetic-254-many-unscoped-cells.pdf": {
