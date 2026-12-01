@@ -337,12 +337,11 @@ function checksNote(body: Record<string, unknown>): string {
   const n = distinct && "last_365d" in distinct ? asCount(distinct.last_365d) : null;
   return (
     `<p class="caveat"><strong>These are checks, not documents.</strong> Checking the same document again ` +
-    `counts again. The all-time count never goes down: a record is deleted after 365 days, and its ` +
-    `check stays in the total.` +
+    `counts again. The all-time count covers every recorded check, including those whose records have been ` +
+    `deleted after 365 days.` +
     (n === null
       ? ""
-      : ` In the last 365 days, <strong>${n.toLocaleString("en-US")}</strong> different documents were checked; ` +
-        `that figure can go down.`) +
+      : ` In the last 365 days, <strong>${n.toLocaleString("en-US")}</strong> different documents were checked.`) +
     `</p>`
   );
 }

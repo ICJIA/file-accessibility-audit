@@ -212,7 +212,7 @@
                 SQLite, <code class="font-mono">audit_totals</code> table; and the highest all-time
                 count shown, one number in a file beside the database
               </td>
-              <td class="px-4 py-3">Kept, so that the count of checks run never goes down</td>
+              <td class="px-4 py-3">Kept, for the all-time count of checks run</td>
               <td class="px-4 py-3">No</td>
             </tr>
             <tr class="border-b border-[var(--border)]/40">

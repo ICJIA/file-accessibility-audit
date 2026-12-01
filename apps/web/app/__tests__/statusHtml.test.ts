@@ -1379,7 +1379,8 @@ describe("the count of checks, where it can be compared (2026-12-01)", () => {
   it("says what it counts, and that different documents are another figure", () => {
     const out = renderGradeDistribution(BODY);
     expect(out).toContain("These are checks, not documents.");
-    expect(out).toContain("never goes down");
+    expect(out).toContain("covers every recorded check");
+    expect(out).not.toMatch(/go(es)? down/);
     expect(out).toContain("<strong>4,651</strong> different documents");
     expect(out).toContain("13,019 checks all-time");
     expect(out).not.toMatch(/13,019 documents/);

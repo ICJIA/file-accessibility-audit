@@ -111,7 +111,7 @@ older ones deleted; default 5), `DB_PATH` (source override, same semantics as
 the API). Rotation is count-based rather than age-based so disk use stays
 bounded no matter how many manual runs happen between nightly ones.
 
-## The count of checks, which never goes down
+## The count of checks
 
 The all-time count on the home page and `/status` is reported to the state.
 Deleted `audit_log` rows are added to `audit_totals` by a trigger inside the

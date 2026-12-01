@@ -89,7 +89,7 @@
           <tr class="border-b border-[var(--border)]/40">
             <td class="py-2.5 pr-4 font-mono">audit_totals</td>
             <td class="py-2.5 pr-4">
-              How many usage-log rows have been deleted, so that the all-time count never goes down
+              How many usage-log rows have been deleted, for the all-time count of checks
             </td>
             <td class="py-2.5">
               none — event type, file type (from a fixed list), grade, request tier and a number; no
