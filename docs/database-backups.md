@@ -111,6 +111,25 @@ older ones deleted; default 5), `DB_PATH` (source override, same semantics as
 the API). Rotation is count-based rather than age-based so disk use stays
 bounded no matter how many manual runs happen between nightly ones.
 
+## The count of checks, which never goes down
+
+The all-time count on the home page and `/status` is reported to the state.
+Deleted `audit_log` rows are added to `audit_totals` by a trigger inside the
+database, so expiry, `clear-fleet-data.sh` and a `DELETE` typed by hand all keep
+it. `restore-db.sh` copies in the checks recorded since the snapshot.
+
+If `/status` reports:
+
+- **`check_count`** — the count is below one already shown: a restore could not
+  read the previous database, or the file was replaced. With the previous
+  database at hand: `pm2 stop file-audit-api`, then
+  `node apps/api/scripts/carry-forward.mjs <previous.db> apps/api/data/audit.db`,
+  then start it again. When the records are truly lost, write down what was lost
+  and when, then delete `apps/api/data/check-count.json` and restart.
+- **`audit_log`** — checks are waiting in memory to be recorded. Find out why
+  the database refuses writes (disk full? locked?) BEFORE restarting: they are
+  retried every 5 seconds and once more at shutdown, and lost if that fails.
+
 ## Restore
 
 ```bash

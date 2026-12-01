@@ -63,9 +63,37 @@ export const largeBodyGuard: RequestHandler = (req, res, next) => {
   arrivingTotal += 1;
   arriving.set(key, mine + 1);
   let held = true;
+  const startedAt = Date.now();
+  const startBytes = req.socket?.bytesRead ?? 0;
+  let lastBytes = startBytes;
+  let lastProgress = startedAt;
+  // Reads the socket's counter: a "data" listener would start the stream
+  // before the parser has attached.
+  const timer = setInterval(() => {
+    const bytes = req.socket?.bytesRead ?? 0;
+    const now = Date.now();
+    if (bytes !== lastBytes) {
+      lastBytes = bytes;
+      lastProgress = now;
+    }
+    const elapsed = now - startedAt;
+    const stalled = now - lastProgress >= REQUEST_BODY.LARGE_IDLE_MS;
+    const slow =
+      elapsed >= REQUEST_BODY.LARGE_GRACE_MS &&
+      ((bytes - startBytes) * 1000) / elapsed < REQUEST_BODY.LARGE_MIN_BYTES_PER_SECOND;
+    if (!stalled && !slow) return;
+    release();
+    if (!res.headersSent) {
+      res.setHeader("Connection", "close");
+      res.status(408).json({ error: "The request body did not arrive in time.", code: "TIMEOUT" });
+    }
+    req.destroy();
+  }, 1_000);
+  timer.unref?.();
   const release = (): void => {
     if (!held) return;
     held = false;
+    clearInterval(timer);
     arrivingTotal -= 1;
     const left = (arriving.get(key) ?? 1) - 1;
     if (left > 0) arriving.set(key, left);

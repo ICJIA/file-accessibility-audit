@@ -121,7 +121,9 @@ export interface PrivilegedCounts {
 export interface DistinctDocumentCounts {
   last_24h: number;
   last_30d: number;
-  total: number;
+  /** Not an all-time figure: a content hash is deleted with its row at 365
+   *  days, so this one may go down. */
+  last_365d: number;
 }
 
 /** The remediation loop (audit → fix → re-audit), aggregated over the last 30
@@ -397,6 +399,11 @@ export interface StatusDeps {
    *  middleware imports and tests can supply fixed values. Optional: absent,
    *  or throwing, publishes privileged_window: null. */
   privilegedWindow?: () => Promise<PrivilegedWindowStatus> | PrivilegedWindowStatus;
+  /** Completed checks not yet written to the database (services/auditLog.ts). */
+  pendingWrites?: () => number;
+  /** Whether the all-time count is at least what was shown before
+   *  (services/checkCountMark.ts). */
+  countMark?: { ok(total: number): boolean };
 }
 
 // ---------------------------------------------------------------------------
@@ -501,6 +508,43 @@ const GRADE_CASE = `
 
 function emptyGradeCounts(): GradeCounts {
   return { A: 0, B: 0, C: 0, D: 0, F: 0, ungraded: 0 };
+}
+
+/** Rows already deleted from audit_log, for the all-time figures
+ *  (db/lifetimeTotals.ts): all-time = rows still here + these. */
+interface CarriedRow {
+  ext: string;
+  grade: string;
+  privileged: number;
+  n: number;
+}
+
+function carriedRows(db: StatusDb, types: readonly string[]): CarriedRow[] {
+  return db
+    .prepare(
+      `SELECT ext, grade, privileged, n FROM audit_totals
+        WHERE event_type IN (${placeholders(types.length)})`,
+    )
+    .all(...types) as CarriedRow[];
+}
+
+const carriedSum = (rows: CarriedRow[]): number => rows.reduce((t, r) => t + r.n, 0);
+
+/** Add deleted rows to a split. An unknown key goes where the live query's
+ *  ELSE would have put it, so the split still sums to the total. */
+function addCarried<T extends object>(
+  counts: T,
+  rows: CarriedRow[],
+  key: (r: CarriedRow) => string,
+  otherwise: keyof T,
+): T {
+  const out = counts as Record<string, number>;
+  for (const r of rows) {
+    const k = key(r);
+    const slot = Object.hasOwn(counts, k) ? k : String(otherwise);
+    out[slot] = (out[slot] ?? 0) + r.n;
+  }
+  return counts;
 }
 
 function countDocuments(db: StatusDb, sinceMs: number | null): number {
@@ -824,35 +868,53 @@ export interface AggregateSnapshot {
  *  throwing — the endpoint's job is to REPORT breakage, not to break. */
 export function collectAggregates(db: StatusDb, nowMs: number): AggregateSnapshot {
   try {
+    const docs = carriedRows(db, DOCUMENT_TYPES);
+    const refused = carriedRows(db, REJECTION_TYPES);
     return {
       database: "ok",
       documents_audited: {
         last_24h: countDocuments(db, nowMs - DAY_MS),
         last_30d: countDocuments(db, nowMs - THIRTY_DAYS_MS),
-        total: countDocuments(db, null),
+        total: countDocuments(db, null) + carriedSum(docs),
         by_format_30d: countDocumentsByFormat(db, nowMs - THIRTY_DAYS_MS),
-        by_format_total: countDocumentsByFormat(db, null),
+        by_format_total: addCarried(
+          countDocumentsByFormat(db, null),
+          docs,
+          (r) => r.ext,
+          "unknown_extension",
+        ),
         by_grade_24h: countDocumentsByGrade(db, nowMs - DAY_MS),
         by_grade_30d: countDocumentsByGrade(db, nowMs - THIRTY_DAYS_MS),
-        by_grade_total: countDocumentsByGrade(db, null),
+        by_grade_total: addCarried(
+          countDocumentsByGrade(db, null),
+          docs,
+          (r) => r.grade.toUpperCase(),
+          "ungraded",
+        ),
       },
       distinct_documents: {
         last_24h: countDistinctDocuments(db, nowMs - DAY_MS),
         last_30d: countDistinctDocuments(db, nowMs - THIRTY_DAYS_MS),
-        total: countDistinctDocuments(db, null),
+        last_365d: countDistinctDocuments(db, null),
       },
       document_progress_30d: collectDocumentProgress(db, nowMs - THIRTY_DAYS_MS),
       privileged_audits: {
         last_24h: countPrivilegedDocuments(db, nowMs - DAY_MS),
         last_30d: countPrivilegedDocuments(db, nowMs - THIRTY_DAYS_MS),
-        total: countPrivilegedDocuments(db, null),
+        total:
+          countPrivilegedDocuments(db, null) + carriedSum(docs.filter((r) => r.privileged === 1)),
       },
       documents_rejected: {
         last_24h: countRejected(db, nowMs - DAY_MS),
         last_30d: countRejected(db, nowMs - THIRTY_DAYS_MS),
-        total: countRejected(db, null),
+        total: countRejected(db, null) + carriedSum(refused),
         by_format_30d: countRejectedByFormat(db, nowMs - THIRTY_DAYS_MS),
-        by_format_total: countRejectedByFormat(db, null),
+        by_format_total: addCarried(
+          countRejectedByFormat(db, null),
+          refused,
+          (r) => (r.ext === "tsv" ? "csv" : r.ext),
+          "other",
+        ),
       },
       last_audit_at: lastAuditAt(db),
       remediation_jobs_24h: remediationJobs24h(db, nowMs),
@@ -871,7 +933,7 @@ export function collectAggregates(db: StatusDb, nowMs: number): AggregateSnapsho
         by_grade_30d: emptyGradeCounts(),
         by_grade_total: emptyGradeCounts(),
       },
-      distinct_documents: { last_24h: 0, last_30d: 0, total: 0 },
+      distinct_documents: { last_24h: 0, last_30d: 0, last_365d: 0 },
       document_progress_30d: emptyDocumentProgress(),
       privileged_audits: { last_24h: 0, last_30d: 0, total: 0 },
       documents_rejected: {
@@ -1153,7 +1215,7 @@ interface Cached<T> {
  * Builds the status payload, caching the two halves independently.
  *
  * The split is the whole point. Database aggregates are pure SQL and refresh
- * every 5 seconds (STATUS.AGGREGATE_TTL_MS); engine probes spawn processes —
+ * every second (STATUS.AGGREGATE_TTL_MS); engine probes spawn processes —
  * including a veraPDF JVM — and refresh every 10 minutes
  * (STATUS.ENGINE_PROBE_TTL_MS; 1 minute after a failure). A single short TTL would mean an uptime monitor polling
  * at its 5-minute default misses the cache on EVERY check, starting a JVM
@@ -1178,6 +1240,16 @@ export function createStatusService(deps: StatusDeps) {
     const value = collectAggregates(deps.db, nowMs);
     aggregates = { value, atMs: nowMs };
     return value;
+  }
+
+  /** What would make the count of checks wrong, named for `degraded`. */
+  function countProblems(agg: AggregateSnapshot): string[] {
+    const out: string[] = [];
+    if ((deps.pendingWrites?.() ?? 0) > 0) out.push("audit_log");
+    if (agg.database === "ok" && deps.countMark?.ok(agg.documents_audited.total) === false) {
+      out.push("check_count");
+    }
+    return out;
   }
 
   async function getEngines(nowMs: number): Promise<EngineSnapshot> {
@@ -1215,7 +1287,10 @@ export function createStatusService(deps: StatusDeps) {
         privilegedWindow = null;
       }
     }
-    const degraded = degradedList(eng, agg.database, backup.status, disk.status, privilegedTier);
+    const degraded = [
+      ...degradedList(eng, agg.database, backup.status, disk.status, privilegedTier),
+      ...countProblems(agg),
+    ];
     const uptimeSeconds = Math.max(0, Math.floor((nowMs - deps.startedAtMs) / 1000));
 
     const payload: StatusPayload = {
@@ -1274,7 +1349,7 @@ export function createStatusService(deps: StatusDeps) {
    *     blind. Making the header prettier by disabling the alarm is not a
    *     trade worth making, so this rides on /api/health instead.
    *
-   * Everything else here is cheap: aggregates are 5-second-cached synchronous
+   * Everything else here is cheap: aggregates are 1-second-cached synchronous
    * SQL, the backup status is one small file read, the disk check is a statfs.
    */
   function getHealthSummary(): {
@@ -1335,6 +1410,15 @@ export function createStatusService(deps: StatusDeps) {
         state: privilegedTierStatus() === "on" ? "armed" : "off",
       },
     ];
+    // Only when there is something to say: the same two names /status uses.
+    for (const id of countProblems(agg)) {
+      systems.push({
+        id,
+        label: id === "audit_log" ? "Recording of checks" : "Count of checks",
+        ok: false,
+        state: id === "audit_log" ? "waiting to be written" : "below an earlier reading",
+      });
+    }
 
     // The verdict itself is unchanged: only an established failure degrades.
     const out = systems.filter((s) => s.ok === false).map((s) => s.id);

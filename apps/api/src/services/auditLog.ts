@@ -45,6 +45,82 @@ const insertStmt = db.prepare(
    VALUES (?, ?, ?, ?, ?, ?, ?)`,
 );
 
+type AuditRow = [
+  string,
+  string,
+  number | null,
+  string | null,
+  string | null,
+  number,
+  string | null,
+];
+
+/**
+ * Records the database refused (locked past its timeout, disk full), kept in
+ * MEMORY until it takes them: every completed check must be counted. /status
+ * reports "audit_log" while any is waiting, or if any had to be dropped.
+ * Lost if the process dies before then, and no more than PENDING_MAX are kept.
+ */
+const PENDING_MAX = 5_000;
+const RETRY_MS = 5_000;
+let pending: { row: AuditRow; at: number }[] = [];
+let dropped = 0;
+let retryTimer: NodeJS.Timeout | null = null;
+
+const insertAtStmt = db.prepare(
+  `INSERT INTO audit_log
+     (event_type, filename, score, grade, content_hash, privileged, reason, created_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, datetime(?, 'unixepoch'))`,
+);
+
+export const pendingAuditWrites = (): number => pending.length + dropped;
+
+/** Try every waiting record again. One that still fails keeps its place. */
+export function retryPendingAudits(): void {
+  pending = pending.filter(({ row, at }) => {
+    try {
+      insertAtStmt.run(...row, Math.floor(at / 1000));
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  if (pending.length > 0) scheduleRetry();
+}
+
+function scheduleRetry(): void {
+  if (retryTimer) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    retryPendingAudits();
+  }, RETRY_MS);
+  retryTimer.unref?.();
+}
+
+// A restart (pm2) is the common end of the process: one last try.
+process.once("exit", () => {
+  if (pending.length > 0) retryPendingAudits();
+});
+
+function writeRow(...row: AuditRow): void {
+  try {
+    insertStmt.run(...row);
+  } catch (err) {
+    if (pending.length < PENDING_MAX) pending.push({ row, at: Date.now() });
+    else dropped += 1;
+    scheduleRetry();
+    throw err;
+  }
+}
+
+/** Test seam. */
+export function _resetPendingAudits(): void {
+  pending = [];
+  dropped = 0;
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+}
+
 /**
  * Hard length cap applied at the writer, not at the call sites.
  *
@@ -144,7 +220,7 @@ export function recordAudit(input: RecordAuditInput): void {
     // v1.68.0 removed identity storage (no email, no IP address, no
     // user-agent), and this writer is where that guarantee is enforced for
     // every current and future call site.
-    insertStmt.run(
+    writeRow(
       eventType,
       clamp(filename, MAX_FILENAME_CHARS) ?? "",
       input.score,
@@ -243,7 +319,7 @@ export function recordAuditFailure(input: RecordAuditFailureInput): void {
     const filename = FILE_NAME_EVENTS.has(input.eventType)
       ? sanitizeStoredFilename(input.filename)
       : storedUrlLabel(input.filename);
-    insertStmt.run(
+    writeRow(
       `${input.eventType}-failed`,
       clamp(filename, MAX_FILENAME_CHARS) ?? "",
       null,

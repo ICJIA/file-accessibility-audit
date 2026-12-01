@@ -74,6 +74,16 @@ done
 mv "$TMP_RESTORE" "$TARGET"
 echo "==> Restored $SNAPSHOT -> $TARGET"
 
+# The count of checks never goes down: bring forward what was recorded since
+# the snapshot (apps/api/scripts/carry-forward.mjs).
+if [ -e "$TARGET.pre-restore-$STAMP" ]; then
+  if ! "$NODE_BIN" "$API_DIR/scripts/carry-forward.mjs" "$TARGET.pre-restore-$STAMP" "$TARGET"; then
+    echo "    WARNING: checks recorded since the snapshot could not be carried forward."
+    echo "    If the count is now lower, /status will report check_count."
+    echo "    See docs/database-backups.md before doing anything else."
+  fi
+fi
+
 # The report-seal key (see scripts/backup-db.sh). It lives beside the database
 # and is copied beside the snapshots. If the database directory has NO key —
 # a restore onto a new disk — and the snapshot's directory holds the copy, put

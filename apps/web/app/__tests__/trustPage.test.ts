@@ -23,7 +23,7 @@ describe("Can I trust this? — the /trust page", () => {
   it("is a Vue page of the app, rendering the generated body", () => {
     const page = readFileSync(resolve(WEB, "pages/trust.vue"), "utf8");
     expect(page).toMatch(/from "~\/data\/trustBody"/);
-    expect(page).toMatch(/v-html="TRUST_BODY"/);
+    expect(page).toMatch(/fillLive\(TRUST_BODY, reading\.value\.counts\)[\s\S]*v-html="body"/);
   });
 
   it("the generated body exists, carries the date stamp, and the old static file is gone", () => {

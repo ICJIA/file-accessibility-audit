@@ -233,7 +233,7 @@ export function renderStatusStrip(body: Record<string, unknown>): string {
     bits.push(`v${escapeHtml(body.version)}`);
   if (typeof body.uptime_seconds === "number") bits.push(`up ${humanUptime(body.uptime_seconds)}`);
   // Generated per request — the response carries Cache-Control: no-store on
-  // both tiers, and the counts behind it have a 5-second TTL. Printing the
+  // both tiers, and the counts behind it have a 1-second TTL. Printing the
   // moment makes that visible instead of asking the reader to trust it, and
   // makes a genuinely stale page (a proxy ignoring no-store) self-evident.
   const checkedAt =
@@ -243,6 +243,13 @@ export function renderStatusStrip(body: Record<string, unknown>): string {
         ? body.checked_at
         : "";
   if (checkedAt) bits.push(`as of ${escapeHtml(checkedAt)}`);
+
+  // The figure the home page shows, in the one place no fold can hide, so the
+  // two can be compared at a glance.
+  const checks = asRecord(body.documents_audited);
+  if (checks && body.database === "ok") {
+    bits.push(`${asCount(checks.total).toLocaleString("en-US")} checks run`);
+  }
 
   const degraded =
     degradedNames.length > 0
@@ -277,7 +284,7 @@ function pct(n: number, total: number): number {
 }
 
 function renderWindow(win: GradeWindow): string {
-  const caption = `${escapeHtml(win.title)} <span class="wt">${win.total.toLocaleString("en-US")} document${win.total === 1 ? "" : "s"}</span>`;
+  const caption = `${escapeHtml(win.title)} <span class="wt">${win.total.toLocaleString("en-US")} check${win.total === 1 ? "" : "s"}</span>`;
 
   if (win.total === 0) {
     return (
@@ -319,8 +326,24 @@ function renderWindow(win: GradeWindow): string {
     `<div class="win"><h3>${caption}</h3>` +
     `<div class="stack" aria-hidden="true">${stack}</div>` +
     `<table><thead><tr>` +
-    `<th scope="col">Grade</th><th scope="col">Documents</th><th scope="col">Share</th>` +
+    `<th scope="col">Grade</th><th scope="col">Checks</th><th scope="col">Share</th>` +
     `</tr></thead><tbody>${body}</tbody></table></div>`
+  );
+}
+
+/** What the count counts. */
+function checksNote(body: Record<string, unknown>): string {
+  const distinct = asRecord(body.distinct_documents);
+  const n = distinct && "last_365d" in distinct ? asCount(distinct.last_365d) : null;
+  return (
+    `<p class="caveat"><strong>These are checks, not documents.</strong> Checking the same document again ` +
+    `counts again. The all-time count never goes down: a record is deleted after 365 days, and its ` +
+    `check stays in the total.` +
+    (n === null
+      ? ""
+      : ` In the last 365 days, <strong>${n.toLocaleString("en-US")}</strong> different documents were checked; ` +
+        `that figure can go down.`) +
+    `</p>`
   );
 }
 
@@ -352,9 +375,10 @@ export function renderGradeDistribution(body: Record<string, unknown>): string {
     id: "dist-h",
     title: "Grade distribution",
     peek:
-      `${total.toLocaleString("en-US")} document${total === 1 ? "" : "s"} all-time` +
+      `${total.toLocaleString("en-US")} check${total === 1 ? "" : "s"} all-time` +
       ` · ${last24.toLocaleString("en-US")} in the last 24 h`,
     body:
+      checksNote(body) +
       `<p class="caveat"><strong>This describes files uploaded to this tool, not any organization's document library.</strong> ` +
       `Submissions are self-selected — people bring documents they already suspect have problems, alongside test files, ` +
       `and the same file may be uploaded more than once. Read this as a picture of what visitors check here, ` +
@@ -394,7 +418,7 @@ const FORMAT_ROWS: Array<{ key: string; label: string }> = [
 ];
 
 function renderFormatWindow(title: string, total: number, raw: Record<string, unknown>): string {
-  const caption = `${escapeHtml(title)} <span class="wt">${total.toLocaleString("en-US")} document${total === 1 ? "" : "s"}</span>`;
+  const caption = `${escapeHtml(title)} <span class="wt">${total.toLocaleString("en-US")} check${total === 1 ? "" : "s"}</span>`;
   if (total === 0) {
     return (
       `<div class="win"><h3>${caption}</h3>` +
@@ -413,7 +437,7 @@ function renderFormatWindow(title: string, total: number, raw: Record<string, un
   return (
     `<div class="win"><h3>${caption}</h3>` +
     `<table><thead><tr>` +
-    `<th scope="col">Format</th><th scope="col">Documents</th><th scope="col">Share</th>` +
+    `<th scope="col">Format</th><th scope="col">Checks</th><th scope="col">Share</th>` +
     `</tr></thead><tbody>${body}</tbody></table></div>`
   );
 }
@@ -444,7 +468,7 @@ export function renderFormatSplit(body: Record<string, unknown>): string {
     title: "What was audited",
     peek: top ? `mostly ${escapeHtml(top.label)} — by file type` : "by file type",
     body:
-      `<p class="caveat">The same documents as the grades above, split by file type. ` +
+      `<p class="caveat">The same checks as the grades above, split by file type. ` +
       `<strong>Unrecognized extension</strong> means the document was audited normally but its filename ` +
       `carried no extension we could classify — typically a web address ending in something like ` +
       `<code>download?id=123</code>. It is not a refusal; refusals are counted separately below.</p>` +
@@ -869,7 +893,7 @@ export function renderEngines(body: Record<string, unknown>): string {
     peek = `${label} unavailable`;
   }
 
-  // Everything else on this page is generated per request (5-second TTL on
+  // Everything else on this page is generated per request (1-second TTL on
   // the counts). These probes are the one exception: each spawns a process —
   // veraPDF starts a JVM — so a probe per page load would make the status
   // page the most expensive endpoint on the service. They are cached for

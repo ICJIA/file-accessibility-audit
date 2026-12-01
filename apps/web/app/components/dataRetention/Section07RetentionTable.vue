@@ -205,6 +205,18 @@
             </tr>
             <tr class="border-b border-[var(--border)]/40">
               <td class="px-4 py-3 font-medium">
+                All-time totals — how many usage-log rows have been deleted, by event, file type,
+                grade and request tier (numbers only: no file name, fingerprint or date)
+              </td>
+              <td class="px-4 py-3">
+                SQLite, <code class="font-mono">audit_totals</code> table; and the highest all-time
+                count shown, one number in a file beside the database
+              </td>
+              <td class="px-4 py-3">Kept, so that the count of checks run never goes down</td>
+              <td class="px-4 py-3">No</td>
+            </tr>
+            <tr class="border-b border-[var(--border)]/40">
+              <td class="px-4 py-3 font-medium">
                 Daily activity files — one CSV per calendar day (Central time), derived from the
                 usage log and holding the same fields (no file content)
               </td>

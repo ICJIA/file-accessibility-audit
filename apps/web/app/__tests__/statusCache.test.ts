@@ -29,14 +29,14 @@ describe("the shared /status answer", () => {
     expect(probe).toHaveBeenCalledTimes(1);
   });
 
-  it("a real change is reported within the window: no answer is older than 5 seconds", async () => {
+  it("a real change is reported within the window: no answer is older than a second", async () => {
     let t = 0;
     const probe = vi.fn().mockResolvedValueOnce(OK).mockResolvedValueOnce(DOWN);
     const get = createStatusCache(probe, STATUS_CACHE_MS, () => t);
     expect(await get()).toBe(OK);
     t = STATUS_CACHE_MS;
     expect(await get()).toBe(DOWN);
-    expect(STATUS_CACHE_MS).toBeLessThanOrEqual(5_000);
+    expect(STATUS_CACHE_MS).toBeLessThanOrEqual(1_000);
   });
 
   it("a failed probe is not cached: the next caller probes again", async () => {

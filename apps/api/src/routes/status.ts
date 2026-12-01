@@ -4,7 +4,10 @@
 // apps/web/server/routes/status.ts. All the work (and all the privacy
 // rules) live in services/status.ts — this file is only wiring.
 
+import path from "node:path";
 import express from "express";
+import { pendingAuditWrites } from "../services/auditLog.js";
+import { createCheckCountMark } from "../services/checkCountMark.js";
 import { statusLimiter, privilegedWindowStatus } from "../middleware/rateLimiter.js";
 import db from "../db/sqlite.js";
 import { REMEDIATION } from "#config";
@@ -40,6 +43,11 @@ export const service = createStatusService({
   // to this service, rather than the process cwd, which can differ under PM2.
   diskPath: defaultDataDir(),
   privilegedWindow: () => privilegedWindowStatus(),
+  pendingWrites: () => pendingAuditWrites(),
+  // Not in the test suite, whose databases come and go beside one data folder.
+  countMark: process.env.VITEST
+    ? undefined
+    : createCheckCountMark(path.join(defaultDataDir(), "check-count.json")),
 });
 
 router.get("/status", statusLimiter, async (_req, res) => {

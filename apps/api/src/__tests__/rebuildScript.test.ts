@@ -123,7 +123,7 @@ describe("rebuild.sh contract", () => {
       const order = [
         'git reset --hard "$_pre_pull_sha" || return 2',
         'mv "$_rollback_output_dir" apps/web/.output',
-        "_run env -u RESEND_API_KEY -u REPORT_FROM -u REPORT_TO pnpm install --frozen-lockfile || return 2",
+        "_run env -u API_PRIVILEGED_TOKEN -u RESEND_API_KEY -u REPORT_FROM -u REPORT_TO pnpm install --frozen-lockfile || return 2",
         "pm2 restart ecosystem.config.cjs --update-env || return 2",
         '_wait_healthy "the API (previous version)" "$API_HEALTH_URL" || return 2',
         '_wait_healthy "the web app (previous version)" "$WEB_HEALTH_URL" || return 2',
@@ -140,6 +140,18 @@ describe("rebuild.sh contract", () => {
         .filter((l) => /^(git reset|_run |pm2 (delete|start|save|restart))/.test(l));
       expect(mutating.length).toBeGreaterThanOrEqual(6);
       for (const line of mutating) expect(line, line).toMatch(/\|\| return 2$/);
+    });
+
+    it("gives neither the install nor the build the service token or the mail settings", () => {
+      const secrets = ["API_PRIVILEGED_TOKEN", "RESEND_API_KEY", "REPORT_FROM", "REPORT_TO"];
+      const top = /^unset (.+)$/m.exec(script)![1]!.split(" ");
+      expect(top).toEqual(secrets);
+      const withheld = secrets.map((k) => `-u ${k}`).join(" ");
+      const steps = body.split("\n").filter((l) => /_run .*pnpm/.test(l));
+      expect(steps).toHaveLength(2);
+      for (const l of steps) expect(l).toContain(`env ${withheld} pnpm`);
+      // Read again by name, after the build and before the restart.
+      expect(script).toContain(`for _var in ${secrets.join(" ")}; do`);
     });
 
     it("never touches the database", () => {

@@ -2910,7 +2910,7 @@ export const STATUS = {
    *
    * SAFE TO CHANGE: Yes.
    */
-  AGGREGATE_TTL_MS: 5 * 1000, // 5 seconds
+  AGGREGATE_TTL_MS: 1000, // 1 second (2026-12-01: the home page shows this count live)
 
   /**
    * How long engine probe results (qpdf / veraPDF / Chromium) stay cached,
@@ -3363,6 +3363,18 @@ export const REQUEST_BODY = {
    */
   MAX_LARGE_ARRIVING_PER_CALLER: 4,
   MAX_LARGE_ARRIVING: 20,
+
+  /**
+   * A place above is given up when nothing arrives for LARGE_IDLE_MS, or when,
+   * after LARGE_GRACE_MS, the body is slower on average than
+   * LARGE_MIN_BYTES_PER_SECOND (408). Otherwise five callers could hold all 20
+   * places for DEADLINE_MS at a time with a byte now and then.
+   *
+   * SAFE TO CHANGE: With care — the floor is far below any real connection.
+   */
+  LARGE_IDLE_MS: 5_000,
+  LARGE_GRACE_MS: 8_000,
+  LARGE_MIN_BYTES_PER_SECOND: 4_096,
 
   /**
    * A JSON or text request body must have fully arrived within this long, in

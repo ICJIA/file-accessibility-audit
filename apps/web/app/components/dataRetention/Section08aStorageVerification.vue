@@ -87,6 +87,16 @@
             </td>
           </tr>
           <tr class="border-b border-[var(--border)]/40">
+            <td class="py-2.5 pr-4 font-mono">audit_totals</td>
+            <td class="py-2.5 pr-4">
+              How many usage-log rows have been deleted, so that the all-time count never goes down
+            </td>
+            <td class="py-2.5">
+              none — event type, file type (from a fixed list), grade, request tier and a number; no
+              filename, hash or date
+            </td>
+          </tr>
+          <tr class="border-b border-[var(--border)]/40">
             <td class="py-2.5 pr-4 font-mono">shared_reports</td>
             <td class="py-2.5 pr-4">Reports someone chose to share, or fleet/URL audit reports</td>
             <td class="py-2.5">
@@ -171,14 +181,15 @@ export const uploadMiddleware = multer({
       temp copies below, and deleted when the check ends. It also confirmed that the
       automatic-repair worker's error output is appended to the application error log, as § 8 says.
       Tool v1.185.1 adds one more: a file of the times at which feedback emails were sent in the
-      last 24 hours (numbers only, mode 0600, no address and no text; § 7). There is no
-      <code class="text-xs font-mono">createWriteStream</code> anywhere in the server code, no cache
-      of any document, and no other write. The two analysis tools that need a file path get a temp
-      copy under a <em>random name</em> (the user's filename never appears on disk), deleted in a
-      <code class="text-xs font-mono">finally</code> block so failure cannot leak it. Since
-      2026-11-24 those copies live in one owner-only folder of their own, emptied of leftovers when
-      the service starts and swept of anything older than 15 minutes, so a copy orphaned by a
-      restart mid-audit cannot linger — from
+      last 24 hours (numbers only, mode 0600, no address and no text; § 7). Tool v1.187.0 adds one
+      more: a file holding the highest all-time count of checks this service has shown (one number,
+      mode 0600; § 7). There is no <code class="text-xs font-mono">createWriteStream</code> anywhere
+      in the server code, no cache of any document, and no other write. The two analysis tools that
+      need a file path get a temp copy under a <em>random name</em> (the user's filename never
+      appears on disk), deleted in a <code class="text-xs font-mono">finally</code> block so failure
+      cannot leak it. Since 2026-11-24 those copies live in one owner-only folder of their own,
+      emptied of leftovers when the service starts and swept of anything older than 15 minutes, so a
+      copy orphaned by a restart mid-audit cannot linger — from
       <code class="text-xs font-mono">packages/analyzer/src/qpdfService.ts</code> (veraPDF uses the
       identical pattern in
       <code class="text-xs font-mono">apps/api/src/services/veraPdfBuffer.ts</code>):

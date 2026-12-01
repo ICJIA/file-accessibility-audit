@@ -44,7 +44,10 @@ import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { UPLOAD_GUARD } from "#config";
 import { apiErrorBody } from "../services/apiError.js";
 import { setBusyRetryAfter } from "../services/busy.js";
+import { guardKey } from "../services/clientKey.js";
 import { ipKey, isPrivilegedRequest } from "./rateLimiter.js";
+
+export { guardKey };
 
 const receiving = new Map<string, number>();
 const receivingBytesBy = new Map<string, number>();
@@ -61,18 +64,6 @@ export function _resetUploadGuard(): void {
   receiving.clear();
   receivingBytesBy.clear();
   receivingBytes = 0;
-}
-
-/**
- * The key uploads are counted under. An IPv4 address is itself; an IPv6
- * caller (keyed "a:b:c:d::/64" by services/clientKey.ts) is widened to its
- * /56.
- */
-export function guardKey(key: string): string {
-  const m = /^([0-9a-f]+):([0-9a-f]+):([0-9a-f]+):([0-9a-f]+)::\/64$/.exec(key);
-  if (!m) return key;
-  const fourth = parseInt(m[4]!, 16) & 0xff00;
-  return `${m[1]}:${m[2]}:${m[3]}:${fourth.toString(16)}::/56`;
 }
 
 function refuse(res: Response, status: 408 | 429 | 503, error: string, details: string): void {

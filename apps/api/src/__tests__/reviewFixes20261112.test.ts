@@ -547,7 +547,7 @@ describe("migrations 16 (started_at), 17 (engine_version) and 18 (worker_pid)", 
     expect(cols(db, "remediation_jobs")).toContain("started_at");
     expect(cols(db, "shared_reports")).toContain("engine_version");
     expect(cols(db, "remediation_jobs")).toContain("worker_pid");
-    expect(db.pragma("user_version", { simple: true })).toBe(18);
+    expect(db.pragma("user_version", { simple: true })).toBeGreaterThanOrEqual(18);
   });
 
   it("a v15 database with data gains them as NULL, and re-running is a no-op", () => {

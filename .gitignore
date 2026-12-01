@@ -24,6 +24,7 @@ apps/api/data/*.sqlite-shm
 # Report-seal signing secret (generated on first run; never commit)
 apps/api/data/*.key
 apps/api/data/feedback-times.json*
+apps/api/data/check-count.json*
 
 # OS files
 .DS_Store

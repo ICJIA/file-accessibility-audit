@@ -330,7 +330,7 @@ describe("grade distribution", () => {
 
   it("prints counts with thousands separators", () => {
     const out = renderGradeDistribution(GRADED);
-    expect(out).toContain("1,000 documents");
+    expect(out).toContain("1,000 checks");
     expect(out).toContain(">500<"); // F, all time
   });
 
@@ -353,7 +353,7 @@ describe("grade distribution", () => {
         by_grade_total: { A: 1, B: 0, C: 0, D: 0, F: 0, ungraded: 0 },
       },
     });
-    expect(out).toContain("1 document<");
+    expect(out).toContain("1 check<");
     expect(out).not.toContain("1 documents");
   });
 
@@ -411,7 +411,7 @@ describe("grade distribution", () => {
   it("marks the proportional bars decorative and carries meaning in the table", () => {
     const out = renderGradeDistribution(GRADED);
     expect(out).toContain('<div class="stack" aria-hidden="true">');
-    expect(out).toContain('<th scope="col">Documents</th>');
+    expect(out).toContain('<th scope="col">Checks</th>');
     expect(out).toContain('<th scope="row">');
   });
 
@@ -743,7 +743,7 @@ describe("collapsible cards", () => {
 
   it("each summary carries the card's headline fact as a peek", () => {
     const page = renderStatusHtml(FULL);
-    expect(page).toContain("4,121 documents all-time · 12 in the last 24 h");
+    expect(page).toContain("4,121 checks all-time · 12 in the last 24 h");
     expect(page).toContain("mostly PDF — by file type");
     expect(page).toContain("17 attempts all-time");
     expect(page).toContain("✓ 6.2 h ago · 561.4 KB");
@@ -1354,5 +1354,34 @@ describe("status page landmarks", () => {
     const shell = healthy.slice(start, healthy.indexOf("</h1>"));
     expect(shell).not.toMatch(/degraded/i);
     expect(healthy.slice(healthy.indexOf("<body>"))).not.toMatch(/degraded/i);
+  });
+});
+
+describe("the count of checks, where it can be compared (2026-12-01)", () => {
+  const BODY = {
+    status: "ok",
+    database: "ok",
+    version: "1.0.0",
+    documents_audited: {
+      total: 13019,
+      last_24h: 2,
+      last_30d: 3,
+      by_grade_total: { A: 13019, B: 0, C: 0, D: 0, F: 0, ungraded: 0 },
+    },
+    distinct_documents: { last_24h: 1, last_30d: 2, last_365d: 4651 },
+  };
+
+  it("is in the strip no card can hide", () => {
+    expect(renderStatusStrip(BODY)).toContain("13,019 checks run");
+    expect(renderStatusStrip({ ...BODY, database: "down" })).not.toContain("checks run");
+  });
+
+  it("says what it counts, and that different documents are another figure", () => {
+    const out = renderGradeDistribution(BODY);
+    expect(out).toContain("These are checks, not documents.");
+    expect(out).toContain("never goes down");
+    expect(out).toContain("<strong>4,651</strong> different documents");
+    expect(out).toContain("13,019 checks all-time");
+    expect(out).not.toMatch(/13,019 documents/);
   });
 });

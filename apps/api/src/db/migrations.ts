@@ -28,6 +28,7 @@
  * migration 1) and skip their own ALTER — the exact same guard that
  * protects a legacy database also makes a fresh one correct.
  */
+import { AUDIT_TOTALS_TABLE, LIFETIME_TRIGGERS } from "./lifetimeTotals.js";
 import type Database from "better-sqlite3";
 
 type DB = InstanceType<typeof Database>;
@@ -459,6 +460,14 @@ export const MIGRATIONS: Migration[] = [
       if (!hasColumn(db, "remediation_jobs", "worker_pid")) {
         db.exec("ALTER TABLE remediation_jobs ADD COLUMN worker_pid INTEGER");
       }
+    },
+  },
+  {
+    version: 19,
+    name: "audit_totals + triggers (all-time counts never go down; db/lifetimeTotals.ts)",
+    up(db) {
+      db.exec(AUDIT_TOTALS_TABLE);
+      db.exec(LIFETIME_TRIGGERS);
     },
   },
 ];

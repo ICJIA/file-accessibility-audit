@@ -74,3 +74,15 @@ export function clientKeyFromIp(ip: string | null | undefined): string {
     .map((n) => n.toString(16))
     .join(":")}::/64`;
 }
+
+/**
+ * The key uploads are counted under. An IPv4 address is itself; an IPv6
+ * caller (keyed "a:b:c:d::/64" by services/clientKey.ts) is widened to its
+ * /56.
+ */
+export function guardKey(key: string): string {
+  const m = /^([0-9a-f]+):([0-9a-f]+):([0-9a-f]+):([0-9a-f]+)::\/64$/.exec(key);
+  if (!m) return key;
+  const fourth = parseInt(m[4]!, 16) & 0xff00;
+  return `${m[1]}:${m[2]}:${m[3]}:${fourth.toString(16)}::/56`;
+}

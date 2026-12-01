@@ -23,6 +23,7 @@ g.useRoute = () => ({ path: "/", hash: "", query: {}, params: {}, fullPath: "/" 
 g.useRouter = () => ({ push: () => Promise.resolve(), replace: () => Promise.resolve() });
 g.usePrefill = () => ({ prefill: ref(null), clearPrefill: () => {} });
 g.useReportExport = () => ({ exportReport: () => {}, exporting: ref(false) });
+g.useLiveCounts = () => ({ reading: ref({ counts: null, state: "reading" }) });
 g.useReportView = () => ({ view: ref("visual"), setView: () => {} });
 import { mount } from "@vue/test-utils";
 import IndexPage from "../pages/index.vue";

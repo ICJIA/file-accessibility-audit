@@ -1,7 +1,7 @@
 import rateLimit from "express-rate-limit";
 import crypto from "node:crypto";
 import { RATE_LIMITS } from "#config";
-import { clientKeyFromIp } from "../services/clientKey.js";
+import { clientKeyFromIp, guardKey } from "../services/clientKey.js";
 
 // Per-IP rate-limit bucket key. The IP is used TRANSIENTLY, in memory only —
 // the service stores no identity anywhere (v1.68.0); express-rate-limit's
@@ -385,7 +385,8 @@ const REPORTS_MESSAGE = { error: "Share limit reached. Please try again later." 
 export const reportsLimiter = rateLimit({
   windowMs: RATE_LIMITS.reports.windowMs,
   max: RATE_LIMITS.reports.max,
-  keyGenerator: ipKey,
+  // By /56 for IPv6, like the guard on their bodies: one line is given 256 /64s.
+  keyGenerator: (req) => guardKey(ipKey(req)),
   message: REPORTS_MESSAGE,
   standardHeaders: true,
   legacyHeaders: false,
@@ -410,7 +411,8 @@ const BULK_MESSAGE = { error: "Bulk audit limit reached. Please try again later.
 export const bulkLimiter = rateLimit({
   windowMs: RATE_LIMITS.bulk.windowMs,
   max: RATE_LIMITS.bulk.max,
-  keyGenerator: ipKey,
+  // By /56 for IPv6, like the guard on their bodies: one line is given 256 /64s.
+  keyGenerator: (req) => guardKey(ipKey(req)),
   message: BULK_MESSAGE,
   standardHeaders: true,
   legacyHeaders: false,

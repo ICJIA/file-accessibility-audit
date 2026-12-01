@@ -6,6 +6,15 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.26 · 2026-12-01</strong> — The all-time count of checks run no longer goes down
+        when usage-log rows reach 365 days. The rows are deleted on the same schedule as before;
+        what is kept is how many there were, by event, file type, grade and request tier (§ 7, §
+        8a). A total holds no file name, fingerprint or date and describes no document. Fingerprints
+        are not kept longer, so the figure for different documents covers the last 365 days only and
+        can go down. If the database cannot take a usage-log row at once, the row waits in server
+        memory until it can.
+      </li>
+      <li>
         <strong>v1.25 · 2026-11-30</strong> — The issue and feature-request forms gain one optional
         field: an email address, only for a visitor who wants a response. § 7 says where it goes: it
         is sent with the message through Resend, which keeps its copy 30 days, and is kept with the

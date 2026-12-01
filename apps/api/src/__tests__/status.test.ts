@@ -1367,7 +1367,7 @@ describe("distinct documents (by content hash)", () => {
     });
 
     const payload = await makeService(db).getStatus();
-    expect(payload.distinct_documents).toEqual({ last_24h: 2, last_30d: 3, total: 4 });
+    expect(payload.distinct_documents).toEqual({ last_24h: 2, last_30d: 3, last_365d: 4 });
   });
 });
 

@@ -78,10 +78,11 @@ describe("wiring: the limiters and the cap all use the shared key", () => {
       fileURLToPath(new URL("../middleware/rateLimiter.ts", import.meta.url)),
       "utf8",
     );
-    // Every keyGenerator is ipKey or tierKey …
+    // Every keyGenerator is ipKey (or its /56) or tierKey …
     const generators = [...src.matchAll(/keyGenerator:\s*([^,\n]+)/g)].map((m) => m[1]!.trim());
     expect(generators.length).toBeGreaterThanOrEqual(6);
-    for (const g of generators) expect(["ipKey", "(req) => tierKey(req)"]).toContain(g);
+    for (const g of generators)
+      expect(["ipKey", "(req) => tierKey(req)", "(req) => guardKey(ipKey(req))"]).toContain(g);
     // … and req.ip is read in exactly one place: ipKey itself.
     expect(src.match(/req\??\.ip\b/g)).toHaveLength(1);
   });

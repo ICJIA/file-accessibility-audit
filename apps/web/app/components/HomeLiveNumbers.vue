@@ -3,10 +3,11 @@
      same three numbers the trust page opens with).
 
      WHERE THE NUMBERS COME FROM
-       check-ups   the public /status?format=json this site already serves,
-                   fetched in the visitor's browser after the page mounts —
-                   the count is live. The server render, and a visitor whose
-                   fetch fails, get the count recorded at the last release.
+       checks      the public /status this site already serves, and nothing
+                   else (composables/useLiveCounts.ts): read when the page is
+                   rendered and every 15 seconds while it is open. When it
+                   cannot be read the tile says so. Never the figure recorded
+                   at a release: that one is out of date by the next check.
        self-checks scripts/brief-stats.json, written by `pnpm release
        traps       --counts` from that release's own test run. "Live" would be
                    a lie here: they change only when the code does.
@@ -16,18 +17,34 @@
 <template>
   <div class="pk-rule pt-4" data-testid="live-number-checkups">
     <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
-      {{ fmt(checkups) }}
+      {{ reading.counts ? fmt(reading.counts.total) : "—" }}
     </div>
     <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-      Check-ups run
+      Checks run
     </h3>
     <p class="text-base text-[var(--text-muted)] leading-relaxed">
-      Documents checked with this tool so far, by ICJIA and by other agencies.
-      {{ fmt(last30) }} in the last 30 days. This count is live; see
-      <a href="/status" class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
-        >the status page</a
-      >
-      for the breakdown.
+      <template v-if="reading.counts">
+        Accessibility checks of documents run with this tool so far, by ICJIA and by other agencies.
+        Checking the same document again counts again.
+        {{ fmt(reading.counts.last30d) }} in the last 30 days.
+        <template v-if="reading.counts.asOf">
+          <span data-testid="live-number-as-of">Live, as of {{ reading.counts.asOf }}.</span>
+        </template>
+        This is the same count as
+        <a href="/status" class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+          >the status page</a
+        >, which has the breakdown.
+      </template>
+      <template v-else>
+        {{
+          reading.state === "reading"
+            ? "Reading the live count of checks. It is also on"
+            : "Count unavailable right now. Please see"
+        }}
+        <a href="/status" class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+          >the status page</a
+        >.
+      </template>
     </p>
   </div>
 
@@ -67,25 +84,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
 import stats from "../../../../scripts/brief-stats.json";
-import { liveCheckupCounts } from "~/utils/liveNumbers";
 
 // en-US fixed: the server and every browser must print the same string.
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-const checkups = ref(stats.cache.audits_total);
-const last30 = ref(stats.cache.audits_30d);
-
-onMounted(async () => {
-  try {
-    const live = liveCheckupCounts(await $fetch("/status?format=json"));
-    if (live) {
-      checkups.value = live.total;
-      last30.value = live.last30d;
-    }
-  } catch {
-    // Keep the recorded numbers: a status hiccup must not blank the tile.
-  }
-});
+const { reading } = useLiveCounts();
 </script>

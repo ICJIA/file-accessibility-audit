@@ -118,12 +118,12 @@ export async function resolveStatus(
  * over loopback, so they all shared ONE per-IP bucket (127.0.0.1, 120/min).
  * 121 requests a minute exhausted it, the API answered 429, and /status
  * reported "unknown" with HTTP 200 to everyone — hiding a real degradation
- * from the keyword monitor. With a 5-second shared result and concurrent
- * callers coalesced onto one in-flight probe, the API sees at most ~12
+ * from the keyword monitor. With a 1-second shared result (5 until 2026-12-01) and concurrent
+ * callers coalesced onto one in-flight probe, the API sees at most 60
  * probes a minute however many people (or bots) ask, and a monitor still
- * gets an answer no more than 5 seconds old.
+ * gets an answer no more than a second old.
  */
-export const STATUS_CACHE_MS = 5_000;
+export const STATUS_CACHE_MS = 1_000;
 
 export function createStatusCache(
   resolve: () => Promise<StatusResult>,

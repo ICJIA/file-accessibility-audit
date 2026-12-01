@@ -12,9 +12,9 @@ _self="$_self_dir/$(basename "$0")"
 cd "$_self_dir"
 
 # The login shell holds everything in /etc/environment. The install and the
-# build need none of the mail settings; they are read again, by name, just
+# build need none of the mail settings or the service token; they are read again, by name, just
 # before the restart ("Load app secrets" below).
-unset RESEND_API_KEY REPORT_FROM REPORT_TO
+unset API_PRIVILEGED_TOKEN RESEND_API_KEY REPORT_FROM REPORT_TO
 
 # ---------------------------------------------------------------------
 # ./rebuild.sh --check  (2026-11-24)
@@ -1191,12 +1191,12 @@ _rollback_deploy() {
 
   _rollback_failed_step="pnpm install --frozen-lockfile (for the previous commit)"
   echo "Rollback 3/5: dependencies for ${_pre_pull_sha:0:12}..."
-  _run env -u RESEND_API_KEY -u REPORT_FROM -u REPORT_TO pnpm install --frozen-lockfile || return 2
+  _run env -u API_PRIVILEGED_TOKEN -u RESEND_API_KEY -u REPORT_FROM -u REPORT_TO pnpm install --frozen-lockfile || return 2
 
   if [ "$_rollback_rebuild" -eq 1 ]; then
     _rollback_failed_step="rebuilding the previous web app (pnpm --filter web build)"
     rm -rf apps/web/node_modules/.cache/nuxt
-    _run env -u RESEND_API_KEY -u REPORT_FROM -u REPORT_TO pnpm --filter web build || return 2
+    _run env -u API_PRIVILEGED_TOKEN -u RESEND_API_KEY -u REPORT_FROM -u REPORT_TO pnpm --filter web build || return 2
   fi
 
   _rollback_failed_step="restarting PM2 onto the previous version"

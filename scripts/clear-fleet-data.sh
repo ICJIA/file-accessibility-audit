@@ -120,6 +120,7 @@ if [ "$after_audit" != "0" ] || [ "$after_reports" != "0" ]; then
 fi
 
 echo
+echo "The all-time count of checks is kept: deleted records are added to its totals."
 echo "Both tables cleared. Backup retained at:"
 echo "  $BACKUP"
 echo

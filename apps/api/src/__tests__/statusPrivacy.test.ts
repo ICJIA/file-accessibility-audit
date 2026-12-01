@@ -104,7 +104,7 @@ describe("/status never discloses identifying data", () => {
     // The distinct-document and progress stats consume the filename (as the
     // SQL partition key) and both hashes (in a DISTINCT count) — and emit
     // numbers only.
-    expect(payload.distinct_documents.total).toBe(2);
+    expect(payload.distinct_documents.last_365d).toBe(2);
     expect(payload.document_progress_30d.documents).toBe(1);
     expect(payload.document_progress_30d.reaudited).toBe(1);
     expect(payload.document_progress_30d.improved).toBe(1);

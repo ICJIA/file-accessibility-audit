@@ -14,7 +14,26 @@
      string is repo-authored template plus machine-formatted numbers — nothing
      user-supplied or request-derived ever reaches it. -->
 <script setup lang="ts">
+import { computed, onBeforeMount, ref, watch } from "vue";
 import { TRUST_BODY } from "~/data/trustBody";
+import { fillLive, liveText } from "~/utils/liveNumbers";
+
+// The counts are the live ones from /status, never the ones recorded when the
+// page was generated. Filled once for the render; after that only the figures
+// themselves are rewritten, so a dialog or a place in the page is not lost.
+const { reading } = useLiveCounts();
+const root = ref<HTMLElement | null>(null);
+// The text as it was rendered, kept once the page is in the browser.
+const rendered = ref<string | null>(null);
+const body = computed(() => rendered.value ?? fillLive(TRUST_BODY, reading.value.counts));
+onBeforeMount(() => {
+  rendered.value = body.value;
+});
+watch(reading, (now) => {
+  for (const el of root.value?.querySelectorAll<HTMLElement>("[data-live]") ?? []) {
+    el.textContent = liveText(el.dataset.live ?? "", now.counts);
+  }
+});
 
 const DESCRIPTION =
   "How this document accessibility checker is verified: independent validators, trap documents, public disputes, and live numbers anyone can check.";
@@ -58,7 +77,7 @@ function onTrustBodyClick(e: MouseEvent) {
 
 <template>
   <!-- eslint-disable-next-line vue/no-v-html — repo-authored generated body, see header comment -->
-  <div class="trust-page -mx-3 sm:-mx-6" @click="onTrustBodyClick" v-html="TRUST_BODY"></div>
+  <div ref="root" class="trust-page -mx-3 sm:-mx-6" @click="onTrustBodyClick" v-html="body"></div>
   <!-- Outside the generated body on purpose: the body is also emailed as a
        standalone file, where a link into this site's pages has no place. -->
   <aside

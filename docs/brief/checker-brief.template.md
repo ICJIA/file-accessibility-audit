@@ -4,7 +4,7 @@
 
 **audit.icjia.app — built for Title II ADA · WCAG · Illinois IITAA compliance.** Every claim in this brief can be verified without taking anyone's word for it — including ours.
 
-**{{AUDITS_TOTAL}}** check-ups run for internal and external agencies — the quick per-file check-up that has caught on beyond ICJIA: easier than SiteImprove, clearer than PAC. {{AUDITS_30D}} in the last 30 days. · **{{TESTS}}** self-checks the software runs on itself before anything goes live — all must pass, or nothing ships. · **{{TRAPS}} / {{TRAPS}}** trap documents built to fool it, every one judged correctly. · **{{COMMITS}}** saved, dated, public changes over {{WEEKS}} weeks.
+**{{AUDITS_TOTAL}}** checks run for internal and external agencies (checking the same document again counts again) — the quick per-file check-up that has caught on beyond ICJIA: easier than SiteImprove, clearer than PAC. {{AUDITS_30D}} in the last 30 days. · **{{TESTS}}** self-checks the software runs on itself before anything goes live — all must pass, or nothing ships. · **{{TRAPS}} / {{TRAPS}}** trap documents built to fool it, every one judged correctly. · **{{COMMITS}}** saved, dated, public changes over {{WEEKS}} weeks.
 
 ## What it does
 
@@ -61,7 +61,7 @@ Not a weekend project. Since March it has grown from a single PDF check into a c
 
 ## "But... but one person built this. It's not Google or Microsoft or Adobe."
 
-**True — and it doesn't need to be.** This is real software, battle-tested: {{AUDITS_TOTAL}} check-ups for internal and external agencies, {{TRAPS}} trap documents designed to fool it, an independent referee co-signing every report, and a public record of every change — and it is free. Nothing here asks for trust; every claim here is checkable by anyone:
+**True — and it doesn't need to be.** This is real software, battle-tested: {{AUDITS_TOTAL}} checks for internal and external agencies, {{TRAPS}} trap documents designed to fool it, an independent referee co-signing every report, and a public record of every change — and it is free. Nothing here asks for trust; every claim here is checkable by anyone:
 
 - **The recipe is public.** Every line of code and every change is on GitHub — a kitchen that cooks with the door open.
 - **Independent referee.** veraPDF co-signs or contradicts every report.
