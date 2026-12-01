@@ -48,7 +48,7 @@ describe("§ 8a and the database", () => {
 
   it("§ 7, § 7a and § 8 say that the totals are kept", () => {
     const s7 = read("Section07RetentionTable.vue");
-    expect(s7).toContain("Kept, for the all-time count of checks run");
+    expect(s7).toContain("Kept, for the all-time count of documents checked");
     expect(s7).toContain("Only a number is kept");
     expect(s7).not.toContain("This — and only this — is what the nightly backup");
     expect(read("Section08Stored.vue")).toContain("All-time totals");

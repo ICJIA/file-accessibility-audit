@@ -286,8 +286,9 @@ export const ANNOUNCEMENTS = [
   {
     id: "live-check-count-2026-12-01",
     badge: "New",
-    summary: "The count of checks on the home page is now live and matches the status page.",
-    text: "The number of checks run is now read live from the same place on the home page, the status page and the Can I trust this? page, with the time it was read. If it cannot be read, the page says so instead of showing an older number. It counts checks, not documents: checking the same document again counts again. Records are still deleted after 365 days; the total keeps no file name and no fingerprint. The data-retention policy has been updated to say this. The About this tool page also has a button that checks for the latest update.",
+    summary:
+      "The count of documents checked on the home page is now live and matches the status page.",
+    text: "The number of documents checked is now read live from the same place on the home page, the status page and the Can I trust this? page, with the time it was read. If it cannot be read, the page says so instead of showing an older number. The same document checked again counts again. Records are still deleted after 365 days; the total keeps no file name and no fingerprint. The data-retention policy has been updated to say this. The About this tool page also has a button that checks for the latest update.",
     linkText: "See the status page",
     linkTo: "/status?html",
     /** A server route, not a Vue page: a full-page load. */

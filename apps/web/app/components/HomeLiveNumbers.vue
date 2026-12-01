@@ -20,12 +20,12 @@
       {{ reading.counts ? fmt(reading.counts.total) : "—" }}
     </div>
     <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-      Checks run
+      Documents checked
     </h3>
     <p class="text-base text-[var(--text-muted)] leading-relaxed">
       <template v-if="reading.counts">
-        Accessibility checks of documents run with this tool so far, by ICJIA and by other agencies.
-        Checking the same document again counts again.
+        Documents checked with this tool so far, by ICJIA and by other agencies. The same document
+        checked again counts again.
         {{ fmt(reading.counts.last30d) }} in the last 30 days.
         <template v-if="reading.counts.asOf">
           <span data-testid="live-number-as-of">Live, as of {{ reading.counts.asOf }}.</span>
@@ -38,7 +38,7 @@
       <template v-else>
         {{
           reading.state === "reading"
-            ? "Reading the live count of checks. It is also on"
+            ? "Reading the live count. It is also on"
             : "Count unavailable right now. Please see"
         }}
         <a href="/status" class="underline text-[var(--link)] hover:text-[var(--link-hover)]"

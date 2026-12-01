@@ -81,9 +81,9 @@ describe("the home page's count", () => {
     request.mockResolvedValue(body(13019));
     const w = mount(Tiles);
     await flushPromises();
-    expect(tile(w)).toContain("13,019 Checks run");
+    expect(tile(w)).toContain("13,019 Documents checked");
     expect(tile(w)).toContain("as of Dec 1, 2026, 9:00:00 AM CST");
-    expect(tile(w)).toContain("Checking the same document again counts again");
+    expect(tile(w)).toContain("The same document checked again counts again");
     expect(request.mock.calls[0]![0]).toBe("/status?format=json");
     w.unmount();
   });
@@ -94,16 +94,16 @@ describe("the home page's count", () => {
     await flushPromises();
     request.mockResolvedValue(body(101));
     await tick(14_000);
-    expect(tile(w)).toContain("100 Checks run");
+    expect(tile(w)).toContain("100 Documents checked");
     await tick(1_000);
-    expect(tile(w)).toContain("101 Checks run");
+    expect(tile(w)).toContain("101 Documents checked");
     w.unmount();
   });
 
   it("no figure before the first reading: never the release's", async () => {
     request.mockReturnValue(new Promise(() => {}));
     const w = mount(Tiles);
-    expect(tile(w)).toContain("— Checks run");
+    expect(tile(w)).toContain("— Documents checked");
     expect(tile(w)).not.toContain(stats.cache.audits_total.toLocaleString("en-US"));
     expect(tile(w)).not.toMatch(/\d/);
     await tick(10_000);
@@ -127,7 +127,7 @@ describe("the home page's count", () => {
     expect(w.get('[data-testid="live-number-checkups"] a').attributes("href")).toBe("/status");
     request.mockImplementation(() => Promise.resolve(body(102)));
     await tick(15_000);
-    expect(tile(w)).toContain("102 Checks run");
+    expect(tile(w)).toContain("102 Documents checked");
     w.unmount();
   });
 
@@ -140,7 +140,7 @@ describe("the home page's count", () => {
     await flushPromises();
     late(body(199));
     await flushPromises();
-    expect(tile(w)).toContain("200 Checks run");
+    expect(tile(w)).toContain("200 Documents checked");
     w.unmount();
   });
 

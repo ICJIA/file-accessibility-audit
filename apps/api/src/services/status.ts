@@ -1421,7 +1421,7 @@ export function createStatusService(deps: StatusDeps) {
     for (const id of countProblems()) {
       systems.push({
         id,
-        label: id === "audit_log" ? "Recording of checks" : "Count of checks",
+        label: id === "audit_log" ? "Recording of checks" : "Count of documents checked",
         ok: false,
         state: id === "audit_log" ? "waiting to be written" : "below an earlier reading",
       });

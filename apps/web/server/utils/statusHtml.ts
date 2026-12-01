@@ -248,7 +248,7 @@ export function renderStatusStrip(body: Record<string, unknown>): string {
   // two can be compared at a glance.
   const checks = asRecord(body.documents_audited);
   if (checks && body.database === "ok") {
-    bits.push(`${asCount(checks.total).toLocaleString("en-US")} checks run`);
+    bits.push(`${asCount(checks.total).toLocaleString("en-US")} documents checked`);
   }
 
   const degraded =
@@ -284,7 +284,7 @@ function pct(n: number, total: number): number {
 }
 
 function renderWindow(win: GradeWindow): string {
-  const caption = `${escapeHtml(win.title)} <span class="wt">${win.total.toLocaleString("en-US")} check${win.total === 1 ? "" : "s"}</span>`;
+  const caption = `${escapeHtml(win.title)} <span class="wt">${win.total.toLocaleString("en-US")} document${win.total === 1 ? "" : "s"} checked</span>`;
 
   if (win.total === 0) {
     return (
@@ -326,7 +326,7 @@ function renderWindow(win: GradeWindow): string {
     `<div class="win"><h3>${caption}</h3>` +
     `<div class="stack" aria-hidden="true">${stack}</div>` +
     `<table><thead><tr>` +
-    `<th scope="col">Grade</th><th scope="col">Checks</th><th scope="col">Share</th>` +
+    `<th scope="col">Grade</th><th scope="col">Documents checked</th><th scope="col">Share</th>` +
     `</tr></thead><tbody>${body}</tbody></table></div>`
   );
 }
@@ -336,7 +336,7 @@ function checksNote(body: Record<string, unknown>): string {
   const distinct = asRecord(body.distinct_documents);
   const n = distinct && "last_365d" in distinct ? asCount(distinct.last_365d) : null;
   return (
-    `<p class="caveat"><strong>These are checks, not documents.</strong> Checking the same document again ` +
+    `<p class="caveat"><strong>Every check counts.</strong> The same document checked again ` +
     `counts again. The all-time count covers every recorded check, including those whose records have been ` +
     `deleted after 365 days.` +
     (n === null
@@ -374,7 +374,7 @@ export function renderGradeDistribution(body: Record<string, unknown>): string {
     id: "dist-h",
     title: "Grade distribution",
     peek:
-      `${total.toLocaleString("en-US")} check${total === 1 ? "" : "s"} all-time` +
+      `${total.toLocaleString("en-US")} document${total === 1 ? "" : "s"} checked all-time` +
       ` · ${last24.toLocaleString("en-US")} in the last 24 h`,
     body:
       checksNote(body) +
@@ -417,7 +417,7 @@ const FORMAT_ROWS: Array<{ key: string; label: string }> = [
 ];
 
 function renderFormatWindow(title: string, total: number, raw: Record<string, unknown>): string {
-  const caption = `${escapeHtml(title)} <span class="wt">${total.toLocaleString("en-US")} check${total === 1 ? "" : "s"}</span>`;
+  const caption = `${escapeHtml(title)} <span class="wt">${total.toLocaleString("en-US")} document${total === 1 ? "" : "s"} checked</span>`;
   if (total === 0) {
     return (
       `<div class="win"><h3>${caption}</h3>` +
@@ -436,7 +436,7 @@ function renderFormatWindow(title: string, total: number, raw: Record<string, un
   return (
     `<div class="win"><h3>${caption}</h3>` +
     `<table><thead><tr>` +
-    `<th scope="col">Format</th><th scope="col">Checks</th><th scope="col">Share</th>` +
+    `<th scope="col">Format</th><th scope="col">Documents checked</th><th scope="col">Share</th>` +
     `</tr></thead><tbody>${body}</tbody></table></div>`
   );
 }
@@ -467,7 +467,7 @@ export function renderFormatSplit(body: Record<string, unknown>): string {
     title: "What was audited",
     peek: top ? `mostly ${escapeHtml(top.label)} — by file type` : "by file type",
     body:
-      `<p class="caveat">The same checks as the grades above, split by file type. ` +
+      `<p class="caveat">The same documents as the grades above, split by file type. ` +
       `<strong>Unrecognized extension</strong> means the document was audited normally but its filename ` +
       `carried no extension we could classify — typically a web address ending in something like ` +
       `<code>download?id=123</code>. It is not a refusal; refusals are counted separately below.</p>` +
@@ -565,7 +565,7 @@ export function renderDocumentProgress(body: Record<string, unknown>): string {
         (floored || reachedA === 0 ? "" : ` — ${num(reachedA)} reached an A`);
 
   const rows: Array<[string, string, string]> = [
-    ["Documents checked", num(documents), ""],
+    ["Different files checked", num(documents), ""],
     ["Re-checked after a change", num(reaudited), share(reaudited, documents)],
     ["Improved after a re-check", improvedCell, share(improved, improvable)],
     ["Median score change among re-checked", medianCell, ""],

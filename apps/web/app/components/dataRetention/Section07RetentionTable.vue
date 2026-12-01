@@ -213,7 +213,7 @@
                 count shown, one number in a file beside the database
               </td>
               <td class="px-4 py-3">
-                Kept, for the all-time count of checks run. The table is also in the database
+                Kept, for the all-time count of documents checked. The table is also in the database
                 snapshots below; the file is not
               </td>
               <td class="px-4 py-3">No</td>

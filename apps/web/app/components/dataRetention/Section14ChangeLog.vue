@@ -8,10 +8,10 @@
       <li>
         <strong>v1.26 · 2026-12-01</strong> — Adds the all-time totals to § 7 and § 8a. Usage-log
         rows are deleted at 365 days as before; what is kept is how many there were, by event, file
-        type, grade and request tier, for the all-time count of checks run. A total holds no file
-        name, fingerprint or date and describes no document. Fingerprints are not kept longer, so
-        the figure for different documents covers the last 365 days. If the database cannot take a
-        usage-log row at once, the row waits in server memory until it can.
+        type, grade and request tier, for the all-time count of documents checked. A total holds no
+        file name, fingerprint or date and describes no document. Fingerprints are not kept longer,
+        so the figure for different documents covers the last 365 days. If the database cannot take
+        a usage-log row at once, the row waits in server memory until it can.
       </li>
       <li>
         <strong>v1.25 · 2026-11-30</strong> — The issue and feature-request forms gain one optional
