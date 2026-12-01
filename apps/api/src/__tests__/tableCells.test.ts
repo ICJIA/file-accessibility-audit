@@ -126,6 +126,22 @@ describe("which cell", () => {
     expect(Date.now() - t1).toBeLessThan(1_500);
   });
 
+  it("reads a bounded amount of each cell, and of each table", () => {
+    let read = 0;
+    const counting: CellReader = {
+      ...reader,
+      pageNumber: (ref) => (read++, reader.pageNumber(ref)),
+    };
+    const huge = (): any => ({ "/S": "/TH", "/Pg": "1 0 R", "/K": Array(5_000).fill(1) });
+    contentOf(huge(), null, counting);
+    expect(read).toBeLessThanOrEqual(200);
+    // A table's budget, when no single cell is large enough to matter.
+    read = 0;
+    const budget = { left: 1_000 };
+    for (let k = 0; k < 500; k++) contentOf(huge(), null, counting, budget);
+    expect(read).toBeLessThanOrEqual(1_000);
+  });
+
   it("a cell or row listed twice is one cell", () => {
     const r1 = row(hs, hs);
     const r2 = row(h, d);

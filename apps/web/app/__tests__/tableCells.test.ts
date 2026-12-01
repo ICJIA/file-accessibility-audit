@@ -85,6 +85,8 @@ describe("a cell, as a person finds it", () => {
       [],
       {},
       cell({ row: 0 }),
+      cell({ row: -3 }),
+      cell({ column: 1.5 }),
       cell({ column: "1" }),
       cell({ table: NaN }),
     ]) {

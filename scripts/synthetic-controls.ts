@@ -5321,6 +5321,12 @@ const SAMPLES: Sample[] = [
         "Painted Blocks",
       ),
     check: (r) => {
+      if (
+        !allFindings(r).includes(
+          "Where: page not recorded in the file, the table, row 3, column 1 (no text could be read). Set its Scope to Row.",
+        )
+      )
+        return "the finding does not say that the page is not recorded";
       const got = placesOf(r);
       return got.length === 1 &&
         got[0] ===
