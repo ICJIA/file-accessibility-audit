@@ -284,6 +284,19 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "live-check-count-2026-12-01",
+    badge: "New",
+    summary:
+      "The count of checks on the home page is now live and matches the status page. It never goes down.",
+    text: "The number of checks run is now read live from the same place on the home page, the status page and the Can I trust this? page, with the time it was read. If it cannot be read, the page says so instead of showing an older number. It counts checks, not documents: checking the same document again counts again. Records are still deleted after 365 days, and the total keeps counting them. It keeps no file name and no fingerprint. The data-retention policy has been updated to say this. The About this tool page also has a button that checks for the latest update.",
+    linkText: "See the status page",
+    linkTo: "/status",
+    /** A server route, not a Vue page: a full-page load. */
+    linkExternal: true,
+    wcagRefs: [],
+    date: "December 1, 2026",
+  },
+  {
     id: "feedback-reply-address-2026-11-30",
     badge: "New",
     /** What the landing-page banner shows — two sentences at most, see THE
