@@ -26,7 +26,7 @@
           class="text-xs font-mono"
           >apps/api/src/db/migrations.ts</code
         >
-        — the only file that creates tables); every
+        — the only file whose migrations create tables); every
         <code class="text-xs font-mono">INSERT</code>/<code class="text-xs font-mono">UPDATE</code>
         in the server code was enumerated and traced to what flows into it; every filesystem write
         (<code class="text-xs font-mono">writeFile</code>,
@@ -44,18 +44,24 @@
       The entire database, table by table
     </h3>
     <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-3">
-      The application has exactly <strong>four tables</strong>, all created in one file. None has a
-      BLOB (binary) column — a search of the whole server codebase finds no binary column type
-      anywhere, so the database is <em>structurally incapable</em> of holding file bytes. There is
-      also <strong>no identity anywhere</strong>: since tool v1.68.0 there are no accounts and no
-      sign-in, and no table has a column for an email address, an IP address, or a browser
-      user-agent — the columns were removed from the schema itself, not merely left unwritten.
-      Re-checked 2026-11-18: the migrations added since (14 through 18) add one index and three
-      operational columns — when a remediation job started, its worker's process number, and the
-      audit-engine version a shared report was made with — and nothing that can hold document
+      The application has exactly <strong>five tables</strong>, all created by one file's numbered
+      migrations. None has a BLOB (binary) column — a search of the whole server codebase finds no
+      binary column type anywhere, so the database is <em>structurally incapable</em> of holding
+      file bytes. There is also <strong>no identity anywhere</strong>: since tool v1.68.0 there are
+      no accounts and no sign-in, and no table has a column for an email address, an IP address, or
+      a browser user-agent — the columns were removed from the schema itself, not merely left
+      unwritten. Re-checked 2026-11-18: the migrations added since (14 through 18) add one index and
+      three operational columns — when a remediation job started, its worker's process number, and
+      the audit-engine version a shared report was made with — and nothing that can hold document
       content or identify anyone. Re-checked 2026-11-30: no migration has been added since (the
       schema is at version 18); one database setting changed — a deleted row is now overwritten as
-      it is deleted (§ 7).
+      it is deleted (§ 7). Re-checked 2026-12-01 (tool v1.187.1): migration 19 adds the fifth table,
+      <code class="text-xs font-mono">audit_totals</code>, and the triggers that fill it: when a
+      usage-log row is deleted, the database itself adds one to the total for its event, file type,
+      grade and request tier. Its columns are those four and a number, so it can hold no file name,
+      hash, date or identity. The statements are in
+      <code class="text-xs font-mono">apps/api/src/db/lifetimeTotals.ts</code>, which that migration
+      runs.
     </p>
     <div
       class="overflow-x-auto mb-4"

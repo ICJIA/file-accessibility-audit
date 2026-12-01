@@ -21,7 +21,7 @@ working tree, where a `git clean -xdf` would delete it.
 A snapshot is a copy of `audit.db` and nothing else. (One other file sits
 beside the snapshots since 2026-11-24: a copy of the report-seal key — a
 server secret, not data about anyone; see "The report-seal key" below.)
-Concretely: one `audit_log`
+Concretely: the `audit_totals` numbers (no name, hash or date), and one `audit_log`
 row per audit and per refused upload — timestamp, sanitized file name, score,
 grade, content hash: **metadata about the audit event**, data about the file,
 never the file — plus `shared_reports` rows for reports someone chose to share

@@ -212,7 +212,10 @@
                 SQLite, <code class="font-mono">audit_totals</code> table; and the highest all-time
                 count shown, one number in a file beside the database
               </td>
-              <td class="px-4 py-3">Kept, for the all-time count of checks run</td>
+              <td class="px-4 py-3">
+                Kept, for the all-time count of checks run. The table is also in the database
+                snapshots below; the file is not
+              </td>
               <td class="px-4 py-3">No</td>
             </tr>
             <tr class="border-b border-[var(--border)]/40">
@@ -516,7 +519,8 @@
       <code class="text-xs font-mono">expires_at</code>; mark stuck jobs as failed; remove orphan
       directories; purge old <code class="text-xs font-mono">remediation_jobs</code> rows; purge old
       <code class="text-xs font-mono">remediation_events</code> rows; purge
-      <code class="text-xs font-mono">audit_log</code> rows past their 365-day retention; delete
+      <code class="text-xs font-mono">audit_log</code> rows past their 365-day retention (the
+      database adds each one to the all-time totals as it goes); delete
       <code class="text-xs font-mono">shared_reports</code> rows roughly 30 days after their link
       expires; and write the previous day's activity file, deleting activity files past the same
       365-day window, and delete application error-log files past their 30-day window (tool
@@ -648,14 +652,17 @@
                 aria-hidden="true"
                 >3</span
               >
-              <span>It is deleted on the schedule in the table above (365 days).</span>
+              <span
+                >It is deleted on the schedule in the table above (365 days). Only a number is kept:
+                one more in the all-time count.</span
+              >
             </li>
           </ol>
           <p
             class="mt-4 pt-3 border-t border-emerald-700/30 text-xs font-semibold text-emerald-200 leading-relaxed"
           >
-            <span aria-hidden="true">✓</span> This — and only this — is what the nightly backup
-            copies.
+            <span aria-hidden="true">✓</span> This metadata, with the saved reports and repair
+            records listed above and the all-time totals, is what the nightly backup copies.
           </p>
         </div>
       </div>

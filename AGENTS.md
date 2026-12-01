@@ -43,7 +43,9 @@ Repo: <https://github.com/ICJIA/file-accessibility-audit>
   ip_address / user_agent columns and the otp_codes / revoked_jtis /
   access_tokens tables); an `audit_log` row is metadata about the
   audit — event type, sanitized filename, score, grade, content hash,
-  timestamp — never the file, never the caller. The one credential
+  timestamp — never the file, never the caller. A trigger adds every deleted
+  row to `audit_totals` (db/lifetimeTotals.ts), which the all-time counts include;
+  a migration that rebuilds `audit_log` must recreate its triggers. The one credential
   is the optional `API_PRIVILEGED_TOKEN` fleet **service** token
   (rate tier + URL-allowlist bypass), not a user account.
 - **Email: feedback only.** `/api/feedback` (services/feedback.ts) sends an

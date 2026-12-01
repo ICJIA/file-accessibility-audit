@@ -50,6 +50,12 @@
             the person. Kept 30 days for diagnosing faults; not part of the nightly backup; not
             downloadable
           </li>
+          <li>
+            All-time totals (tool v1.187.0+): how many usage-log rows have been deleted, by event,
+            file type, grade and request tier, so that the count of checks run covers them; and the
+            highest such count this service has shown. Numbers only: no file name, hash or date, and
+            nothing that describes a document or a person. Kept; not deleted at 365 days
+          </li>
           <li>SHA-256 hash of file bytes (a 64-character hex digest)</li>
           <li>Page count (integer)</li>
           <li>Pre-flight audit score and grade (numbers + letter)</li>

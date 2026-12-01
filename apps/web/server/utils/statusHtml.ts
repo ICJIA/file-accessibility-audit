@@ -1080,6 +1080,7 @@ function backupExplainer(): string {
     `<div class="split">` +
     `<div class="yes"><h3>In a backup — audit metadata only</h3><ul>` +
     `<li>One line of metadata per audit: date, file name, score, grade</li>` +
+    `<li>All-time totals: how many of those lines have since been deleted, and nothing about them</li>` +
     `<li>Reports someone chose to save or share — whose findings can quote short labels ` +
     `from the document, such as image alt text or link wording</li>` +
     `</ul></div>` +

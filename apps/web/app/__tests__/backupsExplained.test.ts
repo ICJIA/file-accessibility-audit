@@ -171,7 +171,7 @@ describe("data-retention § 7a — the same answer, for someone reading the poli
     expect(text).toContain("The audit metadata");
     // Each lane ends in its own verdict — the point of setting them side by side.
     expect(text).toMatch(/Never written to disk, so it cannot be in a backup/i);
-    expect(text).toMatch(/only this .{0,10} is what the nightly backup copies/i);
+    expect(text).toMatch(/all-time totals, is what the nightly backup copies/i);
   });
 
   it("states the personal detail the metadata can still carry", () => {
