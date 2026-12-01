@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.187.2] - 2026-12-01
+
+### Changed
+
+- **Documents checked.** The count is called "documents checked" everywhere it is shown: the home page, the status page, the trust page and brief, the What's New banner, the data-retention policy and the README, with the sentence that the same document checked again counts again. The status page's row for different file names in 30 days, which had that name, is now "Different files checked". The status page no longer scrolls sideways on a phone (320 pixels and up). A test that stops a hostile PDF allows a slow CI runner 60 seconds.
+
+### Notes
+
+- Tests 5,926 across 334 files (API 3,178 · Web 2,572 · CLI 176).
+
 ## [1.187.1] - 2026-12-01
 
 ### Fixed

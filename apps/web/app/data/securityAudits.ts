@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.187.2",
+    meta: "Reviewed <strong>2026-12-01</strong> &middot; scope: the wording of the count and the status page's layout on small screens.",
+    body: [
+      {
+        kind: "p",
+        html: "The count on the home page, the status page and elsewhere is now called documents checked, with a sentence saying that the same document checked again counts again. Another figure on the status page that had the same name was renamed. Nothing about what is collected or kept changed in this release. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.187.1",
     meta: "Reviewed <strong>2026-12-01</strong> &middot; scope: the statements about what is stored and backed up.",
     body: [
