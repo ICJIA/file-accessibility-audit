@@ -411,7 +411,7 @@ describe("grade distribution", () => {
   it("marks the proportional bars decorative and carries meaning in the table", () => {
     const out = renderGradeDistribution(GRADED);
     expect(out).toContain('<div class="stack" aria-hidden="true">');
-    expect(out).toContain('<th scope="col">Documents checked</th>');
+    expect(out).toContain('<th scope="col">Documents</th>');
     expect(out).toContain('<th scope="row">');
   });
 

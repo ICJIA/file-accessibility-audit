@@ -326,7 +326,7 @@ function renderWindow(win: GradeWindow): string {
     `<div class="win"><h3>${caption}</h3>` +
     `<div class="stack" aria-hidden="true">${stack}</div>` +
     `<table><thead><tr>` +
-    `<th scope="col">Grade</th><th scope="col">Documents checked</th><th scope="col">Share</th>` +
+    `<th scope="col">Grade</th><th scope="col">Documents</th><th scope="col">Share</th>` +
     `</tr></thead><tbody>${body}</tbody></table></div>`
   );
 }
@@ -436,7 +436,7 @@ function renderFormatWindow(title: string, total: number, raw: Record<string, un
   return (
     `<div class="win"><h3>${caption}</h3>` +
     `<table><thead><tr>` +
-    `<th scope="col">Format</th><th scope="col">Documents checked</th><th scope="col">Share</th>` +
+    `<th scope="col">Format</th><th scope="col">Documents</th><th scope="col">Share</th>` +
     `</tr></thead><tbody>${body}</tbody></table></div>`
   );
 }
