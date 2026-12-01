@@ -171,7 +171,7 @@ describe("the home page's count", () => {
 
   it("is read while the page is rendered on the server", () => {
     expect(read("composables/useLiveCounts.ts")).toMatch(
-      /onServerPrefetch\(async \(\) => \{\s*const counts = await read\(SERVER_WAIT_MS\)/,
+      /onServerPrefetch\(async \(\) => \{\s*const counts = await read\(SERVER_WAIT_MS\);\s*if \(counts\) reading\.value = \{ counts, state: "live" \};/,
     );
     expect(read("components/HomeLiveNumbers.vue")).not.toMatch(/stats\.cache/);
   });

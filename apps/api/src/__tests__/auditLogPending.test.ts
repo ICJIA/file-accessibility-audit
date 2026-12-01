@@ -124,6 +124,22 @@ describe("records the database refused", () => {
     expect(rows()).toHaveLength(2);
   });
 
+  it("a disk that fills part-way through a batch: none lost, none twice", () => {
+    refuse();
+    for (let i = 0; i < 400; i++) check(`${i}-${"n".repeat(180)}.pdf`);
+    allow();
+    db.exec("VACUUM");
+    const used = db.pragma("page_count", { simple: true }) as number;
+    db.pragma(`max_page_count = ${used + 3}`);
+    log.retryPendingAudits();
+    expect(rows()).toHaveLength(0);
+    expect(log.pendingAuditWrites()).toBe(400);
+    db.pragma("max_page_count = 1000000");
+    expect(log.flushPendingAudits()).toBe(0);
+    expect(new Set(rows().map((r) => r.filename)).size).toBe(400);
+    expect(rows()).toHaveLength(400);
+  });
+
   it("a normal stop writes them before the database is closed", () => {
     const src = fs.readFileSync(path.join(__dirname, "../index.ts"), "utf8");
     expect(src).toMatch(/closeDatabase: \(\) => \{\s*flushPendingAudits\(\);\s*db\.close\(\);/);
