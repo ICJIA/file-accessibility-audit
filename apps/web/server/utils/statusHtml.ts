@@ -946,6 +946,7 @@ h1{font-size:15px;font-weight:600;letter-spacing:.02em;margin:0 0 14px;color:#e6
 .dist tbody td{text-align:right;padding:4px 0 4px 8px;font-variant-numeric:tabular-nums}
 .dist td.n{color:#e6edf3}
 .dist td.pc{color:#8b949e;width:4.5em}
+@media (max-width:480px){.windows{grid-template-columns:minmax(0,1fr)} .dist tbody th{white-space:normal} .dist td.pc{width:auto} .dist table{font-size:12px}}
 .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:.5em;vertical-align:baseline}
 .gl{font-weight:600}
 .gd{color:#8b949e}
