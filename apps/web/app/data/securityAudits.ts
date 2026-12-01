@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.187.1",
+    meta: "Reviewed <strong>2026-12-01</strong> &middot; scope: the statements about what is stored and backed up.",
+    body: [
+      {
+        kind: "p",
+        html: "The data-retention policy, the status page and the project's documents now describe the all-time totals the previous release added: they said the database has four tables, and it has five. A test now compares the policy with the real database. Nothing about what is collected or kept changed in this release. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.187.0",
     meta: "Reviewed <strong>2026-12-01</strong> &middot; scope: the count of checks, how it is stored and shown, large requests and the update script.",
     body: [

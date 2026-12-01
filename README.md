@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.187.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5920%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.187.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5925%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1353,7 +1353,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**5,920 tests** across 333 test files (API 3,178 · Web 2,566 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**5,925 tests** across 334 test files (API 3,178 · Web 2,571 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -1388,10 +1388,10 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
   TEST SUMMARY
 ════════════════════════════════════════════════════════════
   ✔ API      3178 passed (184 files)
-  ✔ Web      2566 passed (138 files)
+  ✔ Web      2571 passed (139 files)
   ✔ CLI      176 passed (11 files)
 ────────────────────────────────────────────────────────────
-  ✔ 5920 tests passed across 333 files
+  ✔ 5925 tests passed across 334 files
 ════════════════════════════════════════════════════════════
 ```
 
@@ -1589,7 +1589,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 
 </details>
 
-### Web Tests (2,566 tests)
+### Web Tests (2,571 tests)
 
 <details>
 <summary><strong>Per-file coverage</strong> — all 136 test files — click to expand</summary>
@@ -2044,12 +2044,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.187.0 — 2026-12-01 · One live count of checks on every page (the count of checks, how it is stored and shown, large requests and the update script)
+### v1.187.1 — 2026-12-01 · The policy and documents describe the new table (the statements about what is stored and backed up)
 
-SECURITY-RELEVANT. **Low, fixed (two findings deferred from v1.185.2):** a caller could hold the places for large JSON bodies with a byte now and then, up to the 30-second deadline; a body that stops for 5 seconds, or averages under 4 KB a second after 8, is now cut off, and the report and bulk limiters count an IPv6 connection by its /56. The deploy's install and build no longer receive the service token. **Medium, fixed before release (automated review of the commit):** checks waiting for a refusing database were retried after the handle had closed, and one at a time, so a lock could hold up the whole service; they are now written before closing, in one short transaction, and a blocked database is not tried by every request. A reading of the count was compared with the highest one after a wait, which could report a loss that had not happened. The new totals hold an event type, a file type from a fixed list, a grade, the request tier and a number: no name, fingerprint or date; triggers refuse to lower, delete or relabel them. 49 protections were removed one at a time; 48 failed tests, and the other is redundant with a second one. **Inherent:** a process killed outright loses a check still waiting in its memory. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,920 green. Lint, format check, typecheck and the production build were clean.
+No new attack surface: words and one test; no route, input, storage or scoring changed. v1.187.0 added a fifth database table and left § 8a saying there were exactly four; corrected before either release was deployed, with the other places that list what is stored or backed up. `schemaInPolicy.test.ts` now builds the real database and fails when a table, or the newest migration, is missing from § 8a; three deliberate mismatches each failed it. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,925 green. Lint, format check, typecheck and the production build were clean.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.187.0 — 2026-12-01 · One live count of checks on every page (the count of checks, how it is stored and shown, large requests and the update script)
+
+SECURITY-RELEVANT. **Low, fixed (two findings deferred from v1.185.2):** a caller could hold the places for large JSON bodies with a byte now and then, up to the 30-second deadline; a body that stops for 5 seconds, or averages under 4 KB a second after 8, is now cut off, and the report and bulk limiters count an IPv6 connection by its /56. The deploy's install and build no longer receive the service token. **Medium, fixed before release (automated review of the commit):** checks waiting for a refusing database were retried after the handle had closed, and one at a time, so a lock could hold up the whole service; they are now written before closing, in one short transaction, and a blocked database is not tried by every request. A reading of the count was compared with the highest one after a wait, which could report a loss that had not happened. The new totals hold an event type, a file type from a fixed list, a grade, the request tier and a number: no name, fingerprint or date; triggers refuse to lower, delete or relabel them. 49 protections were removed one at a time; 48 failed tests, and the other is redundant with a second one. **Inherent:** a process killed outright loses a check still waiting in its memory. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,920 green. Lint, format check, typecheck and the production build were clean.
 
 ### v1.186.1 — 2026-12-01 · A button that checks for the latest update (the update check on the About page and one dependency)
 

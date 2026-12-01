@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.187.1] - 2026-12-01
+
+### Fixed
+
+- **The policy and documents describe the new table.** The data-retention policy (§§ 7, 7a, 8, 8a), the status page's backup card, the README, AGENTS.md and the backup guide now describe the all-time totals added by v1.187.0; § 8a said the database has exactly four tables, and it has five. § 7a also names the saved reports and repair records that backups hold. A test holds § 8a to the real database.
+
+### Notes
+
+- Tests 5,925 across 334 files (API 3,178 · Web 2,571 · CLI 176).
+
 ## [1.187.0] - 2026-12-01
 
 ### Added
