@@ -109,8 +109,9 @@ describe("a PDF that never yields is killed, and the service stays up", () => {
     const took = Date.now() - started;
 
     expect(outcome).toMatchObject({ killed: true, code: "ETIMEDOUT" });
-    // Stopped a few seconds after the limit — not minutes later.
-    expect(took).toBeLessThan(25_000);
+    // Stopped soon after the limit — not minutes later. About 6 s here and 26 s
+    // on a slow CI runner; with the limit off it ran past 400 s (2026-12-01).
+    expect(took).toBeLessThan(60_000);
     // The whole point: while that file was being parsed, THIS process (the
     // API, in production) went on answering. In process, the stall equalled
     // the entire run.
@@ -118,7 +119,7 @@ describe("a PDF that never yields is killed, and the service stays up", () => {
     // Nothing is left behind: the process that was parsing it no longer exists.
     expect(pid).toBeGreaterThan(0);
     expect(await gone(pid)).toBe(true);
-  }, 60_000);
+  }, 120_000);
 
   it("a process that uses too much memory is stopped by its own watchdog", async () => {
     let pid = 0;
