@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.187.0] - 2026-12-01
+
+### Added
+
+- **One live count of checks on every page.** The home page, the status page and the trust page show the same live count of checks, with the time it was read, and say so when it cannot be read; the figure recorded at a release is never shown. Deleted usage-log rows are added to permanent totals by a trigger in the database (migration 19), and `restore-db.sh` carries forward what was recorded since a snapshot. A check the database cannot record at once waits and is retried. `/status` reports `check_count` and `audit_log` when the count could be wrong. `distinct_documents.total` is now `last_365d`. Data-retention policy v1.26. Large request bodies that stall give up their place, report and bulk limits count IPv6 by its /56, and the service token is withheld from the deploy's install and build.
+
+### Notes
+
+- Tests 5,920 across 333 files (API 3,178 · Web 2,566 · CLI 176).
+
 ## [1.186.1] - 2026-12-01
 
 ### Added

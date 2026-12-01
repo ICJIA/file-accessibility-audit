@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.187.0",
+    meta: "Reviewed <strong>2026-12-01</strong> &middot; scope: the count of checks, how it is stored and shown, large requests and the update script.",
+    body: [
+      {
+        kind: "p",
+        html: "The all-time count of checks is now kept in totals that hold nothing about any document: no file name, fingerprint or date. Two ways to tie up the service with slow requests were closed, and the tools that build an update no longer receive a service key they do not need. Problems found in the first version of this change, which could have lost a record at a restart, slowed the service or raised a false alarm, were fixed before release. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.186.1",
     meta: "Reviewed <strong>2026-12-01</strong> &middot; scope: the update check on the About page and one dependency.",
     body: [
