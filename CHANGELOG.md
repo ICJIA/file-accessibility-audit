@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.186.1] - 2026-12-01
+
+### Added
+
+- **A button that checks for the latest update.** A button on the About page asks the server for its version. If it is newer, the page reloads onto it, asking first when an audit or a report is open. Otherwise the button says you have the latest update. Dependency: cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m, Windows only). The CI time limit is 45 minutes.
+
+### Notes
+
+- Tests 5,870 across 330 files (API 3,143 · Web 2,551 · CLI 176).
+
 ## [1.186.0] - 2026-11-30
 
 ### Added

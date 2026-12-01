@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.186.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5856%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.186.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5870%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1353,7 +1353,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**5,856 tests** across 330 test files (API 3,143 · Web 2,537 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**5,870 tests** across 330 test files (API 3,143 · Web 2,551 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -1388,10 +1388,10 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
   TEST SUMMARY
 ════════════════════════════════════════════════════════════
   ✔ API      3143 passed (181 files)
-  ✔ Web      2537 passed (138 files)
+  ✔ Web      2551 passed (138 files)
   ✔ CLI      176 passed (11 files)
 ────────────────────────────────────────────────────────────
-  ✔ 5856 tests passed across 330 files
+  ✔ 5870 tests passed across 330 files
 ════════════════════════════════════════════════════════════
 ```
 
@@ -1586,7 +1586,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 
 </details>
 
-### Web Tests (2,537 tests)
+### Web Tests (2,551 tests)
 
 <details>
 <summary><strong>Per-file coverage</strong> — all 136 test files — click to expand</summary>
@@ -2037,12 +2037,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.186.0 — 2026-11-30 · An optional email address on the feedback forms (the optional email address on the two feedback forms)
+### v1.186.1 — 2026-12-01 · A button that checks for the latest update (the update check on the About page and one dependency)
 
-SECURITY-RELEVANT: one new visitor-controlled field on `POST /api/feedback`, which reaches the mail service as `reply_to` and nowhere else. It accepts one plain address or nothing: no second address, display name, header, control or look-alike character, encoded (`xn--`) domain, or anything over 254 characters. The message says that nobody has checked it and that it may belong to someone else. **Medium, fixed before release (found by an automated review of the commit):** an address the mail service refuses (422) would have given the sending place back, so it could be repeated until the call limit was used up for everyone; a refused message that carries a reply address now keeps its place. Protections were removed one at a time and each failed tests, after one missing length test was added. Browser flow and axe (WCAG 2.1 A/AA and best practice) clean with the field's error showing. **Inherent:** a visitor can type somebody else's address, and a reply would go there. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,856 green. Lint, format check, typecheck and the production build were clean.
+No new route, input, storage or scoring. The button reads the existing public `/api/health`, accepts only a version made of three numbers, shows it as text, stops after 8 seconds, and reloads the same page; it cannot send a visitor anywhere else, and it asks before closing an audit or a report. **Critical by its advisory, not reachable here, fixed:** `cross-spawn` 7.0.6 (GHSA-ghv9-86vm-4v8m), command injection on Windows when running batch files. It reaches the production tree only through Nuxt's developer tools, and the server is Linux. Updated to 7.1.2 as the only package changed in the lockfile, after reading the difference between the two published versions. `pnpm audit --prod` after the update: no known advisories in production dependencies. Tests 5,870 green. Lint, format check, typecheck and the production build were clean.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.186.0 — 2026-11-30 · An optional email address on the feedback forms (the optional email address on the two feedback forms)
+
+SECURITY-RELEVANT: one new visitor-controlled field on `POST /api/feedback`, which reaches the mail service as `reply_to` and nowhere else. It accepts one plain address or nothing: no second address, display name, header, control or look-alike character, encoded (`xn--`) domain, or anything over 254 characters. The message says that nobody has checked it and that it may belong to someone else. **Medium, fixed before release (found by an automated review of the commit):** an address the mail service refuses (422) would have given the sending place back, so it could be repeated until the call limit was used up for everyone; a refused message that carries a reply address now keeps its place. Protections were removed one at a time and each failed tests, after one missing length test was added. Browser flow and axe (WCAG 2.1 A/AA and best practice) clean with the field's error showing. **Inherent:** a visitor can type somebody else's address, and a reply would go there. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,856 green. Lint, format check, typecheck and the production build were clean.
 
 ### v1.185.2 — 2026-11-30 · Large requests are bounded while they arrive (how large requests are received, the feedback email's layout and the update script)
 

@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.186.1",
+    meta: "Reviewed <strong>2026-12-01</strong> &middot; scope: the update check on the About page and one dependency.",
+    body: [
+      {
+        kind: "p",
+        html: "The About page has a button that checks for the latest update and reloads the page when there is one, asking first if an audit or a report is open. It reads only the version number this service already publishes, and sends nothing about the visitor's documents. A published weakness in a third-party component was fixed by updating it; it affects Windows only, in a developer tool this service's server does not run. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.186.0",
     meta: "Reviewed <strong>2026-11-30</strong> &middot; scope: the optional email address on the two feedback forms.",
     body: [
