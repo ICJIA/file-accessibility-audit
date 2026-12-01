@@ -77,7 +77,7 @@ export function pdfjsContentId(pageRef: unknown, mcid: unknown): string | null {
 }
 
 const MAX_TABLE_CONTENT_IDS = 24;
-const MAX_CELL_ATTRIBUTES = 256;
+const MAX_CELL_ATTRIBUTES = 32;
 
 // Normalize an object-map KEY to the reference-VALUE form: qpdf JSON v2 keys
 // the object map as "obj:N 0 R" while indirect-reference values inside

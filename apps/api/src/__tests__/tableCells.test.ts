@@ -277,7 +277,7 @@ describe("through the real table reader and scorer", () => {
       { "/S": "/Table", "/K": [{ "/S": "/TR", "/K": [{ "/S": "/TH", "/A": attrs }] }] },
       {},
     );
-    expect(read).toBeLessThan(20_000);
+    expect(read).toBeLessThan(2_000);
   });
 
   it("every table of a document shares one budget", () => {
