@@ -89,6 +89,7 @@ function cellPlace(raw: unknown): CellPlace | null {
 
 const CELL = "pdf.table_markup.scope_missing_cell";
 const MORE = "pdf.table_markup.scope_missing_more_cells";
+const UNPLACED = "pdf.table_markup.scope_missing_unplaced_cells";
 const COUNTS = "pdf.table_markup.scope_missing_item";
 
 export interface CellsToFix {
@@ -111,8 +112,9 @@ export function cellsToFix(findingDetails: unknown): CellsToFix | null {
     if (d.code === CELL) {
       const c = cellPlace(d.cell);
       if (c) cells.push(c);
-    } else if (d.code === MORE) more = words(d.text, 2000);
-    else if (d.code === COUNTS) {
+    } else if (d.code === MORE || d.code === UNPLACED) {
+      more = [more, words(d.text, 2000)].filter(Boolean).join(" ");
+    } else if (d.code === COUNTS) {
       const [count, total] = [whole(d.count), whole(d.total)];
       if (count && total && count < total) partlyDone = true;
     }

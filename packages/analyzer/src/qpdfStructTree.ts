@@ -16,6 +16,8 @@
 import {
   contentOf,
   locateUnscopedHeaders,
+  documentBudget,
+  type WorkBudget,
   type CellReader,
   type HeaderCellLocation,
 } from "./tableCells.js";
@@ -75,6 +77,7 @@ export function pdfjsContentId(pageRef: unknown, mcid: unknown): string | null {
 }
 
 const MAX_TABLE_CONTENT_IDS = 24;
+const MAX_CELL_ATTRIBUTES = 256;
 
 // Normalize an object-map KEY to the reference-VALUE form: qpdf JSON v2 keys
 // the object map as "obj:N 0 R" while indirect-reference values inside
@@ -359,6 +362,7 @@ export function analyzeTable(
   objects: any,
   roleMap: Record<string, string> = {},
   pageNumber: (pageRef: string) => number | undefined = () => undefined,
+  budget: WorkBudget = documentBudget(),
 ): TableAnalysis {
   const result: TableAnalysis = {
     hasHeaders: false,
@@ -438,11 +442,12 @@ export function analyzeTable(
       if (r && typeof r === "object") out.push(r);
     };
     const attrs = resolved["/A"];
-    if (Array.isArray(attrs)) attrs.forEach(push);
+    // A cell has a handful of these. The bound is for a file built to be slow.
+    if (Array.isArray(attrs)) attrs.slice(0, MAX_CELL_ATTRIBUTES).forEach(push);
     else if (attrs) push(attrs);
     const cls = resolved["/C"];
     const names = Array.isArray(cls) ? cls : cls ? [cls] : [];
-    for (const n of names) {
+    for (const n of names.slice(0, MAX_CELL_ATTRIBUTES)) {
       if (typeof n === "string") push(classMap()[n]);
     }
     return out;
@@ -628,12 +633,12 @@ export function analyzeTable(
     contentId: pdfjsContentId,
     pageNumber,
   };
-  const located = locateUnscopedHeaders(trNodes, tableObj["/Pg"], reader);
+  const located = locateUnscopedHeaders(trNodes, tableObj["/Pg"], reader, budget);
   if (located.cells.length > 0) result.unscopedCells = located.cells;
   if (located.firstPage !== undefined) result.firstPage = located.firstPage;
   for (const kid of directKids) {
     if (getTag(kid) !== "/Caption") continue;
-    const { ids } = contentOf(kid, tableObj["/Pg"], reader);
+    const { ids } = contentOf(kid, tableObj["/Pg"], reader, budget);
     if (ids.length > 0) result.captionIds = ids;
     break;
   }

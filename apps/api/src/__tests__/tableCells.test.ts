@@ -1,6 +1,10 @@
 /** Where is the header cell with no Scope? (2026-12-01) The trap documents
  *  250–254 test it end to end; this pins the awkward shapes. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { analyzeTable } from "@file-audit/analyzer/qpdfStructTree";
+import { scoreDocument } from "../services/scorer.js";
+import { makePdfjs, makeQpdf } from "./helpers/mockResults.js";
 import {
   MAX_CELL_LOCATIONS,
   contentOf,
@@ -142,6 +146,40 @@ describe("which cell", () => {
     expect(read).toBeLessThanOrEqual(1_000);
   });
 
+  it("one budget for every table of a document, charged for entries that are not cells too", () => {
+    let tagged = 0;
+    const counting: CellReader = { ...reader, tag: (n) => (tagged++, reader.tag(n)) };
+    const budget = { left: 3_000 };
+    for (let t = 0; t < 200; t++) {
+      const junk = Array.from({ length: 100 }, () => ({ "/S": "/P" }));
+      locateUnscopedHeaders([{ "/K": junk }, { "/K": [...junk] }], null, counting, budget);
+    }
+    expect(tagged).toBeLessThanOrEqual(3_000);
+  });
+
+  it("asks each cell object its span and scope once, however often it is listed", () => {
+    let asked = 0;
+    const counting: CellReader = {
+      ...reader,
+      span: (n, k) => (asked++, reader.span(n, k)),
+      hasScope: (n) => (asked++, reader.hasScope(n)),
+    };
+    const shared = node(h);
+    locateUnscopedHeaders(
+      Array.from({ length: 500 }, () => ({ "/K": [shared, shared, shared] })),
+      null,
+      counting,
+    );
+    expect(asked).toBeLessThanOrEqual(3);
+  });
+
+  it("reads a shared piece of content once", () => {
+    const p = { "/S": "/P", "/Pg": "1 0 R", "/K": 7 };
+    expect(
+      contentOf({ "/S": "/TH", "/K": [p, p, { "/S": "/P", "/K": [p] }] }, null, reader).ids,
+    ).toEqual(["p1R_mc7"]);
+  });
+
   it("a cell or row listed twice is one cell", () => {
     const r1 = row(hs, hs);
     const r2 = row(h, d);
@@ -176,6 +214,13 @@ describe("reading order", () => {
     const order = structReadingOrder(root, objects, new Set(["3 0 R", "7 0 R", "8 0 R", "9 0 R"]));
     expect([...order.keys()]).toEqual(["9 0 R", "8 0 R", "7 0 R"]);
     expect(structReadingOrder(null, {}, new Set(["1 0 R"])).size).toBe(0);
+    let looked = 0;
+    const loops: any = new Proxy(
+      { "obj:1 0 R": { "/K": ["2 0 R", "1 0 R"] }, "obj:2 0 R": { "/K": ["1 0 R"] } },
+      { get: (t: any, k) => (looked++, t[k]) },
+    );
+    structReadingOrder({ "/K": ["1 0 R"] }, loops, new Set(["9 0 R"]));
+    expect(looked).toBeLessThan(50);
   });
 });
 
@@ -190,5 +235,58 @@ describe("words quoted from the document", () => {
     expect(long.endsWith("…")).toBe(true);
     const emoji = quotable(cp(0x1f600).repeat(80), 60);
     expect([...emoji]).toHaveLength(60);
+  });
+});
+
+describe("through the real table reader and scorer", () => {
+  it("a header outside any row is counted, and said to have no known place", () => {
+    const th = (scope?: string) => ({
+      "/S": "/TH",
+      ...(scope ? { "/A": { "/Scope": scope } } : {}),
+    });
+    const tr = (...k: any[]) => ({ "/S": "/TR", "/K": k });
+    const table = {
+      "/S": "/Table",
+      "/K": [
+        tr(th("/Column"), th("/Column")),
+        tr(th(), { "/S": "/TD" }),
+        tr(th("/Row"), { "/S": "/TD" }),
+        { "/S": "/Div", "/K": [th(), th()] },
+      ],
+    };
+    const t = analyzeTable(table, {});
+    expect(t.scopeMissingCount).toBe(3);
+    expect(t.unscopedCells).toHaveLength(1);
+    const qpdf = makeQpdf();
+    qpdf.tables = [t];
+    const lines = scoreDocument(qpdf, makePdfjs())
+      .categories.find((c) => c.id === "table_markup")!
+      .findings.filter((f) => /^(Where|And)/.test(f));
+    expect(lines[0]).toMatch(/row 2, column 1 .*Set its Scope to Row\.$/);
+    expect(lines[1]).toMatch(/^And 2 header cell\(s\) without Scope whose place in the table/);
+    expect(lines).toHaveLength(2);
+  });
+
+  it("a cell with a vast list of attributes costs a bounded amount", () => {
+    let read = 0;
+    const attrs = Array.from(
+      { length: 100_000 },
+      () => new Proxy({}, { get: () => (read++, undefined) }),
+    );
+    analyzeTable(
+      { "/S": "/Table", "/K": [{ "/S": "/TR", "/K": [{ "/S": "/TH", "/A": attrs }] }] },
+      {},
+    );
+    expect(read).toBeLessThan(20_000);
+  });
+
+  it("every table of a document shares one budget", () => {
+    const src = readFileSync(
+      new URL("../../../../packages/analyzer/src/qpdfService.ts", import.meta.url),
+      "utf8",
+    );
+    expect(src).toMatch(
+      /const budget = documentBudget\(\);\s*for \(const candidate of topTables\) \{[\s\S]{0,200}tablePages\?\.get\(ref\), budget\)/,
+    );
   });
 });

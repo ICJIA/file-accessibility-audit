@@ -100,6 +100,15 @@ describe("a cell, as a person finds it", () => {
   });
 });
 
+it("cells that could not be placed are said, beside the ones counted by page", () => {
+  const r = cellsToFix([
+    detail(cell()),
+    { code: "pdf.table_markup.scope_missing_more_cells", text: "And 11 more." },
+    { code: "pdf.table_markup.scope_missing_unplaced_cells", text: "And 2 header cell(s)." },
+  ])!;
+  expect(r.more).toBe("And 11 more. And 2 header cell(s).");
+});
+
 describe("the map", () => {
   const map = (row: number, column: number, rows: number, columns: number) =>
     only({ row, column, rows, columns }).map!;

@@ -1,4 +1,4 @@
-import { structReadingOrder } from "./tableCells.js";
+import { documentBudget, structReadingOrder } from "./tableCells.js";
 import { execFile, execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -1456,9 +1456,10 @@ function parseQpdfJson(json: any): QpdfResult {
       return x === y ? 0 : x - y;
     });
     const tablePages = topTables.length > 0 ? buildPageRefToNum(json, objects) : null;
+    const budget = documentBudget();
     for (const candidate of topTables) {
       result.tables.push(
-        analyzeTable(candidate.obj, objects, roleMap, (ref) => tablePages?.get(ref)),
+        analyzeTable(candidate.obj, objects, roleMap, (ref) => tablePages?.get(ref), budget),
       );
     }
 

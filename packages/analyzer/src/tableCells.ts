@@ -43,13 +43,14 @@ export interface CellReader {
   pageNumber(pageRef: string): number | undefined;
 }
 
-/** Work left for one table: every node and every content leaf costs one. A
- *  cell shared by many rows is read once and then costs nothing. */
+/** Work left for one DOCUMENT, shared by all its tables: every row entry, node
+ *  and content leaf costs one, whether or not it turns out to be a cell. Far
+ *  above any real report (a 20-page table is about 5,000). */
 export interface WorkBudget {
   left: number;
 }
-export const MAX_TABLE_WORK = 100_000;
-export const tableBudget = (): WorkBudget => ({ left: MAX_TABLE_WORK });
+export const MAX_DOCUMENT_WORK = 400_000;
+export const documentBudget = (): WorkBudget => ({ left: MAX_DOCUMENT_WORK });
 
 /** A table inside a cell holds other people's cells: never read as part of
  *  this one. The policy says data cells are not quoted. */
@@ -60,7 +61,7 @@ export function contentOf(
   node: unknown,
   inheritedPage: unknown,
   r: CellReader,
-  budget: WorkBudget = tableBudget(),
+  budget: WorkBudget = documentBudget(),
 ): { ids: string[]; pages: number[] } {
   const ids: string[] = [];
   const pages: number[] = [];
@@ -113,15 +114,35 @@ export function locateUnscopedHeaders(
   trNodes: unknown[],
   tablePage: unknown,
   r: CellReader,
+  budget: WorkBudget = documentBudget(),
 ): { cells: HeaderCellLocation[]; firstPage?: number } {
   const cells: HeaderCellLocation[] = [];
   /** For each column, how many more rows a cell above still covers. */
   let covered: number[] = [];
   const rowPages: Array<number | undefined> = [];
   const pending: Array<HeaderCellLocation & { rowIndex: number }> = [];
-  const budget = tableBudget();
   const rowsSeen = new Set<unknown>();
-  const cellsSeen = new Set<unknown>();
+  /** What each cell object says, read once however often it is listed. */
+  const facts = new Map<
+    unknown,
+    { tag: string | null; cs: number; rs: number; scoped: boolean; fresh: boolean }
+  >();
+  const factsOf = (cell: unknown) => {
+    const obj = r.resolve(cell);
+    const known = facts.get(obj);
+    if (known) return known;
+    const tag = r.tag(cell);
+    const isCell = tag === "/TH" || tag === "/TD";
+    const f = {
+      tag,
+      cs: isCell ? Math.min(r.span(cell, "/ColSpan"), MAX_GRID_COLUMNS) : 1,
+      rs: isCell ? Math.min(r.span(cell, "/RowSpan"), MAX_GRID_ROWS) : 1,
+      scoped: tag === "/TH" && r.hasScope(cell),
+      fresh: true,
+    };
+    facts.set(obj, f);
+    return f;
+  };
   for (const [rowIndex, tr] of trNodes.slice(0, MAX_GRID_ROWS).entries()) {
     if (budget.left <= 0) break;
     budget.left -= 1;
@@ -135,23 +156,25 @@ export function locateUnscopedHeaders(
     rowsSeen.add(rowObj);
     const kids = rowObj?.["/K"];
     const pageRef = typeof rowObj?.["/Pg"] === "string" ? rowObj["/Pg"] : tablePage;
-    const rowCells = (Array.isArray(kids) ? kids : kids === undefined ? [] : [kids]).filter(
-      (c: unknown) => r.tag(c) === "/TH" || r.tag(c) === "/TD",
-    );
-    const allHeaders = rowCells.length > 1 && rowCells.every((c: unknown) => r.tag(c) === "/TH");
+    const rowCells: unknown[] = [];
+    for (const c of Array.isArray(kids) ? kids : kids === undefined ? [] : [kids]) {
+      budget.left -= 1;
+      if (budget.left <= 0) break;
+      const { tag } = factsOf(c);
+      if (tag === "/TH" || tag === "/TD") rowCells.push(c);
+    }
+    const allHeaders = rowCells.length > 1 && rowCells.every((c) => factsOf(c).tag === "/TH");
     const next = covered.map((n) => Math.max(0, n - 1));
     let col = 0;
     let rowPage: number | undefined;
     for (const cell of rowCells) {
       while ((covered[col] ?? 0) > 0) col++;
-      const cs = Math.min(r.span(cell, "/ColSpan"), MAX_GRID_COLUMNS);
-      const rs = Math.min(r.span(cell, "/RowSpan"), MAX_GRID_ROWS);
-      const obj = r.resolve(cell);
-      const again = cellsSeen.has(obj);
-      cellsSeen.add(obj);
-      budget.left -= 1;
+      const fact = factsOf(cell);
+      const { cs, rs } = fact;
+      const again = !fact.fresh;
+      fact.fresh = false;
       const needsIds =
-        !again && pending.length < MAX_CELL_LOCATIONS && r.tag(cell) === "/TH" && !r.hasScope(cell);
+        !again && pending.length < MAX_CELL_LOCATIONS && fact.tag === "/TH" && !fact.scoped;
       // The page of a row is the page of its first cell that has content.
       if ((!again && rowPage === undefined) || needsIds) {
         const { ids, pages } = contentOf(cell, pageRef, r, budget);
@@ -174,8 +197,8 @@ export function locateUnscopedHeaders(
           });
         }
       }
-      for (let c = col; c < Math.min(col + cs, MAX_GRID_COLUMNS); c++) {
-        if (rs > 1) next[c] = Math.max(next[c] ?? 0, rs - 1);
+      for (let c = col; rs > 1 && c < Math.min(col + cs, MAX_GRID_COLUMNS); c++) {
+        next[c] = Math.max(next[c] ?? 0, rs - 1);
       }
       col += cs;
       if (col > MAX_GRID_COLUMNS || budget.left <= 0) break;

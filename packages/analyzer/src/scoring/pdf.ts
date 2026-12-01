@@ -2150,6 +2150,12 @@ function unscopedCellFindings(
     );
   const out: string[] = [];
   const rest = new Map<string, number>();
+  // Header cells counted as missing Scope but not placed: outside any row, or
+  // past a limit. Said, so that the numbers always add up.
+  const unplaced = tables.reduce(
+    (n, { t }) => n + Math.max(0, t.scopeMissingCount - (t.unscopedCells?.length ?? 0)),
+    0,
+  );
   for (const { t, i } of tables) {
     const caption = textOf(t.captionIds, MAX_CAPTION_QUOTE);
     const table =
@@ -2198,6 +2204,13 @@ function unscopedCellFindings(
       fd("pdf.table_markup.scope_missing_more_cells", {
         count: more,
       })`And ${more} more header cell(s) without Scope: ${places.join("; ")}${rest.size > 40 ? "; and more pages" : ""}.`,
+    );
+  }
+  if (unplaced > 0) {
+    out.push(
+      fd("pdf.table_markup.scope_missing_unplaced_cells", {
+        count: unplaced,
+      })`And ${unplaced} header cell(s) without Scope whose place in the table could not be read from the file. In Acrobat's Table Editor, look for header cells with no Scope.`,
     );
   }
   return out;

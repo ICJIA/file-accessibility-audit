@@ -687,6 +687,11 @@ export const PDF_FINDING_CODES = defineFindingCodes({
     "How many more header cells lack Scope than are listed one by one, by page.",
     ["1.3.1"],
   ],
+  "pdf.table_markup.scope_missing_unplaced_cells": [
+    "failure",
+    "How many header cells without Scope could not be placed in their table.",
+    ["1.3.1"],
+  ],
   "pdf.table_markup.scope_which_value_fix": [
     "howto",
     "Which Scope value to set on which header cell.",
