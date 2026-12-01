@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.188.0",
+    meta: "Reviewed <strong>2026-12-01</strong> &middot; scope: how a report locates and quotes table cells.",
+    body: [
+      {
+        kind: "p",
+        html: "A report can now quote the words of a table's header cells that need fixing, so that an author can find them; such a cell can be a person's name, and the data-retention policy now says so. Data cells are never quoted: a way in which a table placed inside a header cell could have been quoted was found and closed before release, and a trap document now guards it. The new reading is limited, so that a file built to be slow cannot keep the service busy with it. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.187.2",
     meta: "Reviewed <strong>2026-12-01</strong> &middot; scope: the wording of the count and the status page's layout on small screens.",
     body: [

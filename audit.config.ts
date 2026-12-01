@@ -292,7 +292,7 @@ export const ANNOUNCEMENTS = [
     linkText: "Check a document",
     linkTo: "/",
     linkExternal: false,
-    wcagRefs: [{ sc: "1.3.1", slug: "info-and-relationships" }],
+    wcagRefs: [{ sc: "1.3.1", name: "Info and Relationships", slug: "info-and-relationships" }],
     date: "December 1, 2026",
   },
   {

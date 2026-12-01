@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.188.0] - 2026-12-01
+
+### Added
+
+- **Exactly which table cell.** **The report names the exact header cell that has no Scope.** A box above the fix steps gives the page, table, row and column, the cell's words, the Scope its position settles, and a small map of the table; in a table over several pages, the row on that page too. The steps, the printed plan and every export name the same cell. Tables are numbered in reading order (the file's storage order could name the wrong one), the line saying that every header was associated is no longer printed beside a failure, and a partly scoped table is no longer sent back to Word, whose export writes no Scope. At most 25 cells are listed one by one and the rest are counted by page; cells that cannot be placed are counted too. Six trap documents of invented data (250-255, 255 in all); no score moved on any of the 369 documents already in the ledger. Data-retention policy v1.27. A batch timing test no longer needs exactly 3,000 ms.
+
+### Notes
+
+- Tests 5,956 across 336 files (API 3,196 · Web 2,584 · CLI 176).
+
 ## [1.187.2] - 2026-12-01
 
 ### Changed
