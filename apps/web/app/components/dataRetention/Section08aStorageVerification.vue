@@ -235,14 +235,17 @@ try {
         <strong>findings can quote short strings copied from inside the document</strong>, because
         naming the problem requires showing it. Specifically: the document's own metadata (title,
         author, subject, keywords, creator/producer), image alt-text values, link text and link
-        destinations with their page numbers, heading text (an outline of up to 40 headings, each
-        cut at 80 characters), slide titles, worksheet and table names, bookmark titles, form-field
-        <em>names</em>, font names, up to five short lines (80 characters or fewer) that are styled
-        to look like headings but are not marked as headings — so the report can name them — and —
-        since v1.83.0 — an excerpt of up to 80 characters from each box of text the document tags as
-        an image, so the report can point at the right box instead of telling an author to describe
-        it. For example, the alt-text check quotes each image's alt text so a reader can judge it
-        (<code class="text-xs font-mono">packages/analyzer/src/scoring/pdf.ts</code>):
+        destinations with their page numbers, the words of a table's header cells that need fixing
+        (up to 60 characters each, at most 25 cells) and that table's caption (up to 80 characters),
+        heading text (an outline of up to 40 headings, each cut at 80 characters), slide titles,
+        worksheet and table names, bookmark titles, form-field <em>names</em>, font names, up to
+        five short lines (80 characters or fewer) that are styled to look like headings but are not
+        marked as headings — so the report can name them — and — since v1.83.0 — an excerpt of up to
+        80 characters from each box of text the document tags as an image, so the report can point
+        at the right box instead of telling an author to describe it. For example, the alt-text
+        check quotes each image's alt text so a reader can judge it (<code class="text-xs font-mono"
+          >packages/analyzer/src/scoring/pdf.ts</code
+        >):
       </p>
       <pre
         class="rounded-lg bg-[var(--surface-deep)] border border-[var(--border)] px-4 py-3 text-xs font-mono text-[var(--text-secondary)] overflow-x-auto mb-3"
@@ -264,8 +267,8 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
         A shared report is retrievable by its unguessable 128-bit random ID, its link stops working
         365 days after creation, the stored row itself is deleted by the cleanup sweep roughly 30
         days after that (§ 7, tool v1.51.0+), and remediation job rows carrying the same report JSON
-        are purged after 30 days. If a document is sensitive enough that its alt text, link URLs, or
-        bookmark titles are themselves confidential,
+        are purged after 30 days. If a document is sensitive enough that its alt text, link URLs,
+        table header cells or bookmark titles are themselves confidential,
         <strong>audit it without sharing the report</strong> — the plain audit path stores none of
         this.
       </p>

@@ -60,6 +60,10 @@ export interface PdfjsResult {
    *  a header-less table that draws nothing is a layout grid, as in Word
    *  (pdfTableDrawsNothing). Capped; absent on older stored reports. */
   tableRegions?: TableRegion[];
+  /** The words of table header cells and captions, by marked-content id, so a
+   *  finding can name the cell it means. Only where the page's text could be
+   *  attributed; capped; never read by a score and never reported whole. */
+  tableCellText?: Record<string, string>;
   author: string | null;
   subject: string | null;
   lang: string | null;
@@ -416,6 +420,7 @@ export async function analyzeWithPdfjs(
       elementById: new Map(),
       unreliablePages: new Set(),
     };
+    const tableCellText: Record<string, string> = {};
     const pendingTablePages = new Map<number, { tree: unknown; boxes: Map<string, number[]> }>();
     for (let i = 1; i <= doc.numPages; i++) {
       throwIfAborted();
@@ -488,6 +493,7 @@ export async function analyzeWithPdfjs(
       // below, which knows what the page paints.
       if (tree && pageTextReliable && treeHasTable(tree)) {
         pendingTablePages.set(i, { tree, boxes: textBoxesById(textContent.items) });
+        if (textById) collectTableCellText(tree, textById, tableCellText);
       }
 
       // Where each marked-content id sits in the tree, for the
@@ -803,6 +809,7 @@ export async function analyzeWithPdfjs(
     result.imageOnlyPages = imageOnlyPages;
     result.imageCount = imageCount;
     result.tableRegions = tableRegions;
+    if (Object.keys(tableCellText).length > 0) result.tableCellText = tableCellText;
     result.nonArtifactImageCount = nonArtifactImageCount;
     result.nonArtifactImageRuns = nonArtifactImageRuns;
     result.artifactRunCount = artifactRunCount;
@@ -1172,6 +1179,32 @@ export function collectStructAttribution(
       for (const c of node.children) visit(c, heading, nearestBlock);
   };
   visit(tree, false, null);
+}
+
+const MAX_TABLE_CELL_TEXTS = 20_000;
+const MAX_TABLE_CELL_CHARS = 120;
+
+/** The words of one page's header cells and captions, by marked-content id. */
+function collectTableCellText(
+  tree: unknown,
+  textById: Map<string, string>,
+  out: Record<string, string>,
+): void {
+  let held = Object.keys(out).length;
+  const visit = (n: any, wanted: boolean, depth: number): void => {
+    if (!n || typeof n !== "object" || depth > 200 || held >= MAX_TABLE_CELL_TEXTS) return;
+    const take = wanted || n.role === "TH" || n.role === "Caption";
+    if (n.type === "content" && typeof n.id === "string" && take) {
+      const text = textById.get(n.id);
+      // The id is pdf.js's own form: never a name that could reach a prototype.
+      if (text?.trim() && /^p\d+R\d*_mc\d+$/.test(n.id) && !Object.hasOwn(out, n.id)) {
+        out[n.id] = text.slice(0, MAX_TABLE_CELL_CHARS);
+        held += 1;
+      }
+    }
+    if (Array.isArray(n.children)) for (const c of n.children) visit(c, take, depth + 1);
+  };
+  visit(tree, false, 0);
 }
 
 /** One table's area on one page, and whether anything is drawn in it. */

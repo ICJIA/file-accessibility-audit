@@ -354,6 +354,176 @@ function tableDoc(rows: TableRowSpec[], title: string, opts: { ruled?: boolean }
 }
 const cells = (tag: "TH" | "TD", ...texts: string[]) => texts.map((text) => ({ tag, text }));
 
+interface GridCell {
+  text: string;
+  scope?: "Row" | "Column" | "Both";
+  th?: boolean;
+  rowSpan?: number;
+  colSpan?: number;
+  /** Leave /Pg off the cell, its row and its table: the file does not say. */
+  noPage?: boolean;
+}
+interface GridTable {
+  caption?: string;
+  /** Each row: the page it is on (1-based) and its cells. */
+  rows: Array<{ page: number; cells: GridCell[] }>;
+}
+const H = (text: string, scope?: GridCell["scope"], more: Partial<GridCell> = {}): GridCell => ({
+  text,
+  th: true,
+  scope,
+  ...more,
+});
+const D = (...texts: string[]): GridCell[] => texts.map((text) => ({ text }));
+
+/** A tagged document of several tables over several pages, for traps about
+ *  WHERE a cell is. `backwards` stores the tables' objects last-first: the reading order is the tree's, not the file's. */
+function gridDoc(tables: GridTable[], title: string, opts: { backwards?: boolean } = {}): Buffer {
+  const objs: string[] = [];
+  const add = (body = ""): number => objs.push(body);
+  const [catalog, pages, font, root, docEl, parentTree] = [
+    add(),
+    add(),
+    add(FONT),
+    add(),
+    add(),
+    add(),
+  ];
+  const pageCount = Math.max(...tables.flatMap((t) => t.rows.map((r) => r.page)));
+  const pg = Array.from({ length: pageCount }, () => ({
+    obj: add(),
+    contents: add(),
+    body: "",
+    mcids: [] as number[],
+    y: 740,
+  }));
+  const paint = (
+    p: (typeof pg)[number],
+    tag: string,
+    x: number,
+    text: string,
+    el: number,
+  ): number => {
+    const mcid = p.mcids.length;
+    p.body += `/${tag} << /MCID ${mcid} >> BDC\nBT /F1 10 Tf ${x} ${p.y} Td (${text}) Tj ET\nEMC\n`;
+    p.mcids.push(el);
+    return mcid;
+  };
+  const docKids: number[] = [];
+  const intro = add();
+  objs[intro - 1] =
+    `<< /Type /StructElem /S /P /P ${docEl} 0 R /Pg ${pg[0]!.obj} 0 R /K ${paint(pg[0]!, "P", 72, BODY_LINES("The tables below")[0]!, intro)} >>`;
+  pg[0]!.y -= 30;
+  docKids.push(intro);
+  // Painted in reading order; stored in either.
+  const places = tables.map(() => 0);
+  for (const k of opts.backwards ? tables.map((_, n) => tables.length - 1 - n) : tables.keys()) {
+    places[k] = add();
+  }
+  tables.forEach((t, k) => {
+    const tableEl = places[k]!;
+    const kids: number[] = [];
+    if (t.caption) {
+      const p = pg[t.rows[0]!.page - 1]!;
+      const el = add();
+      objs[el - 1] =
+        `<< /Type /StructElem /S /Caption /P ${tableEl} 0 R /Pg ${p.obj} 0 R /K ${paint(p, "Caption", 72, t.caption, el)} >>`;
+      p.y -= 20;
+      kids.push(el);
+    }
+    for (const row of t.rows) {
+      const p = pg[row.page - 1]!;
+      const tr = add();
+      kids.push(tr);
+      const els = row.cells.map((c, n) => {
+        const el = add();
+        const tag = c.th ? "TH" : "TD";
+        const mcid = paint(p, tag, 72 + n * 120, c.text, el);
+        const attrs = [
+          c.scope ? `/Scope /${c.scope}` : "",
+          c.rowSpan ? `/RowSpan ${c.rowSpan}` : "",
+          c.colSpan ? `/ColSpan ${c.colSpan}` : "",
+        ].join(" ");
+        objs[el - 1] =
+          `<< /Type /StructElem /S /${tag} /P ${tr} 0 R ${c.noPage ? "" : `/Pg ${p.obj} 0 R`} /K ${mcid}` +
+          `${attrs.trim() ? ` /A << /O /Table ${attrs} >>` : ""} >>`;
+        return el;
+      });
+      objs[tr - 1] =
+        `<< /Type /StructElem /S /TR /P ${tableEl} 0 R /K [${els.map((e) => `${e} 0 R`).join(" ")}] >>`;
+      p.y -= 20;
+    }
+    objs[tableEl - 1] =
+      `<< /Type /StructElem /S /Table /P ${docEl} 0 R /K [${kids.map((e) => `${e} 0 R`).join(" ")}] >>`;
+    docKids.push(tableEl);
+    for (const p of pg) p.y -= 20;
+  });
+  pg.forEach((p, n) => {
+    objs[p.obj - 1] =
+      `<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${p.contents} 0 R /StructParents ${n} >>`;
+    objs[p.contents - 1] = stream(p.body + RULES(66, 560, [p.y + 10, 760]));
+  });
+  objs[catalog - 1] =
+    `<< /Type /Catalog /Pages ${pages} 0 R /StructTreeRoot ${root} 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>`;
+  objs[pages - 1] =
+    `<< /Type /Pages /Kids [${pg.map((p) => `${p.obj} 0 R`).join(" ")}] /Count ${pg.length} >>`;
+  objs[root - 1] = `<< /Type /StructTreeRoot /K ${docEl} 0 R /ParentTree ${parentTree} 0 R >>`;
+  objs[docEl - 1] =
+    `<< /Type /StructElem /S /Document /P ${root} 0 R /K [${docKids.map((e) => `${e} 0 R`).join(" ")}] >>`;
+  objs[parentTree - 1] =
+    `<< /Nums [${pg.map((p, n) => `${n} [${p.mcids.map((e) => `${e} 0 R`).join(" ")}]`).join(" ")}] >>`;
+  return buildPdf(objs, `<< /Title (${title}) >>`);
+}
+
+/** Four tables of invented data, one to a page; `missing` is the fourth
+ *  table's row whose label has no Scope. Nothing in these traps comes from any
+ *  real document: only the defect does. */
+const gardenTables = (missing: boolean): GridTable[] =>
+  ["Seed Packets", "Watering Cans", "Compost Bags", "Plant Labels"].map((name, k) => ({
+    caption: `List ${"ABCD"[k]} ${name} on the Shelf`,
+    rows: [
+      ["Color", "Small", "Medium", "Large"],
+      ["Blue", "11", "12", "13"],
+      ["Green", "21", "22", "23"],
+      ["Orange", "31", "32", "33"],
+      ["Purple with white dots", "41", "42", "43"],
+      ["Yellow", "51", "52", "53"],
+    ].map((texts, r) => ({
+      page: k + 1,
+      cells: texts.map((text, c) =>
+        r === 0
+          ? H(text, "Column")
+          : c === 0
+            ? H(text, missing && k === 3 && r === 4 ? undefined : "Row")
+            : { text },
+      ),
+    })),
+  }));
+
+/** A table over three pages: 12 rows to a page, each group's label spanning
+ *  four rows, so a row's second header is in column 2 although it is the
+ *  first cell of its row. `bare(row)` says which second headers lack Scope. */
+const longTable = (bare: (row: number) => boolean): GridTable => ({
+  caption: "List of Garden Beds",
+  rows: Array.from({ length: 37 }, (_, r) => ({
+    page: r === 0 ? 1 : Math.ceil(r / 12),
+    cells:
+      r === 0
+        ? [H("Row of beds", "Column"), H("Bed", "Column"), H("Bulbs", "Column")]
+        : [
+            ...((r - 1) % 4 === 0 ? [H(`Beds ${(r + 3) / 4}`, "Row", { rowSpan: 4 })] : []),
+            H(`Bed ${r}`, bare(r + 1) ? undefined : "Row"),
+            ...D(`${r * 3}`),
+          ],
+  })),
+});
+
+/** The cells a report names, as the to-do list shows them. */
+const placesOf = (r: AnalysisResult): string[] =>
+  planOf(r)
+    .flatMap((s) => s.where?.cells ?? [])
+    .map((c) => `${c.place} | ${c.text} | ${c.action}`);
+
 /** Does the verdict name `sc` against `category`? */
 const namesCriterion = (r: AnalysisResult, sc: string, category: string): boolean =>
   r.conformance.failures.some((f) => f.sc === sc && f.category === category);
@@ -5063,6 +5233,107 @@ const SAMPLES: Sample[] = [
         : "the source route does not end with exporting the PDF again";
     },
   },
+  {
+    file: "synthetic-250-unscoped-cell-tables-stored-backwards.pdf",
+    truth:
+      "Four tables of invented data on four pages, every header cell scoped but one: the label of row 5 in the FOURTH table. The file stores the tables last-first, which is legal, and the report used to number tables in storage order: it would have called this one 'Table 1', and said nothing about which cell. The report must number tables in reading order and name the exact cell everywhere it tells the author what to do: page 4, table 4 of 4, row 5, column 1, the cell's words, and Scope = Row. The to-do list must offer only the fix in the PDF: a new export from Word writes no Scope and would undo the cells already set. And nothing may say that every table's headers are associated.",
+    build: () => gridDoc(gardenTables(true), "Shelf Lists", { backwards: true }),
+    check: (r) => {
+      const t = cat("table_markup")(r);
+      if (!t || t.score !== 95) return `table_markup scored ${t?.score}, not 95`;
+      const want =
+        "Page 4 \u00b7 Table 4 of 4 \u00b7 Row 5 \u00b7 Column 1 | Purple with white dots | Set its Scope to Row";
+      const got = placesOf(r);
+      if (got.length !== 1 || got[0] !== want) return `named: ${got.join(" ;; ") || "nothing"}`;
+      const line = t.findings.find((f) => f.startsWith("Where: "));
+      if (
+        !line?.includes(
+          "page 4, table 4 of 4 (\u201cList D Plant Labels on the Shelf\u201d), row 5, column 1: \u201cPurple with white dots\u201d. Set its Scope to Row.",
+        )
+      )
+        return `the finding reads: ${line}`;
+      const step = planOf(r).find((s) => s.categoryId === "table_markup");
+      if (step?.routes.length !== 1 || step.routes[0]?.tool !== "acrobat")
+        return "the to-do list sends the author back to the source document";
+      if (
+        !step.routes[0].steps.some((s) => /^Go to page 4, table 4 of 4 .*row 5, column 1/.test(s))
+      )
+        return "no step names the page, the table, the row and the column";
+      return t.findings.some((f) => f.startsWith("Header cells are programmatically associated"))
+        ? "the report also says that every header is associated"
+        : null;
+    },
+  },
+  {
+    file: "synthetic-251-every-cell-scoped-twin.pdf",
+    truth:
+      "The same four tables, stored backwards too, with that one cell scoped. Nothing is wrong: 100/A, no cell named, no step for tables.",
+    build: () => gridDoc(gardenTables(false), "Shelf Lists", { backwards: true }),
+    check: (r) =>
+      r.overallScore !== 100
+        ? `scored ${r.overallScore}/${r.grade}`
+        : placesOf(r).length || /Where: /.test(allFindings(r))
+          ? "a cell was named in a table with nothing to fix"
+          : null,
+  },
+  {
+    file: "synthetic-252-unscoped-cell-in-a-three-page-table.pdf",
+    truth:
+      "A table of 37 rows over three pages whose group labels each span four rows, with one bed's label on page 3 unscoped. It is the FIRST cell of its row and it is in column 2: the group label above covers column 1. The report must say page 3, column 2, and both the row of the table (29) and the row on that page (4), because nobody can count to 29 across pages. Its position does not settle Row or Column (it is not in the first column), so the report must leave that to the author.",
+    build: () => gridDoc([longTable((row) => row === 29)], "List of Garden Beds"),
+    check: (r) => {
+      const got = placesOf(r);
+      return got.length === 1 &&
+        got[0]!.startsWith(
+          "Page 3 \u00b7 Row 4 on that page (row 29 of the table) \u00b7 Column 2 | Bed 28 | Set its Scope to Column if",
+        )
+        ? null
+        : `named: ${got.join(" ;; ") || "nothing"}`;
+    },
+  },
+  {
+    file: "synthetic-253-unscoped-cell-page-not-recorded.pdf",
+    truth:
+      "A table whose unscoped label carries no page, nor does its row or the table: the file does not say where it is. A guess would send the author to the wrong page, so the report must give the table, row and column and say the page is not recorded, and it must not quote words it could not read.",
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: [H("Shape", "Column"), H("Red", "Column"), H("Gray", "Column")] },
+              { page: 1, cells: [H("Square", "Row"), ...D("61", "62")] },
+              { page: 1, cells: [H("Triangle", undefined, { noPage: true }), ...D("71", "72")] },
+            ],
+          },
+        ],
+        "Painted Blocks",
+      ),
+    check: (r) => {
+      const got = placesOf(r);
+      return got.length === 1 &&
+        got[0] ===
+          "Page not recorded in the file \u00b7 Row 3 \u00b7 Column 1 |  | Set its Scope to Row"
+        ? null
+        : `named: ${got.join(" ;; ") || "nothing"}`;
+    },
+  },
+  {
+    file: "synthetic-254-many-unscoped-cells.pdf",
+    truth:
+      "The three-page table with all 36 bed labels unscoped. Listing every one would bury the report, and stopping at some without saying so would send the author away with the job half done: the first 25 are named one by one, and the other 11 are counted by page. The two numbers must add up to the number reported.",
+    build: () => gridDoc([longTable((row) => row > 1)], "List of Garden Beds"),
+    check: (r) => {
+      const t = cat("table_markup")(r);
+      const named = placesOf(r);
+      if (named.length !== 25) return `${named.length} cells named, not 25`;
+      const more = t?.findings.find((f) => f.startsWith("And "));
+      if (more !== "And 11 more header cell(s) without Scope: page 3 (11).")
+        return `the rest reads: ${more}`;
+      return t?.findings.some((f) => f.startsWith("36 <TH> cell(s) missing Scope"))
+        ? null
+        : "the count reported is not 25 + 11";
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -5137,6 +5408,27 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   "synthetic-246-powerpoint-pdf-picture-undescribed.pdf": {
     label: "A PowerPoint export with an undescribed picture — fix steps for PowerPoint, not Word",
     chip: "bug",
+  },
+  "synthetic-250-unscoped-cell-tables-stored-backwards.pdf": {
+    label:
+      "One header cell without its direction, in a file that stores its tables backwards — name the exact cell",
+    chip: "bug",
+  },
+  "synthetic-251-every-cell-scoped-twin.pdf": {
+    label: "The same tables with that one cell fixed — nothing to report",
+    chip: "held",
+  },
+  "synthetic-252-unscoped-cell-in-a-three-page-table.pdf": {
+    label: "One header cell in a three-page table with merged cells — page, row and column",
+    chip: "held",
+  },
+  "synthetic-253-unscoped-cell-page-not-recorded.pdf": {
+    label: "A header cell whose page the file does not record — say so, never guess",
+    chip: "held",
+  },
+  "synthetic-254-many-unscoped-cells.pdf": {
+    label: "Thirty-six header cells without a direction — 25 named, 11 counted by page",
+    chip: "held",
   },
   "synthetic-229-cover-heading-over-unmarked-sections.pdf": {
     label: "One real heading on the cover, twelve section titles tagged as paragraphs",
@@ -5598,6 +5890,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-250-unscoped-cell-tables-stored-backwards.pdf",
+    good: "synthetic-251-every-cell-scoped-twin.pdf",
+    category: "table_markup",
+  },
   {
     bad: "synthetic-229-cover-heading-over-unmarked-sections.pdf",
     good: "synthetic-230-two-headings-over-unmarked-sections.pdf",

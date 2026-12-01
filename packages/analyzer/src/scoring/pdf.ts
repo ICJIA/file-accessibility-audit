@@ -4,6 +4,7 @@
  * were split into their own sibling modules). scorer.ts re-exports
  * scoreDocument from here so no other file's imports need to change.
  */
+import { quotable } from "../tableCells.js";
 import { SCORING_WEIGHTS, ANALYSIS, WCAG, SCORING_PROFILES } from "#config";
 import {
   OVERWHELMED_HEADINGS_SCORE,
@@ -2127,6 +2128,81 @@ function scoreBookmarks(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
   };
 }
 
+/** How many cells are named one by one; the rest are counted per page. */
+const MAX_LISTED_CELLS = 25;
+const MAX_CELL_QUOTE = 60;
+const MAX_CAPTION_QUOTE = 80;
+
+/**
+ * One line for each header cell that has no Scope: which table, page, row and
+ * column, its words, and the value its position settles (tableCells.ts). In
+ * the order a reader meets them.
+ */
+function unscopedCellFindings(
+  tables: Array<{ t: TableAnalysis; i: number }>,
+  totalTables: number,
+  words: Record<string, string> | undefined,
+): string[] {
+  const textOf = (ids: string[] | undefined, max: number): string =>
+    quotable(
+      (ids ?? []).map((id) => (words && Object.hasOwn(words, id) ? words[id] : "")).join(" "),
+      max,
+    );
+  const out: string[] = [];
+  const rest = new Map<string, number>();
+  for (const { t, i } of tables) {
+    const caption = textOf(t.captionIds, MAX_CAPTION_QUOTE);
+    const table =
+      (totalTables > 1 ? `table ${i + 1} of ${totalTables}` : "the table") +
+      (caption ? ` (\u201c${caption}\u201d)` : "");
+    for (const cell of t.unscopedCells ?? []) {
+      const page = cell.page !== undefined ? `page ${cell.page}` : "page not recorded in the file";
+      if (out.length >= MAX_LISTED_CELLS) {
+        const key = `${totalTables > 1 ? `table ${i + 1}, ` : ""}${page}`;
+        rest.set(key, (rest.get(key) ?? 0) + 1);
+        continue;
+      }
+      const row =
+        cell.rowOnPage !== undefined
+          ? `row ${cell.rowOnPage} on that page (row ${cell.row} of the table)`
+          : `row ${cell.row}`;
+      const text = textOf(cell.ids, MAX_CELL_QUOTE);
+      out.push(
+        fd("pdf.table_markup.scope_missing_cell", {
+          ...(cell.page !== undefined ? { pages: [cell.page] } : {}),
+          cell: {
+            table: i + 1,
+            tables: totalTables,
+            row: cell.row,
+            column: cell.column,
+            rows: t.rowCount,
+            columns: Math.max(...t.columnCounts.slice(0, 5000), cell.column),
+            ...(caption ? { caption } : {}),
+            ...(cell.page !== undefined ? { page: cell.page } : {}),
+            ...(cell.rowOnPage !== undefined ? { rowOnPage: cell.rowOnPage } : {}),
+            ...(text ? { text } : {}),
+            ...(cell.scope ? { scope: cell.scope } : {}),
+          },
+        })`Where: ${page}, ${table}, ${row}, column ${cell.column}${text ? `: \u201c${text}\u201d` : " (no text could be read)"}. ${
+          cell.scope
+            ? `Set its Scope to ${cell.scope}.`
+            : "Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both."
+        }`,
+      );
+    }
+  }
+  if (rest.size > 0) {
+    const more = [...rest.values()].reduce((a, b) => a + b, 0);
+    const places = [...rest].slice(0, 40).map(([k, n]) => `${k} (${n})`);
+    out.push(
+      fd("pdf.table_markup.scope_missing_more_cells", {
+        count: more,
+      })`And ${more} more header cell(s) without Scope: ${places.join("; ")}${rest.size > 40 ? "; and more pages" : ""}.`,
+    );
+  }
+  return out;
+}
+
 function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
   const tableLinks: CategoryResult["helpLinks"] = [
     {
@@ -2454,6 +2530,13 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
         count: totalMissing,
       })`${totalMissing} <TH> cell(s) missing Scope attribute (with no /Headers association either) — and these tables need it: their headers run along more than one edge or contain spanned cells, so which header belongs to which cell cannot be worked out from the table's shape alone. That makes the relationship not programmatically determinable, which is a WCAG 1.3.1 failure, not only a PDF/UA one.`,
     );
+    findings.push(
+      ...unscopedCellFindings(
+        scored.filter(({ t }) => !scoredAsAssociated(t)),
+        totalTables,
+        pdfjs.tableCellText,
+      ),
+    );
     for (const { t, i } of scored) {
       if (t.headerCount > 0 && t.scopeMissingCount > 0 && !scoredAsAssociated(t)) {
         findings.push(
@@ -2608,9 +2691,16 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
       );
     } else if (dataTables.some((t) => t.hasScope)) {
       findings.push(
-        fd("pdf.table_markup.association_scope")(
-          "Header cells are programmatically associated with data cells via /Scope",
-        ),
+        withAssoc === dataTables.length
+          ? fd("pdf.table_markup.association_scope")(
+              "Header cells are programmatically associated with data cells via /Scope",
+            )
+          : // Said of every table, beside a finding that one has a header
+            // without Scope, this read as a contradiction (2026-12-01).
+            fd("pdf.table_markup.association_scope", {
+              count: withAssoc,
+              total: dataTables.length,
+            })`${withAssoc} of ${dataTables.length} table(s) associate every header cell with its data cells via /Scope`,
       );
     } else {
       findings.push(

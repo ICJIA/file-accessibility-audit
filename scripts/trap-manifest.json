@@ -1,6 +1,6 @@
 {
-  "count": 135,
-  "generated": "2026-11-30",
+  "count": 140,
+  "generated": "2026-12-01",
   "items": [
     {
       "file": "synthetic-01-well-built.pdf",
@@ -683,6 +683,31 @@
       "file": "synthetic-246-powerpoint-pdf-picture-undescribed.pdf",
       "label": "A PowerPoint export with an undescribed picture — fix steps for PowerPoint, not Word",
       "chip": "bug"
+    },
+    {
+      "file": "synthetic-250-unscoped-cell-tables-stored-backwards.pdf",
+      "label": "One header cell without its direction, in a file that stores its tables backwards — name the exact cell",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-251-every-cell-scoped-twin.pdf",
+      "label": "The same tables with that one cell fixed — nothing to report",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-252-unscoped-cell-in-a-three-page-table.pdf",
+      "label": "One header cell in a three-page table with merged cells — page, row and column",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-253-unscoped-cell-page-not-recorded.pdf",
+      "label": "A header cell whose page the file does not record — say so, never guess",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-254-many-unscoped-cells.pdf",
+      "label": "Thirty-six header cells without a direction — 25 named, 11 counted by page",
+      "chip": "held"
     }
   ]
 }

@@ -6,6 +6,14 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.27 · 2026-12-01</strong> — A report can now quote the words of a table&rsquo;s
+        header cells, so that an author can find the one that needs fixing: only cells with that
+        defect, up to 60 characters each and at most 25 of them, with the table&rsquo;s caption (up
+        to 80). Where a table&rsquo;s rows are people, such a cell can be a name. Like everything a
+        report quotes, they are kept only in a report someone chose to save or share, or that was
+        requested by address (§§ 7a, 8, 8a). Data cells are never quoted.
+      </li>
+      <li>
         <strong>v1.26 · 2026-12-01</strong> — Adds the all-time totals to § 7 and § 8a. Usage-log
         rows are deleted at 365 days as before; what is kept is how many there were, by event, file
         type, grade and request tier, for the all-time count of documents checked. A total holds no

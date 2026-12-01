@@ -68,10 +68,11 @@
           <li>
             For a shared report or remediation job only: document metadata (title, author, subject,
             keywords), image alt-text values, link text and destinations (with page numbers),
-            heading text, slide titles, worksheet and table names, bookmark titles, form-field
-            names, up to five short lines styled to look like headings, and — for a box of text that
-            the document tags as an image — an excerpt of up to 80 characters of that text, quoted
-            inside the findings (§ 8a)
+            heading text, the words of a table's header cells that need fixing (up to 60 characters
+            each, at most 25 cells) and that table's caption (up to 80 characters), slide titles,
+            worksheet and table names, bookmark titles, form-field names, up to five short lines
+            styled to look like headings, and — for a box of text that the document tags as an image
+            — an excerpt of up to 80 characters of that text, quoted inside the findings (§ 8a)
           </li>
           <li>Server-side timestamps for every lifecycle event</li>
           <li>Job status, step name, progress percentage</li>

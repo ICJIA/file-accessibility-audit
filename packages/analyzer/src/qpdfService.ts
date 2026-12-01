@@ -1,3 +1,4 @@
+import { structReadingOrder } from "./tableCells.js";
 import { execFile, execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -1439,9 +1440,26 @@ function parseQpdfJson(json: any): QpdfResult {
     for (const candidate of tableCandidates) {
       collectDescendantTableRefs(candidate.obj, objects, roleMap, nestedTableRefs);
     }
-    for (const candidate of tableCandidates) {
-      if (nestedTableRefs.has(candidate.ref)) continue;
-      result.tables.push(analyzeTable(candidate.obj, objects, roleMap));
+    // In the order a reader meets them, so that "Table 2" in the report is the
+    // author's second table. The object map's order is the file's storage
+    // order, which can be anything. A table outside the tree keeps its place
+    // after the others.
+    const topTables = tableCandidates.filter((c) => !nestedTableRefs.has(c.ref));
+    const readingOrder = structReadingOrder(
+      findStructTreeRoot(objects),
+      objects,
+      new Set(topTables.map((c) => c.ref)),
+    );
+    const place = (ref: string) => readingOrder.get(ref) ?? Number.MAX_SAFE_INTEGER;
+    topTables.sort((a, b) => {
+      const [x, y] = [place(a.ref), place(b.ref)];
+      return x === y ? 0 : x - y;
+    });
+    const tablePages = topTables.length > 0 ? buildPageRefToNum(json, objects) : null;
+    for (const candidate of topTables) {
+      result.tables.push(
+        analyzeTable(candidate.obj, objects, roleMap, (ref) => tablePages?.get(ref)),
+      );
     }
 
     // Also check for form fields via AcroForm. /AcroForm is usually an

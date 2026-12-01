@@ -38,6 +38,26 @@ export type FindingKind = "failure" | "advisory" | "pass" | "info" | "howto" | "
  * one is a breaking change. Wording variants of one condition (singular /
  * plural, different counts) share a code; the numbers go in `count`/`total`.
  */
+/** One table cell, as an author finds it in the document. */
+export interface TableCellLocation {
+  /** Which table, in reading order, out of how many. */
+  table: number;
+  tables: number;
+  caption?: string;
+  page?: number;
+  row: number;
+  /** When the table runs over several pages: the row among those on `page`. */
+  rowOnPage?: number;
+  column: number;
+  /** The table's size, for a drawing of where the cell is. */
+  rows?: number;
+  columns?: number;
+  /** The cell's words, cut short. */
+  text?: string;
+  /** The Scope its position settles; absent when a person has to decide. */
+  scope?: "Row" | "Column";
+}
+
 export interface FindingDetail {
   code: string;
   kind: FindingKind;
@@ -49,6 +69,8 @@ export interface FindingDetail {
   total?: number;
   /** 1-based page numbers, when the finding names pages. */
   pages?: number[];
+  /** The exact cell, when the finding is about one. */
+  cell?: TableCellLocation;
   /** WCAG success criteria the finding bears on, e.g. ["1.1.1"]. */
   sc?: string[];
 }

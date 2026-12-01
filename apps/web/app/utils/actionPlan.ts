@@ -7,6 +7,7 @@
  * lives here, in the web app, so old stored reports get the new UI with no
  * analyzer/API change (spec: 2026-08-06-report-visual-redesign-design.md).
  */
+import { cellsToFix, type CellsToFix } from "./tableCells";
 import { WCAG_CATEGORY_MAP } from "@file-audit/shared";
 import { firstActionableFinding, partitionCardFindings } from "~/utils/findings";
 import { estimateFixTime, type FixTimeEstimate } from "~/utils/fixTime";
@@ -31,6 +32,9 @@ export interface PlanStep {
   severity: PlanSeverity;
   wcagRefs: { sc: string; name: string }[];
   routes: FixRoute[];
+  /** The exact places to fix, when the report names them (utils/tableCells.ts).
+   *  The routes' steps name them too, for every export. */
+  where?: CellsToFix;
   /** Anchor of the category's evidence card inside the technical report. */
   detailAnchor: string;
   /** Honest hands-on time for this step, when one exists (utils/fixTime.ts).
@@ -910,6 +914,12 @@ const HEADING_STRUCTURE_VARIANTS: Array<{
   },
 ];
 
+const CELLS_LABEL = "In Adobe Acrobat — set the cells listed here";
+
+const OPEN_TABLE_EDITOR_STEP =
+  "In Acrobat: All tools → Prepare for accessibility → Fix reading order (classic UI: Tools → Accessibility → Reading Order) → select the table → Table Editor";
+const CHECK_AGAIN_STEP = "Save the PDF and check it here again.";
+
 const FINDINGS_VARIANTS: Record<
   string,
   Array<{ matches: (findings: FindingLines) => boolean; entry: PlanCopyEntry }>
@@ -1094,7 +1104,20 @@ export function buildActionPlan(
         : (entry?.acrobatLabel ?? ACROBAT_LABEL);
 
     const routes: FixRoute[] = [];
-    if (ft === "pdf") {
+    // The exact cells, when the report names them. Where the author has
+    // already set some, those cells are the whole job, and the trip back to
+    // Word is left out: its export writes no Scope, so it would undo them.
+    const where = ft === "pdf" ? cellsToFix(c.findingDetails) : null;
+    const cellSteps = where
+      ? [...where.cells.map((x) => x.step), ...(where.more ? [where.more] : [])]
+      : [];
+    if (where?.partlyDone) {
+      routes.push({
+        tool: "acrobat",
+        label: CELLS_LABEL,
+        steps: [OPEN_TABLE_EDITOR_STEP, ...cellSteps, CHECK_AGAIN_STEP],
+      });
+    } else if (ft === "pdf") {
       const inDesignSteps = fromInDesign ? entry?.sourceInDesign : undefined;
       // A PDF from PowerPoint or Excel: that program's own steps (the ones an
       // uploaded .pptx/.xlsx gets), then a re-export. A PDF's headings are a
@@ -1127,7 +1150,11 @@ export function buildActionPlan(
           steps: sourceSteps,
         });
       if (acrobatSteps.length)
-        routes.push({ tool: "acrobat", label: acrobatLabel, steps: acrobatSteps });
+        routes.push({
+          tool: "acrobat",
+          label: acrobatLabel,
+          steps: [...acrobatSteps, ...cellSteps],
+        });
     } else {
       const sourceSteps = entry?.source[ft] ?? [];
       if (sourceSteps.length)
@@ -1156,6 +1183,7 @@ export function buildActionPlan(
       wcagRefs:
         failingRefs.get(id) ?? (WCAG_CATEGORY_MAP[id] ?? []).map(({ sc, name }) => ({ sc, name })),
       routes,
+      ...(where ? { where } : {}),
       detailAnchor: `#cat-${id}`,
       estimate: estimateFixTime(id, findings, ft, c.findingDetails) ?? undefined,
     };

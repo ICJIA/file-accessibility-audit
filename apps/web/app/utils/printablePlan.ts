@@ -152,6 +152,20 @@ function severityWord(s: string): string {
 }
 
 function renderStep(step: PlanStep, criterionHref: (sc: string) => string | null): string {
+  const where = step.where
+    ? `<div class="where"><p><strong>Where to fix it</strong></p><ul>` +
+      step.where.cells
+        .map(
+          (c) =>
+            `<li><strong>${escapeHtml(c.place)}</strong>` +
+            (c.caption ? ` (table \u201c${escapeHtml(c.caption)}\u201d)` : "") +
+            (c.text ? `: \u201c${escapeHtml(c.text)}\u201d` : "") +
+            `. ${escapeHtml(c.action)}.</li>`,
+        )
+        .join("") +
+      (step.where.more ? `<li>${escapeHtml(step.where.more)}</li>` : "") +
+      `</ul></div>`
+    : "";
   const routes = step.routes
     .map(
       (r) =>
@@ -185,6 +199,7 @@ function renderStep(step: PlanStep, criterionHref: (sc: string) => string | null
       : "") +
     `</div>` +
     `<p class="why">${escapeHtml(step.why)}</p>` +
+    where +
     routes +
     wcag +
     `</li>`

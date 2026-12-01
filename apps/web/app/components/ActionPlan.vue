@@ -141,6 +141,55 @@
                 {{ step.why }}
               </p>
 
+              <!-- The exact place, always shown: it is what the author came for,
+                   and it must not wait behind "Show how" (2026-12-01). -->
+              <div
+                v-if="step.where"
+                data-testid="step-where"
+                class="mb-4 border-l-4 border-l-[#dc2626] bg-[var(--surface-card)] px-4 py-3"
+              >
+                <h4 class="m-0 text-base font-bold text-[var(--text-heading)]">Where to fix it</h4>
+                <ul class="list-none m-0 p-0" role="list">
+                  <li
+                    v-for="(place, k) in placesShown(step)"
+                    :key="k"
+                    class="mt-3 first:mt-2"
+                    data-testid="step-where-place"
+                  >
+                    <p class="m-0 text-lg font-bold leading-snug text-[var(--text-heading)]">
+                      {{ place.place }}
+                    </p>
+                    <p v-if="place.caption" class="m-0 text-sm text-[var(--text-secondary)]">
+                      In the table &ldquo;{{ place.caption }}&rdquo;
+                    </p>
+                    <p class="m-0 mt-1 text-base text-[var(--text)]">
+                      <template v-if="place.text">
+                        The cell that says <strong>&ldquo;{{ place.text }}&rdquo;</strong>.
+                      </template>
+                      <strong>{{ place.action }}.</strong>
+                    </p>
+                    <CellMap v-if="place.map" :map="place.map" />
+                  </li>
+                </ul>
+                <p v-if="placesHidden(step) > 0" class="m-0 mt-3 text-sm">
+                  <button
+                    type="button"
+                    class="underline text-[var(--link)] hover:text-[var(--link-hover)] cursor-pointer"
+                    data-export-exclude
+                    data-testid="step-where-all"
+                    @click="allPlaces = true"
+                  >
+                    Show all {{ step.where.cells.length }} cells
+                  </button>
+                </p>
+                <p
+                  v-else-if="step.where.more"
+                  class="m-0 mt-3 text-sm text-[var(--text-secondary)]"
+                >
+                  {{ step.where.more }}
+                </p>
+              </div>
+
               <div
                 v-show="openId === step.categoryId"
                 :id="`plan-step-${step.categoryId}`"
@@ -513,6 +562,7 @@
 import { wcagSlugFor } from "@file-audit/shared";
 import { useTokenColors } from "~/composables/useTokenColors";
 import { computed, ref, watch } from "vue";
+import CellMap from "~/components/CellMap.vue";
 // Theme-aware: the dark palette fails AA on the light theme. See useTokenColors.
 const { severityColor } = useTokenColors();
 import type { PlanStep, PlanSeverity } from "~/utils/actionPlan";
@@ -588,6 +638,13 @@ const veraFailures = computed(() => {
 
 /** Each failing rule paired with its two-route fix advice (null = no
  *  advice, rendered plain). */
+// The first few exact places; the rest on request.
+const PLACES_SHOWN = 5;
+const allPlaces = ref(false);
+const placesShown = (step: PlanStep) =>
+  allPlaces.value ? (step.where?.cells ?? []) : (step.where?.cells ?? []).slice(0, PLACES_SHOWN);
+const placesHidden = (step: PlanStep) => (step.where?.cells.length ?? 0) - placesShown(step).length;
+
 const veraRows = computed(() => veraFailures.value.map((f) => ({ f, routes: pdfUaFixRoutes(f) })));
 
 /** The beyond group is now purely veraPDF's verdict — the referee's own

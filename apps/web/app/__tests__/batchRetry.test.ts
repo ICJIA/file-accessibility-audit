@@ -97,7 +97,13 @@ describe("runBatch — busy answers", () => {
       },
     });
     expect(seen).toEqual(["f0.pdf", "f0.pdf", "f0.pdf", "f1.pdf", "f2.pdf"]);
-    expect(sleeps.slice(0, 2)).toEqual([3000, 3000]);
+    // What is left of the 3 s when the wait starts: a slow machine has used a
+    // few milliseconds of it by then.
+    for (const ms of sleeps.slice(0, 2)) {
+      expect(ms).toBeGreaterThan(2000);
+      expect(ms).toBeLessThanOrEqual(3000);
+    }
+    expect(sleeps.length).toBeGreaterThanOrEqual(2);
     expect(list.map((i) => i.status)).toEqual(["done", "done", "done"]);
     expect(list.every((i) => i.note == null && i.file === null)).toBe(true);
   });

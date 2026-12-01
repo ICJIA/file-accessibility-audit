@@ -13,6 +13,13 @@
  * post-processing passes.
  */
 
+import {
+  contentOf,
+  locateUnscopedHeaders,
+  type CellReader,
+  type HeaderCellLocation,
+} from "./tableCells.js";
+
 export interface TableAnalysis {
   hasHeaders: boolean;
   headerCount: number;
@@ -46,6 +53,13 @@ export interface TableAnalysis {
    *  ask whether anything is DRAWN there (2026-10-06). Capped; optional for
    *  stored payloads. */
   contentIds?: string[];
+  /** Header cells with no Scope, placed (tableCells.ts). Never read by a
+   *  score. Absent when the table has none, and on stored payloads. */
+  unscopedCells?: HeaderCellLocation[];
+  /** The page the table's first row is on, when the file says. */
+  firstPage?: number;
+  /** pdf.js ids of the caption's text. */
+  captionIds?: string[];
 }
 
 /** pdf.js's marked-content id for an MCID on the page whose object reference
@@ -344,6 +358,7 @@ export function analyzeTable(
   tableObj: any,
   objects: any,
   roleMap: Record<string, string> = {},
+  pageNumber: (pageRef: string) => number | undefined = () => undefined,
 ): TableAnalysis {
   const result: TableAnalysis = {
     hasHeaders: false,
@@ -603,6 +618,24 @@ export function analyzeTable(
         }
       }
     }
+  }
+
+  const reader: CellReader = {
+    tag: (n) => getTag(n),
+    span: spanOf,
+    hasScope: hasNodeScope,
+    resolve,
+    contentId: pdfjsContentId,
+    pageNumber,
+  };
+  const located = locateUnscopedHeaders(trNodes, tableObj["/Pg"], reader);
+  if (located.cells.length > 0) result.unscopedCells = located.cells;
+  if (located.firstPage !== undefined) result.firstPage = located.firstPage;
+  for (const kid of directKids) {
+    if (getTag(kid) !== "/Caption") continue;
+    const { ids } = contentOf(kid, tableObj["/Pg"], reader);
+    if (ids.length > 0) result.captionIds = ids;
+    break;
   }
 
   // Header geometry, for simpleHeaderLayout (see the field's comment).

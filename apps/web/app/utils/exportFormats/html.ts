@@ -5,6 +5,7 @@
  * snapshot path — snapshotReport() — stays in the composable since it reads
  * `document`).
  */
+import type { CellsToFix } from "~/utils/tableCells";
 import { escapeHtml } from "~/utils/escapeHtml";
 import { naReason } from "~/utils/modeDivergence";
 import { BANNER_EYEBROW, bannerMetaLine, fileTypeLabel } from "~/utils/reportBanner";
@@ -65,6 +66,19 @@ function conformanceHtmlBlock(c: ConformanceVerdict, wcagVersion: string): strin
     ${naHtml}
     <p style="font-size:12px;color:#777;margin:12px 0 0;padding-top:10px;border-top:1px solid #333">${escapeHtml(standardsBasis(wcagVersion))}</p>
   </div>`;
+}
+
+/** The exact cells to fix, above a step's routes. */
+function whereList(where: CellsToFix | undefined): string {
+  if (!where) return "";
+  const items = where.cells.map(
+    (c) =>
+      `<li><strong style="color:#fff">${escapeHtml(c.place)}</strong>` +
+      `${c.caption ? ` (table \u201c${escapeHtml(c.caption)}\u201d)` : ""}` +
+      `${c.text ? `: \u201c${escapeHtml(c.text)}\u201d` : ""}. ${escapeHtml(c.action)}.</li>`,
+  );
+  if (where.more) items.push(`<li>${escapeHtml(where.more)}</li>`);
+  return `<p style="font-size:13px;color:#fff;margin:8px 0 0"><strong>Where to fix it</strong></p><ul style="font-size:13px;color:#ddd;margin:4px 0 0;padding-left:18px">${items.join("")}</ul>`;
 }
 
 export function buildHtml(result: ReportResult, branding: BrandingInfo): string {
@@ -251,6 +265,7 @@ export function buildHtml(result: ReportResult, branding: BrandingInfo): string 
              <p style="margin:0;font-size:14px"><strong style="color:${sc(s.severity)}">${s.rank}.</strong> <strong style="color:#fff">${escapeHtml(s.title)}</strong>
              <span style="color:${sc(s.severity)};background:${sc(s.severity)}15;padding:1px 8px;border-radius:12px;font-size:11px;margin-left:6px">${escapeHtml(s.severity)}</span></p>
              <p style="font-size:12px;color:#999;margin:6px 0 0">${escapeHtml(s.why)}</p>
+             ${whereList(s.where)}
              ${routes}
            </li>`;
          })

@@ -44,6 +44,7 @@ import {
   type FindingCode,
   type FindingCodeInfo,
   type FindingDetail,
+  type TableCellLocation,
 } from "@file-audit/shared";
 
 /** The numbers and references a finding carries beside its code. */
@@ -54,6 +55,8 @@ export interface FindingMeta {
   total?: number;
   /** 1-based page numbers the finding names. */
   pages?: number[];
+  /** The exact table cell the finding is about. */
+  cell?: TableCellLocation;
   /** WCAG criteria, when they differ from the registry's for this code. */
   sc?: string[];
 }
@@ -75,6 +78,7 @@ function record(code: FindingCode, text: string, meta: FindingMeta | undefined):
     if (typeof meta.count === "number" && Number.isFinite(meta.count)) detail.count = meta.count;
     if (typeof meta.total === "number" && Number.isFinite(meta.total)) detail.total = meta.total;
     if (meta.pages && meta.pages.length > 0) detail.pages = [...meta.pages];
+    if (meta.cell) detail.cell = { ...meta.cell };
   }
   const sc = meta?.sc ?? info?.sc;
   if (sc && sc.length > 0) detail.sc = [...sc];
