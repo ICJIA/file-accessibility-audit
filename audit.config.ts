@@ -284,6 +284,18 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "table-cell-location-2026-12-01",
+    badge: "New",
+    summary:
+      "When a table's header cell needs fixing, the report now shows exactly where: the page, row and column, with a small map.",
+    text: "A PDF report used to say that a header cell in a table had no direction (Scope), and not which one. In a long table that meant opening every cell. The report now has a box called Where to fix it, above the steps: the page, the table, the row and the column, the cell's own words, what to set its Scope to when its position settles that, and a small drawing of the table with the cell marked. The fix steps, the printed plan and the exported reports name the same cell. Tables are numbered in the order you read them; before, the number could point to a different table. If some cells in the table are already set, the steps no longer send you back to Word, because exporting again would undo them. No document's score changed. A saved report can now quote these header cells, and the data-retention policy says so.",
+    linkText: "Check a document",
+    linkTo: "/",
+    linkExternal: false,
+    wcagRefs: [{ sc: "1.3.1", slug: "info-and-relationships" }],
+    date: "December 1, 2026",
+  },
+  {
     id: "live-check-count-2026-12-01",
     badge: "New",
     summary:
