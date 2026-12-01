@@ -1229,6 +1229,7 @@ interface Cached<T> {
  */
 export function createStatusService(deps: StatusDeps) {
   let aggregates: Cached<AggregateSnapshot> | null = null;
+  let countOk = true;
   let engines: Cached<EngineSnapshot> | null = null;
   let enginesInFlight: Promise<EngineSnapshot> | null = null;
 
@@ -1239,16 +1240,18 @@ export function createStatusService(deps: StatusDeps) {
     // Synchronous (better-sqlite3), so there is no in-flight window to guard.
     const value = collectAggregates(deps.db, nowMs);
     aggregates = { value, atMs: nowMs };
+    // Compared as it is read, once per reading: compared later, after a wait,
+    // a newer reading could have moved the mark past this one.
+    countOk =
+      value.database !== "ok" || deps.countMark?.ok(value.documents_audited.total) !== false;
     return value;
   }
 
   /** What would make the count of checks wrong, named for `degraded`. */
-  function countProblems(agg: AggregateSnapshot): string[] {
+  function countProblems(): string[] {
     const out: string[] = [];
     if ((deps.pendingWrites?.() ?? 0) > 0) out.push("audit_log");
-    if (agg.database === "ok" && deps.countMark?.ok(agg.documents_audited.total) === false) {
-      out.push("check_count");
-    }
+    if (!countOk) out.push("check_count");
     return out;
   }
 
@@ -1270,8 +1273,12 @@ export function createStatusService(deps: StatusDeps) {
   }
 
   async function getStatus(): Promise<StatusPayload> {
+    // The engines first: they can take seconds, and the counts (and the time
+    // printed beside them) are to be of the moment they are sent.
+    const eng = await getEngines(deps.now());
     const nowMs = deps.now();
-    const [agg, eng] = [getAggregates(nowMs), await getEngines(nowMs)];
+    const agg = getAggregates(nowMs);
+    const problems = countProblems();
     const backup = readBackupStatus(deps.backupStatusFile, nowMs);
     const disk = readDiskStatus(deps.diskPath);
     // Not passed to degradedList, and deliberately: a busy machine is the
@@ -1289,7 +1296,7 @@ export function createStatusService(deps: StatusDeps) {
     }
     const degraded = [
       ...degradedList(eng, agg.database, backup.status, disk.status, privilegedTier),
-      ...countProblems(agg),
+      ...problems,
     ];
     const uptimeSeconds = Math.max(0, Math.floor((nowMs - deps.startedAtMs) / 1000));
 
@@ -1411,7 +1418,7 @@ export function createStatusService(deps: StatusDeps) {
       },
     ];
     // Only when there is something to say: the same two names /status uses.
-    for (const id of countProblems(agg)) {
+    for (const id of countProblems()) {
       systems.push({
         id,
         label: id === "audit_log" ? "Recording of checks" : "Count of checks",

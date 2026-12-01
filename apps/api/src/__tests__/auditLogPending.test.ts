@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import Database from "better-sqlite3";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const dir = vi.hoisted(() => {
@@ -85,12 +86,51 @@ describe("records the database refused", () => {
     expect(log.pendingAuditWrites()).toBe(5_003);
     allow();
     log.retryPendingAudits();
+    expect(rows()).toHaveLength(500); // a batch at a time
+    log.flushPendingAudits();
     expect(rows()).toHaveLength(5_000);
     expect(log.pendingAuditWrites()).toBe(3);
   });
 
+  it("a locked database is waited for once, not once per record, and holds up no request", () => {
+    const other = new Database(process.env.DB_PATH!);
+    db.pragma("busy_timeout = 300");
+    other.exec("BEGIN IMMEDIATE");
+    const t0 = Date.now();
+    for (let i = 0; i < 2_000; i++) check(`l${i}.pdf`);
+    log.retryPendingAudits();
+    expect(log.flushPendingAudits()).toBe(2_000);
+    expect(Date.now() - t0).toBeLessThan(3_000);
+    expect(db.pragma("busy_timeout", { simple: true })).toBe(300);
+    other.exec("ROLLBACK");
+    other.close();
+    log.retryPendingAudits();
+    check("after.pdf");
+    expect(log.flushPendingAudits()).toBe(0);
+    expect(rows()).toHaveLength(2_001);
+    expect(new Set(rows().map((r) => r.filename)).size).toBe(2_001);
+  });
+
+  it("one record that can never be written holds up no other", () => {
+    db.exec(
+      "CREATE TEMP TRIGGER one BEFORE INSERT ON audit_log WHEN NEW.filename = 'bad.pdf' BEGIN SELECT RAISE(ABORT, 'no'); END",
+    );
+    check("bad.pdf");
+    check("good.pdf");
+    expect(log.flushPendingAudits()).toBe(1);
+    expect(rows().map((r) => r.filename)).toEqual(["good.pdf"]);
+    db.exec("DROP TRIGGER one");
+    expect(log.flushPendingAudits()).toBe(0);
+    expect(rows()).toHaveLength(2);
+  });
+
+  it("a normal stop writes them before the database is closed", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../index.ts"), "utf8");
+    expect(src).toMatch(/closeDatabase: \(\) => \{\s*flushPendingAudits\(\);\s*db\.close\(\);/);
+  });
+
   it("are tried once more as the process ends", () => {
     const src = fs.readFileSync(path.join(__dirname, "../services/auditLog.ts"), "utf8");
-    expect(src).toMatch(/process\.once\("exit", \(\) => \{[\s\S]{0,80}retryPendingAudits\(\)/);
+    expect(src).toMatch(/process\.once\("exit", \(\) => \{[\s\S]{0,80}flushPendingAudits\(\)/);
   });
 });

@@ -1,3 +1,4 @@
+import { flushPendingAudits } from "./services/auditLog.js";
 import { createApp } from "./app.js";
 import {
   purgeTempFilesAtBoot,
@@ -55,6 +56,7 @@ const shutdown = createShutdown({
   tracker: inFlight,
   closeBrowsers: closeBrowser,
   closeDatabase: () => {
+    flushPendingAudits();
     db.close();
   },
   exit: (code) => process.exit(code),

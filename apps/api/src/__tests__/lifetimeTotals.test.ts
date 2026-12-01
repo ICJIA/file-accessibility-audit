@@ -249,6 +249,8 @@ describe("restoring a snapshot", () => {
     expect(out).toMatch(/Carried forward 76 record\(s\)/);
     const back = make(P("audit.db"));
     expect(allTime(back)).toEqual(before);
+    // As records, not only as totals: the recent figures need them.
+    expect(back.prepare("SELECT COUNT(*) FROM audit_log").pluck().get()).toBe(376);
     // The expired rows are back as rows: expiring again does not count twice.
     back.exec("DELETE FROM audit_log WHERE created_at < datetime('now','-365 days')");
     expect(allTime(back)).toEqual(before);
@@ -372,6 +374,29 @@ describe("a count that would be wrong is reported", () => {
     });
     expect((await s.getStatus()).degraded).not.toContain("check_count");
     expect(asked).toBe(0);
+  });
+
+  it("a slow engine check cannot make an older reading look like a loss", async () => {
+    let release!: () => void;
+    const slow = new Promise<{ ok: boolean }>((r) => (release = () => r({ ok: true })));
+    const db = make();
+    seed(db, 50);
+    const mark = createCheckCountMark(path.join(dir, "m.json"));
+    let now = Date.now();
+    const s = service({
+      db: db as unknown as StatusDb,
+      now: () => now,
+      countMark: mark,
+      probes: { qpdf: () => slow, verapdf: () => slow, chromium: () => slow },
+    });
+    const first = s.getStatus();
+    now += 5_000;
+    seed(db, 50);
+    s.getHealthSummary(); // moves the mark up meanwhile
+    release();
+    const p = await first;
+    expect(p.degraded ?? []).not.toContain("check_count");
+    expect(p.documents_audited.total).toBe(allTime(db).total);
   });
 
   it("the route wires both in", () => {

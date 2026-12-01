@@ -75,40 +75,102 @@ const insertAtStmt = db.prepare(
 
 export const pendingAuditWrites = (): number => pending.length + dropped;
 
-/** Try every waiting record again. One that still fails keeps its place. */
+/** The database as a whole is refusing writes (locked, full, unreadable), as
+ *  opposed to one row: no other row would fare better. */
+let blocked = false;
+const isBlocking = (err: unknown): boolean =>
+  /^SQLITE_(BUSY|LOCKED|FULL|IOERR|READONLY|CANTOPEN|NOMEM)/.test(
+    String((err as { code?: unknown } | null)?.code ?? ""),
+  );
+
+const RETRY_BATCH = 500;
+/** better-sqlite3 waits in this thread: briefly for a retry, since nothing
+ *  else is answered meanwhile. */
+const RETRY_LOCK_WAIT_MS = 100;
+
+/**
+ * Write what is waiting: one transaction, so a lock is waited for once and not
+ * once per record, and at most RETRY_BATCH records a time. A record refused on
+ * its own account keeps its place; a database that refuses ends the attempt.
+ */
 export function retryPendingAudits(): void {
-  pending = pending.filter(({ row, at }) => {
+  const batch = pending.slice(0, RETRY_BATCH);
+  const wait = db.pragma("busy_timeout", { simple: true }) as number;
+  try {
+    const refused: typeof pending = [];
+    db.pragma(`busy_timeout = ${RETRY_LOCK_WAIT_MS}`);
+    db.transaction(() => {
+      for (const item of batch) {
+        try {
+          insertAtStmt.run(...item.row, Math.floor(item.at / 1000));
+        } catch (err) {
+          if (isBlocking(err)) throw err;
+          refused.push(item);
+        }
+      }
+    }).immediate();
+    // Committed. What was refused goes to the back, so it holds up nothing.
+    pending = [...pending.slice(batch.length), ...refused];
+    blocked = false;
+  } catch {
+    blocked = true;
+  } finally {
     try {
-      insertAtStmt.run(...row, Math.floor(at / 1000));
-      return false;
+      db.pragma(`busy_timeout = ${wait}`);
     } catch {
-      return true;
+      // The handle is closed: there is nothing to restore.
     }
-  });
-  if (pending.length > 0) scheduleRetry();
+  }
+  if (pending.length > 0) scheduleRetry(blocked || pending.length <= RETRY_BATCH);
 }
 
-function scheduleRetry(): void {
-  if (retryTimer) return;
-  retryTimer = setTimeout(() => {
-    retryTimer = null;
+/** The last attempts, before the database is closed. How many are lost. */
+export function flushPendingAudits(): number {
+  for (let left = pending.length; left > 0; left = pending.length) {
     retryPendingAudits();
-  }, RETRY_MS);
+    if (blocked || pending.length >= left) break;
+  }
+  if (pendingAuditWrites() > 0) {
+    console.error(`[audit-log] ${pendingAuditWrites()} check(s) could not be recorded`);
+  }
+  return pendingAuditWrites();
+}
+
+function scheduleRetry(wait = true): void {
+  if (retryTimer) return;
+  retryTimer = setTimeout(
+    () => {
+      retryTimer = null;
+      retryPendingAudits();
+    },
+    wait ? RETRY_MS : 50,
+  );
   retryTimer.unref?.();
 }
 
-// A restart (pm2) is the common end of the process: one last try.
+// A normal stop flushes before the database is closed (index.ts). This is for
+// the other ways out, an uncaught exception among them.
 process.once("exit", () => {
-  if (pending.length > 0) retryPendingAudits();
+  if (pending.length > 0 && db.open) flushPendingAudits();
 });
 
+function keep(row: AuditRow): void {
+  if (pending.length < PENDING_MAX) pending.push({ row, at: Date.now() });
+  else dropped += 1;
+  scheduleRetry();
+}
+
 function writeRow(...row: AuditRow): void {
+  // Known to be refusing: do not hold up every request for a lock's timeout.
+  if (blocked) {
+    keep(row);
+    return;
+  }
   try {
     insertStmt.run(...row);
   } catch (err) {
-    if (pending.length < PENDING_MAX) pending.push({ row, at: Date.now() });
-    else dropped += 1;
-    scheduleRetry();
+    blocked = isBlocking(err);
+    keep(row);
     throw err;
   }
 }
@@ -117,6 +179,7 @@ function writeRow(...row: AuditRow): void {
 export function _resetPendingAudits(): void {
   pending = [];
   dropped = 0;
+  blocked = false;
   if (retryTimer) clearTimeout(retryTimer);
   retryTimer = null;
 }
