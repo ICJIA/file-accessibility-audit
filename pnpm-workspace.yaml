@@ -19,12 +19,12 @@ allowBuilds:
 # a published advisory. See the dependency playbook before changing any.
 overrides:
   "postcss": "^8.5.18"
-  "tar": "^7.5.21"
+  "tar": "^8.0.2"
   "brace-expansion@2": "^2.1.7"
   "brace-expansion@5": "^5.0.12"
   "picomatch@2": "^2.3.2"
   "picomatch@4": "^4.0.4"
-  "ws": "^8.21.0"
+  "ws": "^8.23.0"
   "linkify-it": "^5.0.2"
   "shell-quote": "^1.11.0"
   "dompurify": "^3.4.17"
@@ -49,7 +49,7 @@ overrides:
   "proxy-addr": "^2.0.8"
   "vue": "^3.5.42"
   "seroval": "^1.6.11"
-  "node-forge": "^1.4.3"
+  "node-forge": "^1.4.4"
   "glob@13": "^14.0.2"
   "minimatch@10": "^11.0.1"
   "source-map-js": "^1.2.2"
@@ -59,3 +59,4 @@ overrides:
   "@nuxt/schema": "^4.6.4"
   "katex": "^0.18.2"
   "cross-spawn@7": "^7.1.0"
+  "terser": "^5.51.3"
