@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.188.1] - 2026-12-02
+
+### Changed
+
+- **Now first.** On a re-check, the current grade and score now come first (left), and the per-check table lists Now before Earlier. The homepage See all 255 link now opens the list of trap documents on /trust instead of the top of the page. Dependencies: the 22 advisories published on 2026-12-02 are cleared (tar 8.0.4, ws 8.23.1, fast-xml-parser 5.12.1, terser 5.51.4, node-forge 1.4.4); all 135 Office controls score identically.
+
+### Notes
+
+- Tests 5,957 across 336 files (API 3,196 · Web 2,585 · CLI 176).
+
 ## [1.188.0] - 2026-12-01
 
 ### Added

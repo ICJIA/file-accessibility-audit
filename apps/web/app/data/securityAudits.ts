@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.188.1",
+    meta: "Reviewed <strong>2026-12-02</strong> &middot; scope: dependency advisories, the re-check comparison card and the /trust page.",
+    body: [
+      {
+        kind: "p",
+        html: "On December 2, 22 warnings were published about outside software this tool is built with, and all 22 are fixed in this release. Seventeen concern a tool used only while the site is being built: it never sees an uploaded file. One concerns the connection between the page checker and its own private browser. One concerns the program that reads Word, PowerPoint and Excel files, in a part of it this tool does not use; it was updated anyway, and all 135 of our test documents in those formats score exactly as before. The last two concern tools used only to build the site. The changes visitors can see (the order of the grades on a re-check, and the link to the list of trap documents) add no new way in: no new address, input, storage or scoring. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.188.0",
     meta: "Reviewed <strong>2026-12-01</strong> &middot; scope: how a report locates and quotes table cells.",
     body: [

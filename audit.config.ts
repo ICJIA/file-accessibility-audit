@@ -296,6 +296,18 @@ export const ANNOUNCEMENTS = [
     date: "December 2, 2026",
   },
   {
+    id: "dependency-release-2026-12-02",
+    badge: "Security",
+    text: "A security update of third-party software. On December 2, 22 warnings were published about software this tool is built with, and all 22 are fixed in this release. Most concern a tool that is used only while the site is being built, and never sees a file you upload. One concerns the program that reads Word, PowerPoint and Excel files; it was updated, and all 135 of our test documents in those formats score exactly as they did before. Nothing about how your files are checked or handled has changed, and no score changes.",
+    linkText: "Security review log",
+    linkTo: "/data-retention#security-audits",
+    /** In-app route — an ordinary router link. */
+    linkExternal: false,
+    wcagRefs: [],
+    date: "December 2, 2026",
+    requiresWcagVersion: null as "2.1" | "2.2" | null,
+  },
+  {
     id: "table-cell-location-2026-12-01",
     badge: "New",
     summary:

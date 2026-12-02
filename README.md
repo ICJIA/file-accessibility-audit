@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.188.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5956%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.188.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5957%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1353,7 +1353,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**5,956 tests** across 336 test files (API 3,196 · Web 2,584 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**5,957 tests** across 336 test files (API 3,196 · Web 2,585 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -2046,12 +2046,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.188.0 — 2026-12-01 · Exactly which table cell (how a report locates and quotes table cells)
+### v1.188.1 — 2026-12-02 · Now first (dependency advisories, the re-check comparison card and the /trust page)
 
-SECURITY-RELEVANT: a saved or shared report can now hold the words of table header cells that lack Scope (60 characters each, at most 25) and of their table's caption (80), which can be people's names; data cells are never quoted. Policy v1.27 says so. **Medium, fixed before release (automated reviews of the commits):** the cells of a table nested inside a header cell would have been quoted (trap 255 now holds this); work was not bounded per table, then per document, and each cell's attribute list was read whole. One budget now covers a document and a cell's attributes are read up to 32: a file built to be slow went from 14.3 s to 1.6 s in this step, 8.6 s of which predated the change; it runs in the analysis process, which has its own time and memory limits. Quoted text is one line without control, format or private-use characters, and is escaped on every surface; a tampered stored report can neither throw nor invent a place. Over 40 protections were removed one at a time; each that mattered failed a test, after tests were added for five that had not. One new best-practice pairing was reviewed and approved by the owner. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,956 green. Lint, format check, typecheck and the production build were clean.
+Twenty-two advisories were published against production dependencies on 2026-12-02, and all are fixed in this release. tar (17, among them symlink and path escapes during extraction, PAX header injection, memory exhaustion) is used only by Nuxt's build-time file tracer and never sees an upload: raised to 8.0.4. ws (memory exhaustion through unbounded pong replies) is the link between puppeteer and its own local Chromium: raised to 8.23.1. fast-xml-parser (quadratic time in XMLValidator, which the analyzer does not call) reads Office files: raised to 5.12.1, and all 135 Office controls score identically before and after. terser (source map contents leak) and node-forge (RSA multi-prime keys) are Nuxt build and dev tooling: raised to 5.51.4 and 1.4.4. The interface changes add no attack surface: the order of the comparison card, and a same-page fragment re-navigation on /trust; no route, input, storage or scoring changed. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,957 green. Lint, format check, typecheck and the production build were clean; `pnpm e2e` (puppeteer on the new ws) passed on every page.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.188.0 — 2026-12-01 · Exactly which table cell (how a report locates and quotes table cells)
+
+SECURITY-RELEVANT: a saved or shared report can now hold the words of table header cells that lack Scope (60 characters each, at most 25) and of their table's caption (80), which can be people's names; data cells are never quoted. Policy v1.27 says so. **Medium, fixed before release (automated reviews of the commits):** the cells of a table nested inside a header cell would have been quoted (trap 255 now holds this); work was not bounded per table, then per document, and each cell's attribute list was read whole. One budget now covers a document and a cell's attributes are read up to 32: a file built to be slow went from 14.3 s to 1.6 s in this step, 8.6 s of which predated the change; it runs in the analysis process, which has its own time and memory limits. Quoted text is one line without control, format or private-use characters, and is escaped on every surface; a tampered stored report can neither throw nor invent a place. Over 40 protections were removed one at a time; each that mattered failed a test, after tests were added for five that had not. One new best-practice pairing was reviewed and approved by the owner. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,956 green. Lint, format check, typecheck and the production build were clean.
 
 ### v1.187.2 — 2026-12-01 · Documents checked (the wording of the count and the status page's layout on small screens)
 
