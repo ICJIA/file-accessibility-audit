@@ -14,7 +14,7 @@
      string is repo-authored template plus machine-formatted numbers — nothing
      user-supplied or request-derived ever reaches it. -->
 <script setup lang="ts">
-import { computed, onBeforeMount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeMount, onMounted, ref, watch } from "vue";
 import { TRUST_BODY } from "~/data/trustBody";
 import { fillLive, liveText } from "~/utils/liveNumbers";
 
@@ -28,6 +28,22 @@ const rendered = ref<string | null>(null);
 const body = computed(() => rendered.value ?? fillLive(TRUST_BODY, reading.value.counts));
 onBeforeMount(() => {
   rendered.value = body.value;
+});
+
+/** The trap and test lists open by CSS `:target` (#all-traps, #all-tests).
+ *  Followed from another page — the homepage "See all 255" link, the What's
+ *  New links — the browser had resolved the hash before this body was in
+ *  place, so `:target` matched nothing and the reader landed on the top of
+ *  the page with no list open (a typed or bookmarked URL happened to work).
+ *  Navigating again to the same URL is a fragment navigation: no reload, no
+ *  new history entry, and `:target` is worked out against the body as it now
+ *  is. */
+onMounted(async () => {
+  await nextTick();
+  const id = decodeURIComponent(window.location.hash.slice(1));
+  if (!id) return;
+  const el = root.value?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
+  if (el && !el.matches(":target")) window.location.replace(window.location.href);
 });
 watch(reading, (now) => {
   for (const el of root.value?.querySelectorAll<HTMLElement>("[data-live]") ?? []) {

@@ -86,19 +86,10 @@
         }}”. If these are not two versions of one document, the comparison will not mean much.
       </p>
 
-      <!-- Before → after: the document's OVERALL grade and score. -->
+      <!-- Now first, then earlier: the document's OVERALL grade and score.
+           "Now" is on the left because people read left to right and took the
+           first grade they saw (the earlier one) as the result. -->
       <dl class="mt-3 grid grid-cols-2 gap-3 text-center">
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-body)] px-3 py-3">
-          <dt class="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-            Earlier
-          </dt>
-          <dd class="mt-1 text-[var(--text-heading)]">
-            <span class="text-2xl font-black">{{ comparison.before.grade ?? "—" }}</span>
-            <span class="block text-sm text-[var(--text-secondary)]"
-              >{{ comparison.before.score ?? "—" }} out of 100</span
-            >
-          </dd>
-        </div>
         <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-body)] px-3 py-3">
           <dt class="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
             Now
@@ -110,19 +101,30 @@
             >
           </dd>
         </div>
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-body)] px-3 py-3">
+          <dt class="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            Earlier
+          </dt>
+          <dd class="mt-1 text-[var(--text-heading)]">
+            <span class="text-2xl font-black">{{ comparison.before.grade ?? "—" }}</span>
+            <span class="block text-sm text-[var(--text-secondary)]"
+              >{{ comparison.before.score ?? "—" }} out of 100</span
+            >
+          </dd>
+        </div>
       </dl>
 
       <template v-if="!comparison.nothingChanged">
         <div class="mt-4 overflow-x-auto" role="region" :aria-labelledby="captionId" tabindex="0">
           <table class="w-full min-w-[28rem] border-collapse text-left text-sm">
             <caption :id="captionId" class="mb-2 text-left text-xs text-[var(--text-muted)]">
-              Each check's score in the earlier report and now. Scores are out of 100.
+              Each check's score now and in the earlier report. Scores are out of 100.
             </caption>
             <thead>
               <tr class="border-b border-[var(--border)] text-[var(--text-muted)]">
                 <th scope="col" class="py-1.5 pr-3 font-semibold">Check</th>
-                <th scope="col" class="py-1.5 pr-3 font-semibold">Earlier</th>
                 <th scope="col" class="py-1.5 pr-3 font-semibold">Now</th>
+                <th scope="col" class="py-1.5 pr-3 font-semibold">Earlier</th>
                 <th scope="col" class="py-1.5 font-semibold">Change</th>
               </tr>
             </thead>
@@ -135,8 +137,8 @@
                 <th scope="row" class="py-1.5 pr-3 font-medium text-[var(--text-heading)]">
                   {{ c.label }}
                 </th>
-                <td class="py-1.5 pr-3 text-[var(--text-secondary)]">{{ c.before ?? "—" }}</td>
                 <td class="py-1.5 pr-3 text-[var(--text-secondary)]">{{ c.after ?? "—" }}</td>
+                <td class="py-1.5 pr-3 text-[var(--text-secondary)]">{{ c.before ?? "—" }}</td>
                 <!-- Sign AND word; weight, not colour, marks a change. -->
                 <td
                   class="py-1.5 text-[var(--text-secondary)]"

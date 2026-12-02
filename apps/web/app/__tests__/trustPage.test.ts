@@ -26,6 +26,18 @@ describe("Can I trust this? — the /trust page", () => {
     expect(page).toMatch(/fillLive\(TRUST_BODY, reading\.value\.counts\)[\s\S]*v-html="body"/);
   });
 
+  it("opens the trap or test list named in the hash when arrived at from another page", () => {
+    // The homepage "See all 255" link (/trust#all-traps) landed on the top of
+    // the page with no list open: the hash was resolved before the body was in
+    // place. The page re-applies it after mount as a fragment navigation.
+    const page = readFileSync(resolve(WEB, "pages/trust.vue"), "utf8");
+    expect(page).toMatch(/onMounted\([\s\S]*matches\(":target"\)[\s\S]*location\.replace\(/);
+    const home = readFileSync(resolve(WEB, "components/HomeLiveNumbers.vue"), "utf8");
+    expect(home).toContain('href="/trust#all-traps"');
+    const body = readFileSync(resolve(WEB, "data/trustBody.ts"), "utf8");
+    expect(body).toContain('id=\\"all-traps\\"');
+  });
+
   it("the generated body exists, carries the date stamp, and the old static file is gone", () => {
     const body = readFileSync(resolve(WEB, "data/trustBody.ts"), "utf8");
     expect(body).toMatch(/pulled live/);

@@ -284,6 +284,18 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "recheck-now-first-2026-12-02",
+    badge: "Clearer",
+    summary:
+      "When you check a document again, the new grade is now shown first, on the left, and the earlier one beside it.",
+    text: "Checking a fixed document again shows how it compares with the earlier check. The earlier grade used to come first, on the left, so a reader going left to right saw the old grade and took it for the result. Now the grade for the document as it is now comes first, and the earlier one is beside it; the table of checks lists Now before Earlier in the same way. Also fixed: the See all 255 link under the trap documents on the home page opened the Can I trust this? page without opening the list of trap documents. It now opens the list. No document's score changed.",
+    linkText: "Check a document",
+    linkTo: "/",
+    linkExternal: false,
+    wcagRefs: [],
+    date: "December 2, 2026",
+  },
+  {
     id: "table-cell-location-2026-12-01",
     badge: "New",
     summary:

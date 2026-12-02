@@ -375,6 +375,16 @@ describe("ReportComparison", () => {
     expect(card.findAll("thead th").every((t) => t.attributes("scope") === "col")).toBe(true);
     expect(card.findAll("tbody th").every((t) => t.attributes("scope") === "row")).toBe(true);
     expect(card.text()).toContain("+20 points (improved)");
+    // "Now" comes first, left of "Earlier", in the grade boxes and the table:
+    // read left to right, the first grade seen was taken as the result.
+    expect(card.findAll("dl dt").map((t) => t.text())).toEqual(["Now", "Earlier"]);
+    expect(card.findAll("dl dd")[0]!.text()).toContain(`${AFTER.overallScore} out of 100`);
+    expect(card.findAll("thead th").map((t) => t.text())).toEqual([
+      "Check",
+      "Now",
+      "Earlier",
+      "Change",
+    ]);
     expect(w.find('[data-testid="comparison-fixed"]').text()).toContain("Fixed (2)");
     expect(w.find('[data-testid="comparison-new"]').text()).toContain("New (2)");
     expect(w.find('[data-testid="comparison-remaining"]').text()).toContain("Still to fix (1)");
