@@ -36,6 +36,9 @@ describe("Can I trust this? — the /trust page", () => {
     expect(home).toContain('href="/trust#all-traps"');
     const body = readFileSync(resolve(WEB, "data/trustBody.ts"), "utf8");
     expect(body).toContain('id=\\"all-traps\\"');
+    // The dashed "…and N more" card at the end of the sample grid links the
+    // full inventory too: a reader who reaches "and 246 more" wants to see them.
+    expect(body).toMatch(/class=\\"trap more\\"[\s\S]*?href=\\"#all-traps\\"[\s\S]*?<\/div>/);
   });
 
   it("the generated body exists, carries the date stamp, and the old static file is gone", () => {
