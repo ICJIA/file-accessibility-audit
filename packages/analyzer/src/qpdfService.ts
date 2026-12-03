@@ -176,6 +176,12 @@ export interface QpdfResult {
   // pdfjs's content-stream MCID sequence to verify logical reading order.
   // Empty when the document has no struct tree or no MCIDs.
   structTreeMcidsByPage: Record<number, number[]>;
+  /** The reachable marked content that no Figure, Formula, Link or Artifact
+   *  encloses and that no enclosing element gives a text alternative (/Alt or
+   *  /ActualText) — text-element content, a paragraph's or a cell's. A
+   *  picture painted only inside it is tagged, yet has no description a
+   *  screen reader can read (2026-12-03). Absent on results from before. */
+  plainContentMcidsByPage?: Record<number, number[]>;
   /** MCIDs that are DIRECT content of /Figure elements (role-mapped figures
    *  included), per page. The reading-order fidelity metric excludes these:
    *  image paint order is a z-order concern — Office exporters paint images
@@ -1539,6 +1545,7 @@ function parseQpdfJson(json: any): QpdfResult {
       const pageRefToNum = buildPageRefToNum(json, objects);
       const collected = collectStructTreeMcidsByPage(objects, pageRefToNum, roleMap);
       result.structTreeMcidsByPage = collected.byPage;
+      result.plainContentMcidsByPage = collected.plainByPage;
       result.figureMcidsByPage = collected.figureByPage;
       result.figureContentByRef = collected.figureContentByRef;
     }
@@ -1883,8 +1890,16 @@ function collectStructTreeMcidsByPage(
   byPage: Record<number, number[]>;
   figureByPage: Record<number, number[]>;
   figureContentByRef: Record<string, Array<{ page: number; mcid: number }>>;
+  plainByPage: Record<number, number[]>;
 } {
   const out: Record<number, number[]> = {};
+  // Content with no Figure, Formula, Link or Artifact around it and no text
+  // alternative on any element around it (QpdfResult.plainContentMcidsByPage).
+  const plainOut: Record<number, number[]> = {};
+  // Covered content, by page: a number in both lists is ambiguous and is
+  // dropped from plainOut at the end, so a picture is never counted on a
+  // collision of numbers.
+  const coveredOut: Record<number, Set<number>> = {};
   // MCIDs that are DIRECT content of /Figure elements (role-mapped figures
   // included). The fidelity metric excludes these — image paint order is a
   // z-order concern, not reading order (see QpdfResult.figureMcidsByPage).
@@ -1893,7 +1908,8 @@ function collectStructTreeMcidsByPage(
   const figureContentByRef: Record<string, Array<{ page: number; mcid: number }>> = {};
 
   const root = findStructTreeRoot(objects);
-  if (!root) return { byPage: out, figureByPage: figureOut, figureContentByRef };
+  if (!root)
+    return { byPage: out, figureByPage: figureOut, figureContentByRef, plainByPage: plainOut };
 
   const pageStack: Array<number | null> = [];
   const visited = new Set<any>();
@@ -1911,17 +1927,36 @@ function collectStructTreeMcidsByPage(
     mcid: number,
     isFigureContent: boolean,
     figureRef: string | null,
+    covered: boolean,
+    /** A reference into another content stream (an MCR with /Stm): its
+     *  number is that stream's, not the page's. */
+    otherStream = false,
   ): void => {
     if (pageNum === null) return;
     if (!Number.isInteger(mcid)) return;
     (out[pageNum] ??= []).push(mcid);
+    if (covered) (coveredOut[pageNum] ??= new Set()).add(mcid);
+    else if (!otherStream) (plainOut[pageNum] ??= []).push(mcid);
     if (isFigureContent) {
       (figureOut[pageNum] ??= []).push(mcid);
       if (figureRef) (figureContentByRef[figureRef] ??= []).push({ page: pageNum, mcid });
     }
   };
 
-  const walk = (node: any, depth: number, ref: string | null = null): void => {
+  /** Elements whose content a picture may sit in without needing a Figure of
+   *  its own: it is the figure, the formula, the link (judged by the link
+   *  checks), or decoration. */
+  const COVERING = new Set(["/Figure", "/Formula", "/Link", "/Artifact"]);
+  const hasTextAlternative = (node: any): boolean =>
+    ["/Alt", "/ActualText"].some(
+      (k) => typeof node[k] === "string" && decodeQpdfString(node[k]).trim() !== "",
+    );
+  const walk = (
+    node: any,
+    depth: number,
+    ref: string | null = null,
+    coveredAbove = false,
+  ): void => {
     if (depth > 200) return; // safety against pathological structure trees
     if (!node || typeof node !== "object") return;
     if (visited.has(node)) return; // cycle guard
@@ -1932,19 +1967,24 @@ function collectStructTreeMcidsByPage(
     // Only the CURRENT element's role decides figure-ness — elements nested
     // inside a figure (captions) recurse with their own role, so their text
     // stays comparable in the fidelity metric.
-    const isFigure = mapToStandardTag(node["/S"], roleMap) === "/Figure";
+    const standardTag = mapToStandardTag(node["/S"], roleMap);
+    const isFigure = standardTag === "/Figure";
     const figureRef = isFigure && ref ? normRef(ref) : null;
+    const covered =
+      coveredAbove ||
+      (typeof standardTag === "string" && COVERING.has(standardTag)) ||
+      hasTextAlternative(node);
 
     const kids = node["/K"];
 
     const processKid = (kid: any): void => {
       if (typeof kid === "number") {
-        emit(currentPage, kid, isFigure, figureRef);
+        emit(currentPage, kid, isFigure, figureRef, covered);
         return;
       }
       if (typeof kid === "string") {
         const child = resolveRef(kid, objects);
-        if (child) walk(child, depth + 1, kid);
+        if (child) walk(child, depth + 1, kid, covered);
         return;
       }
       if (kid && typeof kid === "object") {
@@ -1954,13 +1994,14 @@ function collectStructTreeMcidsByPage(
           const mcid = kid["/MCID"];
           const pgRef = typeof kid["/Pg"] === "string" ? kid["/Pg"] : null;
           const pgNum = pgRef ? (pageRefToNum.get(pgRef) ?? null) : currentPage;
-          if (typeof mcid === "number") emit(pgNum, mcid, isFigure, figureRef);
+          if (typeof mcid === "number")
+            emit(pgNum, mcid, isFigure, figureRef, covered, kid["/Stm"] !== undefined);
           return;
         }
         // OBJR: object reference (annotation, form field) — not content.
         if (kidType === "/OBJR") return;
         // Nested struct element.
-        walk(kid, depth + 1);
+        walk(kid, depth + 1, null, covered);
       }
     };
 
@@ -1974,5 +2015,9 @@ function collectStructTreeMcidsByPage(
   };
 
   walk(root, 0);
-  return { byPage: out, figureByPage: figureOut, figureContentByRef };
+  for (const [page, mcids] of Object.entries(plainOut)) {
+    const covered = coveredOut[Number(page)];
+    if (covered) plainOut[Number(page)] = mcids.filter((m) => !covered.has(m));
+  }
+  return { byPage: out, figureByPage: figureOut, figureContentByRef, plainByPage: plainOut };
 }

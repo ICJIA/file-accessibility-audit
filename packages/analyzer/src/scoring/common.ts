@@ -246,6 +246,39 @@ export function untaggedContentImageRuns(
   );
 }
 
+/**
+ * Content images that ARE in the tags, but only inside a text element — a
+ * paragraph, heading, list item or table cell — with no Figure, Formula,
+ * Link or Artifact around them and no text alternative on anything around
+ * them (2026-12-03). A screen reader reaches them and has nothing to say. An
+ * empty list when the evidence is missing (results from before it).
+ */
+export function imagesInTextElements(
+  qpdf: {
+    structTreeMcidsByPage?: Record<number, number[]>;
+    plainContentMcidsByPage?: Record<number, number[]>;
+  },
+  pdfjs: {
+    error?: string | null;
+    nonArtifactImageRuns?: Array<{ page: number; mcids: number[]; box?: number[] }>;
+  },
+): Array<{ page: number; mcids: number[]; box?: number[] }> {
+  const plain = qpdf.plainContentMcidsByPage;
+  const reachable = qpdf.structTreeMcidsByPage;
+  if (pdfjs.error || !plain || !reachable || !Array.isArray(pdfjs.nonArtifactImageRuns)) return [];
+  const sets = (m: Record<number, number[]>) =>
+    new Map(Object.entries(m).map(([page, mcids]) => [Number(page), new Set(mcids)]));
+  const plainBy = sets(plain);
+  const reachableBy = sets(reachable);
+  return pdfjs.nonArtifactImageRuns.filter((run) => {
+    const p = plainBy.get(run.page);
+    const r = reachableBy.get(run.page);
+    if (!p || !r) return false;
+    // In a text element, and in nothing that covers it.
+    return run.mcids.some((m) => p.has(m)) && !run.mcids.some((m) => r.has(m) && !p.has(m));
+  });
+}
+
 export function untaggedContentImageCount(
   qpdf: {
     images?: Array<{ ref?: string }>;

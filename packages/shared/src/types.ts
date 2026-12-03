@@ -75,8 +75,9 @@ export interface ImageLocation {
   count?: number;
   listedAll?: number[];
   /** A tagged figure that paints a picture, one that only draws (a box, a
-   *  line, an icon), or a picture painted outside every tag. */
-  kind: "picture" | "drawn" | "untagged";
+   *  line, an icon), a picture painted outside every tag, or one tagged only
+   *  as part of a text element (a paragraph, a cell). */
+  kind: "picture" | "drawn" | "untagged" | "intext";
 }
 
 export interface FindingDetail {

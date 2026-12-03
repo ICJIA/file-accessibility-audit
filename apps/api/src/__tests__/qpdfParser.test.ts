@@ -2352,6 +2352,78 @@ describe("qpdf JSON v2 format (obj:-prefixed keys)", () => {
     });
     expect(result.structTreeMcidsByPage).toEqual({ 1: [0, 1] });
   });
+
+  it("marks the content that only a text element holds (2026-12-03)", () => {
+    // A picture painted inside such content is in the tags with nothing to
+    // say. Content under a Figure, Formula, Link or Artifact, or under any
+    // element carrying its own text alternative, is covered — at any depth.
+    const result = parseJson({
+      qpdf: [
+        {},
+        {
+          "obj:1 0 R": {
+            value: { "/Type": "/Catalog", "/Pages": "2 0 R", "/StructTreeRoot": "4 0 R" },
+          },
+          "obj:2 0 R": { value: { "/Type": "/Pages", "/Kids": ["3 0 R"], "/Count": 1 } },
+          "obj:3 0 R": { value: { "/Type": "/Page", "/Parent": "2 0 R" } },
+          "obj:4 0 R": {
+            value: {
+              "/Type": "/StructTreeRoot",
+              "/K": ["5 0 R", "6 0 R", "7 0 R", "8 0 R", "9 0 R", "10 0 R"],
+            },
+          },
+          // A paragraph's own content: plain.
+          "obj:5 0 R": { value: { "/S": "/P", "/Pg": "3 0 R", "/K": [0] } },
+          // A Figure inside a paragraph: covered.
+          "obj:6 0 R": { value: { "/S": "/P", "/Pg": "3 0 R", "/K": ["11 0 R"] } },
+          "obj:11 0 R": { value: { "/S": "/Figure", "/Pg": "3 0 R", "/K": [1] } },
+          // A link's content: covered (the link checks judge it).
+          "obj:7 0 R": { value: { "/S": "/Link", "/Pg": "3 0 R", "/K": [2] } },
+          // A span with its own replacement text, inside a paragraph: covered.
+          "obj:8 0 R": { value: { "/S": "/P", "/Pg": "3 0 R", "/K": ["12 0 R"] } },
+          "obj:12 0 R": {
+            value: { "/S": "/Span", "/Pg": "3 0 R", "/ActualText": "u:Logo", "/K": [3] },
+          },
+          // Blank replacement text replaces nothing: plain.
+          "obj:9 0 R": { value: { "/S": "/P", "/Pg": "3 0 R", "/Alt": "u:   ", "/K": [4] } },
+          // A cell of a table: plain.
+          "obj:10 0 R": { value: { "/S": "/TD", "/Pg": "3 0 R", "/K": [5] } },
+        },
+      ],
+    });
+    expect(result.structTreeMcidsByPage).toEqual({ 1: [0, 1, 2, 3, 4, 5] });
+    expect(result.plainContentMcidsByPage).toEqual({ 1: [0, 4, 5] });
+  });
+
+  it("never calls a number plain that another stream or a covering element also uses", () => {
+    // A table painted inside a Form XObject numbers its content in that
+    // stream (an MCR with /Stm), and its numbers can be the page's too: the
+    // encoding-invariance gate found a cell's 0 matching a Figure's 0.
+    const result = parseJson({
+      qpdf: [
+        {},
+        {
+          "obj:1 0 R": {
+            value: { "/Type": "/Catalog", "/Pages": "2 0 R", "/StructTreeRoot": "4 0 R" },
+          },
+          "obj:2 0 R": { value: { "/Type": "/Pages", "/Kids": ["3 0 R"], "/Count": 1 } },
+          "obj:3 0 R": { value: { "/Type": "/Page", "/Parent": "2 0 R" } },
+          "obj:4 0 R": { value: { "/Type": "/StructTreeRoot", "/K": ["5 0 R", "6 0 R", "7 0 R"] } },
+          "obj:5 0 R": { value: { "/S": "/Figure", "/Pg": "3 0 R", "/K": [0], "/Alt": "u:Logo" } },
+          "obj:6 0 R": {
+            value: {
+              "/S": "/TD",
+              "/Pg": "3 0 R",
+              "/K": [{ "/Type": "/MCR", "/MCID": 0, "/Stm": "9 0 R" }, 1],
+            },
+          },
+          // The same number twice on one page: ambiguous, never plain.
+          "obj:7 0 R": { value: { "/S": "/P", "/Pg": "3 0 R", "/K": [0, 2] } },
+        },
+      ],
+    });
+    expect(result.plainContentMcidsByPage).toEqual({ 1: [1, 2] });
+  });
 });
 
 // ---------------------------------------------------------------------------

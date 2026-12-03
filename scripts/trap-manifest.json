@@ -1,6 +1,6 @@
 {
-  "count": 141,
-  "generated": "2026-12-01",
+  "count": 143,
+  "generated": "2026-12-03",
   "items": [
     {
       "file": "synthetic-01-well-built.pdf",
@@ -707,6 +707,16 @@
     {
       "file": "synthetic-255-table-inside-an-unscoped-cell.pdf",
       "label": "A header cell holding a table of its own — the inner cells are never quoted",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-256-photo-tagged-inside-a-paragraph.pdf",
+      "label": "A photograph tagged as part of a paragraph, not as a figure — reached, never described",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-257-photo-in-paragraph-figure-twin.pdf",
+      "label": "The same photograph wrapped in a described figure — not counted",
       "chip": "held"
     },
     {

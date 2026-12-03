@@ -29,6 +29,7 @@ import {
   structTreeIsContentFree,
   untaggedContentImageCount,
   untaggedContentImageRuns,
+  imagesInTextElements,
   headingOutlineLines,
   truncateHeadingText,
   isPdfDataTable,
@@ -1466,6 +1467,7 @@ function imageWhereFindings(
     for (const c of content[f.ref] ?? []) owner.set(`${c.page}:${c.mcid}`, f.ref);
   }
   const untagged = new Set(untaggedContentImageRuns(qpdf, pdfjs) ?? []);
+  const inText = new Set(imagesInTextElements(qpdf, pdfjs));
   // The pictures a person sees on each page: one per figure, one per picture
   // that is in no figure.
   interface Unit {
@@ -1473,6 +1475,7 @@ function imageWhereFindings(
     box: Box | null;
     ref?: string;
     untagged: boolean;
+    inText: boolean;
   }
   const units = new Map<string, Unit>();
   runs.forEach((run, i) => {
@@ -1483,7 +1486,13 @@ function imageWhereFindings(
     if (known) {
       known.box = known.box && box ? unionBox(known.box, box) : null;
     } else {
-      units.set(key, { page: run.page, box, ...(ref ? { ref } : {}), untagged: untagged.has(run) });
+      units.set(key, {
+        page: run.page,
+        box,
+        ...(ref ? { ref } : {}),
+        untagged: untagged.has(run),
+        inText: inText.has(run),
+      });
     }
   });
   const byPage = new Map<number, Unit[]>();
@@ -1535,12 +1544,12 @@ function imageWhereFindings(
     });
   }
   for (const u of units.values()) {
-    if (!u.untagged) continue;
+    if (!u.untagged && !u.inText) continue;
     const o = order.get(u);
     targets.push({
       loc: {
         page: u.page,
-        kind: "untagged",
+        kind: u.untagged ? "untagged" : "intext",
         ...(o ? { onPage: o.k, ofOnPage: o.n } : {}),
         ...(u.box ? { box: u.box } : {}),
       },
@@ -1571,15 +1580,17 @@ function imageWhereFindings(
     const what =
       loc.kind === "untagged"
         ? "A picture outside the tags: a screen reader never reaches it. Tag it as a Figure and describe it, or mark it as a background artifact if it is only decoration."
-        : loc.kind === "drawn"
-          ? loc.count
-            ? `${loc.count} drawn shapes rather than pictures (${
-                loc.count > (loc.listedAll?.length ?? 0)
-                  ? `Images ${(loc.listedAll ?? []).join(", ")} and more`
-                  : names(loc.listedAll ?? [])
-              } in the findings): mark each as decoration, or describe it if it carries meaning.`
-            : `${names([loc.listed!])} in the findings, a drawn shape rather than a picture: mark it as decoration, or describe it if it carries meaning.`
-          : `${names([loc.listed!])} in the findings: describe it, or mark it as decoration if it carries no meaning.`;
+        : loc.kind === "intext"
+          ? "A picture tagged as part of the text, not as a Figure: a screen reader reaches it and has no description to read. Retag it as a Figure and describe it, or mark it as a background artifact if it is only decoration."
+          : loc.kind === "drawn"
+            ? loc.count
+              ? `${loc.count} drawn shapes rather than pictures (${
+                  loc.count > (loc.listedAll?.length ?? 0)
+                    ? `Images ${(loc.listedAll ?? []).join(", ")} and more`
+                    : names(loc.listedAll ?? [])
+                } in the findings): mark each as decoration, or describe it if it carries meaning.`
+              : `${names([loc.listed!])} in the findings, a drawn shape rather than a picture: mark it as decoration, or describe it if it carries meaning.`
+            : `${names([loc.listed!])} in the findings: describe it, or mark it as decoration if it carries no meaning.`;
     out.push(
       fd("pdf.alt_text.where_image", {
         pages: [loc.page!],
@@ -1715,6 +1726,20 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
   // artifact-aware walk, so correctly-artifacted decorative graphics are
   // already excluded. null when pdfjs could not measure it.
   const untaggedContentImages = untaggedContentImageCount(qpdf, pdfjs);
+  // Pictures in the tags, but only inside a paragraph or a cell: reached by a
+  // screen reader, with nothing to say (2026-12-03).
+  const inTextImages = imagesInTextElements(qpdf, pdfjs).length;
+  const inTextFindings = (): string[] =>
+    inTextImages > 0
+      ? [
+          fd("pdf.alt_text.images_in_text_elements", {
+            count: inTextImages,
+          })`${inTextImages} image(s) are tagged inside a text element — a paragraph, heading, list or table cell — instead of as a <Figure>, so a screen reader reaches them and has no description to read. They are counted against this category's coverage.`,
+          fd("pdf.alt_text.images_in_text_elements_fix")(
+            "How to fix: In Adobe Acrobat, open All tools → Prepare for accessibility → Fix reading order, select each such image, then either click Figure and add alternate text, or click Background/Artifact if it is only decoration. In Word, an image placed in line with text exports this way when it has no alt text: give it alt text, or mark it decorative, and export again.",
+          ),
+        ]
+      : [];
 
   // No tagged figures, but there ARE content images painted outside every
   // /Artifact run. This is the WORST alt-text case — nothing is described and
@@ -1744,6 +1769,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
         fd("pdf.alt_text.no_figures_untagged_images_fix")(
           "How to fix: In Adobe Acrobat, open All tools → Prepare for accessibility → Fix reading order. Select each image, then either click Figure and add alternate text (right-click → Edit Alternate Text), or click Background/Artifact if it is purely decorative.",
         ),
+        ...inTextFindings(),
         ...imageWhereFindings(qpdf, pdfjs, figures),
         fd("pdf.alt_text.census_heading")`--- Image Census ---`,
         fd("pdf.alt_text.census_tagged_figures")`  Tagged <Figure> elements: 0`,
@@ -1764,7 +1790,12 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
 
   // Raw image signals with no artifact-coverage evidence are still too noisy
   // to score automatically (pdfjs failed, or reported no artifact data).
-  if (figures.length === 0 && formulaCount === 0 && untaggedImageSignals > 0) {
+  if (
+    figures.length === 0 &&
+    formulaCount === 0 &&
+    inTextImages === 0 &&
+    untaggedImageSignals > 0
+  ) {
     const advisoryFindings: string[] = [
       fd("pdf.alt_text.image_signals_no_figures", {
         count: untaggedImageSignals,
@@ -1815,7 +1846,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
     };
   }
 
-  if (figures.length === 0 && formulaCount === 0) {
+  if (figures.length === 0 && formulaCount === 0 && inTextImages === 0) {
     const noImageFindings =
       textBearingNoAlt > 0
         ? [
@@ -1854,7 +1885,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
   // described" while half of them were never in the reading order.
   const withAlt = figuresWithAlt + formulasWithAlt;
   const untaggedInDenominator = untaggedContentImages ?? 0;
-  const describableTotal = figures.length + untaggedInDenominator + formulaCount;
+  const describableTotal = figures.length + untaggedInDenominator + inTextImages + formulaCount;
   // shareScore (packages/shared): the one rule every format uses since 2026-10-05.
   const score = shareScore(withAlt, describableTotal);
   const findings: string[] = [];
@@ -2100,6 +2131,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
       ),
     );
   }
+  findings.push(...inTextFindings());
   findings.push(...imageWhereFindings(qpdf, pdfjs, figures));
 
   // Check for suspicious / non-human-readable alt text (no score penalty)

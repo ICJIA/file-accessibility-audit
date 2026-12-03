@@ -527,6 +527,15 @@ export const PDF_FINDING_CODES = defineFindingCodes({
     "info",
     "Image-like objects could not be classified as content or decoration and are not counted.",
   ],
+  "pdf.alt_text.images_in_text_elements": [
+    "failure",
+    "Images tagged inside a text element instead of as a Figure, with no description.",
+    ["1.1.1"],
+  ],
+  "pdf.alt_text.images_in_text_elements_fix": [
+    "howto",
+    "How to retag an image found inside a text element.",
+  ],
   "pdf.alt_text.where_image": [
     "failure",
     "One image that needs a description or to be marked decorative: its page and where on the page.",

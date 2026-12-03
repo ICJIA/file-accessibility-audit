@@ -5364,6 +5364,84 @@ const SAMPLES: Sample[] = [
         : `named: ${got.join(" ;; ") || "nothing"}`;
     },
   },
+  // ---- 2026-12-03: a picture tagged as part of a paragraph ----
+  {
+    file: "synthetic-256-photo-tagged-inside-a-paragraph.pdf",
+    truth:
+      "A described <Figure> (a photograph with alt text), and a second photograph painted inside a <P> — in the tags, so a screen reader reaches it, but tagged as part of the paragraph rather than as a Figure, so it has no description to read. The census counted only figure tags and pictures outside the tags, and the second photograph counted as neither: alt text read 100. Real reports in the test set had cover photos, a county map appendix, the state seal and a logo tagged this way (found 2026-10-26, judged 2026-12-03). It must be counted against coverage — alt_text 50 (1 of 2), 1.1.1 named — and placed: page 1, as a picture tagged as part of the text.",
+    build: () => {
+      const content =
+        `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 720 Td (${LONG("Body text")}) Tj ET\nEMC\n` +
+        `/Figure << /MCID 1 >> BDC\nq 120 0 0 120 72 520 cm /Im2 Do Q\nEMC\n` +
+        `/P << /MCID 2 >> BDC\nq 120 0 0 120 300 520 cm /Im1 Do Q\nEMC\n`;
+      return buildPdf(
+        [
+          "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+          "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> /XObject << /Im1 11 0 R /Im2 12 0 R >> >> /Contents 4 0 R /StructParents 0 >>",
+          stream(content),
+          "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >>",
+          "<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R 8 0 R 13 0 R] >>",
+          "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+          "<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K 1 /Alt (A gray square on a white page.) >>",
+          "<< /Nums [0 [7 0 R 8 0 R 13 0 R]] >>",
+          FONT,
+          GRAY_IMG(11),
+          SHADOW_IMG,
+          "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 2 >>",
+        ],
+        "<< /Title (Garden Report) >>",
+      );
+    },
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 50)
+        return `alt_text ${c?.score}, not 50 — the photograph inside the paragraph was not counted`;
+      if (!/^1 image\(s\) are tagged inside a text element/m.test(c.findings.join("\n")))
+        return "the photograph inside the paragraph was not reported";
+      const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+      if (where.length !== 1 || where[0]!.image?.kind !== "intext" || where[0]!.image?.page !== 1)
+        return `placed: ${JSON.stringify(where.map((d) => d.image))}`;
+      return namesCriterion(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-257-photo-in-paragraph-figure-twin.pdf",
+    truth:
+      "The corrected twin of synthetic-256: the same second photograph, still inside the paragraph, now wrapped in a <Figure> with a description. A picture inside a Figure, or inside anything carrying its own text alternative, is described — it must not be counted: alt_text 100, nothing to place.",
+    build: () => {
+      const content =
+        `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 720 Td (${LONG("Body text")}) Tj ET\nEMC\n` +
+        `/Figure << /MCID 1 >> BDC\nq 120 0 0 120 72 520 cm /Im2 Do Q\nEMC\n` +
+        `/Figure << /MCID 2 >> BDC\nq 120 0 0 120 300 520 cm /Im1 Do Q\nEMC\n`;
+      return buildPdf(
+        [
+          "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+          "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> /XObject << /Im1 11 0 R /Im2 12 0 R >> >> /Contents 4 0 R /StructParents 0 >>",
+          stream(content),
+          "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >>",
+          "<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R 8 0 R 13 0 R] >>",
+          "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+          "<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K 1 /Alt (A gray square on a white page.) >>",
+          "<< /Nums [0 [7 0 R 8 0 R 14 0 R]] >>",
+          FONT,
+          GRAY_IMG(11),
+          SHADOW_IMG,
+          "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 14 0 R >>",
+          "<< /Type /StructElem /S /Figure /P 13 0 R /Pg 3 0 R /K 2 /Alt (A second gray square beside the first.) >>",
+        ],
+        "<< /Title (Garden Report) >>",
+      );
+    },
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 100)
+        return `alt_text ${c?.score}, not 100 — a described picture was counted`;
+      const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+      return where.length === 0 ? null : `placed: ${JSON.stringify(where.map((d) => d.image))}`;
+    },
+  },
   {
     file: "synthetic-254-many-unscoped-cells.pdf",
     truth:
@@ -5471,6 +5549,15 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-253-unscoped-cell-page-not-recorded.pdf": {
     label: "A header cell whose page the file does not record — say so, never guess",
+    chip: "held",
+  },
+  "synthetic-256-photo-tagged-inside-a-paragraph.pdf": {
+    label:
+      "A photograph tagged as part of a paragraph, not as a figure \u2014 reached, never described",
+    chip: "caught",
+  },
+  "synthetic-257-photo-in-paragraph-figure-twin.pdf": {
+    label: "The same photograph wrapped in a described figure \u2014 not counted",
     chip: "held",
   },
   "synthetic-255-table-inside-an-unscoped-cell.pdf": {
@@ -5941,6 +6028,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-256-photo-tagged-inside-a-paragraph.pdf",
+    good: "synthetic-257-photo-in-paragraph-figure-twin.pdf",
+    category: "alt_text",
+  },
   {
     bad: "synthetic-250-unscoped-cell-tables-stored-backwards.pdf",
     good: "synthetic-251-every-cell-scoped-twin.pdf",

@@ -37,12 +37,17 @@ const ACTIONS = {
     "A drawn shape, not a picture: mark it as decoration, or describe it if it carries meaning",
   untagged:
     "Outside the tags, so a screen reader never reaches it: tag it as a Figure and describe it, or mark it as a background artifact",
+  intext:
+    "Tagged as part of the text, not as a Figure, so a screen reader has no description to read: retag it as a Figure and describe it, or mark it as a background artifact",
 } as const;
 
 function imagePlace(raw: unknown): ImagePlace | null {
   if (!raw || typeof raw !== "object") return null;
   const c = raw as Record<string, unknown>;
-  const kind = c.kind === "picture" || c.kind === "drawn" || c.kind === "untagged" ? c.kind : null;
+  const kind =
+    c.kind === "picture" || c.kind === "drawn" || c.kind === "untagged" || c.kind === "intext"
+      ? c.kind
+      : null;
   const page = whole(c.page);
   if (!kind || !page) return null;
   const [onPage, ofOnPage, listed, count] = [c.onPage, c.ofOnPage, c.listed, c.count].map(whole);

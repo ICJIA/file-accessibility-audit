@@ -40,7 +40,11 @@ import {
   officeLanguageGateReason,
   isPdfDataTable,
 } from "./common.js";
-import { structTreeIsContentFree, untaggedContentImageCount } from "./common.js";
+import {
+  imagesInTextElements,
+  structTreeIsContentFree,
+  untaggedContentImageCount,
+} from "./common.js";
 import { WCAG_UNDERSTANDING_SLUGS } from "@file-audit/shared";
 import { WCAG, WCAG_22_NEW_AA } from "#config";
 
@@ -329,6 +333,21 @@ export function evaluateConformance(
       "A",
       "alt_text",
       `${untaggedImages} image(s) are painted as page content but are not tagged as <Figure>, so they carry no alternative text and are missing from the reading order entirely. Tag each one as <Figure> with /Alt text, or — if it is purely decorative — mark it as an Artifact so it is deliberately hidden from assistive technology.`,
+    );
+  }
+
+  // 3b-i. Content images in the tags, but only as part of a text element — a
+  //     paragraph, heading, list item or table cell (2026-12-03). A screen
+  //     reader reaches them and has nothing to read: the same failure as a
+  //     Figure with no /Alt. Mirrors scoreAltText's count.
+  const inTextImages = imagesInTextElements(qpdf, pdfjs).length;
+  if (inTextImages > 0) {
+    add(
+      "1.1.1",
+      "Non-text Content",
+      "A",
+      "alt_text",
+      `${inTextImages} image(s) are tagged as part of a text element (a paragraph, heading, list or table cell) instead of as <Figure>, so a screen reader reaches them and has no alternative text to read. Retag each one as <Figure> with /Alt text, or — if it is purely decorative — mark it as an Artifact.`,
     );
   }
 

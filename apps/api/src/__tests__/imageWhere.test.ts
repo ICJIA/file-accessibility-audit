@@ -220,3 +220,43 @@ describe("Where to fix it, for images (PDF)", () => {
     expect(withPlaces.overallScore).toBe(without.overallScore);
   });
 });
+
+describe("pictures tagged as part of the text (2026-12-03)", () => {
+  /** One page: a paragraph of text, and a photograph painted inside a second
+   *  paragraph — in the tags, with no Figure and no description. */
+  function paragraphPhoto() {
+    const { qpdf, pdfjs } = taggedBaseline();
+    qpdf.images = [];
+    qpdf.figureContentByRef = {};
+    qpdf.structTreeMcidsByPage = { 1: [0, 1] };
+    qpdf.plainContentMcidsByPage = { 1: [0, 1] };
+    pdfjs.imageCount = 1;
+    pdfjs.nonArtifactImageCount = 1;
+    pdfjs.nonArtifactImageRuns = [{ page: 1, mcids: [1], box: [0.1, 0.1, 0.5, 0.4] }];
+    return { qpdf, pdfjs };
+  }
+
+  it("scores a document whose only picture is in a paragraph, instead of calling it too noisy", () => {
+    const { qpdf, pdfjs } = paragraphPhoto();
+    const r = scoreDocument(qpdf, pdfjs);
+    const c = altOf(r);
+    expect(c.score).toBe(0);
+    expect(c.findings.join("\n")).toMatch(/^1 image\(s\) are tagged inside a text element/m);
+    expect(placesOf(r).map((d) => d.image!.kind)).toEqual(["intext"]);
+    expect(r.conformance.failures.some((f) => f.sc === "1.1.1")).toBe(true);
+  });
+
+  it("does not count a picture whose content something else covers", () => {
+    const { qpdf, pdfjs } = paragraphPhoto();
+    qpdf.plainContentMcidsByPage = { 1: [0] }; // mcid 1 is under a Link, say
+    expect(altOf(scoreDocument(qpdf, pdfjs)).score).toBeNull();
+  });
+
+  it("leaves a result from before the evidence as it was", () => {
+    const { qpdf, pdfjs } = paragraphPhoto();
+    delete qpdf.plainContentMcidsByPage;
+    const c = altOf(scoreDocument(qpdf, pdfjs));
+    expect(c.score).toBeNull();
+    expect(c.notAssessed).toBe(true);
+  });
+});

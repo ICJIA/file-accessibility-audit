@@ -380,7 +380,7 @@
         "text_extractability": "100|No issues found",
         "title_language": "100|No issues found",
         "heading_structure": "60|Moderate",
-        "alt_text": "64|Moderate",
+        "alt_text": "55|Moderate",
         "bookmarks": "100|No issues found",
         "table_markup": "null|none",
         "color_contrast": "null|none",
@@ -412,7 +412,7 @@
         "text_extractability": "100|No issues found",
         "title_language": "75|Minor",
         "heading_structure": "100|No issues found",
-        "alt_text": "84|Minor",
+        "alt_text": "78|Minor",
         "bookmarks": "100|No issues found",
         "table_markup": "null|none",
         "color_contrast": "null|none",
@@ -476,7 +476,7 @@
         "text_extractability": "100|No issues found",
         "title_language": "75|Minor",
         "heading_structure": "100|No issues found",
-        "alt_text": "81|Minor",
+        "alt_text": "75|Minor",
         "bookmarks": "100|No issues found",
         "table_markup": "null|none",
         "color_contrast": "null|none",
@@ -618,7 +618,7 @@
         "text_extractability": "100|No issues found",
         "title_language": "75|Minor",
         "heading_structure": "100|No issues found",
-        "alt_text": "81|Minor",
+        "alt_text": "75|Minor",
         "bookmarks": "100|No issues found",
         "table_markup": "null|none",
         "color_contrast": "null|none",
@@ -4755,6 +4755,38 @@
         "color_contrast": "null|none",
         "link_quality": "null|none",
         "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-256-photo-tagged-inside-a-paragraph.pdf": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "50|Moderate",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-257-photo-in-paragraph-figure-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
         "form_accessibility": "null|none"
       }
     },
