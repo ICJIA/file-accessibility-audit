@@ -284,6 +284,18 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "tables-placed-2026-12-03",
+    badge: "New",
+    summary:
+      "A PDF report now shows where each table with a problem is: its page, which table it is, and which rows need fixing.",
+    text: "A PDF report used to say only that, for example, Table 3 has no header cells, or that its rows span different numbers of columns, and you had to count the document's tables, then the rows. It now gives the table's page, which table it is counting in reading order, and its size; for rows of uneven width it names each row that differs from the rest, with its page. This works alongside the places already shown for header cells and images. No document's score changed.",
+    linkText: "Check a document",
+    linkTo: "/",
+    linkExternal: false,
+    wcagRefs: [{ sc: "1.3.1", name: "Info and Relationships", slug: "info-and-relationships" }],
+    date: "December 3, 2026",
+  },
+  {
     id: "images-placed-2026-12-03",
     badge: "New",
     summary:
