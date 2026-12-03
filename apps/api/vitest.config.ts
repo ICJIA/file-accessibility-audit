@@ -12,6 +12,9 @@ export default defineConfig({
     // for any test that audits a PDF through a route. The limit is a
     // backstop against a hung test, not a performance assertion.
     testTimeout: 30_000,
+    // A database of its own for every test file, never the developer's
+    // data/audit.db (src/__tests__/setup/isolatedDb.ts).
+    setupFiles: ["./src/__tests__/setup/isolatedDb.ts"],
   },
   resolve: {
     // Phase E extracted the audit engine into @file-audit/analyzer. apps/api
