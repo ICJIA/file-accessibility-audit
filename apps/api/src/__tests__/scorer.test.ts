@@ -367,7 +367,7 @@ describe("scoreDocument — all images are decorative artifacts (0 figures)", ()
     });
     const alt = findCategory(scoreDocument(base(), pdfjs), "alt_text");
     expect(alt.score).toBe(0);
-    expect((alt.findings ?? []).join(" ")).toMatch(/not tagged as <Figure>|none are tagged/i);
+    expect((alt.findings ?? []).join(" ")).toMatch(/none is in the document's tags/i);
   });
 });
 
@@ -631,7 +631,7 @@ describe("scoreDocument — mixed results", () => {
       expect(findCategory(result, "alt_text").score).toBe(0);
       const f = result.conformance.failures.find((x) => x.category === "alt_text");
       expect(f).toBeDefined();
-      expect(f!.issue).toMatch(/^2 image\(s\) tagged as <Figure>/);
+      expect(f!.issue).toMatch(/^2 picture\(s\) have no description/);
     });
   });
 
@@ -1136,7 +1136,7 @@ describe("weight renormalization", () => {
     const result = scoreDocument(qpdf, pdfjs);
     const cat = findCategory(result, "alt_text");
     expect(cat.score).toBe(12); // 1 described of 8 describable
-    expect(cat.findings.join(" ")).toMatch(/not tagged as <Figure>/i);
+    expect(cat.findings.join(" ")).toMatch(/not in its tags at all/i);
   });
 
   it("surfaces the producer's Suspects flag as an advisory", () => {
@@ -1727,7 +1727,9 @@ describe("scoreAltText pdfjs fallback", () => {
     const cat = findCategory(result, "alt_text");
     expect(cat.score).toBeNull();
     expect(cat.severity).toBeNull();
-    expect(cat.findings.some((f) => f.includes("image-like object"))).toBe(true);
+    expect(cat.findings.some((f) => f.includes("none is labelled as a picture in its tags"))).toBe(
+      true,
+    );
     expect(cat.findings.some((f) => f.includes("Manual review recommended"))).toBe(true);
   });
 

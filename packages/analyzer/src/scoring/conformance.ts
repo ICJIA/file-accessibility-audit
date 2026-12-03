@@ -315,7 +315,7 @@ export function evaluateConformance(
       "Non-text Content",
       "A",
       "alt_text",
-      `${figuresMissingAlt} image(s) tagged as <Figure> have no alternative text (/Alt).`,
+      `${figuresMissingAlt} picture(s) have no description a screen reader can read (alternative text).`,
     );
   }
 
@@ -332,7 +332,7 @@ export function evaluateConformance(
       "Non-text Content",
       "A",
       "alt_text",
-      `${untaggedImages} image(s) are painted as page content but are not tagged as <Figure>, so they carry no alternative text and are missing from the reading order entirely. Tag each one as <Figure> with /Alt text, or — if it is purely decorative — mark it as an Artifact so it is deliberately hidden from assistive technology.`,
+      `${untaggedImages} picture(s) appear on the page but are not in the document's tags, so a screen reader never reaches them and they have no description. Tag each one as a Figure with a description, or — if it is only decoration — mark it as decoration (an artifact) so a screen reader skips it on purpose.`,
     );
   }
 
@@ -347,7 +347,7 @@ export function evaluateConformance(
       "Non-text Content",
       "A",
       "alt_text",
-      `${inTextImages} image(s) are tagged as part of a text element (a paragraph, heading, list or table cell) instead of as <Figure>, so a screen reader reaches them and has no alternative text to read. Retag each one as <Figure> with /Alt text, or — if it is purely decorative — mark it as an Artifact.`,
+      `${inTextImages} picture(s) are tagged as part of the text (a paragraph, heading, list or table cell) instead of as a Figure, so a screen reader reaches them and has no description to read. Retag each one as a Figure with a description, or — if it is only decoration — mark it as decoration (an artifact).`,
     );
   }
 

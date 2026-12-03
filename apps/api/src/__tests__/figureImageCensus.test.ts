@@ -91,7 +91,7 @@ describe("alt-text census — images are judged by the run they are painted in",
     );
     expect(r.score).toBe(100);
     expect(r.findings).toContain("All 1 tagged image(s) have alternative text");
-    expect(r.findings).not.toMatch(/further content image/);
+    expect(r.findings).not.toMatch(/further picture/);
   }, 30_000);
 
   it("still counts an image painted outside every tag beside that figure", async () => {
@@ -105,7 +105,7 @@ describe("alt-text census — images are judged by the run they are painted in",
     );
     // 1 described figure + 1 untagged image = 1 of 2.
     expect(r.score).toBe(50);
-    expect(r.findings).toMatch(/^1 further content image\(s\) are painted/m);
+    expect(r.findings).toMatch(/^1 further picture\(s\) appear in the document/m);
   }, 30_000);
 
   it("counts an image inside a marked-content run the tag tree never reaches", async () => {
@@ -119,7 +119,7 @@ describe("alt-text census — images are judged by the run they are painted in",
       }),
     );
     expect(r.score).toBe(50);
-    expect(r.findings).toMatch(/^1 further content image\(s\) are painted/m);
+    expect(r.findings).toMatch(/^1 further picture\(s\) appear in the document/m);
   }, 30_000);
 
   it("covers images whose run belongs to a CHILD of the described figure", async () => {
@@ -135,7 +135,7 @@ describe("alt-text census — images are judged by the run they are painted in",
       }),
     );
     expect(r.score).toBe(100);
-    expect(r.findings).not.toMatch(/further content image/);
+    expect(r.findings).not.toMatch(/further picture/);
   }, 30_000);
 
   it("does not count the image inside a described <Formula> a second time", async () => {
@@ -150,7 +150,7 @@ describe("alt-text census — images are judged by the run they are painted in",
       }),
     );
     expect(r.score).toBe(100);
-    expect(r.findings).not.toMatch(/further content image/);
+    expect(r.findings).not.toMatch(/further picture/);
   }, 30_000);
 
   it("leaves an image tagged inside a text element to the tags — it is in the reading order", async () => {
@@ -162,10 +162,12 @@ describe("alt-text census — images are judged by the run they are painted in",
         owners: [13, 14],
       }),
     );
-    // The census counts only images MISSING from the tag tree (the rule the
-    // finding states). Judging images tagged as text is a separate decision.
-    expect(r.score).toBe(100);
-    expect(r.findings).not.toMatch(/further content image/);
+    // Judged since 2026-12-03 (the separate decision this test used to wait
+    // for): in the tags, so not "further", but tagged as part of a paragraph
+    // with no description — 1 of 2 described.
+    expect(r.score).toBe(50);
+    expect(r.findings).not.toMatch(/further picture/);
+    expect(r.findings).toMatch(/^1 image\(s\) are tagged inside a text element/m);
   }, 30_000);
 
   it("no longer lets vector-only figures hide an untagged image", async () => {
@@ -179,6 +181,6 @@ describe("alt-text census — images are judged by the run they are painted in",
     );
     // 2 described figures + 1 untagged image = 2 of 3, floored.
     expect(r.score).toBe(66);
-    expect(r.findings).toMatch(/^1 further content image\(s\) are painted/m);
+    expect(r.findings).toMatch(/^1 further picture\(s\) appear in the document/m);
   }, 30_000);
 });

@@ -4810,7 +4810,8 @@ const SAMPLES: Sample[] = [
       if (!c || c.score !== 100)
         return `alt_text ${c?.score}, not 100 — the shadow was counted as a second image`;
       const said = c.findings.join("\n");
-      if (/further content image/.test(said)) return "the shadow was reported as an untagged image";
+      if (/further picture\(s\) appear/.test(said))
+        return "the shadow was reported as an untagged image";
       return /All 1 tagged image\(s\) have alternative text/.test(said)
         ? null
         : "the census does not report one described image";
@@ -4848,7 +4849,7 @@ const SAMPLES: Sample[] = [
       const c = cat("alt_text")(r);
       if (!c || c.score !== 66)
         return `alt_text ${c?.score}, not 66 — the untagged photograph was hidden by the figure count`;
-      if (!/^1 further content image\(s\) are painted/m.test(c.findings.join("\n")))
+      if (!/^1 further picture\(s\) appear in the document/m.test(c.findings.join("\n")))
         return "the untagged photograph was not reported";
       return namesCriterion(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
     },

@@ -1392,7 +1392,7 @@ function textFigureAdvisory(pdfjs: PdfjsResult): string[] {
     out.push(
       fd("pdf.alt_text.text_figures", {
         count: textFigures.length,
-      })`${textFigures.length} <Figure> tag(s) without alt text contain readable text — typically Word text boxes, sidebars, SmartArt, or chart title bars exported as figures:`,
+      })`${textFigures.length} part(s) of the document are labelled as pictures (a "Figure" tag — the hidden label a screen reader goes by) but hold ordinary text, with no description: typically Word text boxes, sidebars, SmartArt, or chart title bars:`,
     );
     for (const f of textFigures.slice(0, 10)) {
       out.push(
@@ -1408,7 +1408,7 @@ function textFigureAdvisory(pdfjs: PdfjsResult): string[] {
     }
     out.push(
       fd("pdf.alt_text.text_figures_retag_advice")(
-        'Do not add alt text to these. A <Figure>\'s alternate text replaces its contents for screen readers, so describing a text box as an image hides the text inside it. Instead change the tag so the text is read directly: Tags panel → right-click the <Figure> → Properties → Type → "Section" (or "Paragraph" for a single block of text). In Word, keep body content out of text boxes and shapes — use ordinary paragraphs, headings, and lists. Pictures and charts still need alt text.',
+        'Do not add descriptions to these. A picture\'s description replaces what it holds, so a screen reader would read the description and skip the text inside. Instead change the label so the text is read as text: in Acrobat, Tags panel → right-click the Figure tag → Properties → Type → "Section" (or "Paragraph" for a single block of text). In Word, keep body text out of text boxes and shapes — use ordinary paragraphs, headings and lists. Real pictures and charts still need a description.',
       ),
     );
   }
@@ -1714,7 +1714,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
           count: paintedImages,
         })`${paintedImages} image(s) detected — all are marked as artifacts (decorative) and excluded from the reading order, so no alt text is required.`,
         fd("pdf.alt_text.all_artifacted_verify")(
-          "Please verify: a person should confirm that none of these pictures carries information. If one does, it must be tagged as <Figure> with alternate text instead of being hidden — check in Acrobat's Tags panel.",
+          "Please verify: a person should confirm that none of these pictures carries information. If one does, it must be labelled as a picture (a Figure tag) with a description instead of being hidden — check in Acrobat's Tags panel.",
         ),
       ],
       explanation: altExplanation,
@@ -1734,7 +1734,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
       ? [
           fd("pdf.alt_text.images_in_text_elements", {
             count: inTextImages,
-          })`${inTextImages} image(s) are tagged inside a text element — a paragraph, heading, list or table cell — instead of as a <Figure>, so a screen reader reaches them and has no description to read. They are counted against this category's coverage.`,
+          })`${inTextImages} image(s) are tagged inside a text element — a paragraph, heading, list or table cell — instead of as a picture (a Figure tag), so a screen reader reaches them and has no description to read. They are counted against this category's coverage.`,
           fd("pdf.alt_text.images_in_text_elements_fix")(
             "How to fix: In Adobe Acrobat, open All tools → Prepare for accessibility → Fix reading order, select each such image, then either click Figure and add alternate text, or click Background/Artifact if it is only decoration. In Word, an image placed in line with text exports this way when it has no alt text: give it alt text, or mark it decorative, and export again.",
           ),
@@ -1762,9 +1762,9 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
       findings: [
         fd("pdf.alt_text.no_figures_untagged_images", {
           count: untaggedContentImages,
-        })`${untaggedContentImages} content image(s) are painted on the page but none are tagged as <Figure> — they have no alternative text and are missing from the reading order entirely.`,
+        })`${untaggedContentImages} picture(s) appear on the page, but none is in the document's tags — the hidden labels a screen reader follows — so a screen reader never reaches them, and none has a description.`,
         fd("pdf.alt_text.no_figures_untagged_images_why")(
-          "These are the images left AFTER excluding everything correctly marked as a decorative Artifact, so each one is either content that needs a description or decoration that still needs to be artifacted.",
+          "Pictures already marked as decoration are not counted here, so each one is either a picture that needs a description or decoration that still needs to be marked as decoration.",
         ),
         fd("pdf.alt_text.no_figures_untagged_images_fix")(
           "How to fix: In Adobe Acrobat, open All tools → Prepare for accessibility → Fix reading order. Select each image, then either click Figure and add alternate text (right-click → Edit Alternate Text), or click Background/Artifact if it is purely decorative.",
@@ -1772,16 +1772,16 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
         ...inTextFindings(),
         ...imageWhereFindings(qpdf, pdfjs, figures),
         fd("pdf.alt_text.census_heading")`--- Image Census ---`,
-        fd("pdf.alt_text.census_tagged_figures")`  Tagged <Figure> elements: 0`,
+        fd("pdf.alt_text.census_tagged_figures")`  Pictures in the tags: 0`,
         fd("pdf.alt_text.census_untagged_content_images", {
           count: untaggedContentImages,
-        })`  Content images painted outside any /Artifact run: ${untaggedContentImages}`,
+        })`  Pictures on the page not marked as decoration: ${untaggedContentImages}`,
         fd("pdf.alt_text.census_paint_operations", {
           count: pdfjs.imageCount,
-        })`  Total image rendering operations observed: ${pdfjs.imageCount}`,
+        })`  Times a picture is drawn on a page: ${pdfjs.imageCount}`,
         fd("pdf.alt_text.census_image_objects", {
           count: qpdf.imageObjectCount,
-        })`  Image XObjects in the PDF object graph: ${qpdf.imageObjectCount}`,
+        })`  Pictures stored in the file: ${qpdf.imageObjectCount}`,
       ],
       explanation: altExplanation,
       helpLinks: altLinks,
@@ -1799,7 +1799,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
     const advisoryFindings: string[] = [
       fd("pdf.alt_text.image_signals_no_figures", {
         count: untaggedImageSignals,
-      })`${untaggedImageSignals} image-like object(s) detected, but no tagged <Figure> elements were found`,
+      })`${untaggedImageSignals} picture(s) found in the file, but none is labelled as a picture in its tags`,
       fd("pdf.alt_text.scoring_skipped_noisy_signals")(
         "Automated alt-text scoring was skipped because raw image detection includes decorative graphics, repeated assets, and other non-content imagery that may not require alt text.",
       ),
@@ -1813,23 +1813,23 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
       })`  Raw image signals detected: ${untaggedImageSignals}`,
       fd(
         "pdf.alt_text.review_tag_content_images",
-      )`  Content images should be tagged as <Figure> and include meaningful /Alt text`,
+      )`  A picture that carries information should be tagged as a Figure, with a description`,
       fd(
         "pdf.alt_text.review_artifact_decorative",
-      )`  Decorative graphics should be marked as Artifacts so they are removed from the reading order`,
+      )`  A picture that is only decoration should be marked as decoration (an "artifact"), so a screen reader skips it`,
     ];
     if (qpdf.imageObjectCount > 0) {
       advisoryFindings.push(
         fd("pdf.alt_text.review_image_objects", {
           count: qpdf.imageObjectCount,
-        })`  QPDF found ${qpdf.imageObjectCount} image XObject(s) in the PDF object graph`,
+        })`  Pictures stored in the file: ${qpdf.imageObjectCount}`,
       );
     }
     if (pdfjs.imageCount > 0) {
       advisoryFindings.push(
         fd("pdf.alt_text.review_paint_operations", {
           count: pdfjs.imageCount,
-        })`  PDF.js observed ${pdfjs.imageCount} image rendering operation(s) while painting pages`,
+        })`  Times a picture is drawn on a page: ${pdfjs.imageCount}`,
       );
     }
     return {
@@ -1852,7 +1852,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
         ? [
             fd("pdf.alt_text.only_text_figures", {
               count: textBearingNoAlt,
-            })`No images to describe — the only ${textBearingNoAlt === 1 ? "<Figure> tag is" : `${textBearingNoAlt} <Figure> tags are`} text (a Word text box, sidebar, SmartArt or chart title bar exported as a figure), which a screen reader reads as text — this category does not affect the score`,
+            })`No pictures to describe — the only ${textBearingNoAlt === 1 ? "part labelled as a picture is" : `${textBearingNoAlt} parts labelled as pictures are`} text (a Word text box, sidebar, SmartArt or chart title bar exported as a figure), which a screen reader reads as text — this category does not affect the score`,
             ...textFigureAdvisory(pdfjs),
           ]
         : [
@@ -1860,7 +1860,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
               "No images detected in this document — this category does not affect the score",
             ),
             fd("pdf.alt_text.no_images_verify")(
-              "If this document does contain images, they may not be properly tagged as <Figure> elements. Verify manually in Adobe Acrobat's Tags panel.",
+              "If this document does contain pictures, they may not be labelled as pictures in its tags. Check in Adobe Acrobat's Tags panel.",
             ),
           ];
     return {
@@ -1946,15 +1946,15 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
         // "no /Alt attribute" was written for every one of these, including
         // the figure whose /Alt is present and blank — what PowerPoint
         // exports for a shape nobody described (2026-11-12).
-        const what = figures[fi].altEmpty ? "its /Alt is empty" : "no /Alt attribute";
+        const what = figures[fi].altEmpty ? "an empty description" : "no description";
         findings.push(
           placeholder
             ? fd(
                 "pdf.alt_text.missing_list_item_placeholder",
-              )`  Image ${fi + 1}: <Figure> tag — its alt text is only "${placeholder}", a file name, placeholder word or page label, not a description (WCAG failure F30)`
+              )`  Image ${fi + 1}: its description is only "${placeholder}" — a file name, placeholder word or page label, not a description (WCAG failure F30)`
             : fd(
                 "pdf.alt_text.missing_list_item",
-              )`  Image ${fi + 1}: <Figure> tag — ${what}${kind === "drawn" ? " (a drawn shape, not a picture)" : kind === "picture" ? " (a picture)" : ""}`,
+              )`  Image ${fi + 1}: ${what}${kind === "drawn" ? " (a drawn shape, not a picture)" : kind === "picture" ? " (a picture)" : ""}`,
         );
       }
     }
@@ -1988,7 +1988,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
     }
     findings.push(
       fd("pdf.alt_text.images_missing_alt_fix")(
-        'How to fix: In Adobe Acrobat, open the Tags panel → find the <Figure> tag for each image → right-click → Properties → enter a description in the "Alternate Text" field.',
+        'How to fix: In Adobe Acrobat, open the Tags panel → find each picture\'s Figure tag → right-click → Properties → type a description in the "Alternate Text" field.',
       ),
     );
     if (drawnMissing > 0) {
@@ -2086,18 +2086,18 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
         fd("pdf.alt_text.formulas_all_have_alt", {
           count: formulaCount,
           total: formulaCount,
-        })`  All ${formulaCount} <Formula> tag(s) carry a text alternative (/Alt or /ActualText).`,
+        })`  All ${formulaCount} formula(s) have a version in words a screen reader can read.`,
       );
     } else {
       findings.push(
         fd("pdf.alt_text.formulas_missing_alt", {
           count: formulasMissingAlt,
           total: formulaCount,
-        })`  ${formulasMissingAlt} of ${formulaCount} <Formula> tag(s) have no text alternative — a formula's glyphs rarely extract as speakable text, so a screen reader gets nothing usable from the expression itself. Counted against this category's coverage above.`,
+        })`  ${formulasMissingAlt} of ${formulaCount} formula(s) have no version in words — a formula's symbols rarely extract as speakable text, so a screen reader gets nothing usable from the expression itself. Counted against this category's coverage above.`,
       );
       findings.push(
         fd("pdf.alt_text.formulas_missing_alt_fix")(
-          '  How to fix: In Adobe Acrobat, open the Tags panel → find each <Formula> tag → right-click → Properties → enter the spoken form in the Alternate Text field (e.g., "x equals negative b, plus or minus the square root of b squared minus 4 a c, all over 2 a").',
+          '  How to fix: In Adobe Acrobat, open the Tags panel → find each Formula tag → right-click → Properties → enter the spoken form in the Alternate Text field (e.g., "x equals negative b, plus or minus the square root of b squared minus 4 a c, all over 2 a").',
         ),
       );
     }
@@ -2115,7 +2115,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
     findings.push(
       fd("pdf.alt_text.image_signals_unclassified", {
         count: untaggedImageSignals,
-      })`${untaggedImageSignals} image-like object(s) were also detected but could not be classified as content or decoration — review them manually in Acrobat's Tags panel; they are not counted in this category's coverage.`,
+      })`${untaggedImageSignals} picture(s) were also found that could not be sorted into content or decoration — check them in Acrobat's Tags panel; they are not counted in this category's coverage.`,
     );
   }
 
@@ -2123,11 +2123,11 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
     findings.push(
       fd("pdf.alt_text.untagged_content_images", {
         count: untaggedInDenominator,
-      })`${untaggedInDenominator} further content image(s) are painted in the document but are not tagged as <Figure> at all — they are missing from the reading order entirely, which is worse than a figure with no /Alt. They are counted against this category's coverage above.`,
+      })`${untaggedInDenominator} further picture(s) appear in the document but are not in its tags at all, so a screen reader never reaches them — worse than a picture with no description. They count against this category's coverage above.`,
     );
     findings.push(
       fd("pdf.alt_text.untagged_content_images_fix")(
-        "How to fix: In Adobe Acrobat, open All tools → Prepare for accessibility → Fix reading order, select each untagged image, then either click Figure and add alternate text, or click Background/Artifact if it is decorative.",
+        "How to fix: In Adobe Acrobat, open All tools → Prepare for accessibility → Fix reading order, select each such picture, then either click Figure and add a description (Alternate Text), or click Background/Artifact if it is only decoration.",
       ),
     );
   }

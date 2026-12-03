@@ -48,13 +48,9 @@ describe("alt_text findings tell pictures from drawn shapes, and empty from abse
   it("says an empty /Alt is empty, and that the figure is a drawn shape", () => {
     const { qpdf, pdfjs } = flyer();
     const { text } = alt(scoreDocument(qpdf, pdfjs));
-    expect(text).toContain(
-      "Image 1: <Figure> tag — its /Alt is empty (a drawn shape, not a picture)",
-    );
-    expect(text).toContain(
-      "Image 2: <Figure> tag — its /Alt is empty (a drawn shape, not a picture)",
-    );
-    expect(text).toContain("Image 4: <Figure> tag — no /Alt attribute (a picture)");
+    expect(text).toContain("Image 1: an empty description (a drawn shape, not a picture)");
+    expect(text).toContain("Image 2: an empty description (a drawn shape, not a picture)");
+    expect(text).toContain("Image 4: no description (a picture)");
   });
 
   it("gives drawn shapes their own fix: mark decorative, in the source program or as an artifact", () => {
@@ -85,7 +81,7 @@ describe("alt_text findings tell pictures from drawn shapes, and empty from abse
     const { text } = alt(scoreDocument(qpdf, pdfjs));
     expect(text).not.toMatch(/drawn shape/);
     expect(text).not.toMatch(/\(a picture\)/);
-    expect(text).toContain("Image 4: <Figure> tag — no /Alt attribute");
+    expect(text).toContain("Image 4: no description");
   });
 
   it("says nothing about shapes when every missing figure is a picture", () => {

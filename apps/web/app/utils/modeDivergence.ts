@@ -21,7 +21,7 @@ export function naReason(categoryId: string, notAssessed?: boolean): string {
   }
   if (categoryId === "alt_text") {
     if (notAssessed) {
-      return "Alt-text coverage was not assessed: image-like objects were detected, but none are tagged as <Figure> elements, so automated scoring would be unreliable (this applies to PDFs). Review the images manually in Acrobat or PAC — for Word, PowerPoint, or Excel, use the Alt Text pane (right-click an image → View/Edit Alt Text).";
+      return "Image descriptions were not assessed: pictures were found in the file, but none is labelled as a picture in its tags (the hidden labels a screen reader goes by), so the pictures that carry information could not be told from decoration (this applies to PDFs). Review the images manually in Acrobat or PAC — for Word, PowerPoint, or Excel, use the Alt Text pane (right-click an image → View/Edit Alt Text).";
     }
     return "No images were detected in the document, so alt-text coverage does not apply.";
   }

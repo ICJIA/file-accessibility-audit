@@ -46,11 +46,13 @@ describe("alt_text — figures that contain text", () => {
     ];
     const text = altCategory(scoreDocument(qpdf, pdfjs)).findings.join("\n");
     expect(text).toContain("--- Figures That Contain Text ---");
-    expect(text).toMatch(/2 <Figure> tag\(s\) without alt text contain readable text/);
+    expect(text).toMatch(
+      /2 part\(s\) of the document are labelled as pictures .* but hold ordinary text/,
+    );
     expect(text).toMatch(/Page 22: "July 1968: Illinois FOID Act takes effect\."/);
     expect(text).toMatch(/Page 42: "Firearm restraining orders are civil orders"/);
-    expect(text).toMatch(/Do not add alt text to these/);
-    expect(text).toMatch(/replaces its contents/i);
+    expect(text).toMatch(/Do not add descriptions to these/);
+    expect(text).toMatch(/replaces what it holds/i);
     expect(text).toMatch(/Properties → Type/);
   });
 
@@ -61,7 +63,9 @@ describe("alt_text — figures that contain text", () => {
       { page: 9, hasAlt: false, textLength: 90, preview: "Sidebar" },
     ];
     const text = altCategory(scoreDocument(qpdf, pdfjs)).findings.join("\n");
-    expect(text).toMatch(/1 <Figure> tag\(s\) without alt text contain readable text/);
+    expect(text).toMatch(
+      /1 part\(s\) of the document are labelled as pictures .* but hold ordinary text/,
+    );
     expect(text).not.toContain("Page 3:");
     expect(text).toContain('Page 9: "Sidebar"');
   });
@@ -125,7 +129,7 @@ describe("alt_text — figures that contain text", () => {
     const scored = scoreDocument(b.qpdf, b.pdfjs);
     expect(altCategory(scored).score).toBe(50);
     const f = scored.conformance.failures.find((x) => x.category === "alt_text");
-    expect(f?.issue).toMatch(/^1 image\(s\) tagged as <Figure>/);
+    expect(f?.issue).toMatch(/^1 picture\(s\) have no description/);
     expect(altCategory(scored).findings.join("\n")).toContain("--- Figures That Contain Text ---");
   });
 });
