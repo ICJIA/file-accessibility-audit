@@ -284,6 +284,18 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "images-placed-2026-12-03",
+    badge: "New",
+    summary:
+      "A PDF report now shows where each image that needs a description is: its page, and where on the page.",
+    text: "A PDF report used to say only that, for example, Image 7 has no description, and you had to open every image's settings to find Image 7. It now gives each one's page, which picture it is on that page counting from the top, and where on the page it sits, with a small drawing of the page. Pictures tagged as part of a paragraph or a table cell, with no description, are now counted too: a screen reader reaches them and has nothing to read. Four of our test reports lost image points for this, and no overall grade changed. Also new: a printable checklist of the checks only a person can make, with a box to tick for each and a place to sign; a long PDF now shows which page is being read while you wait; and the image findings are written in plain words.",
+    linkText: "Check a document",
+    linkTo: "/",
+    linkExternal: false,
+    wcagRefs: [{ sc: "1.1.1", name: "Non-text Content", slug: "non-text-content" }],
+    date: "December 3, 2026",
+  },
+  {
     id: "recheck-now-first-2026-12-02",
     badge: "Clearer",
     summary:
