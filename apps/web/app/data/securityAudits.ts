@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.189.0",
+    meta: "Reviewed <strong>2026-12-03</strong> &middot; scope: image places, the text-element image census, page progress, the printable checklist.",
+    body: [
+      {
+        kind: "p",
+        html: "No new findings. The new image places in reports are page numbers and positions only, never words from your document. The new printable checklist shows nothing that is not already in your report. While a long PDF is read, only page numbers travel between the parts of the service, and they are checked on arrival. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.188.2",
     meta: "Reviewed <strong>2026-12-03</strong> &middot; scope: the trust-page template change.",
     body: [

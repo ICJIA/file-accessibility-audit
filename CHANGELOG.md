@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.189.0] - 2026-12-03
+
+### Changed
+
+- **Where each image is.** PDF reports place each image that needs a description: page, its number among the pictures on that page counting from the top, and where on the page it sits, with a small drawing of the page under "Where to find each image" and the same places in the Acrobat steps, the printout and the HTML export (codes pdf.alt_text.where_image / where_more_images; no document text quoted). Pictures tagged as part of a text element (a paragraph, heading, list item or table cell) with no Figure and no text alternative now count against image coverage and name WCAG 1.1.1; a number that a covering element also uses on the page, or that belongs to another content stream, is never counted. Ledger: COVID Death in Custody alt text 64 -> 55, Clinton/Cook/Douglas 84/81/81 -> 78/75/75, no overall grade moved; traps 256 and 257 (twin pair). An image's pixel size is read from pdf.js's paint arguments, so the 50-pixel skip gives the same answer on every run. A long PDF shows which page is being read in the progress overlay (job field `pages`). The image-description findings are written in plain words. A "Checklist for a person" card opens a printable page of the checks only a person can make, with tick boxes, notes lines and a sign-off block. Every API test file gets a database of its own instead of writing into the developer's data/audit.db. Trust-page counts of a thousand or more get their comma.
+
+### Notes
+
+- Tests 6,004 across 341 files (API 3,223 · Web 2,605 · CLI 176).
+
 ## [1.188.2] - 2026-12-03
 
 ### Changed

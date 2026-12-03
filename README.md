@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.188.2-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5957%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.189.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6004%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1353,7 +1353,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**5,957 tests** across 336 test files (API 3,196 · Web 2,585 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**6,004 tests** across 341 test files (API 3,223 · Web 2,605 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -2046,12 +2046,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.188.2 — 2026-12-03 · See all the traps (the trust-page template change)
+### v1.189.0 — 2026-12-03 · Where each image is (image places, the text-element image census, page progress, the printable checklist)
 
-No new findings. The change adds one in-page fragment link (#all-traps) to the generated trust-page template; no script, no new route, no new dependency. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,957 green. Lint, format check, typecheck and the production build were clean.
+Reviewed the new code paths. Image places are numbers only (page, order, a box of fractions clamped to 0-1); no document text is added to reports, so policy v1.27's list of quoted strings is unchanged. The checklist page escapes every value from the report (filename, criteria, reasons), held by tests with markup in each field. The worker's progress messages are narrowed in the API process (pass 1 or 2, whole numbers, page within count) before reaching the job, sent at most every 250 ms, and the job keeps only the latest numbers and drops news after it finishes. The tag-tree walk gained one set per page and no new recursion; the encoding-invariance gate caught a Form XObject number collision before release. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,004 green. Lint, format check, typecheck and the production build were clean; all eight accuracy gates and `pnpm e2e` passed.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.188.2 — 2026-12-03 · See all the traps (the trust-page template change)
+
+No new findings. The change adds one in-page fragment link (#all-traps) to the generated trust-page template; no script, no new route, no new dependency. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,957 green. Lint, format check, typecheck and the production build were clean.
 
 ### v1.188.1 — 2026-12-02 · Now first (dependency advisories, the re-check comparison card and the /trust page)
 
