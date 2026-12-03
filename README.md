@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.190.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6018%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.191.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6029%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1367,7 +1367,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**6,018 tests** across 343 test files (API 3,232 · Web 2,610 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**6,029 tests** across 345 test files (API 3,240 · Web 2,613 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -2067,12 +2067,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.190.1 — 2026-12-03 · Two ways a picture could be missed (the image census fixes)
+### v1.191.0 — 2026-12-03 · Where each item is in Word, PowerPoint and Excel (Office places, the sample report and the accessibility pass)
 
-Closes the two Info items the v1.190.0 red/blue review left open, both about the accuracy of the image census rather than any exposure: a crafted /Stm number could hide a picture from the count, and an image declared tiny but drawn large was skipped. The new per-run formMcids array is a subset of the run's own mcids and stays inside the PDF process; streamOnlyMcidsByPage is bounded by the tag tree the walk already reads. No new input reaches a report; no score moved in the 379-row ledger. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,018 green. Lint, format check, typecheck and the production build were clean; the PDF trap battery, ledger, legal-basis, re-save and encoding gates passed.
+Reviewed the new Office place data end to end. Every value that reaches HTML (object names, heading text, sheet and table names, cell references, link destinations) is escaped in the printable plan and HTML export and rendered by text interpolation in Vue; officeLocation() narrows stored JSON (cell and range must match an A1 reference, names cut at 60 characters, headings at 80, URLs at 120, numbers whole and in order) and the web reader caps at 50 items, the engine at 25 per kind plus a count, so a hostile file cannot grow a report beyond what the findings already allowed. Object names are new quoted strings from the document: the data policy (v1.29) now lists them. No new route, dependency or storage. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,029 green. Lint, format check, typecheck and the production build were clean; both trap batteries, the ledger, legal-basis, best-practice-basis and the Office encoding gate passed, and `pnpm e2e` passed.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.190.1 — 2026-12-03 · Two ways a picture could be missed (the image census fixes)
+
+Closes the two Info items the v1.190.0 red/blue review left open, both about the accuracy of the image census rather than any exposure: a crafted /Stm number could hide a picture from the count, and an image declared tiny but drawn large was skipped. The new per-run formMcids array is a subset of the run's own mcids and stays inside the PDF process; streamOnlyMcidsByPage is bounded by the tag tree the walk already reads. No new input reaches a report; no score moved in the 379-row ledger. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,018 green. Lint, format check, typecheck and the production build were clean; the PDF trap battery, ledger, legal-basis, re-save and encoding gates passed.
 
 ### v1.190.0 — 2026-12-03 · Where each table is (a red/blue review of v1.189.0 and the table places)
 

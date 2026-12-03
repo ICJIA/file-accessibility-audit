@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.191.0",
+    meta: "Reviewed <strong>2026-12-03</strong> &middot; scope: Office places, the sample report and the accessibility pass.",
+    body: [
+      {
+        kind: "p",
+        html: 'No new findings. Office reports now name where each item to fix is, including the name a picture or shape has in the program, which is usually "Picture 3" but can be any name its author typed; the data policy now says so. Nothing about how files are handled or stored changed. Dependency scan for this release: no known advisories in production dependencies.',
+      },
+    ],
+  },
+  {
     version: "v1.190.1",
     meta: "Reviewed <strong>2026-12-03</strong> &middot; scope: the image census fixes.",
     body: [

@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.191.0] - 2026-12-03
+
+### Changed
+
+- **Where each item is in Word, PowerPoint and Excel.** Office reports place each image without a description, data table without a header row and link without text the way the program shows it: PowerPoint by slide and Selection Pane name, Excel by sheet and cell (a table by name and range), Word by the heading an item sits under, or the header/footer, and the picture's name (codes <format>.<category>.where_image/where_table/where_link and where_more; 25 of a kind). Shown under "Where to find each …", in the program's steps, the printout and the HTML export. The analyzers record the place as they read (Word: a heading map in document order; PowerPoint: each slide's entries stamped with its number; Excel: each drawing anchor's top-left cell). No score moved. The sample report regenerated on this engine. An accessibility pass over every new report part in both themes and both views fixed five issues: a long findings list could not take keyboard focus; the Not Included in Scoring rows had a cell too many; the Matterhorn panel's evidence labels were 1.8:1 in light mode; the checklist and printable plan had no main landmark; the progress overlay's title was a styled paragraph. Data policy v1.29.
+
+### Notes
+
+- Tests 6,029 across 345 files (API 3,240 · Web 2,613 · CLI 176).
+
 ## [1.190.1] - 2026-12-03
 
 ### Changed
