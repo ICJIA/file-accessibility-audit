@@ -978,10 +978,15 @@ const SAMPLES: Sample[] = [
     file: "synthetic-103-docx-images-no-alt.docx",
     truth: "Two pictures whose alt-text panel was never opened. The census must read 0 of 2.",
     build: () => docx([P(BODY_TEXT), DRAWING(1), DRAWING(2)].join("")),
-    check: (r) =>
-      /0 of 2 meaningful image\(s\) have alt text/i.test(allFindings(r))
-        ? null
-        : "census did not read 0 of 2",
+    check: (r) => {
+      if (!/0 of 2 meaningful image\(s\) have alt text/i.test(allFindings(r)))
+        return "census did not read 0 of 2";
+      // Where to fix it (2026-12-03): each picture by its Selection Pane name.
+      const places = (cat("alt_text")(r)?.findingDetails ?? [])
+        .filter((d) => d.code === "docx.alt_text.where_image")
+        .map((d) => d.office?.name);
+      return places.join(",") === "Picture 1,Picture 2" ? null : `placed: ${places.join(",")}`;
+    },
   },
   {
     file: "synthetic-104-docx-images-alt-twin.docx",
@@ -1075,7 +1080,12 @@ const SAMPLES: Sample[] = [
     check: (r) => {
       const c = cat("alt_text")(r);
       if (!c || c.score === null) return "alt_text unscored despite an image";
-      return c.score < 100 ? null : "undescribed slide picture scored 100";
+      if (c.score >= 100) return "undescribed slide picture scored 100";
+      // Where to fix it (2026-12-03): the slide and the picture's name.
+      const place = (c.findingDetails ?? []).find((d) => d.code === "pptx.alt_text.where_image");
+      return place?.text.startsWith("Where: Slide 1 · Picture 7.")
+        ? null
+        : `placed: ${place?.text ?? "nowhere"}`;
     },
   },
   {
@@ -1497,6 +1507,16 @@ const SAMPLES: Sample[] = [
       ),
     check: (r) => {
       if (!/no header row/i.test(allFindings(r))) return "the headerless table is not named";
+      // Where to fix it (2026-12-03): the sheet, the table and its cells.
+      const place = (cat("table_markup")(r)?.findingDetails ?? []).find(
+        (d) => d.code === "xlsx.table_markup.where_table",
+      );
+      if (
+        !place?.text.startsWith(
+          "Where: Sheet “Enrollment” · Table “EnrollmentTable” · cells A1:B3.",
+        )
+      )
+        return `placed: ${place?.text ?? "nowhere"}`;
       return unheaderedTableParity(r, { wholeDocument: true });
     },
   },

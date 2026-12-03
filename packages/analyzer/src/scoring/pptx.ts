@@ -30,7 +30,28 @@ import {
   placeholderAltFinding,
   fd,
   withFindingDetails,
+  officeWhereFindings,
 } from "./common.js";
+import type { OfficeLocation } from "@file-audit/shared";
+const imagePlace = (i: {
+  name?: string;
+  section?: string;
+  location?: "header" | "footer" | "note";
+  slide?: number;
+  sheet?: string;
+  cell?: string;
+  drawnShape?: boolean;
+}): OfficeLocation => ({
+  kind: "image",
+  ...(i.slide ? { slide: i.slide } : {}),
+  ...(i.sheet ? { sheet: i.sheet } : {}),
+  ...(i.cell ? { cell: i.cell } : {}),
+  ...(i.name ? { name: i.name } : {}),
+  ...(i.section ? { section: i.section } : {}),
+  ...(i.location ? { part: i.location } : {}),
+  ...(i.drawnShape ? { drawn: true } : {}),
+});
+
 import { drawnShapeFinding } from "../ooxml.js";
 import { evaluatePptxConformance } from "./conformance.js";
 import { withholdUnreadCategories, UNREAD_BODY_WARNING } from "./docx.js";
@@ -462,6 +483,7 @@ function scorePptxAltText(a: PptxAnalysis): CategoryResult {
         total: nonDecorative.length,
       })`${missing.length} image(s) are missing alt text. In PowerPoint: right-click each image → View Alt Text (some versions call it Edit Alt Text) and add a description.`,
     );
+    findings.push(...officeWhereFindings("pptx", "alt_text", missing.map(imagePlace)));
     const placeholders = placeholderAltFinding(missing);
     if (placeholders) findings.push(fd("pptx.alt_text.placeholder_alt")(placeholders));
     const drawnShapes = drawnShapeFinding(missing, "PowerPoint");
@@ -617,6 +639,18 @@ function scorePptxTableMarkup(a: PptxAnalysis): CategoryResult {
       fd("pptx.table_markup.no_header_row", {
         count: dataTablesNoHeader.length,
       })`${dataTablesNoHeader.length} data table(s) have no header row. In PowerPoint: click in the table → Table Design → Table Style Options → check "Header Row", and type the column headings in that top row.`,
+    );
+    findings.push(
+      ...officeWhereFindings(
+        "pptx",
+        "table_markup",
+        dataTablesNoHeader.map((t) => ({
+          kind: "table" as const,
+          ...(t.slide ? { slide: t.slide } : {}),
+          rows: t.rowCount,
+          columns: t.colCount,
+        })),
+      ),
     );
   }
   // Headers that label nothing (2026-10-06, user decision: reported, never
@@ -822,6 +856,17 @@ function scorePptxLinkQuality(a: PptxAnalysis): CategoryResult {
         count: unnamed.length,
         total: a.links.length,
       })`${unnamed.length} link(s) have no link text, so a screen reader announces the link with nothing to identify it. In PowerPoint: select the linked text → Insert → Link, and type a descriptive phrase in "Text to display".`,
+    );
+    findings.push(
+      ...officeWhereFindings(
+        "pptx",
+        "link_quality",
+        unnamed.map((l) => ({
+          kind: "link" as const,
+          ...(l.slide ? { slide: l.slide } : {}),
+          ...(l.url ? { url: l.url } : {}),
+        })),
+      ),
     );
   }
   if (vague.length > 0) {

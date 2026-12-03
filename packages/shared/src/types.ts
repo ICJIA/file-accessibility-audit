@@ -115,6 +115,8 @@ export interface FindingDetail {
   image?: ImageLocation;
   /** The table, when the finding is about one table as a whole. */
   table?: TableLocation;
+  /** The image, table or link in a Word, PowerPoint or Excel file. */
+  office?: import("./officePlace.js").OfficeLocation;
   /** WCAG success criteria the finding bears on, e.g. ["1.1.1"]. */
   sc?: string[];
 }

@@ -77,7 +77,10 @@
           <li>
             For a shared report: where each finding is, as numbers — page numbers, an image&rsquo;s
             place among the pictures on its page and its position on the page, a table&rsquo;s
-            number, size and uneven rows — never the document&rsquo;s words (§ 8a)
+            number, size and uneven rows — never the document&rsquo;s words (§ 8a); and, for a Word,
+            PowerPoint or Excel file, the slide or the sheet and cell, the heading the item sits
+            under, and the name of each picture or shape that needs fixing as the program shows it
+            (&ldquo;Picture 3&rdquo;, up to 60 characters)
           </li>
           <li>Server-side timestamps for every lifecycle event</li>
           <li>Job status, step name, progress percentage</li>

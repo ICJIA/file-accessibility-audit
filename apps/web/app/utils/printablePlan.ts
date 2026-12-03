@@ -189,6 +189,14 @@ function renderStep(step: PlanStep, criterionHref: (sc: string) => string | null
       (step.whereTables.more ? `<li>${escapeHtml(step.whereTables.more)}</li>` : "") +
       `</ul></div>`
     : "";
+  const office = step.whereOffice
+    ? `<div class="where"><p><strong>Where to find each ${escapeHtml(step.whereOffice.kind)}</strong></p><ul>` +
+      step.whereOffice.items
+        .map((c) => `<li><strong>${escapeHtml(c.place)}</strong>. ${escapeHtml(c.action)}.</li>`)
+        .join("") +
+      (step.whereOffice.more ? `<li>${escapeHtml(step.whereOffice.more)}</li>` : "") +
+      `</ul></div>`
+    : "";
   const routes = step.routes
     .map(
       (r) =>
@@ -224,6 +232,7 @@ function renderStep(step: PlanStep, criterionHref: (sc: string) => string | null
     `<p class="why">${escapeHtml(step.why)}</p>` +
     where +
     tables +
+    office +
     routes +
     wcag +
     `</li>`

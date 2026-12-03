@@ -92,6 +92,8 @@ export interface XlsxAnalysis {
      *  blank — written when a range becomes a table without a header row
      *  (2026-10-06). Reported, never scored. Absent on older payloads. */
     defaultHeaderNames?: string[];
+    /** Its cells, as Excel writes them ("A1:D20"), for "Where to fix it". */
+    range?: string;
   }>;
   images: Array<{
     altText: string | null;
@@ -102,6 +104,11 @@ export interface XlsxAnalysis {
     /** A plain drawn shape with no text and no picture fill (2026-11-12) —
      *  see TEXTLESS_SHAPE_NEEDS_ALT in ooxml.ts. Absent on pictures. */
     drawnShape?: boolean;
+    /** Where it is (2026-12-03): the sheet, the cell its top-left corner is
+     *  anchored at, and the name Excel shows in the Selection Pane. */
+    sheet?: string;
+    cell?: string;
+    name?: string;
   }>;
   /**
    * text = the linked cell's visible text (shared/inline/cached string),
@@ -110,7 +117,14 @@ export interface XlsxAnalysis {
    * was written) — such links must be excluded from link-quality judgment,
    * never counted as empty-text violations.
    */
-  links: Array<{ text: string; url: string | null; resolved: boolean }>;
+  /** `sheet` and `cell`: where the link is (2026-12-03). */
+  links: Array<{
+    text: string;
+    url: string | null;
+    resolved: boolean;
+    sheet?: string;
+    cell?: string;
+  }>;
   contrast: {
     checkedRuns: number;
     unresolvedRuns: number;
@@ -169,6 +183,28 @@ function columnSpanOfRef(ref: string | undefined): number | null {
 }
 
 /** Non-empty cells — a value, inline string, or formula child. */
+/** A cell or range reference as Excel writes it ("B7", "A1:D20"), or
+ *  undefined when it is not one — the value goes into a report. */
+function cellRange(ref: string | undefined): string | undefined {
+  const t = (ref ?? "").trim().toUpperCase();
+  return /^\$?[A-Z]{1,3}\$?\d{1,7}(:\$?[A-Z]{1,3}\$?\d{1,7})?$/.test(t)
+    ? t.replace(/\$/g, "")
+    : undefined;
+}
+
+/** The top-left cell of a drawing anchor (xdr:from col/row, 0-based). */
+function anchorCell(anchor: PONode): string | undefined {
+  const from = firstChild(anchor, "from");
+  if (!from) return undefined;
+  const num = (tag: string) => {
+    const el = firstChild(from, tag);
+    const n = el ? Number(rawText(el)) : NaN;
+    return Number.isInteger(n) && n >= 0 && n < 20_000_000 ? n : null;
+  };
+  const [col, row] = [num("col"), num("row")];
+  return col === null || row === null ? undefined : `${columnLetters(col + 1)}${row + 1}`;
+}
+
 function countValueCells(sheetRoot: PONode): number {
   let n = 0;
   for (const cell of descendants(sheetRoot, "c")) {
@@ -600,6 +636,9 @@ async function collectSheetContent(
       hasHeaderRow: attrOf(tableRoot, "headerRowCount") !== "0",
       columnCount: columnSpanOfRef(attrOf(tableRoot, "ref")),
       ...defaultNamesOf(headerNames),
+      ...(cellRange(attrOf(tableRoot, "ref"))
+        ? { range: cellRange(attrOf(tableRoot, "ref"))! }
+        : {}),
     });
     // A TABLE STYLE PAINTS BEHIND NO-FILL CELLS (2026-11-12). A no-fill cell
     // was always judged against the white grid — but inside a defined table
@@ -702,12 +741,18 @@ async function collectSheetContent(
     // Excel ignored group alt text and counted every member alone — and a
     // shape with no text is an image when it is filled with a picture, or
     // plain under TEXTLESS_SHAPE_NEEDS_ALT. A shape with text is a text box.
-    const walkDrawing = (node: PONode): void => {
+    // Each object's place: the sheet, the anchor's top-left cell, its name.
+    const placed = <T extends object>(img: T, cNvPr: PONode | undefined, cell?: string): T => {
+      const raw = (cNvPr ? (attrOf(cNvPr, "name") ?? "") : "").replace(/\s+/g, " ").trim();
+      const name = raw ? [...raw].slice(0, 60).join("") : undefined;
+      return { ...img, sheet: sheetName, ...(cell ? { cell } : {}), ...(name ? { name } : {}) };
+    };
+    const walkDrawing = (node: PONode, cell?: string): void => {
       for (const obj of childrenOf(node)) {
         const tag = tagOf(obj);
         if (tag === "pic" || tag === "graphicFrame") {
           const cNvPr = descendants(obj, "cNvPr")[0];
-          if (cNvPr) analysis.images.push(drawingAltText(cNvPr));
+          if (cNvPr) analysis.images.push(placed(drawingAltText(cNvPr), cNvPr, cell));
         } else if (tag === "grpSp") {
           const nv = firstChild(obj, "nvGrpSpPr");
           const groupPr = nv ? firstChild(nv, "cNvPr") : undefined;
@@ -715,8 +760,8 @@ async function collectSheetContent(
           if (own && (own.altText || own.decorative)) {
             // …unless every member is a text box: a group of text boxes is
             // text, in every format — nothing to count.
-            if (!groupIsOnlyText(obj)) analysis.images.push(own);
-          } else walkDrawing(obj);
+            if (!groupIsOnlyText(obj)) analysis.images.push(placed(own, groupPr, cell));
+          } else walkDrawing(obj, cell);
         } else if (tag === "sp") {
           const nv = firstChild(obj, "nvSpPr");
           const cNvPr = nv ? firstChild(nv, "cNvPr") : undefined;
@@ -729,19 +774,22 @@ async function collectSheetContent(
           if (textOf(obj).trim().length > 0) continue;
           const plain = !hasPictureFill(firstChild(obj, "spPr"));
           if (plain && !TEXTLESS_SHAPE_NEEDS_ALT) continue;
-          analysis.images.push({
-            ...drawingAltText(cNvPr),
-            ...(plain ? { drawnShape: true } : {}),
-          });
+          analysis.images.push(
+            placed(
+              { ...drawingAltText(cNvPr), ...(plain ? { drawnShape: true } : {}) },
+              cNvPr,
+              cell,
+            ),
+          );
         } else if (tag === "cxnSp") {
           // A connector or line is a drawn shape like any other.
           const nv = firstChild(obj, "nvCxnSpPr");
           const cNvPr = nv ? firstChild(nv, "cNvPr") : undefined;
           if (!cNvPr || !TEXTLESS_SHAPE_NEEDS_ALT) continue;
           if (xsdBoolean(attrOf(cNvPr, "hidden")) === true) continue;
-          analysis.images.push({ ...drawingAltText(cNvPr), drawnShape: true });
+          analysis.images.push(placed({ ...drawingAltText(cNvPr), drawnShape: true }, cNvPr, cell));
         } else {
-          walkDrawing(obj); // anchors
+          walkDrawing(obj, anchorCell(obj) ?? cell); // anchors
         }
       }
     };
@@ -799,10 +847,13 @@ async function collectSheetContent(
       const cellText = cellTextByRef.get(firstCellOfRef(link));
       const display = attrOf(link, "display");
       const text = (cellText ? cellText : (display ?? cellText ?? "")).trim();
+      const cell = cellRange(firstCellOfRef(link));
       analysis.links.push({
         text,
         url: rid && relMap.has(rid) ? relMap.get(rid)! : null,
         resolved: cellText !== undefined || display !== undefined,
+        sheet: sheetName,
+        ...(cell ? { cell } : {}),
       });
     }
   }

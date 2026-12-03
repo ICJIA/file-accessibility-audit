@@ -47,6 +47,7 @@ import {
   type TableCellLocation,
   type ImageLocation,
   type TableLocation,
+  type OfficeLocation,
 } from "@file-audit/shared";
 
 /** The numbers and references a finding carries beside its code. */
@@ -63,6 +64,8 @@ export interface FindingMeta {
   image?: ImageLocation;
   /** The table the finding is about. */
   table?: TableLocation;
+  /** The image, table or link in an Office file. */
+  office?: OfficeLocation;
   /** WCAG criteria, when they differ from the registry's for this code. */
   sc?: string[];
 }
@@ -87,6 +90,7 @@ function record(code: FindingCode, text: string, meta: FindingMeta | undefined):
     if (meta.cell) detail.cell = { ...meta.cell };
     if (meta.image) detail.image = { ...meta.image };
     if (meta.table) detail.table = { ...meta.table };
+    if (meta.office) detail.office = { ...meta.office };
   }
   const sc = meta?.sc ?? info?.sc;
   if (sc && sc.length > 0) detail.sc = [...sc];

@@ -79,12 +79,19 @@ export interface DocxAnalysis {
     /** A plain drawn shape with no text and no picture fill (2026-11-12) —
      *  see TEXTLESS_SHAPE_NEEDS_ALT in ooxml.ts. Absent on pictures. */
     drawnShape?: boolean;
+    /** Where it is, for the report's "Where to fix it" (2026-12-03): the
+     *  name Word shows in the Selection Pane ("Picture 3"), and the heading
+     *  it sits under. Never read by a score. */
+    name?: string;
+    section?: string;
   }>;
   tables: Array<{
     hasHeaderRow: boolean;
     rowCount: number;
     colCount: number;
     hasNestedTable: boolean;
+    /** The heading the table sits under (2026-12-03). */
+    section?: string;
     /** No table style, borders, shading, or header semantics anywhere —
      *  overwhelmingly a layout grid; the gate must not assert 1.3.1 on it. */
     looksLikeLayout?: boolean;
@@ -96,7 +103,8 @@ export interface DocxAnalysis {
     mergedCellCount?: number;
   }>;
   /** Hyperlinks with display text and resolved target (null if unresolved). */
-  links: Array<{ text: string; url: string | null }>;
+  /** `section`: the heading the link sits under (2026-12-03). */
+  links: Array<{ text: string; url: string | null; section?: string }>;
   lists: {
     /** Paragraphs that are real list items (`<w:numPr>`). */
     realListItems: number;
@@ -547,11 +555,50 @@ function groupIsOnlyText(group: PONode): boolean {
   return allText(group) && members > 0;
 }
 
-function extractImages(body: PONode): DocxAnalysis["images"] {
+/** The heading each drawing, link, field and table sits under, by node. */
+export type SectionMap = Map<PONode, string>;
+
+/** A heading quoted as a place is cut like the outline's (80 characters). */
+const truncateSection = (t: string): string => {
+  const c = [...t.replace(/\s+/g, " ").trim()];
+  return c.length > 80 ? `${c.slice(0, 79).join("").trimEnd()}…` : c.join("");
+};
+
+/** Names longer than this are cut: a name is for finding, not reading. */
+const MAX_PLACE_NAME = 60;
+const placeName = (v: string | undefined): string | undefined => {
+  const t = (v ?? "").replace(/\s+/g, " ").trim();
+  return t ? [...t].slice(0, MAX_PLACE_NAME).join("") : undefined;
+};
+
+function extractImages(body: PONode, sections?: SectionMap): DocxAnalysis["images"] {
   const images: DocxAnalysis["images"] = [];
+  // Every image a drawing yields carries that drawing's place.
+  const placed = (start: number, name: string | undefined, section: string | undefined) => {
+    for (let i = start; i < images.length; i++) {
+      const img = images[i]!;
+      if (name && img.name === undefined) img.name = name;
+      if (section && img.section === undefined) img.section = section;
+    }
+  };
   for (const drawing of descendants(body, "drawing")) {
+    const start = images.length;
+    const docPrNode = descendants(drawing, "docPr")[0];
+    drawingImages(drawing, images);
+    placed(
+      start,
+      placeName(docPrNode ? attrOf(docPrNode, "name") : undefined),
+      sections?.get(drawing),
+    );
+  }
+  legacyImages(body, images, sections);
+  return images;
+}
+
+function drawingImages(drawing: PONode, images: DocxAnalysis["images"]): void {
+  {
     const docPr = descendants(drawing, "docPr")[0];
-    if (!docPr) continue;
+    if (!docPr) return;
     // Classify the drawing by its graphicData payload URI. A
     // wordprocessingShape (or group) whose payload is TEXT — a text box,
     // pull quote, sidebar — is not non-text content: assistive technology
@@ -579,31 +626,34 @@ function extractImages(body: PONode): DocxAnalysis["images"] {
         // member that is an image is judged on its own.
         if (own.altText || own.decorative) {
           if (!groupIsOnlyText(wgp)) images.push(own);
-          continue;
+          return;
         }
         groupMemberImages(wgp, images);
-        continue;
+        return;
       }
       // No readable group payload: the drawing as a whole, as before.
       const hasText = descendants(drawing, "txbxContent").some((tb) => textOf(tb).trim() !== "");
-      if (hasText && descendants(drawing, "pic").length === 0) continue;
+      if (hasText && descendants(drawing, "pic").length === 0) return;
       images.push(own);
-      continue;
+      return;
     }
     if (uri.endsWith("/wordprocessingShape")) {
       const hasText = descendants(drawing, "txbxContent").some((tb) => textOf(tb).trim() !== "");
       const hasPicture = descendants(drawing, "pic").length > 0;
-      if (hasText && !hasPicture) continue;
+      if (hasText && !hasPicture) return;
       const wsp = graphicData ? firstChild(graphicData, "wsp") : undefined;
       const plain =
         !hasText && !hasPicture && !hasPictureFill(wsp ? firstChild(wsp, "spPr") : undefined);
       if (plain) {
         if (TEXTLESS_SHAPE_NEEDS_ALT) images.push({ ...drawingAltText(docPr), drawnShape: true });
-        continue;
+        return;
       }
     }
     images.push(drawingAltText(docPr));
   }
+}
+
+function legacyImages(body: PONode, images: DocxAnalysis["images"], sections?: SectionMap): void {
   // Legacy VML images (w:pict / v:imagedata) — compat-mode and old-template
   // documents store images this way with alt on the v:shape. (AlternateContent
   // fallback picts never reach here — the walker flattens to the Choice
@@ -629,10 +679,10 @@ function extractImages(body: PONode): DocxAnalysis["images"] {
         decorative: false,
         titleOnly: false,
         ...(placeholderAlt ? { placeholderAlt } : {}),
+        ...(sections?.get(host) ? { section: sections.get(host) } : {}),
       });
     }
   }
-  return images;
 }
 
 /** A table's OWN descendants with the given tag — never those of a table
@@ -754,6 +804,7 @@ function tblLookFirstRow(look: PONode | undefined): boolean {
 function extractTables(
   body: PONode,
   tableStyleDraws: (id: string) => boolean,
+  sections?: SectionMap,
 ): DocxAnalysis["tables"] {
   // EVERY table, nested ones included (2026-11-12). Only top-level tables were
   // judged, so a data table placed inside a layout table — a bare 2×2 grid or
@@ -846,6 +897,7 @@ function extractTables(
       looksLikeLayout,
       ...(emptyHeaderRow ? { emptyHeaderRow } : {}),
       mergedCellCount,
+      ...(sections?.get(tbl) ? { section: sections.get(tbl) } : {}),
     };
   });
 }
@@ -869,7 +921,15 @@ function countEmptyTableRows(body: PONode): number {
 
 const HYPERLINK_INSTR_RE = /HYPERLINK\s+"([^"]+)"/i;
 
-function extractLinks(body: PONode, relMap: Map<string, string>): DocxAnalysis["links"] {
+function extractLinks(
+  body: PONode,
+  relMap: Map<string, string>,
+  sections?: SectionMap,
+): DocxAnalysis["links"] {
+  const at = (node: PONode) => {
+    const section = sections?.get(node);
+    return section ? { section } : {};
+  };
   // A hyperlink wrapping a picture has no <w:t>; Word exposes the picture's
   // alt text as the link's accessible name, and so must this census — a
   // linked logo with alt used to be reported as a link with no name at all
@@ -886,7 +946,7 @@ function extractLinks(body: PONode, relMap: Map<string, string>): DocxAnalysis["
     const text = textOf(h).trim() || pictureAlt(h);
     const id = attrOf(h, "id");
     const url = id && relMap.has(id) ? relMap.get(id)! : null;
-    return { text, url };
+    return { text, url, ...at(h) };
   });
 
   // Field-code hyperlinks — legacy documents and mail-merge output store
@@ -898,7 +958,7 @@ function extractLinks(body: PONode, relMap: Map<string, string>): DocxAnalysis["
   for (const fld of descendants(body, "fldSimple")) {
     const instr = attrOf(fld, "instr") ?? "";
     const m = HYPERLINK_INSTR_RE.exec(instr);
-    if (m) links.push({ text: textOf(fld).trim(), url: m[1] });
+    if (m) links.push({ text: textOf(fld).trim(), url: m[1], ...at(fld) });
   }
   for (const p of descendants(body, "p")) {
     let state: "idle" | "instr" | "display" = "idle";
@@ -919,7 +979,7 @@ function extractLinks(body: PONode, relMap: Map<string, string>): DocxAnalysis["
       }
       if (charType === "end") {
         const m = HYPERLINK_INSTR_RE.exec(instr);
-        if (m) links.push({ text: display.trim(), url: m[1] });
+        if (m) links.push({ text: display.trim(), url: m[1], ...at(p) });
         state = "idle";
         continue;
       }
@@ -1535,6 +1595,8 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   }
 
   let emptyHeadingCount = 0;
+  // Each heading paragraph's text, for the places below (2026-12-03).
+  const headingOf = new Map<PONode, string>();
   const directOutlineLevel = (p: PONode): number | undefined => {
     const pPr = firstChild(p, "pPr");
     const outline = pPr ? firstChild(pPr, "outlineLvl") : undefined;
@@ -1582,6 +1644,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
         return null;
       };
       const pictureHeadingText = describedPictureHeading();
+      if (text || pictureHeadingText) headingOf.set(p, text || pictureHeadingText!);
       if (text) headings.push({ level, text });
       else if (pictureHeadingText) headings.push({ level, text: pictureHeadingText });
       else if (!carriesNonTextContent) emptyHeadingCount++;
@@ -1596,8 +1659,33 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   const bgNode = docRoot ? firstChild(docRoot, "background") : undefined;
   const documentBg = bgNode ? normalizeHex(attrOf(bgNode, "color")) : null;
 
-  const images = body ? extractImages(body) : [];
-  const links = body ? extractLinks(body, relMap) : [];
+  // The heading every drawing, link, field and table sits under — walked in
+  // document order with the paragraphs above. Heading text is already quoted
+  // in reports (the outline); nothing else of the document is.
+  const sections: SectionMap = new Map();
+  {
+    let current: string | undefined;
+    const firstParagraphSection = new Map<PONode, string>();
+    for (const p of paragraphs) {
+      const h = headingOf.get(p);
+      if (h) current = truncateSection(h);
+      if (!current) continue;
+      firstParagraphSection.set(p, current);
+      for (const tag of ["drawing", "pict", "object", "hyperlink", "fldSimple"]) {
+        for (const node of descendants(p, tag)) sections.set(node, current);
+      }
+      sections.set(p, current);
+    }
+    if (body) {
+      for (const tbl of descendants(body, "tbl")) {
+        const first = descendants(tbl, "p")[0];
+        const section = first ? firstParagraphSection.get(first) : undefined;
+        if (section) sections.set(tbl, section);
+      }
+    }
+  }
+  const images = body ? extractImages(body, sections) : [];
+  const links = body ? extractLinks(body, relMap, sections) : [];
   const styleBackgrounds = buildStyleBackgrounds(
     stylesRoot,
     schemeMap,
@@ -1781,7 +1869,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     fakeHeadings,
     emptyHeadingCount,
     images,
-    tables: body ? extractTables(body, buildTableStyleDraws(stylesRoot)) : [],
+    tables: body ? extractTables(body, buildTableStyleDraws(stylesRoot), sections) : [],
     links,
     lists: extractLists(paragraphs, styleInfo),
     contrast,

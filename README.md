@@ -487,7 +487,9 @@ The band draws the split and states it in words: a proportion bar, then *Machine
 - **Images that need a description** (v1.189.0): page, the picture's place among those on the page counting from the top, where on the page it sits and how wide it is, and a small drawing of the page with the spot marked. Pictures outside the tags and pictures tagged as part of the text are placed the same way; drawn shapes, which paint no picture, are named by page.
 - **Whole tables** (v1.190.0): a table with no header cells, or with rows that span different numbers of columns — page, table *k of n*, its size, and for uneven rows each row that differs from the rest, with its page.
 
-Nothing here moves a score. Places are numbers; the only document words they carry are a header cell's (and its table's caption), which the data-retention policy lists.
+- **Word, PowerPoint and Excel** (v1.191.0): each image without a description, each data table without a header row and each link without text, placed the way the program shows it — the slide, or the sheet and cell (a table by its name and range); in Word, the heading it sits under, or "in the header"; and the picture's or shape's name in the Selection Pane ("Slide 4 · Picture 3", "Sheet “Budget” · cell E2 · Image 1"). The first 25 of each kind are named and the rest counted.
+
+Nothing here moves a score. PDF places are numbers; the only document words they carry are a header cell's (and its table's caption). Office places carry heading text, sheet and table names, link destinations and object names. The data-retention policy lists all of them.
 
 **Checklist for a person** (v1.189.0) sits beside the printable steps: the same checks only a person can make, as a page to work through and keep — a box to tick for each (real checkboxes, so it can be ticked on screen before printing), a notes line under each, and a sign-off block (checked by, date, signature). Checks that passed come first; checks the tool skipped and the WCAG criteria it does not test come after.
 

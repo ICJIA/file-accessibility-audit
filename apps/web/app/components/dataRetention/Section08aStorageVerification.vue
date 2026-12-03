@@ -247,8 +247,13 @@ try {
         needs a description, its place among the pictures on that page and its position on the page
         (as fractions of the page&rsquo;s width and height); for a table, its number among the
         document&rsquo;s tables, its size, and which of its rows span a different number of columns.
-        These describe the layout of the document, never its words. For example, the alt-text check
-        quotes each image's alt text so a reader can judge it (<code class="text-xs font-mono"
+        These describe the layout of the document, never its words. For a Word, PowerPoint or Excel
+        file (since policy v1.29) the place is what the program shows: the slide, or the sheet and
+        cell; the heading the item sits under (heading text, already quoted above); and the name of
+        each picture or shape that needs fixing as it appears in the program&rsquo;s Selection Pane,
+        up to 60 characters &mdash; usually &ldquo;Picture 3&rdquo;, but an author can rename an
+        object, so it is listed here. For example, the alt-text check quotes each image's alt text
+        so a reader can judge it (<code class="text-xs font-mono"
           >packages/analyzer/src/scoring/pdf.ts</code
         >):
       </p>

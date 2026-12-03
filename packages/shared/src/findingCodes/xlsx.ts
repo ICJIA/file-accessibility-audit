@@ -166,6 +166,36 @@ export const XLSX_FINDING_CODES = defineFindingCodes({
     "info",
     "Some links had no resolvable text and were not assessed.",
   ],
+  "xlsx.alt_text.where_image": [
+    "failure",
+    "One image that needs a description or the decorative mark: where it is in the file.",
+    ["1.1.1"],
+  ],
+  "xlsx.alt_text.where_more": [
+    "failure",
+    "How many more such images there are than are placed one by one.",
+    ["1.1.1"],
+  ],
+  "xlsx.table_markup.where_table": [
+    "failure",
+    "One data table with no header row: where it is in the file.",
+    ["1.3.1"],
+  ],
+  "xlsx.table_markup.where_more": [
+    "failure",
+    "How many more such tables there are than are placed one by one.",
+    ["1.3.1"],
+  ],
+  "xlsx.link_quality.where_link": [
+    "failure",
+    "One link with no text: where it is in the file.",
+    ["4.1.2"],
+  ],
+  "xlsx.link_quality.where_more": [
+    "failure",
+    "How many more such links there are than are placed one by one.",
+    ["4.1.2"],
+  ],
   "xlsx.link_quality.links_unnamed": ["failure", "Links have no link text.", ["4.1.2"]],
   "xlsx.link_quality.vague_text": ["advisory", "Links use non-descriptive text.", ["2.4.4"]],
   "xlsx.link_quality.raw_urls": [

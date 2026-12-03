@@ -92,9 +92,15 @@ export interface PptxAnalysis {
     /** A plain drawn shape with no text and no picture fill (2026-11-12) —
      *  see TEXTLESS_SHAPE_NEEDS_ALT in ooxml.ts. Absent on pictures. */
     drawnShape?: boolean;
+    /** Where it is (2026-12-03): the slide, and the name PowerPoint shows in
+     *  the Selection Pane. For "Where to fix it" only. */
+    slide?: number;
+    name?: string;
   }>;
   tables: Array<{
     hasHeaderRow: boolean;
+    /** The slide it is on (2026-12-03). */
+    slide?: number;
     rowCount: number;
     colCount: number;
     /** A bare grid — no table style (or "No Style, No Grid"), no visible cell
@@ -105,7 +111,8 @@ export interface PptxAnalysis {
      *  (2026-10-06). Reported, never scored. Absent on older payloads. */
     emptyHeaderRow?: boolean;
   }>;
-  links: Array<{ text: string; url: string | null }>;
+  /** `slide`: the slide the link is on (2026-12-03). */
+  links: Array<{ text: string; url: string | null; slide?: number }>;
   lists: { realListItems: number; manualBulletParagraphs: number };
   contrast: {
     checkedRuns: number;
@@ -1412,6 +1419,8 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
       }
     }
     const master = await readMaster(layout.masterPath);
+    // Everything this slide adds carries its number (2026-12-03).
+    const before = [analysis.images.length, analysis.tables.length, analysis.links.length];
     collectSlideContent(
       analysis,
       slideRoot,
@@ -1421,6 +1430,13 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
       masterBodyBullets,
       layout.bullets,
     );
+    for (const [list, from] of [
+      [analysis.images, before[0]],
+      [analysis.tables, before[1]],
+      [analysis.links, before[2]],
+    ] as const) {
+      for (let k = from!; k < list.length; k++) (list[k] as { slide?: number }).slide = i + 1;
+    }
   }
 
   if (!analysis.metadata.language) {
@@ -1585,6 +1601,16 @@ function shapeImageProps(sp: PONode): PONode | null {
   return cNvPr;
 }
 
+/** An object's name as the Selection Pane shows it, cut for a report. */
+function shapeName(cNvPr: PONode | undefined): string | undefined {
+  const t = (cNvPr ? (attrOf(cNvPr, "name") ?? "") : "").replace(/\s+/g, " ").trim();
+  return t ? [...t].slice(0, 60).join("") : undefined;
+}
+const named = <T extends object>(img: T, cNvPr: PONode | undefined): T => {
+  const name = shapeName(cNvPr);
+  return name ? { ...img, name } : img;
+};
+
 function collectSlideContent(
   analysis: PptxAnalysis,
   slideRoot: PONode,
@@ -1605,18 +1631,20 @@ function collectSlideContent(
   const shapeImages: PONode[] = [];
   walkPicsAndFrames(slideRoot, [], standalonePics, frames, coveredGroups, shapeImages);
   for (const groupPr of coveredGroups) {
-    analysis.images.push(drawingAltText(groupPr));
+    analysis.images.push(named(drawingAltText(groupPr), groupPr));
   }
   for (const shape of shapeImages) {
     const isConnector = tagOf(shape) === "cxnSp";
     const cNvPr = isConnector ? connectorProps(shape) : shapeImageProps(shape);
     if (!cNvPr) continue;
     const plain = isConnector || !hasPictureFill(firstChild(shape, "spPr"));
-    analysis.images.push({ ...drawingAltText(cNvPr), ...(plain ? { drawnShape: true } : {}) });
+    analysis.images.push(
+      named({ ...drawingAltText(cNvPr), ...(plain ? { drawnShape: true } : {}) }, cNvPr),
+    );
   }
   for (const pic of standalonePics) {
     const cNvPr = descendants(pic, "cNvPr")[0];
-    if (cNvPr) analysis.images.push(drawingAltText(cNvPr));
+    if (cNvPr) analysis.images.push(named(drawingAltText(cNvPr), cNvPr));
   }
   for (const frame of frames) {
     if (frame.tbl) {
@@ -1642,7 +1670,7 @@ function collectSlideContent(
           : {}),
       });
     } else if (frame.cNvPr) {
-      analysis.images.push(drawingAltText(frame.cNvPr));
+      analysis.images.push(named(drawingAltText(frame.cNvPr), frame.cNvPr));
     }
   }
 

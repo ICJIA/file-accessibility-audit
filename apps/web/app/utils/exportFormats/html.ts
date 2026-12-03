@@ -8,6 +8,7 @@
 import type { CellsToFix } from "~/utils/tableCells";
 import type { ImagesToFix } from "~/utils/imagePlaces";
 import type { TablesToFix } from "~/utils/tablePlaces";
+import type { OfficeToFix } from "~/utils/officePlaces";
 import { escapeHtml } from "~/utils/escapeHtml";
 import { naReason } from "~/utils/modeDivergence";
 import { BANNER_EYEBROW, bannerMetaLine, fileTypeLabel } from "~/utils/reportBanner";
@@ -81,6 +82,17 @@ function whereList(where: CellsToFix | undefined): string {
   );
   if (where.more) items.push(`<li>${escapeHtml(where.more)}</li>`);
   return `<p style="font-size:13px;color:#fff;margin:8px 0 0"><strong>Where to fix it</strong></p><ul style="font-size:13px;color:#ddd;margin:4px 0 0;padding-left:18px">${items.join("")}</ul>`;
+}
+
+/** Word, PowerPoint, Excel: the items to fix, above a step's routes. */
+function whereOfficeList(where: OfficeToFix | undefined): string {
+  if (!where) return "";
+  const items = where.items.map(
+    (c) =>
+      `<li><strong style="color:#fff">${escapeHtml(c.place)}</strong>. ${escapeHtml(c.action)}.</li>`,
+  );
+  if (where.more) items.push(`<li>${escapeHtml(where.more)}</li>`);
+  return `<p style="font-size:13px;color:#fff;margin:8px 0 0"><strong>Where to find each ${escapeHtml(where.kind)}</strong></p><ul style="font-size:13px;color:#ddd;margin:4px 0 0;padding-left:18px">${items.join("")}</ul>`;
 }
 
 /** The tables to fix as a whole, above a step's routes. */
@@ -293,6 +305,7 @@ export function buildHtml(result: ReportResult, branding: BrandingInfo): string 
              ${whereList(s.where)}
              ${whereImagesList(s.whereImages)}
              ${whereTablesList(s.whereTables)}
+             ${whereOfficeList(s.whereOffice)}
              ${routes}
            </li>`;
          })

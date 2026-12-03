@@ -10,6 +10,7 @@
 import { cellsToFix, type CellsToFix } from "./tableCells";
 import { imagesToFix, type ImagesToFix } from "./imagePlaces";
 import { tablesToFix, type TablesToFix } from "./tablePlaces";
+import { officeToFix, type OfficeToFix } from "./officePlaces";
 import { WCAG_CATEGORY_MAP } from "@file-audit/shared";
 import { firstActionableFinding, partitionCardFindings } from "~/utils/findings";
 import { estimateFixTime, type FixTimeEstimate } from "~/utils/fixTime";
@@ -42,6 +43,9 @@ export interface PlanStep {
   whereImages?: ImagesToFix;
   /** Whole tables with no header cells or uneven rows (utils/tablePlaces.ts). */
   whereTables?: TablesToFix;
+  /** Word, PowerPoint and Excel: the images, tables or links to fix, by
+   *  slide, sheet and cell, heading, or name (utils/officePlaces.ts). */
+  whereOffice?: OfficeToFix;
   /** Anchor of the category's evidence card inside the technical report. */
   detailAnchor: string;
   /** Honest hands-on time for this step, when one exists (utils/fixTime.ts).
@@ -1117,6 +1121,7 @@ export function buildActionPlan(
     const where = ft === "pdf" ? cellsToFix(c.findingDetails) : null;
     const whereImages = ft === "pdf" ? imagesToFix(c.findingDetails) : null;
     const whereTables = ft === "pdf" ? tablesToFix(c.findingDetails) : null;
+    const whereOffice = ft === "pdf" ? null : officeToFix(c.findingDetails, ft);
     const placeSteps = [
       ...(where ? [...where.cells.map((x) => x.step), ...(where.more ? [where.more] : [])] : []),
       ...(whereTables
@@ -1178,8 +1183,15 @@ export function buildActionPlan(
         });
     } else {
       const sourceSteps = entry?.source[ft] ?? [];
+      const officeSteps = whereOffice
+        ? [...whereOffice.items.map((x) => x.step), ...(whereOffice.more ? [whereOffice.more] : [])]
+        : [];
       if (sourceSteps.length)
-        routes.push({ tool: "source", label: SOURCE_LABEL[ft], steps: sourceSteps });
+        routes.push({
+          tool: "source",
+          label: SOURCE_LABEL[ft],
+          steps: [...sourceSteps, ...officeSteps],
+        });
     }
     // Never leave a step with no route at all (unknown id, or an OOXML
     // category the dictionary has no steps for): fall back to whatever the
@@ -1207,6 +1219,7 @@ export function buildActionPlan(
       ...(where ? { where } : {}),
       ...(whereImages ? { whereImages } : {}),
       ...(whereTables ? { whereTables } : {}),
+      ...(whereOffice ? { whereOffice } : {}),
       detailAnchor: `#cat-${id}`,
       estimate: estimateFixTime(id, findings, ft, c.findingDetails) ?? undefined,
     };

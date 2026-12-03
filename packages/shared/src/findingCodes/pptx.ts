@@ -214,6 +214,36 @@ export const PPTX_FINDING_CODES = defineFindingCodes({
     "info",
     "How many links were found and how many have no text.",
   ],
+  "pptx.alt_text.where_image": [
+    "failure",
+    "One image that needs a description or the decorative mark: where it is in the file.",
+    ["1.1.1"],
+  ],
+  "pptx.alt_text.where_more": [
+    "failure",
+    "How many more such images there are than are placed one by one.",
+    ["1.1.1"],
+  ],
+  "pptx.table_markup.where_table": [
+    "failure",
+    "One data table with no header row: where it is in the file.",
+    ["1.3.1"],
+  ],
+  "pptx.table_markup.where_more": [
+    "failure",
+    "How many more such tables there are than are placed one by one.",
+    ["1.3.1"],
+  ],
+  "pptx.link_quality.where_link": [
+    "failure",
+    "One link with no text: where it is in the file.",
+    ["4.1.2"],
+  ],
+  "pptx.link_quality.where_more": [
+    "failure",
+    "How many more such links there are than are placed one by one.",
+    ["4.1.2"],
+  ],
   "pptx.link_quality.links_unnamed": ["failure", "Links have no link text.", ["4.1.2"]],
   "pptx.link_quality.vague_text": ["advisory", "Links use non-descriptive text.", ["2.4.4"]],
   "pptx.link_quality.raw_urls": [

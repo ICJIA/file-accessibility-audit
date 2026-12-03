@@ -119,7 +119,7 @@ describe("docx images", () => {
       body: inlineImage({ descr: "Bar chart of quarterly sales" }),
     });
     const r = await analyzeDocx(buf);
-    expect(r.images).toEqual([
+    expect(r.images).toMatchObject([
       { altText: "Bar chart of quarterly sales", decorative: false, titleOnly: false },
     ]);
   });
@@ -127,19 +127,19 @@ describe("docx images", () => {
   it("reports a missing alt text as null", async () => {
     const buf = await buildDocx({ body: inlineImage({}) });
     const r = await analyzeDocx(buf);
-    expect(r.images).toEqual([{ altText: null, decorative: false, titleOnly: false }]);
+    expect(r.images).toMatchObject([{ altText: null, decorative: false, titleOnly: false }]);
   });
 
   it("marks decorative images", async () => {
     const buf = await buildDocx({ body: inlineImage({ decorative: true }) });
     const r = await analyzeDocx(buf);
-    expect(r.images).toEqual([{ altText: null, decorative: true, titleOnly: false }]);
+    expect(r.images).toMatchObject([{ altText: null, decorative: true, titleOnly: false }]);
   });
 
   it("does not count a text box (text-bearing shape) as an image", async () => {
     const buf = await buildDocx({ body: textBox("Justice reinvestment works.") });
     const r = await analyzeDocx(buf);
-    expect(r.images).toEqual([]);
+    expect(r.images).toMatchObject([]);
   });
 
   // One rule in every format since 2026-11-12 (ooxml.ts
@@ -148,7 +148,7 @@ describe("docx images", () => {
   it("still counts a shape with no text content as an image needing alt", async () => {
     const buf = await buildDocx({ body: emptyShape() });
     const r = await analyzeDocx(buf);
-    expect(r.images).toEqual([
+    expect(r.images).toMatchObject([
       { altText: null, decorative: false, titleOnly: false, drawnShape: true },
     ]);
   });
@@ -161,13 +161,13 @@ describe("docx images", () => {
       ),
     });
     const r = await analyzeDocx(buf);
-    expect(r.images).toEqual([{ altText: null, decorative: false, titleOnly: false }]);
+    expect(r.images).toMatchObject([{ altText: null, decorative: false, titleOnly: false }]);
   });
 
   it("counts a chart as an image needing alt", async () => {
     const buf = await buildDocx({ body: chartDrawing() });
     const r = await analyzeDocx(buf);
-    expect(r.images).toEqual([{ altText: null, decorative: false, titleOnly: false }]);
+    expect(r.images).toMatchObject([{ altText: null, decorative: false, titleOnly: false }]);
   });
 });
 
@@ -513,7 +513,7 @@ describe("docx field-code hyperlinks", () => {
       `<w:r><w:t>Statute text</w:t></w:r></w:fldSimple></w:p>`;
     const buf = await buildDocx({ body });
     const r = await analyzeDocx(buf);
-    expect(r.links).toEqual([{ text: "Statute text", url: "https://example.gov/statute" }]);
+    expect(r.links).toMatchObject([{ text: "Statute text", url: "https://example.gov/statute" }]);
   });
 
   it("reads complex instrText HYPERLINK fields (begin/separate/end)", async () => {
@@ -527,7 +527,7 @@ describe("docx field-code hyperlinks", () => {
       `</w:p>`;
     const buf = await buildDocx({ body });
     const r = await analyzeDocx(buf);
-    expect(r.links).toEqual([{ text: "Apply online", url: "https://example.gov/form" }]);
+    expect(r.links).toMatchObject([{ text: "Apply online", url: "https://example.gov/form" }]);
   });
 });
 
@@ -538,7 +538,7 @@ describe("docx legacy VML images", () => {
       `<v:imagedata r:id="rId9"/></v:shape></w:pict></w:r></w:p>`;
     const buf = await buildDocx({ body });
     const r = await analyzeDocx(buf);
-    expect(r.images).toEqual([
+    expect(r.images).toMatchObject([
       { altText: "Old letterhead logo", decorative: false, titleOnly: false },
     ]);
   });
@@ -585,7 +585,7 @@ describe("docx headers/footers/footnotes coverage", () => {
       },
     });
     const r = await analyzeDocx(buf);
-    expect(r.links).toEqual([{ text: "click here", url: "https://example.gov/cite" }]);
+    expect(r.links).toMatchObject([{ text: "click here", url: "https://example.gov/cite" }]);
   });
 });
 
@@ -675,7 +675,7 @@ describe("docx tables", () => {
       body: table({ rows: 3, cols: 2, headerRow: true }),
     });
     const r = await analyzeDocx(buf);
-    expect(r.tables).toEqual([
+    expect(r.tables).toMatchObject([
       {
         hasHeaderRow: true,
         rowCount: 3,
@@ -713,7 +713,7 @@ describe("docx links", () => {
       documentRels: hyperlinkRels([{ id: "rId7", target: "https://example.gov/report" }]),
     });
     const r = await analyzeDocx(buf);
-    expect(r.links).toEqual([
+    expect(r.links).toMatchObject([
       {
         text: "Annual accessibility report",
         url: "https://example.gov/report",
@@ -724,7 +724,7 @@ describe("docx links", () => {
   it("returns a null url for an unresolved relationship", async () => {
     const buf = await buildDocx({ body: hyperlink("rIdX", "See here") });
     const r = await analyzeDocx(buf);
-    expect(r.links).toEqual([{ text: "See here", url: null }]);
+    expect(r.links).toMatchObject([{ text: "See here", url: null }]);
   });
 });
 
@@ -1180,7 +1180,7 @@ describe("links — a picture hyperlink takes its name from the picture's alt te
         documentRels: hyperlinkRels([{ id: "rId9", target: "https://icjia.illinois.gov" }]),
       }),
     );
-    expect(r.links).toEqual([{ text: "ICJIA home page", url: "https://icjia.illinois.gov" }]);
+    expect(r.links).toMatchObject([{ text: "ICJIA home page", url: "https://icjia.illinois.gov" }]);
   });
 
   it("a linked picture with NO alt text stays unnamed — that one is the real 4.1.2 defect (F89)", async () => {
@@ -1190,6 +1190,32 @@ describe("links — a picture hyperlink takes its name from the picture's alt te
         documentRels: hyperlinkRels([{ id: "rId9", target: "https://icjia.illinois.gov" }]),
       }),
     );
-    expect(r.links).toEqual([{ text: "", url: "https://icjia.illinois.gov" }]);
+    expect(r.links).toMatchObject([{ text: "", url: "https://icjia.illinois.gov" }]);
+  });
+});
+
+describe("docx places (2026-12-03)", () => {
+  it("files each picture, table and link under the heading it sits under, by name", async () => {
+    const pic = (id: number) =>
+      `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="1905000" cy="1905000"/><wp:docPr id="${id}" name="Picture ${id}"/></wp:inline></w:drawing></w:r></w:p>`;
+    const tbl =
+      `<w:tbl><w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>b</w:t></w:r></w:p></w:tc></w:tr>` +
+      `<w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>d</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`;
+    const buf = await buildDocx({
+      body:
+        pic(1) +
+        styledParagraph("Heading1", "Budget") +
+        pic(2) +
+        styledParagraph("Heading2", "Results") +
+        tbl +
+        `<w:p><w:fldSimple w:instr=' HYPERLINK "https://example.org/apply" '></w:fldSimple></w:p>`,
+    });
+    const r = await analyzeDocx(buf);
+    expect(r.images.map((i) => [i.name, i.section])).toEqual([
+      ["Picture 1", undefined],
+      ["Picture 2", "Budget"],
+    ]);
+    expect(r.tables[0]!.section).toBe("Results");
+    expect(r.links[0]).toMatchObject({ url: "https://example.org/apply", section: "Results" });
   });
 });

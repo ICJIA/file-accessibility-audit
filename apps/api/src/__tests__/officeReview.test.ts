@@ -59,7 +59,7 @@ describe("pptx: a shape-level link takes the shape's text as its name", () => {
 
   it("a linked text box with text and no alt text is a named link", async () => {
     const a = await analyzePptx(await deck(linkedBox("Visit the grants portal")));
-    expect(a.links).toEqual([
+    expect(a.links).toMatchObject([
       { text: "Visit the grants portal", url: "https://example.gov/grants" },
     ]);
     const r = scorePptx(a);
@@ -119,9 +119,9 @@ describe("pptx: hidden slides are not checked, and the report says so", () => {
         slideBgHex: "FFFFFF",
       }),
     );
-    expect(a.images).toEqual([]);
-    expect(a.tables).toEqual([]);
-    expect(a.links).toEqual([]);
+    expect(a.images).toMatchObject([]);
+    expect(a.tables).toMatchObject([]);
+    expect(a.links).toMatchObject([]);
     expect(a.lists.manualBulletParagraphs).toBe(0);
     expect(a.contrast.failing).toEqual([]);
     const r = scorePptx(a);
@@ -330,13 +330,13 @@ describe("pictures, picture-filled shapes and groups are judged alike in every f
     expect(
       cat((await pptAlt(pptShape({ fill: BLIP, descr: "Aerial photo" }))).r, "alt_text").score,
     ).toBe(100);
-    expect((await pptAlt(pptShape({ fill: BLIP, text: "Caption" }))).a.images).toEqual([]);
+    expect((await pptAlt(pptShape({ fill: BLIP, text: "Caption" }))).a.images).toMatchObject([]);
   });
 
   it("pptx: an empty placeholder and an empty text box are not images", async () => {
-    expect((await pptAlt(pptShape({ ph: true }))).a.images).toEqual([]);
+    expect((await pptAlt(pptShape({ ph: true }))).a.images).toMatchObject([]);
     const emptyBox = pptShape({}).replace("<p:cNvSpPr/>", '<p:cNvSpPr txBox="1"/>');
-    expect((await pptAlt(emptyBox)).a.images).toEqual([]);
+    expect((await pptAlt(emptyBox)).a.images).toMatchObject([]);
   });
 
   it("pptx: members' own alt text satisfies a group that has none", async () => {
@@ -383,7 +383,7 @@ describe("pictures, picture-filled shapes and groups are judged alike in every f
 
   it("docx: a group of text boxes is still not an image", async () => {
     const box = `<wps:wsp><wps:cNvPr id="4" name="Text Box 4"/><wps:spPr/><wps:txbx><w:txbxContent><w:p><w:r><w:t>Note</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp>`;
-    expect((await wordAlt(wordGroup(box + box))).a.images).toEqual([]);
+    expect((await wordAlt(wordGroup(box + box))).a.images).toMatchObject([]);
   });
 
   // --- Excel ----------------------------------------------------------------
@@ -429,7 +429,7 @@ describe("pictures, picture-filled shapes and groups are judged alike in every f
     expect(cat((await xAlt(xShape({ fill: blip, descr: "Site photo" }))).r, "alt_text").score).toBe(
       100,
     );
-    expect((await xAlt(xShape({ text: "Note" }))).a.images).toEqual([]);
+    expect((await xAlt(xShape({ text: "Note" }))).a.images).toMatchObject([]);
   });
 
   it("docx: plain and picture-filled textless shapes in a group each need alt text", async () => {
@@ -493,7 +493,7 @@ describe("docx: header and footer parts are chosen by section reference", () => 
       body: paragraph("Body text"),
       extra: { "word/header1.xml": hdr(inlineImage({})) },
     });
-    expect((await analyzeDocx(buf)).images).toEqual([]);
+    expect((await analyzeDocx(buf)).images).toMatchObject([]);
   });
 });
 
@@ -510,7 +510,7 @@ describe("docx: an embedded OLE object is counted as an image", () => {
 
   it("without alt text it is a missing-alt image (it was 'No images were found')", async () => {
     const a = await analyzeDocx(await buildDocx({ body: paragraph("Budget:") + ole() }));
-    expect(a.images).toEqual([{ altText: null, decorative: false, titleOnly: false }]);
+    expect(a.images).toMatchObject([{ altText: null, decorative: false, titleOnly: false }]);
     const r = scoreDocx(a);
     expect(cat(r, "alt_text").score).toBe(0);
     expect(failed(r, "1.1.1")).toHaveLength(1);
@@ -878,7 +878,9 @@ describe("pptx: a linked group is named by its alt text or its members' text", (
 
   it("the member text box's words name the link", async () => {
     const { a, r } = await links(linkedGroup(bodyShape(para("Apply for a grant"))));
-    expect(a.links).toEqual([{ text: "Apply for a grant", url: "https://example.gov/grants" }]);
+    expect(a.links).toMatchObject([
+      { text: "Apply for a grant", url: "https://example.gov/grants" },
+    ]);
     expect(cat(r, "link_quality").score).toBe(100);
     expect(failed(r, "4.1.2")).toHaveLength(0);
   });
@@ -893,7 +895,7 @@ describe("pptx: a linked group is named by its alt text or its members' text", (
       `<p:sp><p:nvSpPr><p:cNvPr id="5" name="TextBox 4"><a:hlinkClick r:id="rIdL"/></p:cNvPr><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
       `<p:spPr/><p:txBody><a:bodyPr/>${para("Visit the grants portal", { linkRelId: "rIdL" })}</p:txBody></p:sp>`;
     const { a } = await links(box);
-    expect(a.links).toEqual([
+    expect(a.links).toMatchObject([
       { text: "Visit the grants portal", url: "https://example.gov/grants" },
     ]);
   });
@@ -975,7 +977,7 @@ describe("docx: a legacy ActiveX control is not an image", () => {
       `<w:p><w:r><w:object ${V}><v:shape id="_x0000_i1026" type="#_x0000_t75" style="width:100pt;height:20pt">` +
       `<v:imagedata r:id="rId8" o:title=""/></v:shape><w:control r:id="rId9" w:name="CheckBox1" w:shapeid="_x0000_i1026"/></w:object></w:r></w:p>`;
     const a = await analyzeDocx(await buildDocx({ body: paragraph("Agree:") + control }));
-    expect(a.images).toEqual([]);
+    expect(a.images).toMatchObject([]);
     expect(cat(scoreDocx(a), "alt_text").score).toBeNull();
   });
 });
@@ -1021,7 +1023,7 @@ describe("a group of text boxes with alt text is not an image in any format", ()
       'name="Group" descr="Two notes"',
     );
     const a = await analyzePptx(await buildPptx({ slides: [{ title: "S", body: group }] }));
-    expect(a.images).toEqual([]);
+    expect(a.images).toMatchObject([]);
   });
 
   it("pptx: a group with alt text that holds a picture is still one image", async () => {
@@ -1048,7 +1050,7 @@ describe("a group of text boxes with alt text is not an image in any format", ()
         ],
       }),
     );
-    expect(a.images).toEqual([]);
+    expect(a.images).toMatchObject([]);
   });
 
   it("docx: a group with alt text holding a plain drawn shape beside its text box is one image", async () => {

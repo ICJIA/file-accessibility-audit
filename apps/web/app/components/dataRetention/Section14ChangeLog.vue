@@ -6,6 +6,14 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.29 · 2026-12-03</strong> — A report on a Word, PowerPoint or Excel file now says
+        where each image, table or link that needs fixing is: the slide, or the sheet and cell; the
+        heading it sits under; and the picture&rsquo;s or shape&rsquo;s name as the program shows it
+        (up to 60 characters). The name is new to this list: it is usually &ldquo;Picture 3&rdquo;,
+        but an author can type any name. Like everything a report quotes, it is kept only in a
+        report someone chose to save or share (§§ 8, 8a).
+      </li>
+      <li>
         <strong>v1.28 · 2026-12-03</strong> — A report now says where a finding is, so that an
         author can find it: the page, an image&rsquo;s place among the pictures on its page and its
         position on the page, and a table&rsquo;s number, size and uneven rows. These are numbers

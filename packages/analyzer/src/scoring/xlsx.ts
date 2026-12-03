@@ -20,7 +20,28 @@ import {
   placeholderAltFinding,
   fd,
   withFindingDetails,
+  officeWhereFindings,
 } from "./common.js";
+import type { OfficeLocation } from "@file-audit/shared";
+const imagePlace = (i: {
+  name?: string;
+  section?: string;
+  location?: "header" | "footer" | "note";
+  slide?: number;
+  sheet?: string;
+  cell?: string;
+  drawnShape?: boolean;
+}): OfficeLocation => ({
+  kind: "image",
+  ...(i.slide ? { slide: i.slide } : {}),
+  ...(i.sheet ? { sheet: i.sheet } : {}),
+  ...(i.cell ? { cell: i.cell } : {}),
+  ...(i.name ? { name: i.name } : {}),
+  ...(i.section ? { section: i.section } : {}),
+  ...(i.location ? { part: i.location } : {}),
+  ...(i.drawnShape ? { drawn: true } : {}),
+});
+
 import { drawnShapeFinding } from "../ooxml.js";
 import { evaluateXlsxConformance } from "./conformance.js";
 import { withholdUnreadCategories, UNREAD_BODY_WARNING } from "./docx.js";
@@ -326,6 +347,18 @@ function scoreXlsxTableMarkup(a: XlsxAnalysis): CategoryResult {
         .map((t) => `"${t.name}" on "${t.sheetName}"`)
         .join(", ")}. In Excel: select the table → Table Design → check "Header Row".`,
     );
+    findings.push(
+      ...officeWhereFindings(
+        "xlsx",
+        "table_markup",
+        headerless.map((t) => ({
+          kind: "table" as const,
+          sheet: t.sheetName,
+          ...(t.name ? { name: t.name } : {}),
+          ...(t.range ? { range: t.range } : {}),
+        })),
+      ),
+    );
   }
   if (singleColumnHeaderless.length > 0) {
     findings.push(
@@ -490,6 +523,7 @@ function scoreXlsxAltText(a: XlsxAnalysis): CategoryResult {
         total: nonDec.length,
       })`${missingAlt.length} image(s) are missing alt text. In Excel: right-click each image → View Alt Text (some versions call it Edit Alt Text) and add a description.`,
     );
+    findings.push(...officeWhereFindings("xlsx", "alt_text", missingAlt.map(imagePlace)));
     const placeholders = placeholderAltFinding(missingAlt);
     if (placeholders) findings.push(fd("xlsx.alt_text.placeholder_alt")(placeholders));
     const drawnShapes = drawnShapeFinding(missingAlt, "Excel");
@@ -656,6 +690,18 @@ function scoreXlsxLinkQuality(a: XlsxAnalysis): CategoryResult {
         count: unnamed.length,
         total: assessable.length,
       })`${unnamed.length} link(s) have no link text, so a screen reader announces the link with nothing to identify it. In Excel: right-click the cell → Edit Link, and type a descriptive phrase in "Text to display".`,
+    );
+    findings.push(
+      ...officeWhereFindings(
+        "xlsx",
+        "link_quality",
+        unnamed.map((l) => ({
+          kind: "link" as const,
+          ...(l.sheet ? { sheet: l.sheet } : {}),
+          ...(l.cell ? { cell: l.cell } : {}),
+          ...(l.url ? { url: l.url } : {}),
+        })),
+      ),
     );
   }
   if (vague.length > 0) {

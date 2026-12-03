@@ -84,7 +84,7 @@ describe("pptxService: images, tables, links, lists, media", () => {
       ],
     });
     const a = await analyzePptx(buf);
-    expect(a.images).toEqual([
+    expect(a.images).toMatchObject([
       { altText: "Org chart", decorative: false, titleOnly: false },
       { altText: null, decorative: true, titleOnly: false },
       { altText: null, decorative: false, titleOnly: false },
@@ -96,7 +96,7 @@ describe("pptxService: images, tables, links, lists, media", () => {
       slides: [{ title: "T", body: pptTable({ firstRow: true, rows: 3, cols: 2 }) + pptTable({}) }],
     });
     const a = await analyzePptx(buf);
-    expect(a.tables).toEqual([
+    expect(a.tables).toMatchObject([
       { hasHeaderRow: true, rowCount: 3, colCount: 2, looksLikeLayout: false },
       { hasHeaderRow: false, rowCount: 2, colCount: 2, looksLikeLayout: false },
     ]);
@@ -114,7 +114,9 @@ describe("pptxService: images, tables, links, lists, media", () => {
       ],
     });
     const a = await analyzePptx(buf);
-    expect(a.links).toEqual([{ text: "Read the full report", url: "https://example.gov/report" }]);
+    expect(a.links).toMatchObject([
+      { text: "Read the full report", url: "https://example.gov/report" },
+    ]);
   });
 
   it("counts explicit bullets as real list items and literal bullets as manual", async () => {
@@ -213,7 +215,9 @@ describe("pptxService: P2 accuracy fixes", () => {
       `<p:grpSpPr/>${picture({})}${picture({})}</p:grpSp>`;
     const buf = await buildPptx({ slides: [{ title: "T", body: group }] });
     const a = await analyzePptx(buf);
-    expect(a.images).toEqual([{ altText: "Team diagram", decorative: false, titleOnly: false }]);
+    expect(a.images).toMatchObject([
+      { altText: "Team diagram", decorative: false, titleOnly: false },
+    ]);
   });
 
   it("merges consecutive runs of one hyperlink into a single link", async () => {
@@ -230,7 +234,7 @@ describe("pptxService: P2 accuracy fixes", () => {
       ],
     });
     const a = await analyzePptx(buf);
-    expect(a.links).toEqual([{ text: "Learn more", url: "https://example.gov/info" }]);
+    expect(a.links).toMatchObject([{ text: "Learn more", url: "https://example.gov/info" }]);
   });
 
   it("collects picture-level links (image buttons) with their alt as text", async () => {
@@ -248,7 +252,7 @@ describe("pptxService: P2 accuracy fixes", () => {
       ],
     });
     const a = await analyzePptx(buf);
-    expect(a.links).toEqual([{ text: "Report cover", url: "https://example.gov/report" }]);
+    expect(a.links).toMatchObject([{ text: "Report cover", url: "https://example.gov/report" }]);
   });
 
   it("counts master-inherited bullets in body placeholders as real list items", async () => {
@@ -779,7 +783,7 @@ describe("pptxService: linear frame/pic walk (V2 DoS hardening)", () => {
     // the outer frame's own "not a table" image branch. The linear pass
     // attributes each element to its innermost enclosing frame only.
     expect(a.tables).toHaveLength(1);
-    expect(a.tables[0]).toEqual({
+    expect(a.tables[0]).toMatchObject({
       hasHeaderRow: true,
       rowCount: 2,
       colCount: 2,

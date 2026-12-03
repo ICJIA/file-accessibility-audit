@@ -12,7 +12,15 @@ import {
   SCORING_PROFILES,
   WCAG_CATEGORY_MAP,
 } from "#config";
-import { applyAdvisorySeverity, capScoreBySeverity } from "@file-audit/shared";
+import {
+  applyAdvisorySeverity,
+  capScoreBySeverity,
+  officeAction,
+  officePlaceLine,
+  type FindingCode,
+  type OfficeFormat,
+  type OfficeLocation,
+} from "@file-audit/shared";
 import type { CategoryResult, ScoreProfileResult, ScoringMode } from "@file-audit/shared";
 import type { AdobeParityResult } from "./adobeParity.js";
 import type { TableAnalysis } from "../qpdfStructTree.js";
@@ -219,6 +227,59 @@ export function structTreeIsContentFree(
  * The subtraction remains only for inputs that predate the per-image
  * evidence (stored payloads, hand-built test results).
  */
+/** How many Office places of one kind are named one by one (2026-12-03). */
+export const MAX_OFFICE_PLACES = 25;
+
+/**
+ * "Where to fix it" for Word, PowerPoint and Excel (2026-12-03): one finding
+ * per image, table or link that fails, saying where it is as the program
+ * shows it — slide, sheet and cell, the heading it sits under, its name in
+ * the Selection Pane — then one line counting the rest. Never moves a score.
+ */
+/** Each format's place codes, written out so every registered code appears
+ *  in the scoring sources (findingCodes.test 2c). */
+const OFFICE_PLACE_CODES = {
+  docx: {
+    alt_text: ["docx.alt_text.where_image", "docx.alt_text.where_more"],
+    table_markup: ["docx.table_markup.where_table", "docx.table_markup.where_more"],
+    link_quality: ["docx.link_quality.where_link", "docx.link_quality.where_more"],
+  },
+  pptx: {
+    alt_text: ["pptx.alt_text.where_image", "pptx.alt_text.where_more"],
+    table_markup: ["pptx.table_markup.where_table", "pptx.table_markup.where_more"],
+    link_quality: ["pptx.link_quality.where_link", "pptx.link_quality.where_more"],
+  },
+  xlsx: {
+    alt_text: ["xlsx.alt_text.where_image", "xlsx.alt_text.where_more"],
+    table_markup: ["xlsx.table_markup.where_table", "xlsx.table_markup.where_more"],
+    link_quality: ["xlsx.link_quality.where_link", "xlsx.link_quality.where_more"],
+  },
+} as const satisfies Record<
+  OfficeFormat,
+  Record<"alt_text" | "table_markup" | "link_quality", readonly [FindingCode, FindingCode]>
+>;
+
+export function officeWhereFindings(
+  format: OfficeFormat,
+  category: "alt_text" | "table_markup" | "link_quality",
+  locs: OfficeLocation[],
+): string[] {
+  const [placeCode, moreCode] = OFFICE_PLACE_CODES[format][category];
+  const out = locs.slice(0, MAX_OFFICE_PLACES).map(
+    (loc) =>
+      fd(placeCode, {
+        office: loc,
+      })`Where: ${officePlaceLine(loc)}. ${officeAction(loc, format)}.`,
+  );
+  const more = locs.length - MAX_OFFICE_PLACES;
+  if (more > 0) {
+    const noun =
+      category === "alt_text" ? "image(s)" : category === "table_markup" ? "table(s)" : "link(s)";
+    out.push(fd(moreCode, { count: more })`And ${more} more ${noun} like these.`);
+  }
+  return out;
+}
+
 type ImageRun = { page: number; mcids: number[]; formMcids?: number[]; box?: number[] };
 
 /**

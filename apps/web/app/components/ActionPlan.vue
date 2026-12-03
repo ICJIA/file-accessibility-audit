@@ -190,6 +190,50 @@
                 </p>
               </div>
 
+              <!-- Word, PowerPoint, Excel: the images, tables or links to fix,
+                   by slide, sheet and cell, heading, or name (2026-12-03). -->
+              <div
+                v-if="step.whereOffice"
+                data-testid="step-where-office"
+                class="mb-4 border-l-4 border-l-[#dc2626] bg-[var(--surface-card)] px-4 py-3"
+              >
+                <h4 class="m-0 text-base font-bold text-[var(--text-heading)]">
+                  Where to find each {{ step.whereOffice.kind }}
+                </h4>
+                <ul class="list-none m-0 p-0" role="list">
+                  <li
+                    v-for="(item, k) in officeShown(step)"
+                    :key="k"
+                    class="mt-3 first:mt-2"
+                    data-testid="step-where-office-item"
+                  >
+                    <p class="m-0 text-lg font-bold leading-snug text-[var(--text-heading)]">
+                      {{ item.place }}
+                    </p>
+                    <p class="m-0 mt-1 text-base text-[var(--text)]">
+                      <strong>{{ item.action }}.</strong>
+                    </p>
+                  </li>
+                </ul>
+                <p v-if="officeHidden(step) > 0" class="m-0 mt-3 text-sm">
+                  <button
+                    type="button"
+                    class="underline text-[var(--link)] hover:text-[var(--link-hover)] cursor-pointer"
+                    data-export-exclude
+                    data-testid="step-where-office-all"
+                    @click="allPlaces = true"
+                  >
+                    Show all {{ step.whereOffice.items.length }} {{ step.whereOffice.kind }}s
+                  </button>
+                </p>
+                <p
+                  v-else-if="step.whereOffice.more"
+                  class="m-0 mt-3 text-sm text-[var(--text-secondary)]"
+                >
+                  {{ step.whereOffice.more }}
+                </p>
+              </div>
+
               <!-- Whole tables: no header cells, or rows of uneven width
                    (2026-12-03). -->
               <div
@@ -734,6 +778,12 @@ const imagesShown = (step: PlanStep) =>
   allPlaces.value
     ? (step.whereImages?.images ?? [])
     : (step.whereImages?.images ?? []).slice(0, PLACES_SHOWN);
+const officeShown = (step: PlanStep) =>
+  allPlaces.value
+    ? (step.whereOffice?.items ?? [])
+    : (step.whereOffice?.items ?? []).slice(0, PLACES_SHOWN);
+const officeHidden = (step: PlanStep) =>
+  (step.whereOffice?.items.length ?? 0) - officeShown(step).length;
 const imagesHidden = (step: PlanStep) =>
   (step.whereImages?.images.length ?? 0) - imagesShown(step).length;
 

@@ -33,7 +33,28 @@ import {
   fd,
   fdEach,
   withFindingDetails,
+  officeWhereFindings,
 } from "./common.js";
+import type { OfficeLocation } from "@file-audit/shared";
+const imagePlace = (i: {
+  name?: string;
+  section?: string;
+  location?: "header" | "footer" | "note";
+  slide?: number;
+  sheet?: string;
+  cell?: string;
+  drawnShape?: boolean;
+}): OfficeLocation => ({
+  kind: "image",
+  ...(i.slide ? { slide: i.slide } : {}),
+  ...(i.sheet ? { sheet: i.sheet } : {}),
+  ...(i.cell ? { cell: i.cell } : {}),
+  ...(i.name ? { name: i.name } : {}),
+  ...(i.section ? { section: i.section } : {}),
+  ...(i.location ? { part: i.location } : {}),
+  ...(i.drawnShape ? { drawn: true } : {}),
+});
+
 import { drawnShapeFinding } from "../ooxml.js";
 import { evaluateDocxConformance } from "./conformance.js";
 
@@ -552,6 +573,13 @@ function scoreDocxAltText(a: DocxAnalysis): CategoryResult {
         total: nonDecorative.length,
       })`${nonDecorative.length - withAlt} image(s) are missing alt text. In Word, right-click each image → View Alt Text (some Word versions call it Edit Alt Text) and add a description.`,
     );
+    findings.push(
+      ...officeWhereFindings(
+        "docx",
+        "alt_text",
+        nonDecorative.filter((i) => !(i.altText && i.altText.trim().length > 0)).map(imagePlace),
+      ),
+    );
     const placeholders = placeholderAltFinding(nonDecorative);
     if (placeholders) findings.push(fd("docx.alt_text.placeholder_alt")(placeholders));
     const drawnShapes = drawnShapeFinding(
@@ -641,6 +669,26 @@ function scoreDocxTables(a: DocxAnalysis): CategoryResult {
       fd("docx.table_markup.no_header_row", {
         count: noHeader,
       })`${noHeader} data table(s) have no header row. In Word: click in the table → Table Design → check Header Row.`,
+    );
+    findings.push(
+      ...officeWhereFindings(
+        "docx",
+        "table_markup",
+        a.tables
+          .map((t, i) => ({ t, i }))
+          .filter(
+            ({ t }) =>
+              !t.hasHeaderRow && t.rowCount >= 2 && t.colCount >= 2 && t.looksLikeLayout !== true,
+          )
+          .map(({ t, i }) => ({
+            kind: "table" as const,
+            n: i + 1,
+            of: a.tables.length,
+            rows: t.rowCount,
+            columns: t.colCount,
+            ...(t.section ? { section: t.section } : {}),
+          })),
+      ),
     );
   }
   if (layoutish > 0) {
@@ -742,6 +790,17 @@ function scoreDocxLinks(a: DocxAnalysis): CategoryResult {
         count: unnamed.length,
         total: a.links.length,
       })`${unnamed.length} link(s) have no link text, so a screen reader announces the link with nothing to identify it. In Word: select the link → Insert → Link, and type a descriptive phrase in "Text to display".`,
+    );
+    findings.push(
+      ...officeWhereFindings(
+        "docx",
+        "link_quality",
+        unnamed.map((l) => ({
+          kind: "link" as const,
+          ...(l.url ? { url: l.url } : {}),
+          ...(l.section ? { section: l.section } : {}),
+        })),
+      ),
     );
   }
   if (vague.length > 0) {

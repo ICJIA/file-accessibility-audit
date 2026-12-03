@@ -55,7 +55,7 @@ describe("xlsxService: tables, drawings, links", () => {
       ],
     });
     const a = await analyzeXlsx(buf);
-    expect(a.tables).toEqual([
+    expect(a.tables).toMatchObject([
       { sheetName: "Data", name: "GoodTable", hasHeaderRow: true, columnCount: 3 },
       { sheetName: "Data", name: "BadTable", hasHeaderRow: false, columnCount: 3 },
     ]);
@@ -77,7 +77,7 @@ describe("xlsxService: tables, drawings, links", () => {
       ],
     });
     const a = await analyzeXlsx(buf);
-    expect(a.images).toEqual([
+    expect(a.images).toMatchObject([
       { altText: "Staff photo", decorative: false, titleOnly: false },
       { altText: null, decorative: false, titleOnly: false },
       { altText: null, decorative: true, titleOnly: false },
@@ -95,7 +95,7 @@ describe("xlsxService: tables, drawings, links", () => {
       ],
     });
     const a = await analyzeXlsx(buf);
-    expect(a.images).toEqual([
+    expect(a.images).toMatchObject([
       { altText: "Two-cell anchored", decorative: false, titleOnly: false },
     ]);
   });
@@ -109,7 +109,7 @@ describe("xlsxService: tables, drawings, links", () => {
       sheets: [{ name: "G", dimensionRef: "A1:B2", rawDrawings: grp }],
     });
     const a = await analyzeXlsx(buf);
-    expect(a.images).toEqual([
+    expect(a.images).toMatchObject([
       { altText: "Grouped photo", decorative: false, titleOnly: false },
       { altText: null, decorative: false, titleOnly: false },
     ]);
@@ -141,7 +141,7 @@ describe("xlsxService: tables, drawings, links", () => {
       ],
     });
     const a = await analyzeXlsx(buf);
-    expect(a.links).toEqual([
+    expect(a.links).toMatchObject([
       { text: "Annual Report 2024", url: "https://example.gov/a", resolved: true },
       { text: "Grant Ledger", url: "https://example.gov/b", resolved: true },
       { text: "Inline title", url: "https://example.gov/c", resolved: true },
@@ -162,7 +162,7 @@ describe("xlsxService: tables, drawings, links", () => {
       ],
     });
     const a = await analyzeXlsx(buf);
-    expect(a.links).toEqual([
+    expect(a.links).toMatchObject([
       { text: "Annual report", url: "https://example.gov/a", resolved: true },
     ]);
   });
@@ -178,7 +178,7 @@ describe("xlsxService: tables, drawings, links", () => {
       ],
     });
     const a = await analyzeXlsx(buf);
-    expect(a.links).toEqual([{ text: "", url: "https://example.gov/b", resolved: false }]);
+    expect(a.links).toMatchObject([{ text: "", url: "https://example.gov/b", resolved: false }]);
   });
 
   it("resolves a range ref by its first cell and keeps a found-but-empty cell as resolved", async () => {
@@ -200,7 +200,7 @@ describe("xlsxService: tables, drawings, links", () => {
       ],
     });
     const a = await analyzeXlsx(buf);
-    expect(a.links).toEqual([
+    expect(a.links).toMatchObject([
       { text: "Spanning title", url: "https://example.gov/a", resolved: true },
       { text: "", url: "https://example.gov/b", resolved: true },
     ]);
@@ -227,9 +227,9 @@ describe("xlsxService: hidden sheets, chartsheets, dimensions, text boxes", () =
       ],
     });
     const a = await analyzeXlsx(buf);
-    expect(a.tables).toEqual([]);
-    expect(a.images).toEqual([]);
-    expect(a.links).toEqual([]);
+    expect(a.tables).toMatchObject([]);
+    expect(a.images).toMatchObject([]);
+    expect(a.links).toMatchObject([]);
     expect(a.sheets[1].hidden).toBe(true);
   });
 
@@ -245,7 +245,9 @@ describe("xlsxService: hidden sheets, chartsheets, dimensions, text boxes", () =
       ],
     });
     const a = await analyzeXlsx(buf);
-    expect(a.images).toEqual([{ altText: "Sales chart", decorative: false, titleOnly: false }]);
+    expect(a.images).toMatchObject([
+      { altText: "Sales chart", decorative: false, titleOnly: false },
+    ]);
   });
 
   it("uses the larger of the declared dimension and the real cell count", async () => {

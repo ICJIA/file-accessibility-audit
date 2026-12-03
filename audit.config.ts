@@ -284,6 +284,22 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "office-places-2026-12-03",
+    badge: "New",
+    summary:
+      "Word, PowerPoint and Excel reports now show where each image, table and link that needs fixing is.",
+    text: "A report on a Word, PowerPoint or Excel file used to say, for example, that 4 images are missing alt text, and leave you to find them. It now lists each one the way the program shows it: in PowerPoint, the slide and the picture's name (\"Slide 4 · Picture 3\"); in Excel, the sheet and the cell it sits at, and a table by its name and cells; in Word, the heading it sits under, or \"in the header\", and the picture's name. The same goes for tables with no header row and links with no text. The names are the ones in the program's Selection Pane (Home → Arrange → Selection Pane). No document's score changed. Also new: the sample report is up to date, and every part of a report was checked again with an automated accessibility test in both light and dark modes, with five small fixes.",
+    linkText: "See a sample report",
+    linkTo: "/sample-report",
+    linkExternal: false,
+    wcagRefs: [
+      { sc: "1.1.1", name: "Non-text Content", slug: "non-text-content" },
+      { sc: "1.3.1", name: "Info and Relationships", slug: "info-and-relationships" },
+      { sc: "4.1.2", name: "Name, Role, Value", slug: "name-role-value" },
+    ],
+    date: "December 3, 2026",
+  },
+  {
     id: "fixes-and-tweaks-2026-12-03",
     badge: "Fixed",
     summary:
