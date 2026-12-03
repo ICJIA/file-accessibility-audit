@@ -8,8 +8,10 @@
  * tests pin the SAME boundaries at the unit level, so they survive corpus
  * refactors and say precisely where the lines are:
  *
- *   - MIN_IMAGE_DIM: a 49px-intrinsic image is skipped as decoration, a
- *     50px one is counted — regardless of how large it is painted.
+ *   - MIN_IMAGE_DIM: a 49px-intrinsic image drawn small is skipped as
+ *     decoration, a 50px one is counted. Since 2026-12-03 (red/blue, owner's
+ *     decision) a small image drawn over at least 5% of the page counts too:
+ *     a 40-pixel icon shown large is a picture a reader sees.
  *   - markedContentAttributionReliable: the exported thresholds that decide
  *     "we could not read this page" vs "these headings are empty"
  *     (20 text items to judge, >2 ids to average, half must carry text).
@@ -18,9 +20,9 @@ import { describe, it, expect } from "vitest";
 import { analyzeWithPdfjs, markedContentAttributionReliable } from "../services/pdfjsService.js";
 import { buildPdf } from "./helpers/minimalPdf.js";
 
-function imageDoc(px: number): Buffer {
+function imageDoc(px: number, painted = 300): Buffer {
   const bytes = px * px;
-  const content = `q 300 0 0 300 72 400 cm /Im1 Do Q\nBT /F1 11 Tf 72 720 Td (A paragraph of ordinary running text so the page is not empty at all.) Tj ET\n`;
+  const content = `q ${painted} 0 0 ${painted} 72 400 cm /Im1 Do Q\nBT /F1 11 Tf 72 720 Td (A paragraph of ordinary running text so the page is not empty at all.) Tj ET\n`;
   return buildPdf([
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -31,10 +33,15 @@ function imageDoc(px: number): Buffer {
   ]);
 }
 
-describe("MIN_IMAGE_DIM boundary — intrinsic pixels decide, not painted size", () => {
-  it("skips a 49px image as tiny decoration even when painted 300pt wide", async () => {
-    const r = await analyzeWithPdfjs(imageDoc(49));
+describe("MIN_IMAGE_DIM boundary — small in pixels and drawn small is decoration", () => {
+  it("skips a 49px image drawn small (40pt) as tiny decoration", async () => {
+    const r = await analyzeWithPdfjs(imageDoc(49, 40));
     expect(r.imageCount).toBe(0);
+  });
+
+  it("counts the same 49px image drawn 300pt wide — a picture, not a spacer (2026-12-03)", async () => {
+    const r = await analyzeWithPdfjs(imageDoc(49));
+    expect(r.imageCount).toBe(1);
   });
 
   it("counts a 50px image — the first size that is content", async () => {
