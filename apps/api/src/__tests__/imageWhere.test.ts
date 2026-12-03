@@ -17,7 +17,7 @@ import {
   type ImageLocation,
 } from "@file-audit/shared";
 import { scoreDocument } from "../services/scorer.js";
-import { imageBoxOnPage } from "@file-audit/analyzer/pdfjsService";
+import { imageBoxOnPage, imagePixelSize } from "@file-audit/analyzer/pdfjsService";
 import { taggedBaseline } from "./helpers/mockResults.js";
 
 /** A two-page report: page 1 has a banner (described), a photo with no
@@ -102,6 +102,22 @@ describe("imageBoxOnPage: where pdf.js painted the image, as a reader sees the p
   });
   it("gives nothing for a degenerate transform", () => {
     expect(imageBoxOnPage([0, 0, 0, 0, 10, 10], viewport)).toBeUndefined();
+  });
+});
+
+describe("imagePixelSize: an image's size, read from the paint itself (2026-12-03)", () => {
+  // The 50-pixel skip used to ask pdf.js's decoded image, which exists or not
+  // depending on timing: real files were never decoded in time, so their
+  // spacers counted as content images. pdf.js puts [objId, width, height] in
+  // every paintImageXObject, which gives the same answer on every run.
+  it("reads width and height from the paint arguments", () => {
+    expect(imagePixelSize(["img_p0_1", 40, 600])).toEqual({ w: 40, h: 600 });
+  });
+  it("says nothing when they are not there", () => {
+    expect(imagePixelSize(["img_p0_1"])).toBeNull();
+    expect(imagePixelSize(["img_p0_1", 1, [0, 0]])).toBeNull();
+    expect(imagePixelSize(undefined)).toBeNull();
+    expect(imagePixelSize(["img", 0, 10])).toBeNull();
   });
 });
 

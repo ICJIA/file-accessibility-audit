@@ -1,5 +1,5 @@
 {
-  "blessed": "2026-12-01",
+  "blessed": "2026-12-03",
   "note": "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless",
   "entries": {
     "10drug_arrests_1999-2008.pdf": {
@@ -551,7 +551,7 @@
       "score": 79,
       "grade": "C",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "100|No scored issues",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "60|Moderate",
@@ -567,7 +567,7 @@
       "score": 69,
       "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "100|No scored issues",
         "title_language": "25|Critical",
         "heading_structure": "100|No issues found",
         "alt_text": "0|Critical",

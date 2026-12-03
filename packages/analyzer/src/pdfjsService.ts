@@ -798,20 +798,37 @@ export async function analyzeWithPdfjs(
         if (seenPerPage.has(imgName)) continue; // same image painted twice on same page
         seenPerPage.add(imgName);
         let pageSized = false;
-        try {
-          const imgData = page.objs.has(imgName)
-            ? page.objs.get(imgName)
-            : page.commonObjs.has(imgName)
-              ? page.commonObjs.get(imgName)
-              : null;
-          if (imgData && typeof imgData === "object" && "width" in imgData && "height" in imgData) {
-            const w = (imgData as any).width as number;
-            const h = (imgData as any).height as number;
-            if (w < MIN_IMAGE_DIM || h < MIN_IMAGE_DIM) continue; // skip tiny images
-            pageSized = w >= PAGE_SIZED_IMAGE_MIN_PX && h >= PAGE_SIZED_IMAGE_MIN_PX;
+        // The image's size in pixels. pdf.js writes it into the paint itself
+        // ([objId, width, height]) — read there, the answer is the same on
+        // every run. It used to be read only from the decoded image, which
+        // exists or not depending on how far pdf.js's image decoding had got
+        // (2026-12-03): real files were never decoded in time, so their
+        // spacers and bullets counted as content images, while small test
+        // files always were. The decoded image is still asked when the paint
+        // does not say (a repeated image carries scales, not pixels).
+        let dims = fn === OPS.paintImageXObject ? imagePixelSize(ops.argsArray[j]) : null;
+        if (!dims) {
+          try {
+            const imgData = page.objs.has(imgName)
+              ? page.objs.get(imgName)
+              : page.commonObjs.has(imgName)
+                ? page.commonObjs.get(imgName)
+                : null;
+            if (
+              imgData &&
+              typeof imgData === "object" &&
+              "width" in imgData &&
+              "height" in imgData
+            ) {
+              dims = imagePixelSize([imgName, (imgData as any).width, (imgData as any).height]);
+            }
+          } catch {
+            // If we can't resolve the image, count it conservatively
           }
-        } catch {
-          // If we can't resolve the image, count it conservatively
+        }
+        if (dims) {
+          if (dims.w < MIN_IMAGE_DIM || dims.h < MIN_IMAGE_DIM) continue; // skip tiny images
+          pageSized = dims.w >= PAGE_SIZED_IMAGE_MIN_PX && dims.h >= PAGE_SIZED_IMAGE_MIN_PX;
         }
         imageCount++;
         // An image is a content image only if no enclosing marked-content run is
@@ -1269,6 +1286,14 @@ const asMatrix = (v: unknown): Matrix | null =>
   Array.isArray(v) && v.length >= 6 && v.slice(0, 6).every((x) => Number.isFinite(x))
     ? (v.slice(0, 6) as Matrix)
     : null;
+/** An image's pixel size from pdf.js's paint arguments, [objId, width,
+ *  height]; null when they are not two positive numbers. Exported for tests. */
+export function imagePixelSize(args: unknown): { w: number; h: number } | null {
+  const a = args as unknown[] | undefined;
+  const [w, h] = [a?.[1], a?.[2]];
+  return typeof w === "number" && typeof h === "number" && w > 0 && h > 0 ? { w, h } : null;
+}
+
 /** The part of pdf.js's PageViewport this file uses. */
 export interface PageViewport {
   width: number;
