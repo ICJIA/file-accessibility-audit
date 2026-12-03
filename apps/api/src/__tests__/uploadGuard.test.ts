@@ -126,11 +126,14 @@ describe("upload guard", () => {
       () => {
         expect(_reservedUploadSlots()).toBe(0);
         expect(_receivingFor("127.0.0.1")).toBe(0);
+        // The place is freed a moment before the 408 reaches this socket:
+        // wait for the response too (it read empty on about one run in eight
+        // on a busy machine, 2026-12-03).
+        expect(received).toMatch(/"code":"TIMEOUT"/);
       },
       { timeout: 5_000, interval: 100 },
     );
     expect(received).toMatch(/^HTTP\/1\.1 408/);
-    expect(received).toMatch(/"code":"TIMEOUT"/);
   });
 
   it("a trickle — never silent, never finishing — is cut off for being too slow", async () => {
