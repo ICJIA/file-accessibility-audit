@@ -134,6 +134,17 @@ describe("Can I trust this? — the /trust page", () => {
     expect(body).toContain(`to ${n} today`);
   });
 
+  it("every count of a thousand or more is written with its comma (2026-12-03)", () => {
+    // The changes figure read "1000" beside "13,044" the day the history passed
+    // 999: it was filled with String(), the others with toLocaleString.
+    const body = readFileSync(resolve(WEB, "data/trustBody.ts"), "utf8");
+    const figures = [...body.matchAll(/class=\\"n [a-z]+ mono\\">(?:<span[^>]*>)?([^<]+)</g)].map(
+      (m) => m[1]!,
+    );
+    expect(figures.length).toBeGreaterThanOrEqual(4);
+    for (const f of figures) expect(f).not.toMatch(/\d{4}/);
+  });
+
   it("the header nav links it — a NuxtLink now, because /trust is a real route", () => {
     const headerNav = layout.slice(0, layout.indexOf("</nav>"));
     expect(headerNav).toMatch(/<NuxtLink[^>]*to="\/trust"/);

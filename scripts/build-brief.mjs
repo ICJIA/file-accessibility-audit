@@ -278,8 +278,8 @@ const SUBS = {
   AUDITS_TOTAL: fmt(live.audits_total),
   AUDITS_30D: fmt(live.audits_30d),
   TESTS: fmt(manual.tests),
-  TRAPS: String(manual.traps),
-  TRAPS_REST: String(manual.traps - 9), // the trap grid shows 9 named tiles
+  TRAPS: fmt(manual.traps),
+  TRAPS_REST: fmt(manual.traps - 9), // the trap grid shows 9 named tiles
   TRAP_CARDS,
   TRAP_LIST_MD,
   TRAPS_CAUGHT: String(trapsCaught),
@@ -289,12 +289,14 @@ const SUBS = {
   // Starts a sentence in both templates, so it ships capitalised.
   DISPUTES_WON_WORD: disputeWord(disputesWon).replace(/^./, (c) => c.toUpperCase()),
   DISPUTES_LOST_TIMES: disputeTimes(disputesTotal - disputesWon),
-  COMMITS: String(commits),
-  COMMITS_30D: String(commits30d),
+  // Formatted like every other count: "1000" sat beside "13,044" the day the
+  // history passed 999 changes (2026-12-03).
+  COMMITS: fmt(commits),
+  COMMITS_30D: fmt(commits30d),
   WEEKS: String(weeks),
   MONTHS_WORD: monthsWord,
   HISTORY_SPAN: historySpan,
-  VERSIONS: String(versions),
+  VERSIONS: fmt(versions),
   REAUDITED: String(live.reaudited),
   REACHED_A: String(live.reached_a),
 };
