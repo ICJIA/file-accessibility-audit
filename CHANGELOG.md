@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.188.2] - 2026-12-03
+
+### Changed
+
+- **See all the traps.** On the "Can I trust this?" page, the dashed "…and 246 more" card at the end of the sample trap grid now ends with a "See all 255 trap documents" link that opens the full trap inventory, the same list the stat link at the top opens. The number is filled from the live trap count. Test added in trustPage.test.ts.
+
+### Notes
+
+- Tests 5,957 across 336 files (API 3,196 · Web 2,585 · CLI 176).
+
 ## [1.188.1] - 2026-12-02
 
 ### Changed

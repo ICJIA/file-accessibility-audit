@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.188.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5957%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.188.2-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-5957%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -2046,12 +2046,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.188.1 — 2026-12-02 · Now first (dependency advisories, the re-check comparison card and the /trust page)
+### v1.188.2 — 2026-12-03 · See all the traps (the trust-page template change)
 
-Twenty-two advisories were published against production dependencies on 2026-12-02, and all are fixed in this release. tar (17, among them symlink and path escapes during extraction, PAX header injection, memory exhaustion) is used only by Nuxt's build-time file tracer and never sees an upload: raised to 8.0.4. ws (memory exhaustion through unbounded pong replies) is the link between puppeteer and its own local Chromium: raised to 8.23.1. fast-xml-parser (quadratic time in XMLValidator, which the analyzer does not call) reads Office files: raised to 5.12.1, and all 135 Office controls score identically before and after. terser (source map contents leak) and node-forge (RSA multi-prime keys) are Nuxt build and dev tooling: raised to 5.51.4 and 1.4.4. The interface changes add no attack surface: the order of the comparison card, and a same-page fragment re-navigation on /trust; no route, input, storage or scoring changed. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,957 green. Lint, format check, typecheck and the production build were clean; `pnpm e2e` (puppeteer on the new ws) passed on every page.
+No new findings. The change adds one in-page fragment link (#all-traps) to the generated trust-page template; no script, no new route, no new dependency. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,957 green. Lint, format check, typecheck and the production build were clean.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.188.1 — 2026-12-02 · Now first (dependency advisories, the re-check comparison card and the /trust page)
+
+Twenty-two advisories were published against production dependencies on 2026-12-02, and all are fixed in this release. tar (17, among them symlink and path escapes during extraction, PAX header injection, memory exhaustion) is used only by Nuxt's build-time file tracer and never sees an upload: raised to 8.0.4. ws (memory exhaustion through unbounded pong replies) is the link between puppeteer and its own local Chromium: raised to 8.23.1. fast-xml-parser (quadratic time in XMLValidator, which the analyzer does not call) reads Office files: raised to 5.12.1, and all 135 Office controls score identically before and after. terser (source map contents leak) and node-forge (RSA multi-prime keys) are Nuxt build and dev tooling: raised to 5.51.4 and 1.4.4. The interface changes add no attack surface: the order of the comparison card, and a same-page fragment re-navigation on /trust; no route, input, storage or scoring changed. `pnpm audit --prod`: no known advisories in production dependencies. Tests 5,957 green. Lint, format check, typecheck and the production build were clean; `pnpm e2e` (puppeteer on the new ws) passed on every page.
 
 ### v1.188.0 — 2026-12-01 · Exactly which table cell (how a report locates and quotes table cells)
 

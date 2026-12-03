@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.188.2",
+    meta: "Reviewed <strong>2026-12-03</strong> &middot; scope: the trust-page template change.",
+    body: [
+      {
+        kind: "p",
+        html: "No new findings. This release adds one link on the \"Can I trust this?\" page that opens the list of all trap documents; nothing about how files are handled changed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.188.1",
     meta: "Reviewed <strong>2026-12-02</strong> &middot; scope: dependency advisories, the re-check comparison card and the /trust page.",
     body: [
