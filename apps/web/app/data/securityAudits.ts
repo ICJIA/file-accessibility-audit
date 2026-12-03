@@ -59,7 +59,7 @@ export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
     body: [
       {
         kind: "p",
-        html: "No new findings. This release adds one link on the \"Can I trust this?\" page that opens the list of all trap documents; nothing about how files are handled changed. Dependency scan for this release: no known advisories in production dependencies.",
+        html: 'No new findings. This release adds one link on the "Can I trust this?" page that opens the list of all trap documents; nothing about how files are handled changed. Dependency scan for this release: no known advisories in production dependencies.',
       },
     ],
   },
