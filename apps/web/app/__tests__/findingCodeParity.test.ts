@@ -139,6 +139,31 @@ function withoutCodes(result: Result): Result {
   };
 }
 
+/**
+ * The same result with its "where" findings set aside (2026-12-03). Places —
+ * a header cell, an image, a whole table — are read by code only, by design:
+ * a report saved before codes existed cannot carry one, so the wording route
+ * has nothing to read them from. What both routes must agree on is every
+ * decision; the places are held by their own tests (tableCells, imagePlaces,
+ * tablePlaces).
+ */
+const PLACE_CODE = /\.(where_|scope_missing_(cell|more_cells|unplaced_cells)$)/;
+function withoutPlaces(result: Result): Result {
+  return {
+    ...result,
+    categories: result.categories.map((c) => {
+      const details = c.findingDetails as Array<{ code?: string }> | undefined;
+      if (!Array.isArray(details) || details.length !== c.findings.length) return c;
+      const keep = details.map((d) => !PLACE_CODE.test(d?.code ?? ""));
+      return {
+        ...c,
+        findings: c.findings.filter((_, i) => keep[i]),
+        findingDetails: details.filter((_, i) => keep[i]) as typeof c.findingDetails,
+      };
+    }),
+  };
+}
+
 /** Everything the three consumers say about one result — wider than a page
  *  shows: the estimate of EVERY category, and every practice's verdict before
  *  the section's filter, so a difference cannot hide behind either. */
@@ -235,8 +260,9 @@ describe("the fixture is real, coded engine output", () => {
 
 describe("by code and by wording, each consumer gives the same output", () => {
   it.each(RESULTS.map((r) => [r.name, r] as const))("%s", (_name, result) => {
-    const coded = consume(result);
-    const wording = consume(withoutCodes(result));
+    const placeless = withoutPlaces(result);
+    const coded = consume(placeless);
+    const wording = consume(withoutCodes(placeless));
     expect(coded.fixTime).toEqual(wording.fixTime);
     expect(coded.plan).toEqual(wording.plan);
     expect(coded.detect).toEqual(wording.detect);

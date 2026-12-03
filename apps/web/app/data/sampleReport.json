@@ -67,11 +67,22 @@
           "label": "Adobe: OCR a Scanned Document",
           "url": "https://helpx.adobe.com/acrobat/using/edit-scanned-pdfs.html"
         },
-        { "label": "WebAIM: PDF Accessibility", "url": "https://webaim.org/techniques/acrobat/" }
+        {
+          "label": "WebAIM: PDF Accessibility",
+          "url": "https://webaim.org/techniques/acrobat/"
+        }
       ],
       "wcagCriteria": [
-        { "sc": "1.1.1", "name": "Non-text Content", "level": "A" },
-        { "sc": "1.3.1", "name": "Info and Relationships", "level": "A" }
+        {
+          "sc": "1.1.1",
+          "name": "Non-text Content",
+          "level": "A"
+        },
+        {
+          "sc": "1.3.1",
+          "name": "Info and Relationships",
+          "level": "A"
+        }
       ],
       "findingDetails": [
         {
@@ -267,8 +278,16 @@
         }
       ],
       "wcagCriteria": [
-        { "sc": "2.4.2", "name": "Page Titled", "level": "A" },
-        { "sc": "3.1.1", "name": "Language of Page", "level": "A" }
+        {
+          "sc": "2.4.2",
+          "name": "Page Titled",
+          "level": "A"
+        },
+        {
+          "sc": "3.1.1",
+          "name": "Language of Page",
+          "level": "A"
+        }
       ],
       "findingDetails": [
         {
@@ -403,7 +422,13 @@
           "url": "https://webaim.org/techniques/acrobat/reviewing#repairs"
         }
       ],
-      "wcagCriteria": [{ "sc": "1.3.1", "name": "Info and Relationships", "level": "A" }],
+      "wcagCriteria": [
+        {
+          "sc": "1.3.1",
+          "name": "Info and Relationships",
+          "level": "A"
+        }
+      ],
       "findingDetails": [
         {
           "code": "pdf.heading_structure.lookalike_headings",
@@ -688,12 +713,12 @@
       "findings": [
         "2 of 4 image(s) have alternative text",
         "--- Images Missing Alt Text ---",
-        "  Image 2: <Figure> tag — no /Alt attribute",
-        "  Image 3: <Figure> tag — no /Alt attribute",
+        "  Image 2: no description",
+        "  Image 3: no description",
         "--- Images With Alt Text ---",
         "  Image 1: \"A picture containing calendar\n\nDescription automatically generated\"",
         "  Image 4: \"A picture containing text\n\nDescription automatically generated\"",
-        "How to fix: In Adobe Acrobat, open the Tags panel → find the <Figure> tag for each image → right-click → Properties → enter a description in the \"Alternate Text\" field.",
+        "How to fix: In Adobe Acrobat, open the Tags panel → find each picture's Figure tag → right-click → Properties → type a description in the \"Alternate Text\" field.",
         "Tip: Good alt text is concise and describes the purpose of the image, not just its appearance. For example, \"Bar chart showing 2024 crime rates by county\" rather than \"chart\".",
         "--- Adobe Acrobat: How to Fix ---",
         "Run the checker: All tools → Prepare for accessibility → Check for accessibility (classic UI: Tools → Accessibility → Full Check) → look under \"Alternate Text\" → \"Figures alternate text\"",
@@ -718,7 +743,13 @@
           "url": "https://webaim.org/techniques/acrobat/reviewing#repairs"
         }
       ],
-      "wcagCriteria": [{ "sc": "1.1.1", "name": "Non-text Content", "level": "A" }],
+      "wcagCriteria": [
+        {
+          "sc": "1.1.1",
+          "name": "Non-text Content",
+          "level": "A"
+        }
+      ],
       "findingDetails": [
         {
           "code": "pdf.alt_text.images_with_alt",
@@ -736,13 +767,13 @@
         {
           "code": "pdf.alt_text.missing_list_item",
           "kind": "signal",
-          "text": "  Image 2: <Figure> tag — no /Alt attribute",
+          "text": "  Image 2: no description",
           "sc": ["1.1.1"]
         },
         {
           "code": "pdf.alt_text.missing_list_item",
           "kind": "signal",
-          "text": "  Image 3: <Figure> tag — no /Alt attribute",
+          "text": "  Image 3: no description",
           "sc": ["1.1.1"]
         },
         {
@@ -763,7 +794,7 @@
         {
           "code": "pdf.alt_text.images_missing_alt_fix",
           "kind": "howto",
-          "text": "How to fix: In Adobe Acrobat, open the Tags panel → find the <Figure> tag for each image → right-click → Properties → enter a description in the \"Alternate Text\" field."
+          "text": "How to fix: In Adobe Acrobat, open the Tags panel → find each picture's Figure tag → right-click → Properties → type a description in the \"Alternate Text\" field."
         },
         {
           "code": "pdf.alt_text.good_alt_tip",
@@ -863,6 +894,32 @@
         "All 4 table(s) have header cells (TH) — 30 header cell(s) total",
         "All 4 table(s) have proper row structure — 24 <TR> row(s) total",
         "30 <TH> cell(s) missing Scope attribute (with no /Headers association either) — and these tables need it: their headers run along more than one edge or contain spanned cells, so which header belongs to which cell cannot be worked out from the table's shape alone. That makes the relationship not programmatically determinable, which is a WCAG 1.3.1 failure, not only a PDF/UA one.",
+        "Where: page 17, table 1 of 4, row 1, column 1: “Data Source”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+        "Where: page 17, table 1 of 4, row 1, column 2: “Quantity”. Set its Scope to Column.",
+        "Where: page 17, table 1 of 4, row 1, column 3: “No. of Participants”. Set its Scope to Column.",
+        "Where: page 17, table 1 of 4, row 2, column 1: “Survey”. Set its Scope to Row.",
+        "Where: page 17, table 1 of 4, row 3, column 1: “Focus Groups”. Set its Scope to Row.",
+        "Where: page 17, table 1 of 4, row 4, column 1: “Site Visits”. Set its Scope to Row.",
+        "Where: page 18, table 2 of 4, row 1, column 1 (no text could be read). Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+        "Where: page 18, table 2 of 4, row 1, column 2: “N”. Set its Scope to Column.",
+        "Where: page 18, table 2 of 4, row 1, column 3: “%”. Set its Scope to Column.",
+        "Where: page 18, table 2 of 4, row 2, column 1: “Clinician”. Set its Scope to Row.",
+        "Where: page 18, table 2 of 4, row 3, column 1: “Program Supervisor/Manager”. Set its Scope to Row.",
+        "Where: page 18, table 2 of 4, row 4, column 1: “Program Director”. Set its Scope to Row.",
+        "Where: page 27, table 3 of 4, row 1, column 1: “Therapeutic Treatment Modalities Used by Sites”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+        "Where: page 27, table 3 of 4, row 1, column 2 (no text could be read). Set its Scope to Column.",
+        "Where: page 27, table 3 of 4, row 2, column 1: “Modality”. Set its Scope to Row.",
+        "Where: page 27, table 3 of 4, row 3, column 1: “Play Therapy”. Set its Scope to Row.",
+        "Where: page 27, table 3 of 4, row 4, column 1: “Theraplay”. Set its Scope to Row.",
+        "Where: page 27, table 3 of 4, row 5, column 1: “ARC Attachment, Regulation and Competency (ARC) Framework”. Set its Scope to Row.",
+        "Where: page 27, table 3 of 4, row 6, column 1: “Trauma-Focused Cognitive-Behavioral Therapy (TF-CBT)”. Set its Scope to Row.",
+        "Where: page 27, table 3 of 4, row 7, column 1: “Child-Parent Psychotherapy (CPP)”. Set its Scope to Row.",
+        "Where: page 27, table 3 of 4, row 8, column 1: “Eye Movement Desensitization and Reprocessing (EMDR)”. Set its Scope to Row.",
+        "Where: page 27, table 3 of 4, row 9, column 1: “Psychoeducational Therapy”. Set its Scope to Row.",
+        "Where: page 27, table 3 of 4, row 10, column 1: “Motivational Interviewing (MI)”. Set its Scope to Row.",
+        "Where: page 27, table 3 of 4, row 11, column 1: “Systematic Training for Effective Parenting (STEP)”. Set its Scope to Row.",
+        "Where: page 27, table 3 of 4, row 12, column 1: “Note. Only modalities used by multiple sites or rated by th…”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+        "And 5 more header cell(s) without Scope: table 4, page 37 (5).",
         "  Table 1: 6 of 6 <TH> missing /Scope",
         "  Table 2: 6 of 6 <TH> missing /Scope",
         "  Table 3: 13 of 13 <TH> missing /Scope",
@@ -873,6 +930,7 @@
         "No nested tables detected",
         "No tables have a <Caption> element. A caption is optional (not required by WCAG 2.1/2.2), but adding one as the first child of each <Table> helps screen readers announce the table's purpose.",
         "  Table 3: inconsistent column counts — rows span [2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1] grid columns (expected uniform 2; ColSpan/RowSpan are already accounted for)",
+        "Where: page 27, table 3 of 4, 12 rows × 3 columns. Most rows span 3 columns; row 1 spans 2 (page 27); row 12 spans 1 (page 27). Add the missing cells, or correct the span of a cell that should cover more than one column or row.",
         "Fix: Ensure every row covers the same number of grid columns — add the missing cells, or set correct /ColSpan//RowSpan attributes on spanning cells.",
         "--- Adobe Acrobat: How to Fix ---",
         "Run the checker: All tools → Prepare for accessibility → Check for accessibility (classic UI: Tools → Accessibility → Full Check) → look under \"Tables\" → \"Rows\", \"TH and TD\", \"Headers\"",
@@ -896,9 +954,18 @@
           "label": "WebAIM: Table Accessibility in PDFs",
           "url": "https://webaim.org/techniques/acrobat/reviewing#repairs"
         },
-        { "label": "PAC 2024: Table Structure", "url": "https://pac.pdf-accessibility.org/" }
+        {
+          "label": "PAC 2024: Table Structure",
+          "url": "https://pac.pdf-accessibility.org/"
+        }
       ],
-      "wcagCriteria": [{ "sc": "1.3.1", "name": "Info and Relationships", "level": "A" }],
+      "wcagCriteria": [
+        {
+          "sc": "1.3.1",
+          "name": "Info and Relationships",
+          "level": "A"
+        }
+      ],
       "findingDetails": [
         {
           "code": "pdf.table_markup.overview_heading",
@@ -944,6 +1011,457 @@
           "kind": "failure",
           "text": "30 <TH> cell(s) missing Scope attribute (with no /Headers association either) — and these tables need it: their headers run along more than one edge or contain spanned cells, so which header belongs to which cell cannot be worked out from the table's shape alone. That makes the relationship not programmatically determinable, which is a WCAG 1.3.1 failure, not only a PDF/UA one.",
           "count": 30,
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 17, table 1 of 4, row 1, column 1: “Data Source”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+          "pages": [17],
+          "cell": {
+            "table": 1,
+            "tables": 4,
+            "row": 1,
+            "column": 1,
+            "rows": 4,
+            "columns": 3,
+            "page": 17,
+            "text": "Data Source"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 17, table 1 of 4, row 1, column 2: “Quantity”. Set its Scope to Column.",
+          "pages": [17],
+          "cell": {
+            "table": 1,
+            "tables": 4,
+            "row": 1,
+            "column": 2,
+            "rows": 4,
+            "columns": 3,
+            "page": 17,
+            "text": "Quantity",
+            "scope": "Column"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 17, table 1 of 4, row 1, column 3: “No. of Participants”. Set its Scope to Column.",
+          "pages": [17],
+          "cell": {
+            "table": 1,
+            "tables": 4,
+            "row": 1,
+            "column": 3,
+            "rows": 4,
+            "columns": 3,
+            "page": 17,
+            "text": "No. of Participants",
+            "scope": "Column"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 17, table 1 of 4, row 2, column 1: “Survey”. Set its Scope to Row.",
+          "pages": [17],
+          "cell": {
+            "table": 1,
+            "tables": 4,
+            "row": 2,
+            "column": 1,
+            "rows": 4,
+            "columns": 3,
+            "page": 17,
+            "text": "Survey",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 17, table 1 of 4, row 3, column 1: “Focus Groups”. Set its Scope to Row.",
+          "pages": [17],
+          "cell": {
+            "table": 1,
+            "tables": 4,
+            "row": 3,
+            "column": 1,
+            "rows": 4,
+            "columns": 3,
+            "page": 17,
+            "text": "Focus Groups",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 17, table 1 of 4, row 4, column 1: “Site Visits”. Set its Scope to Row.",
+          "pages": [17],
+          "cell": {
+            "table": 1,
+            "tables": 4,
+            "row": 4,
+            "column": 1,
+            "rows": 4,
+            "columns": 3,
+            "page": 17,
+            "text": "Site Visits",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 18, table 2 of 4, row 1, column 1 (no text could be read). Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+          "pages": [18],
+          "cell": {
+            "table": 2,
+            "tables": 4,
+            "row": 1,
+            "column": 1,
+            "rows": 4,
+            "columns": 3,
+            "page": 18
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 18, table 2 of 4, row 1, column 2: “N”. Set its Scope to Column.",
+          "pages": [18],
+          "cell": {
+            "table": 2,
+            "tables": 4,
+            "row": 1,
+            "column": 2,
+            "rows": 4,
+            "columns": 3,
+            "page": 18,
+            "text": "N",
+            "scope": "Column"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 18, table 2 of 4, row 1, column 3: “%”. Set its Scope to Column.",
+          "pages": [18],
+          "cell": {
+            "table": 2,
+            "tables": 4,
+            "row": 1,
+            "column": 3,
+            "rows": 4,
+            "columns": 3,
+            "page": 18,
+            "text": "%",
+            "scope": "Column"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 18, table 2 of 4, row 2, column 1: “Clinician”. Set its Scope to Row.",
+          "pages": [18],
+          "cell": {
+            "table": 2,
+            "tables": 4,
+            "row": 2,
+            "column": 1,
+            "rows": 4,
+            "columns": 3,
+            "page": 18,
+            "text": "Clinician",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 18, table 2 of 4, row 3, column 1: “Program Supervisor/Manager”. Set its Scope to Row.",
+          "pages": [18],
+          "cell": {
+            "table": 2,
+            "tables": 4,
+            "row": 3,
+            "column": 1,
+            "rows": 4,
+            "columns": 3,
+            "page": 18,
+            "text": "Program Supervisor/Manager",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 18, table 2 of 4, row 4, column 1: “Program Director”. Set its Scope to Row.",
+          "pages": [18],
+          "cell": {
+            "table": 2,
+            "tables": 4,
+            "row": 4,
+            "column": 1,
+            "rows": 4,
+            "columns": 3,
+            "page": 18,
+            "text": "Program Director",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 1, column 1: “Therapeutic Treatment Modalities Used by Sites”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 1,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "Therapeutic Treatment Modalities Used by Sites"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 1, column 2 (no text could be read). Set its Scope to Column.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 1,
+            "column": 2,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "scope": "Column"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 2, column 1: “Modality”. Set its Scope to Row.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 2,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "Modality",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 3, column 1: “Play Therapy”. Set its Scope to Row.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 3,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "Play Therapy",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 4, column 1: “Theraplay”. Set its Scope to Row.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 4,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "Theraplay",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 5, column 1: “ARC Attachment, Regulation and Competency (ARC) Framework”. Set its Scope to Row.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 5,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "ARC Attachment, Regulation and Competency (ARC) Framework",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 6, column 1: “Trauma-Focused Cognitive-Behavioral Therapy (TF-CBT)”. Set its Scope to Row.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 6,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "Trauma-Focused Cognitive-Behavioral Therapy (TF-CBT)",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 7, column 1: “Child-Parent Psychotherapy (CPP)”. Set its Scope to Row.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 7,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "Child-Parent Psychotherapy (CPP)",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 8, column 1: “Eye Movement Desensitization and Reprocessing (EMDR)”. Set its Scope to Row.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 8,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "Eye Movement Desensitization and Reprocessing (EMDR)",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 9, column 1: “Psychoeducational Therapy”. Set its Scope to Row.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 9,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "Psychoeducational Therapy",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 10, column 1: “Motivational Interviewing (MI)”. Set its Scope to Row.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 10,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "Motivational Interviewing (MI)",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 11, column 1: “Systematic Training for Effective Parenting (STEP)”. Set its Scope to Row.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 11,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "Systematic Training for Effective Parenting (STEP)",
+            "scope": "Row"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_cell",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, row 12, column 1: “Note. Only modalities used by multiple sites or rated by th…”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+          "pages": [27],
+          "cell": {
+            "table": 3,
+            "tables": 4,
+            "row": 12,
+            "column": 1,
+            "rows": 12,
+            "columns": 3,
+            "page": 27,
+            "text": "Note. Only modalities used by multiple sites or rated by th…"
+          },
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.scope_missing_more_cells",
+          "kind": "failure",
+          "text": "And 5 more header cell(s) without Scope: table 4, page 37 (5).",
+          "count": 5,
           "sc": ["1.3.1"]
         },
         {
@@ -1008,6 +1526,34 @@
           "code": "pdf.table_markup.columns_inconsistent_item",
           "kind": "signal",
           "text": "  Table 3: inconsistent column counts — rows span [2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1] grid columns (expected uniform 2; ColSpan/RowSpan are already accounted for)",
+          "sc": ["1.3.1"]
+        },
+        {
+          "code": "pdf.table_markup.where_table",
+          "kind": "failure",
+          "text": "Where: page 27, table 3 of 4, 12 rows × 3 columns. Most rows span 3 columns; row 1 spans 2 (page 27); row 12 spans 1 (page 27). Add the missing cells, or correct the span of a cell that should cover more than one column or row.",
+          "pages": [27],
+          "table": {
+            "table": 3,
+            "tables": 4,
+            "problem": "uneven",
+            "page": 27,
+            "rows": 12,
+            "columns": 3,
+            "usualColumns": 3,
+            "unevenRows": [
+              {
+                "row": 1,
+                "columns": 2,
+                "page": 27
+              },
+              {
+                "row": 12,
+                "columns": 1,
+                "page": 27
+              }
+            ]
+          },
           "sc": ["1.3.1"]
         },
         {
@@ -1076,7 +1622,13 @@
           "url": "https://helpx.adobe.com/acrobat/using/create-verify-pdf-accessibility.html"
         }
       ],
-      "wcagCriteria": [{ "sc": "1.4.3", "name": "Contrast (Minimum)", "level": "AA" }],
+      "wcagCriteria": [
+        {
+          "sc": "1.4.3",
+          "name": "Contrast (Minimum)",
+          "level": "AA"
+        }
+      ],
       "findingDetails": [
         {
           "code": "pdf.color_contrast.not_computed",
@@ -1145,9 +1697,21 @@
         }
       ],
       "wcagCriteria": [
-        { "sc": "1.3.1", "name": "Info and Relationships", "level": "A" },
-        { "sc": "2.4.4", "name": "Link Purpose (In Context)", "level": "A" },
-        { "sc": "4.1.2", "name": "Name, Role, Value", "level": "A" }
+        {
+          "sc": "1.3.1",
+          "name": "Info and Relationships",
+          "level": "A"
+        },
+        {
+          "sc": "2.4.4",
+          "name": "Link Purpose (In Context)",
+          "level": "A"
+        },
+        {
+          "sc": "4.1.2",
+          "name": "Name, Role, Value",
+          "level": "A"
+        }
       ],
       "findingDetails": [
         {
@@ -1341,7 +1905,13 @@
           "url": "https://webaim.org/techniques/acrobat/reviewing#order"
         }
       ],
-      "wcagCriteria": [{ "sc": "1.3.2", "name": "Meaningful Sequence", "level": "A" }],
+      "wcagCriteria": [
+        {
+          "sc": "1.3.2",
+          "name": "Meaningful Sequence",
+          "level": "A"
+        }
+      ],
       "findingDetails": [
         {
           "code": "pdf.reading_order.tree_depth",
@@ -1485,7 +2055,11 @@
           "kind": "signal",
           "text": "  Artifact → Sect"
         },
-        { "code": "pdf.reading_order.rolemap_entry", "kind": "signal", "text": "  Chart → Sect" },
+        {
+          "code": "pdf.reading_order.rolemap_entry",
+          "kind": "signal",
+          "text": "  Chart → Sect"
+        },
         {
           "code": "pdf.reading_order.rolemap_entry",
           "kind": "signal",
@@ -1501,8 +2075,16 @@
           "kind": "signal",
           "text": "  Dialogsheet → Part"
         },
-        { "code": "pdf.reading_order.rolemap_entry", "kind": "signal", "text": "  Endnote → Note" },
-        { "code": "pdf.reading_order.rolemap_entry", "kind": "signal", "text": "  Footer → Sect" },
+        {
+          "code": "pdf.reading_order.rolemap_entry",
+          "kind": "signal",
+          "text": "  Endnote → Note"
+        },
+        {
+          "code": "pdf.reading_order.rolemap_entry",
+          "kind": "signal",
+          "text": "  Footer → Sect"
+        },
         {
           "code": "pdf.reading_order.rolemap_entries_more",
           "kind": "signal",
@@ -1550,9 +2132,21 @@
         }
       ],
       "wcagCriteria": [
-        { "sc": "1.3.1", "name": "Info and Relationships", "level": "A" },
-        { "sc": "3.3.2", "name": "Labels or Instructions", "level": "A" },
-        { "sc": "4.1.2", "name": "Name, Role, Value", "level": "A" }
+        {
+          "sc": "1.3.1",
+          "name": "Info and Relationships",
+          "level": "A"
+        },
+        {
+          "sc": "3.3.2",
+          "name": "Labels or Instructions",
+          "level": "A"
+        },
+        {
+          "sc": "4.1.2",
+          "name": "Name, Role, Value",
+          "level": "A"
+        }
       ],
       "findingDetails": [
         {
@@ -1640,8 +2234,16 @@
             }
           ],
           "wcagCriteria": [
-            { "sc": "1.1.1", "name": "Non-text Content", "level": "A" },
-            { "sc": "1.3.1", "name": "Info and Relationships", "level": "A" }
+            {
+              "sc": "1.1.1",
+              "name": "Non-text Content",
+              "level": "A"
+            },
+            {
+              "sc": "1.3.1",
+              "name": "Info and Relationships",
+              "level": "A"
+            }
           ],
           "findingDetails": [
             {
@@ -1837,8 +2439,16 @@
             }
           ],
           "wcagCriteria": [
-            { "sc": "2.4.2", "name": "Page Titled", "level": "A" },
-            { "sc": "3.1.1", "name": "Language of Page", "level": "A" }
+            {
+              "sc": "2.4.2",
+              "name": "Page Titled",
+              "level": "A"
+            },
+            {
+              "sc": "3.1.1",
+              "name": "Language of Page",
+              "level": "A"
+            }
           ],
           "findingDetails": [
             {
@@ -1973,7 +2583,13 @@
               "url": "https://webaim.org/techniques/acrobat/reviewing#repairs"
             }
           ],
-          "wcagCriteria": [{ "sc": "1.3.1", "name": "Info and Relationships", "level": "A" }],
+          "wcagCriteria": [
+            {
+              "sc": "1.3.1",
+              "name": "Info and Relationships",
+              "level": "A"
+            }
+          ],
           "findingDetails": [
             {
               "code": "pdf.heading_structure.lookalike_headings",
@@ -2258,12 +2874,12 @@
           "findings": [
             "2 of 4 image(s) have alternative text",
             "--- Images Missing Alt Text ---",
-            "  Image 2: <Figure> tag — no /Alt attribute",
-            "  Image 3: <Figure> tag — no /Alt attribute",
+            "  Image 2: no description",
+            "  Image 3: no description",
             "--- Images With Alt Text ---",
             "  Image 1: \"A picture containing calendar\n\nDescription automatically generated\"",
             "  Image 4: \"A picture containing text\n\nDescription automatically generated\"",
-            "How to fix: In Adobe Acrobat, open the Tags panel → find the <Figure> tag for each image → right-click → Properties → enter a description in the \"Alternate Text\" field.",
+            "How to fix: In Adobe Acrobat, open the Tags panel → find each picture's Figure tag → right-click → Properties → type a description in the \"Alternate Text\" field.",
             "Tip: Good alt text is concise and describes the purpose of the image, not just its appearance. For example, \"Bar chart showing 2024 crime rates by county\" rather than \"chart\".",
             "--- Adobe Acrobat: How to Fix ---",
             "Run the checker: All tools → Prepare for accessibility → Check for accessibility (classic UI: Tools → Accessibility → Full Check) → look under \"Alternate Text\" → \"Figures alternate text\"",
@@ -2288,7 +2904,13 @@
               "url": "https://webaim.org/techniques/acrobat/reviewing#repairs"
             }
           ],
-          "wcagCriteria": [{ "sc": "1.1.1", "name": "Non-text Content", "level": "A" }],
+          "wcagCriteria": [
+            {
+              "sc": "1.1.1",
+              "name": "Non-text Content",
+              "level": "A"
+            }
+          ],
           "findingDetails": [
             {
               "code": "pdf.alt_text.images_with_alt",
@@ -2306,13 +2928,13 @@
             {
               "code": "pdf.alt_text.missing_list_item",
               "kind": "signal",
-              "text": "  Image 2: <Figure> tag — no /Alt attribute",
+              "text": "  Image 2: no description",
               "sc": ["1.1.1"]
             },
             {
               "code": "pdf.alt_text.missing_list_item",
               "kind": "signal",
-              "text": "  Image 3: <Figure> tag — no /Alt attribute",
+              "text": "  Image 3: no description",
               "sc": ["1.1.1"]
             },
             {
@@ -2333,7 +2955,7 @@
             {
               "code": "pdf.alt_text.images_missing_alt_fix",
               "kind": "howto",
-              "text": "How to fix: In Adobe Acrobat, open the Tags panel → find the <Figure> tag for each image → right-click → Properties → enter a description in the \"Alternate Text\" field."
+              "text": "How to fix: In Adobe Acrobat, open the Tags panel → find each picture's Figure tag → right-click → Properties → type a description in the \"Alternate Text\" field."
             },
             {
               "code": "pdf.alt_text.good_alt_tip",
@@ -2433,6 +3055,32 @@
             "All 4 table(s) have header cells (TH) — 30 header cell(s) total",
             "All 4 table(s) have proper row structure — 24 <TR> row(s) total",
             "30 <TH> cell(s) missing Scope attribute (with no /Headers association either) — and these tables need it: their headers run along more than one edge or contain spanned cells, so which header belongs to which cell cannot be worked out from the table's shape alone. That makes the relationship not programmatically determinable, which is a WCAG 1.3.1 failure, not only a PDF/UA one.",
+            "Where: page 17, table 1 of 4, row 1, column 1: “Data Source”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+            "Where: page 17, table 1 of 4, row 1, column 2: “Quantity”. Set its Scope to Column.",
+            "Where: page 17, table 1 of 4, row 1, column 3: “No. of Participants”. Set its Scope to Column.",
+            "Where: page 17, table 1 of 4, row 2, column 1: “Survey”. Set its Scope to Row.",
+            "Where: page 17, table 1 of 4, row 3, column 1: “Focus Groups”. Set its Scope to Row.",
+            "Where: page 17, table 1 of 4, row 4, column 1: “Site Visits”. Set its Scope to Row.",
+            "Where: page 18, table 2 of 4, row 1, column 1 (no text could be read). Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+            "Where: page 18, table 2 of 4, row 1, column 2: “N”. Set its Scope to Column.",
+            "Where: page 18, table 2 of 4, row 1, column 3: “%”. Set its Scope to Column.",
+            "Where: page 18, table 2 of 4, row 2, column 1: “Clinician”. Set its Scope to Row.",
+            "Where: page 18, table 2 of 4, row 3, column 1: “Program Supervisor/Manager”. Set its Scope to Row.",
+            "Where: page 18, table 2 of 4, row 4, column 1: “Program Director”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 1, column 1: “Therapeutic Treatment Modalities Used by Sites”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+            "Where: page 27, table 3 of 4, row 1, column 2 (no text could be read). Set its Scope to Column.",
+            "Where: page 27, table 3 of 4, row 2, column 1: “Modality”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 3, column 1: “Play Therapy”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 4, column 1: “Theraplay”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 5, column 1: “ARC Attachment, Regulation and Competency (ARC) Framework”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 6, column 1: “Trauma-Focused Cognitive-Behavioral Therapy (TF-CBT)”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 7, column 1: “Child-Parent Psychotherapy (CPP)”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 8, column 1: “Eye Movement Desensitization and Reprocessing (EMDR)”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 9, column 1: “Psychoeducational Therapy”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 10, column 1: “Motivational Interviewing (MI)”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 11, column 1: “Systematic Training for Effective Parenting (STEP)”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 12, column 1: “Note. Only modalities used by multiple sites or rated by th…”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+            "And 5 more header cell(s) without Scope: table 4, page 37 (5).",
             "  Table 1: 6 of 6 <TH> missing /Scope",
             "  Table 2: 6 of 6 <TH> missing /Scope",
             "  Table 3: 13 of 13 <TH> missing /Scope",
@@ -2443,6 +3091,7 @@
             "No nested tables detected",
             "No tables have a <Caption> element. A caption is optional (not required by WCAG 2.1/2.2), but adding one as the first child of each <Table> helps screen readers announce the table's purpose.",
             "  Table 3: inconsistent column counts — rows span [2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1] grid columns (expected uniform 2; ColSpan/RowSpan are already accounted for)",
+            "Where: page 27, table 3 of 4, 12 rows × 3 columns. Most rows span 3 columns; row 1 spans 2 (page 27); row 12 spans 1 (page 27). Add the missing cells, or correct the span of a cell that should cover more than one column or row.",
             "Fix: Ensure every row covers the same number of grid columns — add the missing cells, or set correct /ColSpan//RowSpan attributes on spanning cells.",
             "--- Adobe Acrobat: How to Fix ---",
             "Run the checker: All tools → Prepare for accessibility → Check for accessibility (classic UI: Tools → Accessibility → Full Check) → look under \"Tables\" → \"Rows\", \"TH and TD\", \"Headers\"",
@@ -2466,9 +3115,18 @@
               "label": "WebAIM: Table Accessibility in PDFs",
               "url": "https://webaim.org/techniques/acrobat/reviewing#repairs"
             },
-            { "label": "PAC 2024: Table Structure", "url": "https://pac.pdf-accessibility.org/" }
+            {
+              "label": "PAC 2024: Table Structure",
+              "url": "https://pac.pdf-accessibility.org/"
+            }
           ],
-          "wcagCriteria": [{ "sc": "1.3.1", "name": "Info and Relationships", "level": "A" }],
+          "wcagCriteria": [
+            {
+              "sc": "1.3.1",
+              "name": "Info and Relationships",
+              "level": "A"
+            }
+          ],
           "findingDetails": [
             {
               "code": "pdf.table_markup.overview_heading",
@@ -2514,6 +3172,457 @@
               "kind": "failure",
               "text": "30 <TH> cell(s) missing Scope attribute (with no /Headers association either) — and these tables need it: their headers run along more than one edge or contain spanned cells, so which header belongs to which cell cannot be worked out from the table's shape alone. That makes the relationship not programmatically determinable, which is a WCAG 1.3.1 failure, not only a PDF/UA one.",
               "count": 30,
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 1, column 1: “Data Source”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 1,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "Data Source"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 1, column 2: “Quantity”. Set its Scope to Column.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 1,
+                "column": 2,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "Quantity",
+                "scope": "Column"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 1, column 3: “No. of Participants”. Set its Scope to Column.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 1,
+                "column": 3,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "No. of Participants",
+                "scope": "Column"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 2, column 1: “Survey”. Set its Scope to Row.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 2,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "Survey",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 3, column 1: “Focus Groups”. Set its Scope to Row.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 3,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "Focus Groups",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 4, column 1: “Site Visits”. Set its Scope to Row.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 4,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "Site Visits",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 1, column 1 (no text could be read). Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 1,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 18
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 1, column 2: “N”. Set its Scope to Column.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 1,
+                "column": 2,
+                "rows": 4,
+                "columns": 3,
+                "page": 18,
+                "text": "N",
+                "scope": "Column"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 1, column 3: “%”. Set its Scope to Column.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 1,
+                "column": 3,
+                "rows": 4,
+                "columns": 3,
+                "page": 18,
+                "text": "%",
+                "scope": "Column"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 2, column 1: “Clinician”. Set its Scope to Row.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 2,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 18,
+                "text": "Clinician",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 3, column 1: “Program Supervisor/Manager”. Set its Scope to Row.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 3,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 18,
+                "text": "Program Supervisor/Manager",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 4, column 1: “Program Director”. Set its Scope to Row.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 4,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 18,
+                "text": "Program Director",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 1, column 1: “Therapeutic Treatment Modalities Used by Sites”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 1,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Therapeutic Treatment Modalities Used by Sites"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 1, column 2 (no text could be read). Set its Scope to Column.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 1,
+                "column": 2,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "scope": "Column"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 2, column 1: “Modality”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 2,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Modality",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 3, column 1: “Play Therapy”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 3,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Play Therapy",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 4, column 1: “Theraplay”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 4,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Theraplay",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 5, column 1: “ARC Attachment, Regulation and Competency (ARC) Framework”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 5,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "ARC Attachment, Regulation and Competency (ARC) Framework",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 6, column 1: “Trauma-Focused Cognitive-Behavioral Therapy (TF-CBT)”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 6,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Trauma-Focused Cognitive-Behavioral Therapy (TF-CBT)",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 7, column 1: “Child-Parent Psychotherapy (CPP)”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 7,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Child-Parent Psychotherapy (CPP)",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 8, column 1: “Eye Movement Desensitization and Reprocessing (EMDR)”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 8,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Eye Movement Desensitization and Reprocessing (EMDR)",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 9, column 1: “Psychoeducational Therapy”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 9,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Psychoeducational Therapy",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 10, column 1: “Motivational Interviewing (MI)”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 10,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Motivational Interviewing (MI)",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 11, column 1: “Systematic Training for Effective Parenting (STEP)”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 11,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Systematic Training for Effective Parenting (STEP)",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 12, column 1: “Note. Only modalities used by multiple sites or rated by th…”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 12,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Note. Only modalities used by multiple sites or rated by th…"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_more_cells",
+              "kind": "failure",
+              "text": "And 5 more header cell(s) without Scope: table 4, page 37 (5).",
+              "count": 5,
               "sc": ["1.3.1"]
             },
             {
@@ -2578,6 +3687,34 @@
               "code": "pdf.table_markup.columns_inconsistent_item",
               "kind": "signal",
               "text": "  Table 3: inconsistent column counts — rows span [2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1] grid columns (expected uniform 2; ColSpan/RowSpan are already accounted for)",
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.where_table",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, 12 rows × 3 columns. Most rows span 3 columns; row 1 spans 2 (page 27); row 12 spans 1 (page 27). Add the missing cells, or correct the span of a cell that should cover more than one column or row.",
+              "pages": [27],
+              "table": {
+                "table": 3,
+                "tables": 4,
+                "problem": "uneven",
+                "page": 27,
+                "rows": 12,
+                "columns": 3,
+                "usualColumns": 3,
+                "unevenRows": [
+                  {
+                    "row": 1,
+                    "columns": 2,
+                    "page": 27
+                  },
+                  {
+                    "row": 12,
+                    "columns": 1,
+                    "page": 27
+                  }
+                ]
+              },
               "sc": ["1.3.1"]
             },
             {
@@ -2646,7 +3783,13 @@
               "url": "https://helpx.adobe.com/acrobat/using/create-verify-pdf-accessibility.html"
             }
           ],
-          "wcagCriteria": [{ "sc": "1.4.3", "name": "Contrast (Minimum)", "level": "AA" }],
+          "wcagCriteria": [
+            {
+              "sc": "1.4.3",
+              "name": "Contrast (Minimum)",
+              "level": "AA"
+            }
+          ],
           "findingDetails": [
             {
               "code": "pdf.color_contrast.not_computed",
@@ -2715,9 +3858,21 @@
             }
           ],
           "wcagCriteria": [
-            { "sc": "1.3.1", "name": "Info and Relationships", "level": "A" },
-            { "sc": "2.4.4", "name": "Link Purpose (In Context)", "level": "A" },
-            { "sc": "4.1.2", "name": "Name, Role, Value", "level": "A" }
+            {
+              "sc": "1.3.1",
+              "name": "Info and Relationships",
+              "level": "A"
+            },
+            {
+              "sc": "2.4.4",
+              "name": "Link Purpose (In Context)",
+              "level": "A"
+            },
+            {
+              "sc": "4.1.2",
+              "name": "Name, Role, Value",
+              "level": "A"
+            }
           ],
           "findingDetails": [
             {
@@ -2911,7 +4066,13 @@
               "url": "https://webaim.org/techniques/acrobat/reviewing#order"
             }
           ],
-          "wcagCriteria": [{ "sc": "1.3.2", "name": "Meaningful Sequence", "level": "A" }],
+          "wcagCriteria": [
+            {
+              "sc": "1.3.2",
+              "name": "Meaningful Sequence",
+              "level": "A"
+            }
+          ],
           "findingDetails": [
             {
               "code": "pdf.reading_order.tree_depth",
@@ -3132,9 +4293,21 @@
             }
           ],
           "wcagCriteria": [
-            { "sc": "1.3.1", "name": "Info and Relationships", "level": "A" },
-            { "sc": "3.3.2", "name": "Labels or Instructions", "level": "A" },
-            { "sc": "4.1.2", "name": "Name, Role, Value", "level": "A" }
+            {
+              "sc": "1.3.1",
+              "name": "Info and Relationships",
+              "level": "A"
+            },
+            {
+              "sc": "3.3.2",
+              "name": "Labels or Instructions",
+              "level": "A"
+            },
+            {
+              "sc": "4.1.2",
+              "name": "Name, Role, Value",
+              "level": "A"
+            }
           ],
           "findingDetails": [
             {
@@ -3220,8 +4393,16 @@
             }
           ],
           "wcagCriteria": [
-            { "sc": "1.1.1", "name": "Non-text Content", "level": "A" },
-            { "sc": "1.3.1", "name": "Info and Relationships", "level": "A" }
+            {
+              "sc": "1.1.1",
+              "name": "Non-text Content",
+              "level": "A"
+            },
+            {
+              "sc": "1.3.1",
+              "name": "Info and Relationships",
+              "level": "A"
+            }
           ],
           "findingDetails": [
             {
@@ -3417,8 +4598,16 @@
             }
           ],
           "wcagCriteria": [
-            { "sc": "2.4.2", "name": "Page Titled", "level": "A" },
-            { "sc": "3.1.1", "name": "Language of Page", "level": "A" }
+            {
+              "sc": "2.4.2",
+              "name": "Page Titled",
+              "level": "A"
+            },
+            {
+              "sc": "3.1.1",
+              "name": "Language of Page",
+              "level": "A"
+            }
           ],
           "findingDetails": [
             {
@@ -3553,7 +4742,13 @@
               "url": "https://webaim.org/techniques/acrobat/reviewing#repairs"
             }
           ],
-          "wcagCriteria": [{ "sc": "1.3.1", "name": "Info and Relationships", "level": "A" }],
+          "wcagCriteria": [
+            {
+              "sc": "1.3.1",
+              "name": "Info and Relationships",
+              "level": "A"
+            }
+          ],
           "findingDetails": [
             {
               "code": "pdf.heading_structure.lookalike_headings",
@@ -3838,12 +5033,12 @@
           "findings": [
             "2 of 4 image(s) have alternative text",
             "--- Images Missing Alt Text ---",
-            "  Image 2: <Figure> tag — no /Alt attribute",
-            "  Image 3: <Figure> tag — no /Alt attribute",
+            "  Image 2: no description",
+            "  Image 3: no description",
             "--- Images With Alt Text ---",
             "  Image 1: \"A picture containing calendar\n\nDescription automatically generated\"",
             "  Image 4: \"A picture containing text\n\nDescription automatically generated\"",
-            "How to fix: In Adobe Acrobat, open the Tags panel → find the <Figure> tag for each image → right-click → Properties → enter a description in the \"Alternate Text\" field.",
+            "How to fix: In Adobe Acrobat, open the Tags panel → find each picture's Figure tag → right-click → Properties → type a description in the \"Alternate Text\" field.",
             "Tip: Good alt text is concise and describes the purpose of the image, not just its appearance. For example, \"Bar chart showing 2024 crime rates by county\" rather than \"chart\".",
             "--- Adobe Acrobat: How to Fix ---",
             "Run the checker: All tools → Prepare for accessibility → Check for accessibility (classic UI: Tools → Accessibility → Full Check) → look under \"Alternate Text\" → \"Figures alternate text\"",
@@ -3868,7 +5063,13 @@
               "url": "https://webaim.org/techniques/acrobat/reviewing#repairs"
             }
           ],
-          "wcagCriteria": [{ "sc": "1.1.1", "name": "Non-text Content", "level": "A" }],
+          "wcagCriteria": [
+            {
+              "sc": "1.1.1",
+              "name": "Non-text Content",
+              "level": "A"
+            }
+          ],
           "findingDetails": [
             {
               "code": "pdf.alt_text.images_with_alt",
@@ -3886,13 +5087,13 @@
             {
               "code": "pdf.alt_text.missing_list_item",
               "kind": "signal",
-              "text": "  Image 2: <Figure> tag — no /Alt attribute",
+              "text": "  Image 2: no description",
               "sc": ["1.1.1"]
             },
             {
               "code": "pdf.alt_text.missing_list_item",
               "kind": "signal",
-              "text": "  Image 3: <Figure> tag — no /Alt attribute",
+              "text": "  Image 3: no description",
               "sc": ["1.1.1"]
             },
             {
@@ -3913,7 +5114,7 @@
             {
               "code": "pdf.alt_text.images_missing_alt_fix",
               "kind": "howto",
-              "text": "How to fix: In Adobe Acrobat, open the Tags panel → find the <Figure> tag for each image → right-click → Properties → enter a description in the \"Alternate Text\" field."
+              "text": "How to fix: In Adobe Acrobat, open the Tags panel → find each picture's Figure tag → right-click → Properties → type a description in the \"Alternate Text\" field."
             },
             {
               "code": "pdf.alt_text.good_alt_tip",
@@ -4013,6 +5214,32 @@
             "All 4 table(s) have header cells (TH) — 30 header cell(s) total",
             "All 4 table(s) have proper row structure — 24 <TR> row(s) total",
             "30 <TH> cell(s) missing Scope attribute (with no /Headers association either) — and these tables need it: their headers run along more than one edge or contain spanned cells, so which header belongs to which cell cannot be worked out from the table's shape alone. That makes the relationship not programmatically determinable, which is a WCAG 1.3.1 failure, not only a PDF/UA one.",
+            "Where: page 17, table 1 of 4, row 1, column 1: “Data Source”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+            "Where: page 17, table 1 of 4, row 1, column 2: “Quantity”. Set its Scope to Column.",
+            "Where: page 17, table 1 of 4, row 1, column 3: “No. of Participants”. Set its Scope to Column.",
+            "Where: page 17, table 1 of 4, row 2, column 1: “Survey”. Set its Scope to Row.",
+            "Where: page 17, table 1 of 4, row 3, column 1: “Focus Groups”. Set its Scope to Row.",
+            "Where: page 17, table 1 of 4, row 4, column 1: “Site Visits”. Set its Scope to Row.",
+            "Where: page 18, table 2 of 4, row 1, column 1 (no text could be read). Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+            "Where: page 18, table 2 of 4, row 1, column 2: “N”. Set its Scope to Column.",
+            "Where: page 18, table 2 of 4, row 1, column 3: “%”. Set its Scope to Column.",
+            "Where: page 18, table 2 of 4, row 2, column 1: “Clinician”. Set its Scope to Row.",
+            "Where: page 18, table 2 of 4, row 3, column 1: “Program Supervisor/Manager”. Set its Scope to Row.",
+            "Where: page 18, table 2 of 4, row 4, column 1: “Program Director”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 1, column 1: “Therapeutic Treatment Modalities Used by Sites”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+            "Where: page 27, table 3 of 4, row 1, column 2 (no text could be read). Set its Scope to Column.",
+            "Where: page 27, table 3 of 4, row 2, column 1: “Modality”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 3, column 1: “Play Therapy”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 4, column 1: “Theraplay”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 5, column 1: “ARC Attachment, Regulation and Competency (ARC) Framework”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 6, column 1: “Trauma-Focused Cognitive-Behavioral Therapy (TF-CBT)”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 7, column 1: “Child-Parent Psychotherapy (CPP)”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 8, column 1: “Eye Movement Desensitization and Reprocessing (EMDR)”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 9, column 1: “Psychoeducational Therapy”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 10, column 1: “Motivational Interviewing (MI)”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 11, column 1: “Systematic Training for Effective Parenting (STEP)”. Set its Scope to Row.",
+            "Where: page 27, table 3 of 4, row 12, column 1: “Note. Only modalities used by multiple sites or rated by th…”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+            "And 5 more header cell(s) without Scope: table 4, page 37 (5).",
             "  Table 1: 6 of 6 <TH> missing /Scope",
             "  Table 2: 6 of 6 <TH> missing /Scope",
             "  Table 3: 13 of 13 <TH> missing /Scope",
@@ -4023,6 +5250,7 @@
             "No nested tables detected",
             "No tables have a <Caption> element. A caption is optional (not required by WCAG 2.1/2.2), but adding one as the first child of each <Table> helps screen readers announce the table's purpose.",
             "  Table 3: inconsistent column counts — rows span [2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1] grid columns (expected uniform 2; ColSpan/RowSpan are already accounted for)",
+            "Where: page 27, table 3 of 4, 12 rows × 3 columns. Most rows span 3 columns; row 1 spans 2 (page 27); row 12 spans 1 (page 27). Add the missing cells, or correct the span of a cell that should cover more than one column or row.",
             "Fix: Ensure every row covers the same number of grid columns — add the missing cells, or set correct /ColSpan//RowSpan attributes on spanning cells.",
             "--- Adobe Acrobat: How to Fix ---",
             "Run the checker: All tools → Prepare for accessibility → Check for accessibility (classic UI: Tools → Accessibility → Full Check) → look under \"Tables\" → \"Rows\", \"TH and TD\", \"Headers\"",
@@ -4046,9 +5274,18 @@
               "label": "WebAIM: Table Accessibility in PDFs",
               "url": "https://webaim.org/techniques/acrobat/reviewing#repairs"
             },
-            { "label": "PAC 2024: Table Structure", "url": "https://pac.pdf-accessibility.org/" }
+            {
+              "label": "PAC 2024: Table Structure",
+              "url": "https://pac.pdf-accessibility.org/"
+            }
           ],
-          "wcagCriteria": [{ "sc": "1.3.1", "name": "Info and Relationships", "level": "A" }],
+          "wcagCriteria": [
+            {
+              "sc": "1.3.1",
+              "name": "Info and Relationships",
+              "level": "A"
+            }
+          ],
           "findingDetails": [
             {
               "code": "pdf.table_markup.overview_heading",
@@ -4094,6 +5331,457 @@
               "kind": "failure",
               "text": "30 <TH> cell(s) missing Scope attribute (with no /Headers association either) — and these tables need it: their headers run along more than one edge or contain spanned cells, so which header belongs to which cell cannot be worked out from the table's shape alone. That makes the relationship not programmatically determinable, which is a WCAG 1.3.1 failure, not only a PDF/UA one.",
               "count": 30,
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 1, column 1: “Data Source”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 1,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "Data Source"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 1, column 2: “Quantity”. Set its Scope to Column.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 1,
+                "column": 2,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "Quantity",
+                "scope": "Column"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 1, column 3: “No. of Participants”. Set its Scope to Column.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 1,
+                "column": 3,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "No. of Participants",
+                "scope": "Column"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 2, column 1: “Survey”. Set its Scope to Row.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 2,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "Survey",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 3, column 1: “Focus Groups”. Set its Scope to Row.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 3,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "Focus Groups",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 17, table 1 of 4, row 4, column 1: “Site Visits”. Set its Scope to Row.",
+              "pages": [17],
+              "cell": {
+                "table": 1,
+                "tables": 4,
+                "row": 4,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 17,
+                "text": "Site Visits",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 1, column 1 (no text could be read). Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 1,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 18
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 1, column 2: “N”. Set its Scope to Column.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 1,
+                "column": 2,
+                "rows": 4,
+                "columns": 3,
+                "page": 18,
+                "text": "N",
+                "scope": "Column"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 1, column 3: “%”. Set its Scope to Column.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 1,
+                "column": 3,
+                "rows": 4,
+                "columns": 3,
+                "page": 18,
+                "text": "%",
+                "scope": "Column"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 2, column 1: “Clinician”. Set its Scope to Row.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 2,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 18,
+                "text": "Clinician",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 3, column 1: “Program Supervisor/Manager”. Set its Scope to Row.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 3,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 18,
+                "text": "Program Supervisor/Manager",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 18, table 2 of 4, row 4, column 1: “Program Director”. Set its Scope to Row.",
+              "pages": [18],
+              "cell": {
+                "table": 2,
+                "tables": 4,
+                "row": 4,
+                "column": 1,
+                "rows": 4,
+                "columns": 3,
+                "page": 18,
+                "text": "Program Director",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 1, column 1: “Therapeutic Treatment Modalities Used by Sites”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 1,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Therapeutic Treatment Modalities Used by Sites"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 1, column 2 (no text could be read). Set its Scope to Column.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 1,
+                "column": 2,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "scope": "Column"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 2, column 1: “Modality”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 2,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Modality",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 3, column 1: “Play Therapy”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 3,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Play Therapy",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 4, column 1: “Theraplay”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 4,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Theraplay",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 5, column 1: “ARC Attachment, Regulation and Competency (ARC) Framework”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 5,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "ARC Attachment, Regulation and Competency (ARC) Framework",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 6, column 1: “Trauma-Focused Cognitive-Behavioral Therapy (TF-CBT)”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 6,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Trauma-Focused Cognitive-Behavioral Therapy (TF-CBT)",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 7, column 1: “Child-Parent Psychotherapy (CPP)”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 7,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Child-Parent Psychotherapy (CPP)",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 8, column 1: “Eye Movement Desensitization and Reprocessing (EMDR)”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 8,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Eye Movement Desensitization and Reprocessing (EMDR)",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 9, column 1: “Psychoeducational Therapy”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 9,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Psychoeducational Therapy",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 10, column 1: “Motivational Interviewing (MI)”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 10,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Motivational Interviewing (MI)",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 11, column 1: “Systematic Training for Effective Parenting (STEP)”. Set its Scope to Row.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 11,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Systematic Training for Effective Parenting (STEP)",
+                "scope": "Row"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_cell",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, row 12, column 1: “Note. Only modalities used by multiple sites or rated by th…”. Set its Scope to Column if it labels what is beneath it, Row if it labels what is across from it, or Both.",
+              "pages": [27],
+              "cell": {
+                "table": 3,
+                "tables": 4,
+                "row": 12,
+                "column": 1,
+                "rows": 12,
+                "columns": 3,
+                "page": 27,
+                "text": "Note. Only modalities used by multiple sites or rated by th…"
+              },
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.scope_missing_more_cells",
+              "kind": "failure",
+              "text": "And 5 more header cell(s) without Scope: table 4, page 37 (5).",
+              "count": 5,
               "sc": ["1.3.1"]
             },
             {
@@ -4158,6 +5846,34 @@
               "code": "pdf.table_markup.columns_inconsistent_item",
               "kind": "signal",
               "text": "  Table 3: inconsistent column counts — rows span [2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1] grid columns (expected uniform 2; ColSpan/RowSpan are already accounted for)",
+              "sc": ["1.3.1"]
+            },
+            {
+              "code": "pdf.table_markup.where_table",
+              "kind": "failure",
+              "text": "Where: page 27, table 3 of 4, 12 rows × 3 columns. Most rows span 3 columns; row 1 spans 2 (page 27); row 12 spans 1 (page 27). Add the missing cells, or correct the span of a cell that should cover more than one column or row.",
+              "pages": [27],
+              "table": {
+                "table": 3,
+                "tables": 4,
+                "problem": "uneven",
+                "page": 27,
+                "rows": 12,
+                "columns": 3,
+                "usualColumns": 3,
+                "unevenRows": [
+                  {
+                    "row": 1,
+                    "columns": 2,
+                    "page": 27
+                  },
+                  {
+                    "row": 12,
+                    "columns": 1,
+                    "page": 27
+                  }
+                ]
+              },
               "sc": ["1.3.1"]
             },
             {
@@ -4226,7 +5942,13 @@
               "url": "https://helpx.adobe.com/acrobat/using/create-verify-pdf-accessibility.html"
             }
           ],
-          "wcagCriteria": [{ "sc": "1.4.3", "name": "Contrast (Minimum)", "level": "AA" }],
+          "wcagCriteria": [
+            {
+              "sc": "1.4.3",
+              "name": "Contrast (Minimum)",
+              "level": "AA"
+            }
+          ],
           "findingDetails": [
             {
               "code": "pdf.color_contrast.not_computed",
@@ -4295,9 +6017,21 @@
             }
           ],
           "wcagCriteria": [
-            { "sc": "1.3.1", "name": "Info and Relationships", "level": "A" },
-            { "sc": "2.4.4", "name": "Link Purpose (In Context)", "level": "A" },
-            { "sc": "4.1.2", "name": "Name, Role, Value", "level": "A" }
+            {
+              "sc": "1.3.1",
+              "name": "Info and Relationships",
+              "level": "A"
+            },
+            {
+              "sc": "2.4.4",
+              "name": "Link Purpose (In Context)",
+              "level": "A"
+            },
+            {
+              "sc": "4.1.2",
+              "name": "Name, Role, Value",
+              "level": "A"
+            }
           ],
           "findingDetails": [
             {
@@ -4491,7 +6225,13 @@
               "url": "https://webaim.org/techniques/acrobat/reviewing#order"
             }
           ],
-          "wcagCriteria": [{ "sc": "1.3.2", "name": "Meaningful Sequence", "level": "A" }],
+          "wcagCriteria": [
+            {
+              "sc": "1.3.2",
+              "name": "Meaningful Sequence",
+              "level": "A"
+            }
+          ],
           "findingDetails": [
             {
               "code": "pdf.reading_order.tree_depth",
@@ -4712,9 +6452,21 @@
             }
           ],
           "wcagCriteria": [
-            { "sc": "1.3.1", "name": "Info and Relationships", "level": "A" },
-            { "sc": "3.3.2", "name": "Labels or Instructions", "level": "A" },
-            { "sc": "4.1.2", "name": "Name, Role, Value", "level": "A" }
+            {
+              "sc": "1.3.1",
+              "name": "Info and Relationships",
+              "level": "A"
+            },
+            {
+              "sc": "3.3.2",
+              "name": "Labels or Instructions",
+              "level": "A"
+            },
+            {
+              "sc": "4.1.2",
+              "name": "Name, Role, Value",
+              "level": "A"
+            }
           ],
           "findingDetails": [
             {
@@ -5036,7 +6788,7 @@
         "name": "Non-text Content",
         "level": "A",
         "category": "alt_text",
-        "issue": "2 image(s) tagged as <Figure> have no alternative text (/Alt).",
+        "issue": "2 picture(s) have no description a screen reader can read (alternative text).",
         "url": "https://www.w3.org/WAI/WCAG21/Understanding/non-text-content.html"
       },
       {
@@ -5133,5 +6885,95 @@
   },
   "matterhornCensusGeneration": 2,
   "schemaVersion": 1,
-  "engineVersion": "1.175.6"
+  "engineVersion": "1.190.1",
+  "pdfUaVerdict": {
+    "available": true,
+    "passed": false,
+    "profile": "PDF/UA-1 validation profile",
+    "failures": [
+      {
+        "ruleId": "7.18.5-2",
+        "clause": "7.18.5",
+        "description": "Links shall contain an alternate description via their Contents key as described in ISO 32000-1:2008, 14.9.3",
+        "count": 102
+      },
+      {
+        "ruleId": "7.18.1-2",
+        "clause": "7.18.1",
+        "description": "An annotation (except Widget annotations or hidden annotations, or those having rectangle outside the crop-box) shall have either Contents key or an Alt entry in the enclosing structure element",
+        "count": 102
+      },
+      {
+        "ruleId": "7.21.4.1-1",
+        "clause": "7.21.4.1",
+        "description": "The font programs for all fonts used for rendering within a conforming file shall be embedded within that file, as defined in ISO 32000-1:2008, 9.9",
+        "count": 5
+      },
+      {
+        "ruleId": "7.5-1",
+        "clause": "7.5",
+        "description": "If the table's structure is not determinable via Headers and IDs, then structure elements of type TH shall have a Scope attribute",
+        "count": 3
+      },
+      {
+        "ruleId": "7.3-1",
+        "clause": "7.3",
+        "description": "Figure tags shall include an alternative representation or replacement text that represents the contents marked with the Figure tag as noted in ISO 32000-1:2008, 14.7.2, Table 323",
+        "count": 2
+      },
+      {
+        "ruleId": "5-1",
+        "clause": "5",
+        "description": "The PDF/UA version and conformance level of a file shall be specified using the PDF/UA Identification extension schema",
+        "count": 1
+      },
+      {
+        "ruleId": "7.2-42",
+        "clause": "7.2",
+        "description": "Table rows shall have the same number of columns (taking into account column spans)",
+        "count": 1
+      },
+      {
+        "ruleId": "7.1-9",
+        "clause": "7.1",
+        "description": "The Metadata stream in the document's catalog dictionary shall contain a dc:title entry, where dc is the recommended prefix for the Dublin Core metadata schema as defined in the XMP specification, which clearly identifies the document",
+        "count": 1
+      }
+    ],
+    "totalFailureCount": 217,
+    "distinctRuleCount": 8
+  },
+  "wcagVerdict": {
+    "available": true,
+    "passed": false,
+    "profile": "WCAG 2.2 machine validation profile",
+    "failures": [
+      {
+        "ruleId": "7.21.4.1-1",
+        "clause": "7.21.4.1",
+        "description": "The font programs for all fonts used for rendering within a conforming file shall be embedded within that file, as defined in ISO 32000-1:2008, 9.9",
+        "count": 5
+      },
+      {
+        "ruleId": "7.3-1",
+        "clause": "7.3",
+        "description": "Figure tags shall include an alternative representation or replacement text that represents the contents marked with the Figure tag as noted in ISO 32000-1:2008, 14.7.2, Table 323",
+        "count": 2
+      },
+      {
+        "ruleId": "7.2-42",
+        "clause": "7.2",
+        "description": "Table rows shall have the same number of columns (taking into account column spans)",
+        "count": 1
+      },
+      {
+        "ruleId": "7.1-9",
+        "clause": "7.1",
+        "description": "The Metadata stream in the document's catalog dictionary shall contain a dc:title entry, where dc is the recommended prefix for the Dublin Core metadata schema as defined in the XMP specification, which clearly identifies the document",
+        "count": 1
+      }
+    ],
+    "totalFailureCount": 9,
+    "distinctRuleCount": 4
+  }
 }
