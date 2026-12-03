@@ -67,6 +67,16 @@ describe("the checklist page", () => {
     expect(html).not.toContain("<b>x</b>");
   });
 
+  it("does not throw on a malformed stored report, and leaves the bad entries out (red/blue 2026-12-03)", () => {
+    const html = buildHandChecklist({
+      filename: "a.pdf",
+      manualChecks: [null, { label: 5 }, opts.manualChecks[0]] as never,
+      notAssessed: [null, { sc: 5 }, { name: null }, opts.notAssessed[0]] as never,
+    });
+    const d = doc(html);
+    expect(d.querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
+  });
+
   it("says so when the report lists nothing, and still asks for a read-through", () => {
     const html = buildHandChecklist({ filename: "a.pdf" });
     expect(html).toContain("lists no checks for a person");

@@ -150,6 +150,10 @@ export function runPdfInWorker(
 
     child.on("message", (msg: PdfWorkerMessage) => {
       if (settled || timedOut) return;
+      // `in` throws on a primitive: a broken child must not throw in the API
+      // process (red/blue 2026-12-03). Anything else is ignored until the
+      // deadline settles the run.
+      if (!msg || typeof msg !== "object") return;
       if ("stage" in msg) {
         // qpdf is done; pdf.js gets its own full budget from here.
         if (msg.stage === "pdfjs") arm(limits.pdfjsPhaseMs);

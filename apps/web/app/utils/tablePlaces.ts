@@ -18,6 +18,8 @@ export interface TablePlace {
 
 export interface TablesToFix {
   tables: TablePlace[];
+  /** "And 30 more tables…", when the engine placed only the first ones. */
+  more: string;
 }
 
 const whole = (v: unknown): number | null =>
@@ -77,16 +79,20 @@ function tablePlace(raw: unknown): TablePlace | null {
 }
 
 const TABLE = "pdf.table_markup.where_table";
+const MORE = "pdf.table_markup.where_more_tables";
 
 /** Found by finding code: no report from before the code has any. */
 export function tablesToFix(findingDetails: unknown): TablesToFix | null {
   if (!Array.isArray(findingDetails)) return null;
   const tables: TablePlace[] = [];
+  const more: string[] = [];
   for (const raw of findingDetails as unknown[]) {
     const d = raw as Record<string, unknown> | null;
-    if (!d || typeof d !== "object" || d.code !== TABLE) continue;
+    if (!d || typeof d !== "object") continue;
+    if (d.code === MORE && typeof d.text === "string") more.push(d.text.slice(0, 2000).trim());
+    if (d.code !== TABLE) continue;
     const p = tablePlace(d.table);
     if (p) tables.push(p);
   }
-  return tables.length > 0 ? { tables } : null;
+  return tables.length > 0 ? { tables, more: more.slice(0, 2).join(" ") } : null;
 }

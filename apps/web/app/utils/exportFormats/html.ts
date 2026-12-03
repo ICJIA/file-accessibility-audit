@@ -90,6 +90,7 @@ function whereTablesList(where: TablesToFix | undefined): string {
     (c) =>
       `<li><strong style="color:#fff">${escapeHtml(c.place)}</strong>. ${escapeHtml(c.detail)}. ${escapeHtml(c.action)}.</li>`,
   );
+  if (where.more) items.push(`<li>${escapeHtml(where.more)}</li>`);
   return `<p style="font-size:13px;color:#fff;margin:8px 0 0"><strong>Where to find each table</strong></p><ul style="font-size:13px;color:#ddd;margin:4px 0 0;padding-left:18px">${items.join("")}</ul>`;
 }
 

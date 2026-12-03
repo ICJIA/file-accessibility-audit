@@ -216,6 +216,12 @@
                     </p>
                   </li>
                 </ul>
+                <p
+                  v-if="step.whereTables.more"
+                  class="m-0 mt-3 text-sm text-[var(--text-secondary)]"
+                >
+                  {{ step.whereTables.more }}
+                </p>
               </div>
 
               <!-- The same, for images: page, which picture, where on the page

@@ -24,6 +24,10 @@ describe("each test file has a database of its own", () => {
     expect(path).not.toBe("");
     expect(realpathSync(resolve(path, ".."))).toContain(realpathSync(tmpdir()));
     expect(resolve(defaultDataDir())).not.toBe(resolve("./data"));
+    // The activity export too (red/blue 2026-12-03).
+    expect(realpathSync(resolve(process.env.ACTIVITY_LOG_DIR!, ".."))).toBe(
+      realpathSync(resolve(path, "..")),
+    );
   });
 
   it("opens that database, not data/audit.db", async () => {

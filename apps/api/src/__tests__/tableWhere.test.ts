@@ -144,4 +144,23 @@ describe("Where to find each table", () => {
       r.categories.find((c) => c.id === "table_markup")!.score;
     expect(cat(scoreDocument(a.qpdf, a.pdfjs))).toBe(cat(scoreDocument(b.qpdf, b.pdfjs)));
   });
+
+  it("places the first 25 tables of a kind and counts the rest by page (red/blue 2026-12-03)", () => {
+    const { qpdf, pdfjs } = taggedBaseline();
+    qpdf.tables = Array.from({ length: 40 }, (_, k) =>
+      baseTable({
+        hasHeaders: false,
+        headerCount: 0,
+        simpleHeaderLayout: false,
+        firstPage: k < 30 ? 2 : 3,
+      }),
+    );
+    const details =
+      scoreDocument(qpdf, pdfjs).categories.find((c) => c.id === "table_markup")!.findingDetails ??
+      [];
+    expect(details.filter((d) => d.code === "pdf.table_markup.where_table")).toHaveLength(25);
+    const more = details.find((d) => d.code === "pdf.table_markup.where_more_tables");
+    expect(more?.count).toBe(15);
+    expect(more?.text).toBe("And 15 more table(s) with no header cells: page 2 (5); page 3 (10).");
+  });
 });

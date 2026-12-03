@@ -2387,6 +2387,36 @@ function tableWhereFinding(
   })`Where: ${page}, ${which}${size}. Most rows span ${t.usualColumns ?? "the same number of"} columns; ${rows || "some rows do not"}${more > 0 ? `; and ${more} more row(s)` : ""}. Add the missing cells, or correct the span of a cell that should cover more than one column or row.`;
 }
 
+/** How many tables of one kind are placed one by one (red/blue 2026-12-03:
+ *  uncapped, a PDF of thousands of failing tables would push the report past
+ *  its size limit). The rest are counted by page. */
+const MAX_PLACED_TABLES = 25;
+
+function tableWhereFindings(
+  list: Array<{ t: TableAnalysis; i: number }>,
+  totalTables: number,
+  problem: "no-headers" | "uneven",
+): string[] {
+  const out = list
+    .slice(0, MAX_PLACED_TABLES)
+    .map(({ t, i }) => tableWhereFinding(t, i, totalTables, problem));
+  const rest = new Map<string, number>();
+  for (const { t } of list.slice(MAX_PLACED_TABLES)) {
+    const key = t.firstPage !== undefined ? `page ${t.firstPage}` : "page not recorded";
+    rest.set(key, (rest.get(key) ?? 0) + 1);
+  }
+  if (rest.size > 0) {
+    const more = list.length - MAX_PLACED_TABLES;
+    const places = [...rest].slice(0, 40).map(([k, n]) => `${k} (${n})`);
+    out.push(
+      fd("pdf.table_markup.where_more_tables", {
+        count: more,
+      })`And ${more} more table(s) ${problem === "no-headers" ? "with no header cells" : "with rows of uneven width"}: ${places.join("; ")}${rest.size > 40 ? "; and more pages" : ""}.`,
+    );
+  }
+  return out;
+}
+
 /** How many cells are named one by one; the rest are counted per page. */
 const MAX_LISTED_CELLS = 25;
 const MAX_CELL_QUOTE = 60;
@@ -2661,9 +2691,13 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
         );
       }
     }
-    for (const { t, i } of scored) {
-      if (!t.hasHeaders) findings.push(tableWhereFinding(t, i, qpdf.tables.length, "no-headers"));
-    }
+    findings.push(
+      ...tableWhereFindings(
+        scored.filter(({ t }) => !t.hasHeaders),
+        qpdf.tables.length,
+        "no-headers",
+      ),
+    );
     findings.push(
       fd("pdf.table_markup.some_missing_headers_fix")(
         "Fix: In Adobe Acrobat, open the Tags panel → expand each <Table> → find header rows → change <TD> to <TH>",
@@ -2683,9 +2717,7 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
         )`  Table ${i + 1}: ${t.dataCellCount} <TD> cells, 0 <TH> cells`,
       );
     }
-    for (const { t, i } of scored) {
-      findings.push(tableWhereFinding(t, i, qpdf.tables.length, "no-headers"));
-    }
+    findings.push(...tableWhereFindings(scored, qpdf.tables.length, "no-headers"));
     findings.push(
       fd("pdf.table_markup.no_headers_fix")(
         "Fix: In Adobe Acrobat, open the Tags panel → expand each <Table> → find the header row → change the cell tags from <TD> to <TH>",
@@ -2935,11 +2967,13 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
         );
       }
     }
-    for (const { t, i } of scored) {
-      if (t.hasConsistentColumns === false) {
-        findings.push(tableWhereFinding(t, i, qpdf.tables.length, "uneven"));
-      }
-    }
+    findings.push(
+      ...tableWhereFindings(
+        scored.filter(({ t }) => t.hasConsistentColumns === false),
+        qpdf.tables.length,
+        "uneven",
+      ),
+    );
     findings.push(
       fd("pdf.table_markup.columns_inconsistent_fix")(
         "Fix: Ensure every row covers the same number of grid columns — add the missing cells, or set correct /ColSpan//RowSpan attributes on spanning cells.",

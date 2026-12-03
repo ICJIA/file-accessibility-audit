@@ -68,9 +68,9 @@ function imagePlace(raw: unknown): ImagePlace | null {
     : ACTIONS[kind];
   const all = Array.isArray(c.listedAll)
     ? c.listedAll
+        .slice(0, 50)
         .map(whole)
         .filter((n): n is number => n !== null)
-        .slice(0, 50)
     : [];
   const named = listed
     ? ` (Image ${listed} in the findings)`

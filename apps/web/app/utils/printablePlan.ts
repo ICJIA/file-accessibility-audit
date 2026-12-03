@@ -186,6 +186,7 @@ function renderStep(step: PlanStep, criterionHref: (sc: string) => string | null
             `<li><strong>${escapeHtml(c.place)}</strong>. ${escapeHtml(c.detail)}. ${escapeHtml(c.action)}.</li>`,
         )
         .join("") +
+      (step.whereTables.more ? `<li>${escapeHtml(step.whereTables.more)}</li>` : "") +
       `</ul></div>`
     : "";
   const routes = step.routes

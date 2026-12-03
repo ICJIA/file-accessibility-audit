@@ -1119,7 +1119,12 @@ export function buildActionPlan(
     const whereTables = ft === "pdf" ? tablesToFix(c.findingDetails) : null;
     const placeSteps = [
       ...(where ? [...where.cells.map((x) => x.step), ...(where.more ? [where.more] : [])] : []),
-      ...(whereTables ? whereTables.tables.map((x) => x.step) : []),
+      ...(whereTables
+        ? [
+            ...whereTables.tables.map((x) => x.step),
+            ...(whereTables.more ? [whereTables.more] : []),
+          ]
+        : []),
       ...(whereImages
         ? [
             ...whereImages.images.map((x) => x.step),

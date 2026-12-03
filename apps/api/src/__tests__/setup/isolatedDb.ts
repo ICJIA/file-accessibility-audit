@@ -17,6 +17,9 @@ import { afterAll } from "vitest";
 
 const dir = mkdtempSync(join(tmpdir(), "audit-test-db-"));
 process.env.DB_PATH = join(dir, "audit.db");
+// The daily activity export writes beside the repository unless told
+// otherwise; a test that sets its own still wins.
+process.env.ACTIVITY_LOG_DIR = join(dir, "logs");
 
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });

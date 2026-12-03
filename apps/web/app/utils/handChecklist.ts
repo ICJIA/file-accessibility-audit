@@ -57,7 +57,20 @@ const STYLE = `
 
 const notes = `<p class="notes" aria-hidden="true">Notes: <span></span></p>`;
 
-export function buildHandChecklist(o: HandChecklistOptions): string {
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+export function buildHandChecklist(input: HandChecklistOptions): string {
+  // Stored reports from before the seal (v1.168) can carry anything: keep
+  // only entries that are what they claim to be (red/blue 2026-12-03).
+  const o: HandChecklistOptions = {
+    ...input,
+    manualChecks: (Array.isArray(input.manualChecks) ? input.manualChecks : []).filter(
+      (c) => c && typeof c === "object" && str(c.label) && str(c.confirm),
+    ),
+    notAssessed: (Array.isArray(input.notAssessed) ? input.notAssessed : []).filter(
+      (c) => c && typeof c === "object" && str(c.sc) && str(c.name) && str(c.level),
+    ),
+  };
   const when = (o.generatedAt ?? new Date()).toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
@@ -75,8 +88,8 @@ export function buildHandChecklist(o: HandChecklistOptions): string {
         `<span class="look">${escapeHtml(c.confirm)}</span>` +
         `<span class="why">${
           c.tone === "caution"
-            ? `Not checked automatically: ${escapeHtml(c.verified)}`
-            : `What the automated check found: ${escapeHtml(c.verified)}`
+            ? `Not checked automatically: ${escapeHtml(str(c.verified))}`
+            : `What the automated check found: ${escapeHtml(str(c.verified))}`
         }</span>`,
     );
   // A "caution" check did not pass — it was left out of the scoring — so it

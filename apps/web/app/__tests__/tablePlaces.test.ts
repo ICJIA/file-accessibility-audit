@@ -75,6 +75,15 @@ describe("a table, as a person finds it", () => {
       expect(tablesToFix([detail(bad)])).toBeNull();
     }
     expect(tablesToFix("nope")).toBeNull();
+    const withMore = tablesToFix([
+      detail(noHeaders()),
+      {
+        code: "pdf.table_markup.where_more_tables",
+        kind: "failure",
+        text: "And 3 more table(s) with no header cells: page 2 (3).",
+      },
+    ]);
+    expect(withMore!.more).toBe("And 3 more table(s) with no header cells: page 2 (3).");
     expect(only(noHeaders({ page: undefined })).place).toMatch(/^Page not recorded in the file/);
     expect(only(uneven({ unevenRows: [null, { row: "x" }, 7] })).detail).toBe(
       "Most rows span 3 columns",
