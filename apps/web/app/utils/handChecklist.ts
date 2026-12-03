@@ -116,6 +116,7 @@ export function buildHandChecklist(input: HandChecklistOptions): string {
 <style>${STYLE}</style>
 </head>
 <body>
+<main>
 <h1>Checks only a person can make</h1>
 <p class="sub">${escapeHtml(o.filename)}${o.fileTypeLabel ? ` · ${escapeHtml(o.fileTypeLabel)}` : ""}</p>
 <p class="meta">From the report generated ${escapeHtml(when)} by ${escapeHtml(appName)}${
@@ -145,6 +146,7 @@ ${
 <span>Date</span><span></span>
 <span>Signature</span><span></span>
 </div>
+</main>
 <footer>No automated audit can tell you a document is accessible — it can only tell you where it definitely
 is not. This list is the part of the work that needs a person.</footer>
 </body>

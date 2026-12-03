@@ -449,6 +449,7 @@ export function buildPrintablePlan(o: PrintablePlanOptions): string {
 <style>${STYLE}</style>
 </head>
 <body>
+<main>
 <h1>${escapeHtml(heading)}</h1>
 <p class="sub">${escapeHtml(o.filename)}</p>
 <p class="meta">Generated ${escapeHtml(when)} by ${escapeHtml(appName)}${
@@ -482,6 +483,7 @@ ${steps}
 ${practices}
 ${checks}
 ${na}
+</main>
 <footer>
 No automated audit can tell you a document is accessible — it can only tell you where it definitely
 is not. Whatever the score, a person should look at the document before it is published.${

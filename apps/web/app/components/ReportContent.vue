@@ -93,7 +93,8 @@
             <td class="text-center px-3 py-2.5 font-mono text-[var(--text-muted)]">
               <NaCell :cat-id="cat.id" :not-assessed="cat.notAssessed" />
             </td>
-            <td class="text-center px-3 py-2.5 text-[var(--text-muted)]" aria-hidden="true">—</td>
+            <!-- One cell per column: a fourth cell here ran past the three
+                 headers (axe td-has-header, 2026-12-03). -->
             <td class="text-center px-3 py-2.5 text-[var(--text-muted)] text-xs" aria-hidden="true">
               —
             </td>
@@ -281,7 +282,14 @@
           Required by WCAG 2.1 — ADA Title II · Illinois IITAA
           <span class="font-normal normal-case">(this is what your score measures)</span>
         </p>
-        <ul class="space-y-1.5 max-h-[32rem] overflow-y-auto">
+        <!-- A long list scrolls inside its card, so it must take keyboard
+             focus to be scrolled without a mouse (axe scrollable-region-
+             focusable, 2026-12-03 — the place lines made lists long enough). -->
+        <ul
+          class="space-y-1.5 max-h-[32rem] overflow-y-auto focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+          tabindex="0"
+          :aria-label="`Findings: ${cat.label}`"
+        >
           <li
             v-for="(finding, i) in partitionCardFindings(cat.findings).main"
             :key="i"

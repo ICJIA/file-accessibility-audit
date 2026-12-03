@@ -26,7 +26,9 @@
     </div>
 
     <div class="text-center space-y-2 max-w-md px-4">
-      <p class="text-lg font-medium text-[var(--text-heading)]">Analyzing your document</p>
+      <!-- A heading, not a styled paragraph: it titles the overlay (axe
+           p-as-heading, 2026-12-03). -->
+      <h2 class="m-0 text-lg font-medium text-[var(--text-heading)]">Analyzing your document</h2>
 
       <!-- v1.100.0 (user request): REAL per-pass rows, driven by the job
            endpoints' observed step states — pending, running (with its own

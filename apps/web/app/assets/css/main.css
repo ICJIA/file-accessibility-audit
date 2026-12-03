@@ -724,7 +724,10 @@ html.light .text-sky-100 {
 html.light .hover\:text-sky-50:hover {
   color: #0c4a6e;
 }
-html.light .text-amber-400\/70 {
+html.light .text-amber-400\/70,
+html.light .text-amber-300\/80 {
+  /* The Matterhorn panel's evidence labels (2026-12-03: 1.8:1 on white with
+     the dark palette's pale amber; #92400e is 7.1:1). */
   color: #92400e;
 }
 /* Scoped component colours (IssuesSummary pills, ReportActionBanner) are the
