@@ -284,6 +284,18 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "fixes-and-tweaks-2026-12-03",
+    badge: "Fixed",
+    summary:
+      "Two ways a picture could slip past the image check are closed, and several smaller things are tidied up.",
+    text: "A small icon, under 50 pixels, was skipped as a spacer even when the document drew it large on the page; it is now counted as a picture that needs a description, while a one-colour pixel stretched into a background band still is not. A rare numbering clash between a page and content embedded in it could make a picture look as if it were in the tags when it was not; that is fixed too. Neither changed the score of any of our test documents. Also fixed: the numbers on the Can I trust this? page show their commas (1,018, not 1018); the printable checklist ignores damaged entries in very old saved reports instead of doing nothing; a report of a document with thousands of faulty tables names the first 25 of each kind and counts the rest, so it can always be produced; and the tests no longer write into the development copy of the database.",
+    linkText: "Security review log",
+    linkTo: "/data-retention#security-audits",
+    linkExternal: false,
+    wcagRefs: [{ sc: "1.1.1", name: "Non-text Content", slug: "non-text-content" }],
+    date: "December 3, 2026",
+  },
+  {
     id: "tables-placed-2026-12-03",
     badge: "New",
     summary:

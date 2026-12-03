@@ -260,3 +260,46 @@ describe("pictures tagged as part of the text (2026-12-03)", () => {
     expect(c.notAssessed).toBe(true);
   });
 });
+
+describe("red/blue 2026-12-03: two ways a picture could be missed", () => {
+  it("an image under 50 pixels drawn large is a picture; a one-colour pixel stays skipped", async () => {
+    const { shownLarge, SHOWN_LARGE_PAGE_SHARE } =
+      await import("@file-audit/analyzer/pdfjsService");
+    expect(SHOWN_LARGE_PAGE_SHARE).toBe(0.05);
+    // A 40×40 icon drawn over a third of the page's width and height.
+    expect(shownLarge({ w: 40, h: 40 }, [0.1, 0.1, 0.43, 0.43])).toBe(true);
+    // The same icon at bullet size.
+    expect(shownLarge({ w: 40, h: 40 }, [0.1, 0.1, 0.12, 0.12])).toBe(false);
+    // One pixel stretched over the whole page can only paint a colour.
+    expect(shownLarge({ w: 1, h: 1 }, [0, 0, 1, 1])).toBe(false);
+    expect(shownLarge({ w: 40, h: 2 }, [0, 0, 1, 0.5])).toBe(false);
+    expect(shownLarge({ w: 40, h: 40 }, undefined)).toBe(false);
+  });
+
+  it("a page's number that the tree reaches only inside another stream does not hide a picture", async () => {
+    const { untaggedContentImageRuns, imagesInTextElements } =
+      await import("@file-audit/analyzer/scoring/common");
+    // The tree lists 3 only through a form XObject's /Stm reference; the
+    // picture is painted on the page itself with the page's own 3, which no
+    // tag reaches.
+    const qpdf = {
+      images: [],
+      structTreeMcidsByPage: { 1: [0, 3] },
+      plainContentMcidsByPage: { 1: [0] },
+      streamOnlyMcidsByPage: { 1: [3] },
+    };
+    const onPage = { page: 1, mcids: [3] };
+    const pdfjs = { nonArtifactImageCount: 1, nonArtifactImageRuns: [onPage] };
+    expect(untaggedContentImageRuns(qpdf, pdfjs)).toEqual([onPage]);
+    // The same number opened INSIDE that form XObject is the tagged content.
+    const inForm = { page: 1, mcids: [3], formMcids: [3] };
+    expect(
+      untaggedContentImageRuns(qpdf, { nonArtifactImageCount: 1, nonArtifactImageRuns: [inForm] }),
+    ).toEqual([]);
+    // A picture in a paragraph is still found when a stream shares a number it is beside.
+    const inParagraph = { page: 1, mcids: [0] };
+    expect(imagesInTextElements(qpdf, { nonArtifactImageRuns: [inParagraph] })).toEqual([
+      inParagraph,
+    ]);
+  });
+});

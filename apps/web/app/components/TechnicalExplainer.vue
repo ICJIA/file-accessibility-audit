@@ -686,9 +686,11 @@
                   Fallback image detection when QPDF finds no tagged images — deduplicates per page,
                   filters out images smaller than 50px (spacers, borders), reading each image's size
                   from the paint instruction itself so the answer is the same on every run
-                  (v1.189.0). Count is approximate and may include decorative graphics. The same
-                  pass records where on its page each image is painted, for the report's
-                  &ldquo;Where to find each image&rdquo;.
+                  (v1.189.0). An image under 50 pixels still counts when it is drawn over at least
+                  5% of the page (a small icon shown large); one a few pixels across can show only a
+                  colour, and stays skipped (v1.190.1). Count is approximate and may include
+                  decorative graphics. The same pass records where on its page each image is
+                  painted, for the report's &ldquo;Where to find each image&rdquo;.
                 </td>
               </tr>
               <tr class="border-b border-[var(--border-subtle)]">

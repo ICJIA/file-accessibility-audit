@@ -127,6 +127,9 @@ export interface PdfjsResult {
      *  report's "Where to fix it" only; never read by a score. Absent when the
      *  position could not be worked out, and on reports from before it. */
     box?: [number, number, number, number];
+    /** The subset of `mcids` opened inside a form XObject, numbered in that
+     *  XObject's stream rather than the page's (2026-12-03). */
+    formMcids?: number[];
   }>;
   emptyPages: number[];
   /** Pages with almost no text (an entry of `emptyPages`) that paint a
@@ -710,6 +713,10 @@ export async function analyzeWithPdfjs(
       const artifactStack: boolean[] = [];
       // Parallel stack: each open run's MCID, or null when it carries none.
       const mcidStack: Array<number | null> = [];
+      // Parallel: was the run opened inside a form XObject? Its MCID is then
+      // numbered in that XObject's own stream, not the page's (2026-12-03).
+      const mcidInForm: boolean[] = [];
+      let formDepth = 0;
       let currentFontName: string | null = null;
       let renderMode = 0;
       const textStateStack: Array<{ font: string | null; mode: number }> = [];
@@ -735,6 +742,7 @@ export async function analyzeWithPdfjs(
           if (isArtifact && !artifactStack.some((f) => f)) artifactRunCount++;
           artifactStack.push(isArtifact);
           mcidStack.push(null);
+          mcidInForm.push(formDepth > 0);
         } else if (fn === bdcOp) {
           const tag = ops.argsArray[j]?.[0];
           const props = ops.argsArray[j]?.[1];
@@ -742,6 +750,7 @@ export async function analyzeWithPdfjs(
           if (isArtifact && !artifactStack.some((f) => f)) artifactRunCount++;
           artifactStack.push(isArtifact);
           mcidStack.push(extractMcid(props));
+          mcidInForm.push(formDepth > 0);
           if (!isArtifact) {
             // Check if *any enclosing* run is an artifact (exclude the
             // just-pushed frame — it's this run, which is non-artifact).
@@ -755,6 +764,7 @@ export async function analyzeWithPdfjs(
         } else if (fn === emcOp) {
           artifactStack.pop();
           mcidStack.pop();
+          mcidInForm.pop();
         }
 
         if (fn === setFontOp) {
@@ -792,10 +802,12 @@ export async function analyzeWithPdfjs(
           if (m) ctm = composeMatrix(ctm, m);
         } else if (fn === OPS.paintFormXObjectBegin) {
           ctmStack.push(ctm);
+          formDepth++;
           const m = asMatrix(ops.argsArray[j]?.[0]);
           if (m) ctm = composeMatrix(ctm, m);
         } else if (fn === OPS.paintFormXObjectEnd) {
           ctm = ctmStack.pop() ?? ctm;
+          formDepth = Math.max(0, formDepth - 1);
         } else if (showTextOps.has(fn)) {
           // Mode 3 is invisible text — the OCR-layer carve-out. Every other
           // mode paints (or clips with) real glyph shapes.
@@ -842,8 +854,20 @@ export async function analyzeWithPdfjs(
             // If we can't resolve the image, count it conservatively
           }
         }
+        // Where it is painted: the report's place for it, and the size test.
+        // A repeated image is painted at several places: no one box.
+        const box =
+          viewport && fn !== OPS.paintImageXObjectRepeat
+            ? imageBoxOnPage(ctm, viewport)
+            : undefined;
         if (dims) {
-          if (dims.w < MIN_IMAGE_DIM || dims.h < MIN_IMAGE_DIM) continue; // skip tiny images
+          // Small in pixels is a spacer or a bullet — unless it is drawn large
+          // (red/blue 2026-12-03): a 40-pixel icon shown two inches wide is a
+          // picture a reader sees. An image a few pixels across can show only
+          // a colour or a band, whatever its size, so it stays skipped.
+          if ((dims.w < MIN_IMAGE_DIM || dims.h < MIN_IMAGE_DIM) && !shownLarge(dims, box)) {
+            continue; // skip tiny images
+          }
           pageSized = dims.w >= PAGE_SIZED_IMAGE_MIN_PX && dims.h >= PAGE_SIZED_IMAGE_MIN_PX;
         }
         imageCount++;
@@ -852,14 +876,13 @@ export async function analyzeWithPdfjs(
         if (!artifactStack.some((f) => f)) {
           if (pageSized) paintsPageSizedContentImage = true;
           nonArtifactImageCount++;
-          // A repeated image is painted at several places: no one box.
-          const box =
-            viewport && fn !== OPS.paintImageXObjectRepeat
-              ? imageBoxOnPage(ctm, viewport)
-              : undefined;
+          const formMcids = mcidStack.filter(
+            (m, k): m is number => m !== null && mcidInForm[k] === true,
+          );
           nonArtifactImageRuns.push({
             page: i,
             mcids: mcidStack.filter((m): m is number => m !== null),
+            ...(formMcids.length > 0 ? { formMcids } : {}),
             ...(box ? { box } : {}),
           });
         }
@@ -1308,6 +1331,19 @@ export function imagePixelSize(args: unknown): { w: number; h: number } | null {
   const a = args as unknown[] | undefined;
   const [w, h] = [a?.[1], a?.[2]];
   return typeof w === "number" && typeof h === "number" && w > 0 && h > 0 ? { w, h } : null;
+}
+
+/** An image under 50 pixels is still a picture when it is drawn over at
+ *  least this share of the page and is at least SMALL_PICTURE_MIN_PX each
+ *  way (2026-12-03). Exported for tests. */
+export const SHOWN_LARGE_PAGE_SHARE = 0.05;
+export const SMALL_PICTURE_MIN_PX = 8;
+export function shownLarge(
+  dims: { w: number; h: number },
+  box: [number, number, number, number] | undefined,
+): boolean {
+  if (!box || dims.w < SMALL_PICTURE_MIN_PX || dims.h < SMALL_PICTURE_MIN_PX) return false;
+  return (box[2] - box[0]) * (box[3] - box[1]) >= SHOWN_LARGE_PAGE_SHARE;
 }
 
 /** The part of pdf.js's PageViewport this file uses. */

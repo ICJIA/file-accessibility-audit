@@ -2414,7 +2414,11 @@ describe("qpdf JSON v2 format (obj:-prefixed keys)", () => {
             value: {
               "/S": "/TD",
               "/Pg": "3 0 R",
-              "/K": [{ "/Type": "/MCR", "/MCID": 0, "/Stm": "9 0 R" }, 1],
+              "/K": [
+                { "/Type": "/MCR", "/MCID": 0, "/Stm": "9 0 R" },
+                { "/Type": "/MCR", "/MCID": 7, "/Stm": "9 0 R" },
+                1,
+              ],
             },
           },
           // The same number twice on one page: ambiguous, never plain.
@@ -2423,6 +2427,9 @@ describe("qpdf JSON v2 format (obj:-prefixed keys)", () => {
       ],
     });
     expect(result.plainContentMcidsByPage).toEqual({ 1: [1, 2] });
+    // 0 is also the page's own (Figure, paragraph), so it is not stream-only;
+    // 7 is reached only inside the form XObject.
+    expect(result.streamOnlyMcidsByPage).toEqual({ 1: [7] });
   });
 });
 

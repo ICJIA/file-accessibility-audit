@@ -1,5 +1,5 @@
 {
-  "count": 143,
+  "count": 145,
   "generated": "2026-12-03",
   "items": [
     {
@@ -717,6 +717,16 @@
     {
       "file": "synthetic-257-photo-in-paragraph-figure-twin.pdf",
       "label": "The same photograph wrapped in a described figure — not counted",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-258-small-icon-drawn-large.pdf",
+      "label": "A 40-pixel icon drawn a third of the page wide, outside the tags — a picture, not a spacer",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-259-small-icon-drawn-large-decorative-twin.pdf",
+      "label": "The same icon marked as decoration — not counted",
       "chip": "held"
     },
     {

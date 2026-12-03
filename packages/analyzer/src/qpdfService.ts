@@ -182,6 +182,11 @@ export interface QpdfResult {
    *  picture painted only inside it is tagged, yet has no description a
    *  screen reader can read (2026-12-03). Absent on results from before. */
   plainContentMcidsByPage?: Record<number, number[]>;
+  /** Numbers reached only through a reference into another content stream (an
+   *  MCR with /Stm — a form XObject's own numbering), never as the page's own
+   *  marked content (2026-12-03). A picture painted on the page itself with
+   *  one of these numbers is not reached by the tag tree. */
+  streamOnlyMcidsByPage?: Record<number, number[]>;
   /** MCIDs that are DIRECT content of /Figure elements (role-mapped figures
    *  included), per page. The reading-order fidelity metric excludes these:
    *  image paint order is a z-order concern — Office exporters paint images
@@ -1546,6 +1551,7 @@ function parseQpdfJson(json: any): QpdfResult {
       const collected = collectStructTreeMcidsByPage(objects, pageRefToNum, roleMap);
       result.structTreeMcidsByPage = collected.byPage;
       result.plainContentMcidsByPage = collected.plainByPage;
+      result.streamOnlyMcidsByPage = collected.streamOnlyByPage;
       result.figureMcidsByPage = collected.figureByPage;
       result.figureContentByRef = collected.figureContentByRef;
     }
@@ -1891,6 +1897,7 @@ function collectStructTreeMcidsByPage(
   figureByPage: Record<number, number[]>;
   figureContentByRef: Record<string, Array<{ page: number; mcid: number }>>;
   plainByPage: Record<number, number[]>;
+  streamOnlyByPage: Record<number, number[]>;
 } {
   const out: Record<number, number[]> = {};
   // Content with no Figure, Formula, Link or Artifact around it and no text
@@ -1900,6 +1907,9 @@ function collectStructTreeMcidsByPage(
   // dropped from plainOut at the end, so a picture is never counted on a
   // collision of numbers.
   const coveredOut: Record<number, Set<number>> = {};
+  // Numbers seen as the page's own content, and through another stream.
+  const directSeen: Record<number, Set<number>> = {};
+  const streamSeen: Record<number, Set<number>> = {};
   // MCIDs that are DIRECT content of /Figure elements (role-mapped figures
   // included). The fidelity metric excludes these — image paint order is a
   // z-order concern, not reading order (see QpdfResult.figureMcidsByPage).
@@ -1909,7 +1919,13 @@ function collectStructTreeMcidsByPage(
 
   const root = findStructTreeRoot(objects);
   if (!root)
-    return { byPage: out, figureByPage: figureOut, figureContentByRef, plainByPage: plainOut };
+    return {
+      byPage: out,
+      figureByPage: figureOut,
+      figureContentByRef,
+      plainByPage: plainOut,
+      streamOnlyByPage: {},
+    };
 
   const pageStack: Array<number | null> = [];
   const visited = new Set<any>();
@@ -1935,6 +1951,7 @@ function collectStructTreeMcidsByPage(
     if (pageNum === null) return;
     if (!Number.isInteger(mcid)) return;
     (out[pageNum] ??= []).push(mcid);
+    ((otherStream ? streamSeen : directSeen)[pageNum] ??= new Set()).add(mcid);
     if (covered) (coveredOut[pageNum] ??= new Set()).add(mcid);
     else if (!otherStream) (plainOut[pageNum] ??= []).push(mcid);
     if (isFigureContent) {
@@ -2019,5 +2036,17 @@ function collectStructTreeMcidsByPage(
     const covered = coveredOut[Number(page)];
     if (covered) plainOut[Number(page)] = mcids.filter((m) => !covered.has(m));
   }
-  return { byPage: out, figureByPage: figureOut, figureContentByRef, plainByPage: plainOut };
+  const streamOnlyByPage: Record<number, number[]> = {};
+  for (const [page, nums] of Object.entries(streamSeen)) {
+    const direct = directSeen[Number(page)];
+    const only = [...nums].filter((m) => !direct?.has(m));
+    if (only.length > 0) streamOnlyByPage[Number(page)] = only;
+  }
+  return {
+    byPage: out,
+    figureByPage: figureOut,
+    figureContentByRef,
+    plainByPage: plainOut,
+    streamOnlyByPage,
+  };
 }

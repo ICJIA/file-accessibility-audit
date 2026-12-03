@@ -83,6 +83,8 @@ const GRAY_IMG = (_n: number) =>
   `<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 4096 >>\nstream\n${"x".repeat(4096)}\nendstream`;
 /** A second, different 64x64 image: the soft drop shadow a real Word for
  *  Microsoft 365 export drew under its logo as an image of its own. */
+/** A 40x40 image: under the 50-pixel spacer rule, a picture when drawn large. */
+const SMALL_ICON_IMG = `<< /Type /XObject /Subtype /Image /Width 40 /Height 40 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1600 >>\nstream\n${"z".repeat(1600)}\nendstream`;
 const SHADOW_IMG = `<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 4096 >>\nstream\n${"y".repeat(4096)}\nendstream`;
 const LONG = (seed: string) =>
   `${seed} is a sentence long enough to be body text rather than a label and it keeps going with plain words so the extractor sees a real paragraph of ordinary running prose here.`;
@@ -5443,6 +5445,78 @@ const SAMPLES: Sample[] = [
       return where.length === 0 ? null : `placed: ${JSON.stringify(where.map((d) => d.image))}`;
     },
   },
+  // ---- 2026-12-03 (red/blue): an icon small in pixels, drawn large ----
+  {
+    file: "synthetic-258-small-icon-drawn-large.pdf",
+    truth:
+      "A described <Figure>, and beside it a 40-by-40-pixel icon painted outside every tag but drawn 250 points wide — a third of the page. The 50-pixel rule skips spacers and bullets by their pixel size, so this icon vanished from the census and alt text read 100 (found by the red/blue review of 2026-12-03). An image under 50 pixels drawn over at least 5% of the page is a picture a reader sees: alt_text 50 (1 of 2), 1.1.1 named, the icon placed as a picture outside the tags.",
+    build: () => {
+      const content =
+        `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 720 Td (${LONG("Body text")}) Tj ET\nEMC\n` +
+        `/Figure << /MCID 1 >> BDC\nq 120 0 0 120 72 520 cm /Im2 Do Q\nEMC\n` +
+        `q 250 0 0 250 300 400 cm /Im1 Do Q\n`;
+      return buildPdf(
+        [
+          "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+          "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> /XObject << /Im1 11 0 R /Im2 12 0 R >> >> /Contents 4 0 R /StructParents 0 >>",
+          stream(content),
+          "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >>",
+          "<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R 8 0 R] >>",
+          "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+          "<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K 1 /Alt (A gray square on a white page.) >>",
+          "<< /Nums [0 [7 0 R 8 0 R]] >>",
+          FONT,
+          SMALL_ICON_IMG,
+          SHADOW_IMG,
+        ],
+        "<< /Title (Garden Report) >>",
+      );
+    },
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 50)
+        return `alt_text ${c?.score}, not 50 — the icon drawn large was skipped as tiny`;
+      const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+      if (where.length !== 1 || where[0]!.image?.kind !== "untagged")
+        return `placed: ${JSON.stringify(where.map((d) => d.image))}`;
+      return namesCriterion(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-259-small-icon-drawn-large-decorative-twin.pdf",
+    truth:
+      "The corrected twin of synthetic-258: the same 40-pixel icon drawn 250 points wide, now marked as decoration (an /Artifact run). Decoration needs no description: alt_text 100, nothing placed.",
+    build: () => {
+      const content =
+        `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 720 Td (${LONG("Body text")}) Tj ET\nEMC\n` +
+        `/Figure << /MCID 1 >> BDC\nq 120 0 0 120 72 520 cm /Im2 Do Q\nEMC\n` +
+        `/Artifact BMC\nq 250 0 0 250 300 400 cm /Im1 Do Q\nEMC\n`;
+      return buildPdf(
+        [
+          "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+          "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> /XObject << /Im1 11 0 R /Im2 12 0 R >> >> /Contents 4 0 R /StructParents 0 >>",
+          stream(content),
+          "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >>",
+          "<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R 8 0 R] >>",
+          "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+          "<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K 1 /Alt (A gray square on a white page.) >>",
+          "<< /Nums [0 [7 0 R 8 0 R]] >>",
+          FONT,
+          SMALL_ICON_IMG,
+          SHADOW_IMG,
+        ],
+        "<< /Title (Garden Report) >>",
+      );
+    },
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 100) return `alt_text ${c?.score}, not 100 — decoration was counted`;
+      const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+      return where.length === 0 ? null : `placed: ${JSON.stringify(where.map((d) => d.image))}`;
+    },
+  },
   {
     file: "synthetic-254-many-unscoped-cells.pdf",
     truth:
@@ -5550,6 +5624,15 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-253-unscoped-cell-page-not-recorded.pdf": {
     label: "A header cell whose page the file does not record — say so, never guess",
+    chip: "held",
+  },
+  "synthetic-258-small-icon-drawn-large.pdf": {
+    label:
+      "A 40-pixel icon drawn a third of the page wide, outside the tags — a picture, not a spacer",
+    chip: "caught",
+  },
+  "synthetic-259-small-icon-drawn-large-decorative-twin.pdf": {
+    label: "The same icon marked as decoration — not counted",
     chip: "held",
   },
   "synthetic-256-photo-tagged-inside-a-paragraph.pdf": {
@@ -6029,6 +6112,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-258-small-icon-drawn-large.pdf",
+    good: "synthetic-259-small-icon-drawn-large-decorative-twin.pdf",
+    category: "alt_text",
+  },
   {
     bad: "synthetic-256-photo-tagged-inside-a-paragraph.pdf",
     good: "synthetic-257-photo-in-paragraph-figure-twin.pdf",

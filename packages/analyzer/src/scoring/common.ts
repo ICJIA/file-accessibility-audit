@@ -213,23 +213,49 @@ export function structTreeIsContentFree(
  * marked content, or inside a run nothing in the tree claims.
  *
  * An image tagged inside a text element (a <Sect>, a <P>) IS in the
- * reading order, and is not counted here (user decision pending
- * 2026-10-26).
+ * reading order, and is not counted here: imagesInTextElements counts it
+ * (decided and built 2026-12-03).
  *
  * The subtraction remains only for inputs that predate the per-image
  * evidence (stored payloads, hand-built test results).
  */
+type ImageRun = { page: number; mcids: number[]; formMcids?: number[]; box?: number[] };
+
+/**
+ * Does the tag tree reach this number of this run (2026-12-03)? A number the
+ * run opened inside a form XObject is that XObject's; any other is the
+ * page's own, and the tree reaches it only if the tree lists it as the
+ * page's own content — a number it reaches only inside another stream
+ * (an MCR with /Stm) is a different piece of content that happens to share
+ * the number.
+ */
+function reaches(
+  run: ImageRun,
+  m: number,
+  set: Set<number> | undefined,
+  streamOnly: Set<number> | undefined,
+): boolean {
+  if (!set?.has(m)) return false;
+  return run.formMcids?.includes(m) === true || !streamOnly?.has(m);
+}
+const pageSets = (m: Record<number, number[]> | undefined) =>
+  new Map(Object.entries(m ?? {}).map(([page, mcids]) => [Number(page), new Set(mcids)]));
+
 /** The content images untaggedContentImageCount counts, one entry per image
  *  (page, enclosing runs, and where on the page). Null when that count could
  *  only be estimated — no per-image evidence — or could not be measured. */
 export function untaggedContentImageRuns(
-  qpdf: { images?: Array<{ ref?: string }>; structTreeMcidsByPage?: Record<number, number[]> },
+  qpdf: {
+    images?: Array<{ ref?: string }>;
+    structTreeMcidsByPage?: Record<number, number[]>;
+    streamOnlyMcidsByPage?: Record<number, number[]>;
+  },
   pdfjs: {
     error?: string | null;
     nonArtifactImageCount?: number;
-    nonArtifactImageRuns?: Array<{ page: number; mcids: number[]; box?: number[] }>;
+    nonArtifactImageRuns?: ImageRun[];
   },
-): Array<{ page: number; mcids: number[]; box?: number[] }> | null {
+): ImageRun[] | null {
   if (pdfjs.error || typeof pdfjs.nonArtifactImageCount !== "number") return null;
   if (!Array.isArray(pdfjs.nonArtifactImageRuns)) return null;
   const reachable = qpdf.structTreeMcidsByPage;
@@ -239,10 +265,11 @@ export function untaggedContentImageRuns(
     const tagged = Array.isArray(qpdf.images) ? qpdf.images.filter((img) => img.ref).length : 0;
     return tagged === 0 ? pdfjs.nonArtifactImageRuns : null;
   }
-  const byPage = new Map<number, Set<number>>();
-  for (const [page, mcids] of Object.entries(reachable)) byPage.set(Number(page), new Set(mcids));
+  const byPage = pageSets(reachable);
+  const streamOnly = pageSets(qpdf.streamOnlyMcidsByPage);
   return pdfjs.nonArtifactImageRuns.filter(
-    (img) => !img.mcids.some((m) => byPage.get(img.page)?.has(m)),
+    (img) =>
+      !img.mcids.some((m) => reaches(img, m, byPage.get(img.page), streamOnly.get(img.page))),
   );
 }
 
@@ -257,25 +284,32 @@ export function imagesInTextElements(
   qpdf: {
     structTreeMcidsByPage?: Record<number, number[]>;
     plainContentMcidsByPage?: Record<number, number[]>;
+    streamOnlyMcidsByPage?: Record<number, number[]>;
   },
   pdfjs: {
     error?: string | null;
-    nonArtifactImageRuns?: Array<{ page: number; mcids: number[]; box?: number[] }>;
+    nonArtifactImageRuns?: ImageRun[];
   },
-): Array<{ page: number; mcids: number[]; box?: number[] }> {
+): ImageRun[] {
   const plain = qpdf.plainContentMcidsByPage;
   const reachable = qpdf.structTreeMcidsByPage;
   if (pdfjs.error || !plain || !reachable || !Array.isArray(pdfjs.nonArtifactImageRuns)) return [];
-  const sets = (m: Record<number, number[]>) =>
-    new Map(Object.entries(m).map(([page, mcids]) => [Number(page), new Set(mcids)]));
-  const plainBy = sets(plain);
-  const reachableBy = sets(reachable);
+  const plainBy = pageSets(plain);
+  const reachableBy = pageSets(reachable);
+  const streamOnly = pageSets(qpdf.streamOnlyMcidsByPage);
   return pdfjs.nonArtifactImageRuns.filter((run) => {
     const p = plainBy.get(run.page);
     const r = reachableBy.get(run.page);
+    const so = streamOnly.get(run.page);
     if (!p || !r) return false;
+    // Plain content is the page's own (no /Stm reference ever enters it), so
+    // only the run's page-level numbers can be in it.
+    const own = (m: number) => !run.formMcids?.includes(m);
     // In a text element, and in nothing that covers it.
-    return run.mcids.some((m) => p.has(m)) && !run.mcids.some((m) => r.has(m) && !p.has(m));
+    return (
+      run.mcids.some((m) => own(m) && p.has(m)) &&
+      !run.mcids.some((m) => reaches(run, m, r, so) && !(own(m) && p.has(m)))
+    );
   });
 }
 
