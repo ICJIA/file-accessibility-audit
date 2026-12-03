@@ -1,10 +1,13 @@
 <template>
-  <div v-if="hasSomethingToPrint" class="w-full" data-export-exclude>
+  <div v-if="hasSomethingToPrint" class="w-full flex flex-col gap-3" data-export-exclude>
     <!-- A card with a heading, not a heading-shaped button (axe DevTools
          heading-markup, 2026-11-26): the title is an h3 holding the button,
          and the button's ::after stretches over the whole card so all of it
-         stays clickable. The blurb describes the button. -->
+         stays clickable. The blurb describes the button. Two cards since
+         2026-12-03: the action steps, and the checklist for a person. -->
     <div
+      v-for="card in cards"
+      :key="card.testid"
       class="group relative flex w-full items-center gap-4 border-2 border-[var(--text-heading)] bg-transparent px-5 py-4 text-left transition-colors hover:bg-[var(--surface-hover)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--link)]"
     >
       <span
@@ -12,6 +15,7 @@
         aria-hidden="true"
       >
         <svg
+          v-if="card.icon === 'print'"
           class="h-6 w-6"
           viewBox="0 0 24 24"
           fill="none"
@@ -24,21 +28,40 @@
           <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
           <rect x="6" y="14" width="12" height="8" rx="1" />
         </svg>
+        <svg
+          v-else
+          class="h-6 w-6"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="4" width="5" height="5" rx="0.5" />
+          <path d="M4.5 6.5l1 1 2-2" />
+          <path d="M11 6.5h10" />
+          <rect x="3" y="14" width="5" height="5" rx="0.5" />
+          <path d="M11 16.5h10" />
+        </svg>
       </span>
       <div class="min-w-0">
         <h3 class="m-0 text-base font-bold tracking-normal text-[var(--text-heading)]">
           <button
             type="button"
-            data-testid="print-plan"
+            :data-testid="card.testid"
             class="text-left cursor-pointer after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
-            :aria-describedby="blurbId"
-            @click="openPlan"
+            :aria-describedby="card.blurbId"
+            @click="card.open"
           >
-            Printer-friendly action steps
+            {{ card.title }}
           </button>
         </h3>
-        <span :id="blurbId" class="mt-0.5 block text-sm text-[var(--text-secondary)] leading-snug">
-          {{ blurb }}
+        <span
+          :id="card.blurbId"
+          class="mt-0.5 block text-sm text-[var(--text-secondary)] leading-snug"
+        >
+          {{ card.blurb }}
         </span>
       </div>
       <span
@@ -53,6 +76,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import { buildPrintablePlan, openPrintablePlan } from "~/utils/printablePlan";
+import { buildHandChecklist } from "~/utils/handChecklist";
 import { manualChecks, withVeraContrast } from "~/utils/manualReview";
 import { buildActionPlan, publicationVerdict } from "~/utils/actionPlan";
 import { useWcag } from "~/composables/useWcag";
@@ -173,6 +197,45 @@ const hasSomethingToPrint = computed(
 );
 
 const blurbId = useId();
+const checklistBlurbId = useId();
+
+// The checks only a person can make, as a page to tick and sign (2026-12-03).
+const checklistCount = computed(() => checks.value.length + notAssessed.value.length);
+function openChecklist(): void {
+  openPrintablePlan(
+    buildHandChecklist({
+      filename: props.result?.filename || "document",
+      fileTypeLabel: props.result?.fileType ? fileTypeLabel(props.result.fileType) : null,
+      manualChecks: checks.value,
+      notAssessed: notAssessed.value,
+      reportUrl:
+        props.showUrl !== false && typeof window !== "undefined" ? window.location.href : null,
+    }),
+  );
+}
+
+const cards = computed(() => [
+  {
+    testid: "print-plan",
+    icon: "print",
+    title: "Printer-friendly action steps",
+    blurb: blurb.value,
+    blurbId,
+    open: openPlan,
+  },
+  ...(checklistCount.value > 0
+    ? [
+        {
+          testid: "print-checklist",
+          icon: "list",
+          title: "Checklist for a person",
+          blurb: `Opens in a new tab: the ${checklistCount.value} check${checklistCount.value === 1 ? "" : "s"} only a person can make on this document, each with a box to tick, room for notes, and a place to sign. Print it, or tick it on screen first.`,
+          blurbId: checklistBlurbId,
+          open: openChecklist,
+        },
+      ]
+    : []),
+]);
 const blurb = computed(() => {
   const n = steps.value.length;
   // Countless on purpose: the catalog's row count is a constant per format
