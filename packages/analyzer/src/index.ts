@@ -40,3 +40,4 @@ export {
   type ScoringResult,
 } from "./scorer.js";
 export { regradeStoredReport } from "./scoring/regrade.js";
+export type { PdfjsPass, PdfjsProgress } from "./pdfjsService.js";

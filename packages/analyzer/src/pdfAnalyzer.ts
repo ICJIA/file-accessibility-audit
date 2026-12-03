@@ -1,4 +1,4 @@
-import type { PdfMetadata } from "./pdfjsService.js";
+import type { PdfMetadata, PdfjsProgress } from "./pdfjsService.js";
 import type { ScoringResult } from "./scorer.js";
 import { runPdfInWorker } from "./pdfRunner.js";
 import type { DocxMetadata } from "./docxService.js";
@@ -94,11 +94,15 @@ export { withTimeout } from "./pdfWorker.js";
  * for the measurements behind that. What stays here is the concurrency slot,
  * which bounds how many of those children exist at once.
  */
-export async function analyzePDF(buffer: Buffer, filename: string): Promise<AnalysisResult> {
+export async function analyzePDF(
+  buffer: Buffer,
+  filename: string,
+  opts: { onPage?: PdfjsProgress } = {},
+): Promise<AnalysisResult> {
   await acquireSemaphore();
 
   try {
-    const result = await runPdfInWorker(buffer);
+    const result = await runPdfInWorker(buffer, undefined, undefined, opts.onPage);
     return {
       filename,
       pageCount: result.pageCount,

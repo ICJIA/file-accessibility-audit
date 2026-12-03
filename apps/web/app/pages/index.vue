@@ -1025,6 +1025,7 @@ import {
   resumeWithProgress,
   describeAnalysisError,
   POLL_LOST_CONTACT_MESSAGE_NO_RESUME,
+  pagesProgressLine,
   type AnalyzeJobStatus,
   type AnalyzeJobStepKey,
 } from "~/utils/analyzeJob";
@@ -1174,6 +1175,7 @@ const processingSteps = ref<Array<{
   label: string;
   state: "pending" | "running" | "done" | "skipped";
   startedAt?: number;
+  detail?: string;
 }> | null>(null);
 const JOB_STEP_LABELS: Record<string, string> = {
   analysis: "Audit engine — structure, content, and scoring",
@@ -1181,11 +1183,15 @@ const JOB_STEP_LABELS: Record<string, string> = {
   veraPdfWcag: "veraPDF: WCAG machine checks",
 };
 function mapJobSteps(status: AnalyzeJobStatus) {
+  // A long PDF's page count, under the step that is reading it (2026-12-03):
+  // a 200-page report used to show the same line for a minute or more.
+  const pages = pagesProgressLine(status.pages);
   processingSteps.value = (Object.keys(JOB_STEP_LABELS) as AnalyzeJobStepKey[]).map((key) => ({
     key,
     label: JOB_STEP_LABELS[key]!,
     state: status.steps[key]?.state ?? "pending",
     startedAt: status.steps[key]?.startedAt,
+    ...(key === "analysis" && pages ? { detail: pages } : {}),
   }));
 }
 function fileTypeFromName(name: string): "pdf" | "docx" | "pptx" | "xlsx" | null {

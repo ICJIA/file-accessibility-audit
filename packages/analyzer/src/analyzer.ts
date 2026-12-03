@@ -18,6 +18,7 @@ import { readCapped } from "./docxService.js";
 import { runOoxmlInWorker } from "./ooxmlRunner.js";
 import { assertZipEntryCountBeforeParse, assertZipWithinLimits } from "./ooxml.js";
 import { DOCX, PPTX, XLSX, OOXML } from "#config";
+import type { PdfjsProgress } from "./pdfjsService.js";
 
 /** Largest [Content_Types].xml type detection will inflate. */
 export const CONTENT_TYPES_MAX_BYTES = 1024 * 1024;
@@ -189,10 +190,15 @@ export class FileTypeError extends Error {
  * / PPTX_ENABLED=false / XLSX_ENABLED=false). analyzeDocx may throw
  * DocxParseError for a corrupt package.
  */
-export async function analyzeDocument(buffer: Buffer, filename: string): Promise<AnalysisResult> {
+export async function analyzeDocument(
+  buffer: Buffer,
+  filename: string,
+  /** A PDF's page-by-page progress (2026-12-03); Office files report none. */
+  opts: { onPage?: PdfjsProgress } = {},
+): Promise<AnalysisResult> {
   const type = await detectFileType(buffer);
 
-  if (type === "pdf") return analyzePDF(buffer, filename);
+  if (type === "pdf") return analyzePDF(buffer, filename, opts);
 
   if (type === "docx") {
     if (!DOCX.ENABLED) {

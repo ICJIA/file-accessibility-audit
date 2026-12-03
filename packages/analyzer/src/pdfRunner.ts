@@ -29,6 +29,7 @@ import type {
   PdfWorkerResult,
   PdfWorkerSuccess,
 } from "./pdfWorker.js";
+import type { PdfjsProgress } from "./pdfjsService.js";
 import { ANALYSIS } from "#config";
 
 const WORKER_PATH = fileURLToPath(new URL("./pdfWorker.ts", import.meta.url));
@@ -75,6 +76,8 @@ export function runPdfInWorker(
   /** Called with the child's pid as soon as it exists — for a test to check
    *  afterwards that the process really is gone. */
   onSpawn?: (pid: number) => void,
+  /** How far pdf.js has got, as the child reports it (2026-12-03). */
+  onPage?: PdfjsProgress,
 ): Promise<PdfWorkerSuccess> {
   return new Promise((resolve, reject) => {
     const child = spawn(
@@ -150,6 +153,22 @@ export function runPdfInWorker(
       if ("stage" in msg) {
         // qpdf is done; pdf.js gets its own full budget from here.
         if (msg.stage === "pdfjs") arm(limits.pdfjsPhaseMs);
+        return;
+      }
+      if ("progress" in msg) {
+        // A child's numbers, narrowed before anyone shows them.
+        const { pass, page, pages } = msg.progress ?? {};
+        if (
+          (pass === 1 || pass === 2) &&
+          Number.isSafeInteger(page) &&
+          Number.isSafeInteger(pages) &&
+          page >= 1 &&
+          page <= pages
+        ) {
+          try {
+            onPage?.(pass, page, pages);
+          } catch {}
+        }
         return;
       }
       const result: PdfWorkerResult = msg;

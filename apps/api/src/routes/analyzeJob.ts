@@ -29,6 +29,7 @@ import {
   finishJob,
   markStep,
   markStepSkipped,
+  markPages,
   pollAnalyzeJob,
 } from "../services/analyzeJobs.js";
 import { sealReport } from "../services/reportSeal.js";
@@ -122,7 +123,10 @@ router.post(
           file.originalname,
           privileged,
           (step, state) => markStep(id, step, state),
-          { retryBusyMs: ANALYZE_JOB.BUSY_RETRY_TOTAL_MS },
+          {
+            retryBusyMs: ANALYZE_JOB.BUSY_RETRY_TOTAL_MS,
+            onPage: (pass, page, of) => markPages(id, pass, page, of),
+          },
         ),
       );
       // Sealed like the synchronous path's response, so a result collected

@@ -65,6 +65,11 @@
                 class="text-[var(--text-muted)]"
               >
                 ({{ s.runningSeconds }}s)</span
+              ><span
+                v-if="s.state === 'running' && s.detail"
+                class="block text-xs text-[var(--text-muted)] tabular-nums"
+                data-testid="overlay-step-detail"
+                >{{ s.detail }}</span
               ></span
             >
           </li>
@@ -149,6 +154,8 @@ export interface OverlayStep {
   label: string;
   state: "pending" | "running" | "done" | "skipped";
   startedAt?: number;
+  /** A long PDF's "Reading the text: page 140 of 200" (2026-12-03). */
+  detail?: string;
 }
 
 const props = defineProps<{

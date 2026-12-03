@@ -78,7 +78,8 @@ describe("a PDF is analysed in a separate process", () => {
 
   it("analyzePDF itself no longer parses anything in this process", () => {
     const analyzer = src("pdfAnalyzer.ts");
-    expect(analyzer).toContain("await runPdfInWorker(buffer)");
+    // (Its other arguments carry only the page progress, 2026-12-03.)
+    expect(analyzer).toMatch(/await runPdfInWorker\(buffer[,)]/);
     expect(analyzer).not.toMatch(/analyzeWithPdfjs\(|analyzeWithQpdfAsync\(/);
     // …and the engines are not loaded here either: only their TYPES are.
     expect(analyzer).not.toMatch(/^import \{[^}]*\} from "\.\/(pdfjsService|qpdfService)\.js";/m);

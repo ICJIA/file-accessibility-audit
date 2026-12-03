@@ -226,11 +226,25 @@ const PDFJS_MAX_IMAGE_PIXELS = 40_000_000;
  *  612 x 792; logos, icons and signatures are well under this. */
 const PAGE_SIZED_IMAGE_MIN_PX = 600;
 
+/** pdf.js reads every page twice: its text first, then what each page paints. */
+export type PdfjsPass = 1 | 2;
+export type PdfjsProgress = (pass: PdfjsPass, page: number, pages: number) => void;
+
 export async function analyzeWithPdfjs(
   buffer: Buffer,
-  opts: { signal?: AbortSignal } = {},
+  opts: {
+    signal?: AbortSignal;
+    /** Called as each page is started, in each pass (2026-12-03): for the
+     *  page's "page 140 of 200". Must not throw; a throw is ignored. */
+    onPage?: PdfjsProgress;
+  } = {},
 ): Promise<PdfjsResult> {
   const { signal } = opts;
+  const pageStarted = (pass: PdfjsPass, page: number, pages: number): void => {
+    try {
+      opts.onPage?.(pass, page, pages);
+    } catch {}
+  };
   // The caller's timeout fires this. Checked at every page boundary of both
   // passes; a single enormous page is cut short by destroying the document
   // (the abort listener below), which rejects whatever pdf.js call is pending.
@@ -432,6 +446,7 @@ export async function analyzeWithPdfjs(
     const pendingTablePages = new Map<number, { tree: unknown; boxes: Map<string, number[]> }>();
     for (let i = 1; i <= doc.numPages; i++) {
       throwIfAborted();
+      pageStarted(1, i, doc.numPages);
       const page = await doc.getPage(i);
 
       // Text content. includeMarkedContent interleaves begin/endMarkedContent
@@ -677,6 +692,7 @@ export async function analyzeWithPdfjs(
     const imageOnlyPages: number[] = [];
     for (let i = 1; i <= doc.numPages; i++) {
       throwIfAborted();
+      pageStarted(2, i, doc.numPages);
       const page = await doc.getPage(i);
       const ops = await page.getOperatorList();
       resolveBoldFonts(page, fontIdsByPage.get(i), boldByFontId);

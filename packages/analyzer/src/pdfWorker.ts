@@ -42,7 +42,12 @@
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { analyzeWithQpdfAsync } from "./qpdfService.js";
-import { analyzeWithPdfjs, type PdfMetadata } from "./pdfjsService.js";
+import {
+  analyzeWithPdfjs,
+  type PdfMetadata,
+  type PdfjsPass,
+  type PdfjsProgress,
+} from "./pdfjsService.js";
 import { scoreDocument, type ScoringResult } from "./scorer.js";
 import { ANALYSIS } from "#config";
 import { clipLongStrings, resultTooLarge, RESULT_TOO_LARGE_MESSAGE } from "./resultLimits.js";
@@ -84,8 +89,17 @@ export interface PdfWorkerFailure {
   status?: number;
 }
 
+/** How far pdf.js has got: the page it is on, in which of its two passes
+ *  (2026-12-03). Sent at most every PROGRESS_EVERY_MS. */
+export interface PdfWorkerProgress {
+  progress: { pass: PdfjsPass; page: number; pages: number };
+}
+
 export type PdfWorkerResult = PdfWorkerSuccess | PdfWorkerFailure;
-export type PdfWorkerMessage = PdfWorkerStage | PdfWorkerResult;
+export type PdfWorkerMessage = PdfWorkerStage | PdfWorkerProgress | PdfWorkerResult;
+
+/** A note per page would be thousands of messages on a long report. */
+export const PROGRESS_EVERY_MS = 250;
 
 /**
  * Reject if `promise` doesn't settle within `ms`. The rejection carries
@@ -125,6 +139,7 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, label: string): 
 export async function analyzePdfInProcess(
   buffer: Buffer,
   onStage?: (stage: PdfWorkerStage["stage"]) => void,
+  onPage?: PdfjsProgress,
 ): Promise<PdfWorkerSuccess> {
   // QPDF FIRST, to completion — then pdfjs. These two used to share one
   // `Promise.all`, and that overlap was a trap rather than a saving: pdfjs
@@ -142,7 +157,7 @@ export async function analyzePdfInProcess(
   // The signal makes the extraction quit at its next page boundary and tear
   // the document down (2026-11-12) — for the files that DO yield.
   const pdfjsAbort = new AbortController();
-  const pdfjsWork = analyzeWithPdfjs(buffer, { signal: pdfjsAbort.signal });
+  const pdfjsWork = analyzeWithPdfjs(buffer, { signal: pdfjsAbort.signal, onPage });
   let pdfjsResult: Awaited<typeof pdfjsWork>;
   try {
     pdfjsResult = await withTimeout(
@@ -229,9 +244,19 @@ if (startedAsProgram && typeof process.send === "function") {
       startWatchdog(msg.limits);
       let result: PdfWorkerResult;
       try {
-        result = await analyzePdfInProcess(Buffer.from(msg.buffer), (stage) => {
-          process.send!({ stage } satisfies PdfWorkerStage);
-        });
+        let lastProgress = 0;
+        result = await analyzePdfInProcess(
+          Buffer.from(msg.buffer),
+          (stage) => {
+            process.send!({ stage } satisfies PdfWorkerStage);
+          },
+          (pass, page, pages) => {
+            const now = Date.now();
+            if (now - lastProgress < PROGRESS_EVERY_MS && page !== 1) return;
+            lastProgress = now;
+            process.send!({ progress: { pass, page, pages } } satisfies PdfWorkerProgress);
+          },
+        );
         // The result as a whole has a size limit too (resultLimits.ts): it
         // is checked HERE, in the disposable process, never in the API's.
         if (resultTooLarge(result)) {

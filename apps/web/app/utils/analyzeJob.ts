@@ -21,12 +21,27 @@ export interface AnalyzeJobStepInfo {
 export interface AnalyzeJobStatus {
   done: boolean;
   steps: Record<AnalyzeJobStepKey, AnalyzeJobStepInfo>;
+  /** How far a PDF's reading has got: pass 1 reads each page's text, pass 2
+   *  what each page paints (2026-12-03). Absent for Office files. */
+  pages?: { pass: 1 | 2; page: number; of: number };
   result?: AnalysisResult;
   error?: { status: number; body: { error: string; details?: string } };
 }
 
 /** Thrown when the server has no job endpoints (older API) — the caller
  *  falls back to the synchronous endpoint. */
+/** "Reading the text: page 140 of 200", or null when the server has not said
+ *  (an older server, an Office file) or said something that cannot be true. */
+export function pagesProgressLine(pages: unknown): string | null {
+  if (!pages || typeof pages !== "object") return null;
+  const { pass, page, of } = pages as Record<string, unknown>;
+  const whole = (n: unknown): n is number =>
+    typeof n === "number" && Number.isSafeInteger(n) && n > 0;
+  if ((pass !== 1 && pass !== 2) || !whole(page) || !whole(of) || page > of) return null;
+  const what = pass === 1 ? "Reading the text" : "Checking images and layout";
+  return `${what}: page ${page.toLocaleString("en-US")} of ${of.toLocaleString("en-US")}`;
+}
+
 export class AnalyzeJobUnsupportedError extends Error {
   jobUnsupported = true as const;
   constructor() {

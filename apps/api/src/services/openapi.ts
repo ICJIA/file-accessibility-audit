@@ -706,6 +706,17 @@ export function buildOpenApiDocument(): Json {
                 },
               },
             },
+            pages: {
+              type: "object",
+              description:
+                "A PDF only, once reading has started: the page pdf.js is on, in pass 1 (each page's text) or pass 2 (what each page paints), out of how many.",
+              required: ["pass", "page", "of"],
+              properties: {
+                pass: { type: "integer", enum: [1, 2] },
+                page: { type: "integer", minimum: 1 },
+                of: { type: "integer", minimum: 1 },
+              },
+            },
             result: ref("AnalysisResult"),
             error: {
               type: "object",

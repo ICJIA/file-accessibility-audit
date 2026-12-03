@@ -204,3 +204,54 @@ describe("the document being analysed is named above the spinner (2026-08-31)", 
     expect(cls).toMatch(/max-w-/);
   });
 });
+
+describe("a long PDF's page count under the step reading it (2026-12-03)", () => {
+  it("says which page, in which pass, and only what can be true", async () => {
+    const { pagesProgressLine } = await import("~/utils/analyzeJob");
+    expect(pagesProgressLine({ pass: 1, page: 140, of: 200 })).toBe(
+      "Reading the text: page 140 of 200",
+    );
+    expect(pagesProgressLine({ pass: 2, page: 1200, of: 1500 })).toBe(
+      "Checking images and layout: page 1,200 of 1,500",
+    );
+    for (const bad of [
+      undefined,
+      null,
+      "x",
+      { pass: 3, page: 1, of: 2 },
+      { pass: 1, page: 5, of: 2 },
+      { pass: 1, page: 0, of: 2 },
+      { pass: 1, page: 1.5, of: 2 },
+    ]) {
+      expect(pagesProgressLine(bad)).toBeNull();
+    }
+  });
+
+  it("shows it under the running step, not under a finished one", () => {
+    const w = mount(ProcessingOverlay, {
+      props: {
+        stage: "",
+        rotate: true,
+        fileType: "pdf",
+        steps: [
+          {
+            key: "analysis",
+            label: "Audit engine",
+            state: "running",
+            startedAt: Date.now(),
+            detail: "Reading the text: page 140 of 200",
+          },
+          { key: "veraPdfUa", label: "veraPDF", state: "done", detail: "never shown" },
+        ],
+      },
+    });
+    const details = w.findAll('[data-testid="overlay-step-detail"]');
+    expect(details.map((d) => d.text())).toEqual(["Reading the text: page 140 of 200"]);
+  });
+
+  it("the home page passes the server's pages to the analysis step", () => {
+    const page = readFileSync(resolve(__dirname, "../pages/index.vue"), "utf8");
+    expect(page).toMatch(/pagesProgressLine\(status\.pages\)/);
+    expect(page).toMatch(/key === "analysis" && pages \? \{ detail: pages \}/);
+  });
+});

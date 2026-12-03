@@ -27,6 +27,10 @@ export type JobStepState = "pending" | "running" | "done" | "skipped";
 export interface AnalyzeJobStatus {
   done: boolean;
   steps: Record<AnalyzeStep, { state: JobStepState; startedAt?: number; endedAt?: number }>;
+  /** How far the reading of a PDF has got (2026-12-03): pdf.js reads every
+   *  page twice, its text and then what it paints. Absent until it starts,
+   *  and for Office files. */
+  pages?: { pass: 1 | 2; page: number; of: number };
   /** Present exactly once, on the delivering response. */
   result?: AnalysisResult;
   /** Present exactly once when the audit failed — the same body the
@@ -211,6 +215,14 @@ export function markStep(id: string, step: AnalyzeStep, state: "running" | "done
     s.state = "done";
     s.endedAt = Date.now();
   }
+}
+
+/** Record how far a PDF's reading has got. Numbers only — nothing from the
+ *  document. */
+export function markPages(id: string, pass: 1 | 2, page: number, of: number): void {
+  const job = jobs.get(id);
+  if (!job || job.status.done) return;
+  job.status.pages = { pass, page, of };
 }
 
 /** A veraPDF step the run decided not to perform (feature off / non-PDF). */
