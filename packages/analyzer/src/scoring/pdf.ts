@@ -12,8 +12,10 @@ import {
   headingsOverwhelmed,
   overwhelmedHeadingsFinding,
   shareScore,
+  pageBox,
+  imagePlaceWords,
 } from "@file-audit/shared";
-import type { CategoryResult, ScoringMode } from "@file-audit/shared";
+import type { CategoryResult, ImageLocation, ScoringMode } from "@file-audit/shared";
 import type { QpdfResult, TableAnalysis } from "../qpdfService.js";
 import type { PdfjsResult } from "../pdfjsService.js";
 import { detectLanguageMismatch, LANGUAGE_NAMES } from "../languagePlausibility.js";
@@ -26,6 +28,7 @@ import {
   classifyLinkText,
   structTreeIsContentFree,
   untaggedContentImageCount,
+  untaggedContentImageRuns,
   headingOutlineLines,
   truncateHeadingText,
   isPdfDataTable,
@@ -1426,6 +1429,176 @@ function excludeTextBearing<T extends { hasAlt: boolean }>(figures: T[], count: 
   });
 }
 
+/** How many images are placed one by one; the rest are counted per page. */
+const MAX_PLACED_IMAGES = 25;
+
+type Box = [number, number, number, number];
+const unionBox = (a: Box, b: Box): Box => [
+  Math.min(a[0], b[0]),
+  Math.min(a[1], b[1]),
+  Math.max(a[2], b[2]),
+  Math.max(a[3], b[3]),
+];
+
+/**
+ * Where, exactly, is each image that needs a description (2026-12-03)? The
+ * list above says "Image 7: no /Alt attribute", and an author with a
+ * forty-page report had to open every <Figure> tag to find Image 7. The page
+ * comes from the tag tree; where on the page from pdf.js, which saw each
+ * picture painted. Pictures on a page are numbered the way a person sees
+ * them: top to bottom, then left to right, a picture and its drop shadow
+ * counted once. Nothing here affects a score, and nothing is guessed: a
+ * number that cannot be worked out is left out.
+ */
+function imageWhereFindings(
+  qpdf: QpdfResult,
+  pdfjs: PdfjsResult,
+  figures: QpdfResult["images"],
+): string[] {
+  const runs =
+    !pdfjs.error && Array.isArray(pdfjs.nonArtifactImageRuns) ? pdfjs.nonArtifactImageRuns : [];
+  const content = qpdf.figureContentByRef ?? {};
+  // Which figure each painted picture belongs to: the figure whose own
+  // marked content encloses the paint.
+  const owner = new Map<string, string>();
+  for (const f of figures) {
+    if (!f.ref) continue;
+    for (const c of content[f.ref] ?? []) owner.set(`${c.page}:${c.mcid}`, f.ref);
+  }
+  const untagged = new Set(untaggedContentImageRuns(qpdf, pdfjs) ?? []);
+  // The pictures a person sees on each page: one per figure, one per picture
+  // that is in no figure.
+  interface Unit {
+    page: number;
+    box: Box | null;
+    ref?: string;
+    untagged: boolean;
+  }
+  const units = new Map<string, Unit>();
+  runs.forEach((run, i) => {
+    const ref = run.mcids.map((m) => owner.get(`${run.page}:${m}`)).find(Boolean);
+    const key = ref ? `${run.page}:${ref}` : `run:${i}`;
+    const box = run.box ? (run.box as Box) : null;
+    const known = units.get(key);
+    if (known) {
+      known.box = known.box && box ? unionBox(known.box, box) : null;
+    } else {
+      units.set(key, { page: run.page, box, ...(ref ? { ref } : {}), untagged: untagged.has(run) });
+    }
+  });
+  const byPage = new Map<number, Unit[]>();
+  for (const u of units.values())
+    (byPage.get(u.page) ?? byPage.set(u.page, []).get(u.page)!).push(u);
+  const order = new Map<Unit, { k: number; n: number }>();
+  for (const list of byPage.values()) {
+    if (list.some((u) => !u.box)) continue;
+    const sorted = [...list].sort((a, b) => a.box![1] - b.box![1] || a.box![0] - b.box![0]);
+    sorted.forEach((u, k) => order.set(u, { k: k + 1, n: sorted.length }));
+  }
+  const unitOf = (page: number, ref: string): Unit | undefined => units.get(`${page}:${ref}`);
+
+  const targets: Array<{ loc: ImageLocation; sortKey: [number, number] }> = [];
+  // A drawn shape paints no picture, so all that is known is its page: the
+  // shapes on one page are one entry, not a row of identical "Page 1"s.
+  const drawnByPage = new Map<number, number[]>();
+  figures.forEach((f, fi) => {
+    if (f.hasAlt || !f.ref) return;
+    const page = content[f.ref]?.[0]?.page;
+    if (page === undefined) return;
+    const u = unitOf(page, f.ref);
+    if (!u) {
+      const list = drawnByPage.get(page) ?? drawnByPage.set(page, []).get(page)!;
+      list.push(fi + 1);
+      return;
+    }
+    const o = order.get(u);
+    targets.push({
+      loc: {
+        page,
+        listed: fi + 1,
+        kind: "picture",
+        ...(o ? { onPage: o.k, ofOnPage: o.n } : {}),
+        ...(u.box ? { box: u.box } : {}),
+      },
+      sortKey: [page, o?.k ?? Number.MAX_SAFE_INTEGER],
+    });
+  });
+  for (const [page, listed] of drawnByPage) {
+    targets.push({
+      loc: {
+        page,
+        kind: "drawn",
+        ...(listed.length === 1 ? { listed: listed[0] } : { listedAll: listed.slice(0, 50) }),
+        ...(listed.length > 1 ? { count: listed.length } : {}),
+      },
+      sortKey: [page, Number.MAX_SAFE_INTEGER],
+    });
+  }
+  for (const u of units.values()) {
+    if (!u.untagged) continue;
+    const o = order.get(u);
+    targets.push({
+      loc: {
+        page: u.page,
+        kind: "untagged",
+        ...(o ? { onPage: o.k, ofOnPage: o.n } : {}),
+        ...(u.box ? { box: u.box } : {}),
+      },
+      sortKey: [u.page, o?.k ?? Number.MAX_SAFE_INTEGER],
+    });
+  }
+  targets.sort((a, b) => a.sortKey[0] - b.sortKey[0] || a.sortKey[1] - b.sortKey[1]);
+
+  const out: string[] = [];
+  const rest = new Map<number, number>();
+  for (const { loc } of targets) {
+    if (out.length >= MAX_PLACED_IMAGES) {
+      rest.set(loc.page!, (rest.get(loc.page!) ?? 0) + 1);
+      continue;
+    }
+    const which =
+      loc.onPage === undefined
+        ? ""
+        : loc.ofOnPage === 1
+          ? ", the only picture on the page"
+          : `, picture ${loc.onPage} of ${loc.ofOnPage} on the page counting from the top`;
+    const box = loc.box ? pageBox(loc.box) : null;
+    const where = box ? `, ${imagePlaceWords(box)}` : "";
+    const names = (all: number[]) =>
+      all.length === 1
+        ? `Image ${all[0]}`
+        : `Images ${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
+    const what =
+      loc.kind === "untagged"
+        ? "A picture outside the tags: a screen reader never reaches it. Tag it as a Figure and describe it, or mark it as a background artifact if it is only decoration."
+        : loc.kind === "drawn"
+          ? loc.count
+            ? `${loc.count} drawn shapes rather than pictures (${
+                loc.count > (loc.listedAll?.length ?? 0)
+                  ? `Images ${(loc.listedAll ?? []).join(", ")} and more`
+                  : names(loc.listedAll ?? [])
+              } in the findings): mark each as decoration, or describe it if it carries meaning.`
+            : `${names([loc.listed!])} in the findings, a drawn shape rather than a picture: mark it as decoration, or describe it if it carries meaning.`
+          : `${names([loc.listed!])} in the findings: describe it, or mark it as decoration if it carries no meaning.`;
+    out.push(
+      fd("pdf.alt_text.where_image", {
+        pages: [loc.page!],
+        image: loc,
+      })`Where: page ${loc.page}${which}${where}. ${what}`,
+    );
+  }
+  if (rest.size > 0) {
+    const more = [...rest.values()].reduce((a, b) => a + b, 0);
+    const places = [...rest].slice(0, 40).map(([p, n]) => `page ${p} (${n})`);
+    out.push(
+      fd("pdf.alt_text.where_more_images", {
+        count: more,
+      })`And ${more} more image(s) that need a description or to be marked as decoration: ${places.join("; ")}${rest.size > 40 ? "; and more pages" : ""}.`,
+    );
+  }
+  return out;
+}
+
 function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
   const altLinks: CategoryResult["helpLinks"] = [
     {
@@ -1571,6 +1744,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
         fd("pdf.alt_text.no_figures_untagged_images_fix")(
           "How to fix: In Adobe Acrobat, open All tools → Prepare for accessibility → Fix reading order. Select each image, then either click Figure and add alternate text (right-click → Edit Alternate Text), or click Background/Artifact if it is purely decorative.",
         ),
+        ...imageWhereFindings(qpdf, pdfjs, figures),
         fd("pdf.alt_text.census_heading")`--- Image Census ---`,
         fd("pdf.alt_text.census_tagged_figures")`  Tagged <Figure> elements: 0`,
         fd("pdf.alt_text.census_untagged_content_images", {
@@ -1926,6 +2100,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
       ),
     );
   }
+  findings.push(...imageWhereFindings(qpdf, pdfjs, figures));
 
   // Check for suspicious / non-human-readable alt text (no score penalty)
   const suspicious: Array<{ index: number; alt: string; reason: string }> = [];

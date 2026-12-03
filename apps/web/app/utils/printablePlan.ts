@@ -165,7 +165,19 @@ function renderStep(step: PlanStep, criterionHref: (sc: string) => string | null
         .join("") +
       (step.where.more ? `<li>${escapeHtml(step.where.more)}</li>` : "") +
       `</ul></div>`
-    : "";
+    : step.whereImages
+      ? `<div class="where"><p><strong>Where to find each image</strong></p><ul>` +
+        step.whereImages.images
+          .map(
+            (c) =>
+              `<li><strong>${escapeHtml(c.place)}</strong>` +
+              (c.position ? `, ${escapeHtml(c.position)}` : "") +
+              `. ${escapeHtml(c.action)}.</li>`,
+          )
+          .join("") +
+        (step.whereImages.more ? `<li>${escapeHtml(step.whereImages.more)}</li>` : "") +
+        `</ul></div>`
+      : "";
   const routes = step.routes
     .map(
       (r) =>

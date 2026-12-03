@@ -58,6 +58,27 @@ export interface TableCellLocation {
   scope?: "Row" | "Column";
 }
 
+/** One image that needs a description, as an author finds it on the page. */
+export interface ImageLocation {
+  /** 1-based page the image is painted on. Absent when the file does not say. */
+  page?: number;
+  /** Its place among the pictures on that page, counting from the top, then
+   *  from the left. Absent when not every picture on the page could be placed. */
+  onPage?: number;
+  ofOnPage?: number;
+  /** [left, top, right, bottom] as fractions of the page from its top-left corner. */
+  box?: [number, number, number, number];
+  /** "Image N" in the alt-text findings, for a tagged figure. */
+  listed?: number;
+  /** Several drawn shapes on one page, which have no place of their own:
+   *  how many, and their numbers in the findings (at most 50 listed). */
+  count?: number;
+  listedAll?: number[];
+  /** A tagged figure that paints a picture, one that only draws (a box, a
+   *  line, an icon), or a picture painted outside every tag. */
+  kind: "picture" | "drawn" | "untagged";
+}
+
 export interface FindingDetail {
   code: string;
   kind: FindingKind;
@@ -71,6 +92,8 @@ export interface FindingDetail {
   pages?: number[];
   /** The exact cell, when the finding is about one. */
   cell?: TableCellLocation;
+  /** The exact image, when the finding is about one. */
+  image?: ImageLocation;
   /** WCAG success criteria the finding bears on, e.g. ["1.1.1"]. */
   sc?: string[];
 }

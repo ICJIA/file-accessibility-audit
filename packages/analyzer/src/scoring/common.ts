@@ -219,6 +219,33 @@ export function structTreeIsContentFree(
  * The subtraction remains only for inputs that predate the per-image
  * evidence (stored payloads, hand-built test results).
  */
+/** The content images untaggedContentImageCount counts, one entry per image
+ *  (page, enclosing runs, and where on the page). Null when that count could
+ *  only be estimated — no per-image evidence — or could not be measured. */
+export function untaggedContentImageRuns(
+  qpdf: { images?: Array<{ ref?: string }>; structTreeMcidsByPage?: Record<number, number[]> },
+  pdfjs: {
+    error?: string | null;
+    nonArtifactImageCount?: number;
+    nonArtifactImageRuns?: Array<{ page: number; mcids: number[]; box?: number[] }>;
+  },
+): Array<{ page: number; mcids: number[]; box?: number[] }> | null {
+  if (pdfjs.error || typeof pdfjs.nonArtifactImageCount !== "number") return null;
+  if (!Array.isArray(pdfjs.nonArtifactImageRuns)) return null;
+  const reachable = qpdf.structTreeMcidsByPage;
+  if (!reachable) {
+    // No tag tree to reach anything from: with no figure either, every content
+    // image is outside the tags — the same number the count below estimates.
+    const tagged = Array.isArray(qpdf.images) ? qpdf.images.filter((img) => img.ref).length : 0;
+    return tagged === 0 ? pdfjs.nonArtifactImageRuns : null;
+  }
+  const byPage = new Map<number, Set<number>>();
+  for (const [page, mcids] of Object.entries(reachable)) byPage.set(Number(page), new Set(mcids));
+  return pdfjs.nonArtifactImageRuns.filter(
+    (img) => !img.mcids.some((m) => byPage.get(img.page)?.has(m)),
+  );
+}
+
 export function untaggedContentImageCount(
   qpdf: {
     images?: Array<{ ref?: string }>;
@@ -232,14 +259,8 @@ export function untaggedContentImageCount(
 ): number | null {
   if (pdfjs.error) return null;
   if (typeof pdfjs.nonArtifactImageCount !== "number") return null;
-  const reachable = qpdf.structTreeMcidsByPage;
-  if (reachable && Array.isArray(pdfjs.nonArtifactImageRuns)) {
-    const byPage = new Map<number, Set<number>>();
-    for (const [page, mcids] of Object.entries(reachable)) byPage.set(Number(page), new Set(mcids));
-    return pdfjs.nonArtifactImageRuns.filter(
-      (img) => !img.mcids.some((m) => byPage.get(img.page)?.has(m)),
-    ).length;
-  }
+  const runs = qpdf.structTreeMcidsByPage ? untaggedContentImageRuns(qpdf, pdfjs) : null;
+  if (runs) return runs.length;
   const taggedFigures = Array.isArray(qpdf.images)
     ? qpdf.images.filter((img) => img.ref).length
     : 0;

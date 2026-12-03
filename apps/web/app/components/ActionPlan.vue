@@ -190,6 +190,57 @@
                 </p>
               </div>
 
+              <!-- The same, for images: page, which picture, where on the page
+                   (2026-12-03). -->
+              <div
+                v-if="step.whereImages"
+                data-testid="step-where-images"
+                class="mb-4 border-l-4 border-l-[#dc2626] bg-[var(--surface-card)] px-4 py-3"
+              >
+                <h4 class="m-0 text-base font-bold text-[var(--text-heading)]">
+                  Where to find each image
+                </h4>
+                <ul class="list-none m-0 p-0" role="list">
+                  <li
+                    v-for="(img, k) in imagesShown(step)"
+                    :key="k"
+                    class="mt-3 first:mt-2 flex items-start gap-4"
+                    data-testid="step-where-image"
+                  >
+                    <PageMap v-if="img.box" :box="img.box" class="shrink-0 !mt-1" />
+                    <!-- Lined up with the rows that have a drawing beside them. -->
+                    <div class="min-w-0" :class="{ 'sm:pl-[6.5rem]': !img.box }">
+                      <p class="m-0 text-lg font-bold leading-snug text-[var(--text-heading)]">
+                        {{ img.place }}
+                      </p>
+                      <p v-if="img.position" class="m-0 text-sm text-[var(--text-secondary)]">
+                        {{ img.position.charAt(0).toUpperCase() + img.position.slice(1) }}
+                      </p>
+                      <p class="m-0 mt-1 text-base text-[var(--text)]">
+                        <strong>{{ img.action }}.</strong>
+                      </p>
+                    </div>
+                  </li>
+                </ul>
+                <p v-if="imagesHidden(step) > 0" class="m-0 mt-3 text-sm">
+                  <button
+                    type="button"
+                    class="underline text-[var(--link)] hover:text-[var(--link-hover)] cursor-pointer"
+                    data-export-exclude
+                    data-testid="step-where-images-all"
+                    @click="allPlaces = true"
+                  >
+                    Show all {{ step.whereImages.images.length }} images
+                  </button>
+                </p>
+                <p
+                  v-else-if="step.whereImages.more"
+                  class="m-0 mt-3 text-sm text-[var(--text-secondary)]"
+                >
+                  {{ step.whereImages.more }}
+                </p>
+              </div>
+
               <div
                 v-show="openId === step.categoryId"
                 :id="`plan-step-${step.categoryId}`"
@@ -563,6 +614,7 @@ import { wcagSlugFor } from "@file-audit/shared";
 import { useTokenColors } from "~/composables/useTokenColors";
 import { computed, ref, watch } from "vue";
 import CellMap from "~/components/CellMap.vue";
+import PageMap from "~/components/PageMap.vue";
 // Theme-aware: the dark palette fails AA on the light theme. See useTokenColors.
 const { severityColor } = useTokenColors();
 import type { PlanStep, PlanSeverity } from "~/utils/actionPlan";
@@ -644,6 +696,12 @@ const allPlaces = ref(false);
 const placesShown = (step: PlanStep) =>
   allPlaces.value ? (step.where?.cells ?? []) : (step.where?.cells ?? []).slice(0, PLACES_SHOWN);
 const placesHidden = (step: PlanStep) => (step.where?.cells.length ?? 0) - placesShown(step).length;
+const imagesShown = (step: PlanStep) =>
+  allPlaces.value
+    ? (step.whereImages?.images ?? [])
+    : (step.whereImages?.images ?? []).slice(0, PLACES_SHOWN);
+const imagesHidden = (step: PlanStep) =>
+  (step.whereImages?.images.length ?? 0) - imagesShown(step).length;
 
 const veraRows = computed(() => veraFailures.value.map((f) => ({ f, routes: pdfUaFixRoutes(f) })));
 

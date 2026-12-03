@@ -527,6 +527,16 @@ export const PDF_FINDING_CODES = defineFindingCodes({
     "info",
     "Image-like objects could not be classified as content or decoration and are not counted.",
   ],
+  "pdf.alt_text.where_image": [
+    "failure",
+    "One image that needs a description or to be marked decorative: its page and where on the page.",
+    ["1.1.1"],
+  ],
+  "pdf.alt_text.where_more_images": [
+    "failure",
+    "How many more such images there are than are placed one by one, by page.",
+    ["1.1.1"],
+  ],
   "pdf.alt_text.untagged_content_images": [
     "failure",
     "Further content images are painted but not tagged as Figure at all.",

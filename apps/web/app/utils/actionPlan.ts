@@ -8,6 +8,7 @@
  * analyzer/API change (spec: 2026-08-06-report-visual-redesign-design.md).
  */
 import { cellsToFix, type CellsToFix } from "./tableCells";
+import { imagesToFix, type ImagesToFix } from "./imagePlaces";
 import { WCAG_CATEGORY_MAP } from "@file-audit/shared";
 import { firstActionableFinding, partitionCardFindings } from "~/utils/findings";
 import { estimateFixTime, type FixTimeEstimate } from "~/utils/fixTime";
@@ -35,6 +36,9 @@ export interface PlanStep {
   /** The exact places to fix, when the report names them (utils/tableCells.ts).
    *  The routes' steps name them too, for every export. */
   where?: CellsToFix;
+  /** The exact images to describe or mark as decoration, when the report
+   *  places them (utils/imagePlaces.ts). In the Acrobat steps too. */
+  whereImages?: ImagesToFix;
   /** Anchor of the category's evidence card inside the technical report. */
   detailAnchor: string;
   /** Honest hands-on time for this step, when one exists (utils/fixTime.ts).
@@ -1108,14 +1112,20 @@ export function buildActionPlan(
     // already set some, those cells are the whole job, and the trip back to
     // Word is left out: its export writes no Scope, so it would undo them.
     const where = ft === "pdf" ? cellsToFix(c.findingDetails) : null;
-    const cellSteps = where
+    const whereImages = ft === "pdf" ? imagesToFix(c.findingDetails) : null;
+    const placeSteps = where
       ? [...where.cells.map((x) => x.step), ...(where.more ? [where.more] : [])]
-      : [];
+      : whereImages
+        ? [
+            ...whereImages.images.map((x) => x.step),
+            ...(whereImages.more ? [whereImages.more] : []),
+          ]
+        : [];
     if (where?.partlyDone) {
       routes.push({
         tool: "acrobat",
         label: CELLS_LABEL,
-        steps: [OPEN_TABLE_EDITOR_STEP, ...cellSteps, CHECK_AGAIN_STEP],
+        steps: [OPEN_TABLE_EDITOR_STEP, ...placeSteps, CHECK_AGAIN_STEP],
       });
     } else if (ft === "pdf") {
       const inDesignSteps = fromInDesign ? entry?.sourceInDesign : undefined;
@@ -1153,7 +1163,7 @@ export function buildActionPlan(
         routes.push({
           tool: "acrobat",
           label: acrobatLabel,
-          steps: [...acrobatSteps, ...cellSteps],
+          steps: [...acrobatSteps, ...placeSteps],
         });
     } else {
       const sourceSteps = entry?.source[ft] ?? [];
@@ -1184,6 +1194,7 @@ export function buildActionPlan(
         failingRefs.get(id) ?? (WCAG_CATEGORY_MAP[id] ?? []).map(({ sc, name }) => ({ sc, name })),
       routes,
       ...(where ? { where } : {}),
+      ...(whereImages ? { whereImages } : {}),
       detailAnchor: `#cat-${id}`,
       estimate: estimateFixTime(id, findings, ft, c.findingDetails) ?? undefined,
     };

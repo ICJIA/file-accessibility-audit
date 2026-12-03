@@ -119,7 +119,15 @@ export interface PdfjsResult {
   // QpdfResult.structTreeMcidsByPage, so a figure that paints a picture
   // AND its drop shadow is one figure, not one figure plus an untagged image.
   // Absent on stored reports from before v1.166.1.
-  nonArtifactImageRuns?: Array<{ page: number; mcids: number[] }>;
+  nonArtifactImageRuns?: Array<{
+    page: number;
+    mcids: number[];
+    /** Where the image sits on its page, as fractions of the page from its
+     *  top-left corner: [left, top, right, bottom] (2026-12-03). For the
+     *  report's "Where to fix it" only; never read by a score. Absent when the
+     *  position could not be worked out, and on reports from before it. */
+    box?: [number, number, number, number];
+  }>;
   emptyPages: number[];
   /** Pages with almost no text (an entry of `emptyPages`) that paint a
    *  page-sized content image — the shape of a scanned page sitting inside an
@@ -630,7 +638,7 @@ export async function analyzeWithPdfjs(
     // Subset of imageCount painted OUTSIDE any /Artifact run — the content images.
     let nonArtifactImageCount = 0;
     // …and, for each of those, the runs it is painted inside (see PdfjsResult).
-    const nonArtifactImageRuns: Array<{ page: number; mcids: number[] }> = [];
+    const nonArtifactImageRuns: NonNullable<PdfjsResult["nonArtifactImageRuns"]> = [];
     // Count top-level /Artifact marked-content runs (a run nested inside
     // another artifact is not counted twice). This is the real artifact signal
     // — artifacts live in the content stream, not the structure tree.
@@ -689,6 +697,14 @@ export async function analyzeWithPdfjs(
       let currentFontName: string | null = null;
       let renderMode = 0;
       const textStateStack: Array<{ font: string | null; mode: number }> = [];
+      // The current transform, for where each image is painted (cm, q/Q and
+      // form XObjects, as paintedPathBoxes tracks it).
+      let ctm: Matrix = IDENTITY;
+      const ctmStack: Matrix[] = [];
+      let viewport: PageViewport | null = null;
+      try {
+        viewport = page.getViewport({ scale: 1 }) as PageViewport;
+      } catch {}
       for (let j = 0; j < ops.fnArray.length; j++) {
         const fn = ops.fnArray[j];
         // Marked-content tracking. BMC and BDC push onto the stack, EMC pops.
@@ -747,12 +763,23 @@ export async function analyzeWithPdfjs(
         }
         if (fn === saveOp) {
           textStateStack.push({ font: currentFontName, mode: renderMode });
+          ctmStack.push(ctm);
         } else if (fn === restoreOp) {
           const prev = textStateStack.pop();
           if (prev) {
             currentFontName = prev.font;
             renderMode = prev.mode;
           }
+          ctm = ctmStack.pop() ?? ctm;
+        } else if (fn === OPS.transform) {
+          const m = asMatrix(ops.argsArray[j]);
+          if (m) ctm = composeMatrix(ctm, m);
+        } else if (fn === OPS.paintFormXObjectBegin) {
+          ctmStack.push(ctm);
+          const m = asMatrix(ops.argsArray[j]?.[0]);
+          if (m) ctm = composeMatrix(ctm, m);
+        } else if (fn === OPS.paintFormXObjectEnd) {
+          ctm = ctmStack.pop() ?? ctm;
         } else if (showTextOps.has(fn)) {
           // Mode 3 is invisible text — the OCR-layer carve-out. Every other
           // mode paints (or clips with) real glyph shapes.
@@ -792,9 +819,15 @@ export async function analyzeWithPdfjs(
         if (!artifactStack.some((f) => f)) {
           if (pageSized) paintsPageSizedContentImage = true;
           nonArtifactImageCount++;
+          // A repeated image is painted at several places: no one box.
+          const box =
+            viewport && fn !== OPS.paintImageXObjectRepeat
+              ? imageBoxOnPage(ctm, viewport)
+              : undefined;
           nonArtifactImageRuns.push({
             page: i,
             mcids: mcidStack.filter((m): m is number => m !== null),
+            ...(box ? { box } : {}),
           });
         }
       }
@@ -1236,6 +1269,56 @@ const asMatrix = (v: unknown): Matrix | null =>
   Array.isArray(v) && v.length >= 6 && v.slice(0, 6).every((x) => Number.isFinite(x))
     ? (v.slice(0, 6) as Matrix)
     : null;
+/** The part of pdf.js's PageViewport this file uses. */
+export interface PageViewport {
+  width: number;
+  height: number;
+  convertToViewportRectangle(rect: number[]): number[];
+}
+
+/**
+ * Where an image painted under `ctm` sits on the page, as fractions of the
+ * page from its top-left corner, as a reader sees it (the viewport applies
+ * the page's rotation and crop): [left, top, right, bottom]. An image is the
+ * unit square of its own space. Undefined when the numbers say nothing
+ * usable — a degenerate transform, or an image wholly off the page.
+ */
+export function imageBoxOnPage(
+  ctm: Matrix,
+  viewport: PageViewport,
+): [number, number, number, number] | undefined {
+  const corners = [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+  ].map(([x, y]) => [ctm[0] * x! + ctm[2] * y! + ctm[4], ctm[1] * x! + ctm[3] * y! + ctm[5]]);
+  const xs = corners.map((c) => c[0]!);
+  const ys = corners.map((c) => c[1]!);
+  const { width, height } = viewport;
+  if (!(width > 0 && height > 0)) return undefined;
+  let r: number[];
+  try {
+    r = viewport.convertToViewportRectangle([
+      Math.min(...xs),
+      Math.min(...ys),
+      Math.max(...xs),
+      Math.max(...ys),
+    ]);
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(r) || r.length < 4 || !r.every(Number.isFinite)) return undefined;
+  const clamp = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+  const box: [number, number, number, number] = [
+    clamp(Math.min(r[0]!, r[2]!) / width),
+    clamp(Math.min(r[1]!, r[3]!) / height),
+    clamp(Math.max(r[0]!, r[2]!) / width),
+    clamp(Math.max(r[1]!, r[3]!) / height),
+  ];
+  return box[2] > box[0] && box[3] > box[1] ? box : undefined;
+}
+
 /** Near-white or transparent paints nothing on a white page. */
 const paintsNothing = (rgb: number[] | null): boolean =>
   rgb === null || (rgb[0]! >= 245 && rgb[1]! >= 245 && rgb[2]! >= 245);

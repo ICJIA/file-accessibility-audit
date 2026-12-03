@@ -45,6 +45,7 @@ import {
   type FindingCodeInfo,
   type FindingDetail,
   type TableCellLocation,
+  type ImageLocation,
 } from "@file-audit/shared";
 
 /** The numbers and references a finding carries beside its code. */
@@ -57,6 +58,8 @@ export interface FindingMeta {
   pages?: number[];
   /** The exact table cell the finding is about. */
   cell?: TableCellLocation;
+  /** The exact image the finding is about. */
+  image?: ImageLocation;
   /** WCAG criteria, when they differ from the registry's for this code. */
   sc?: string[];
 }
@@ -79,6 +82,7 @@ function record(code: FindingCode, text: string, meta: FindingMeta | undefined):
     if (typeof meta.total === "number" && Number.isFinite(meta.total)) detail.total = meta.total;
     if (meta.pages && meta.pages.length > 0) detail.pages = [...meta.pages];
     if (meta.cell) detail.cell = { ...meta.cell };
+    if (meta.image) detail.image = { ...meta.image };
   }
   const sc = meta?.sc ?? info?.sc;
   if (sc && sc.length > 0) detail.sc = [...sc];
