@@ -2335,6 +2335,58 @@ function scoreBookmarks(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
   };
 }
 
+/**
+ * Where is a table with no header cells, or with rows of uneven width
+ * (2026-12-03)? The list said "Table 3: 0 <TH> found" and "rows span [2, 3, 3,
+ * …, 1]": the author had to count the document's tables to find Table 3, and
+ * then count its rows. This names the page, the table's place among all the
+ * document's tables in reading order, its size, and for uneven rows which
+ * rows differ from the rest and on which page. No cell's words are quoted.
+ */
+function tableWhereFinding(
+  t: TableAnalysis,
+  i: number,
+  totalTables: number,
+  problem: "no-headers" | "uneven",
+): string {
+  const page = t.firstPage !== undefined ? `page ${t.firstPage}` : "page not recorded in the file";
+  const which = totalTables > 1 ? `table ${i + 1} of ${totalTables}` : "the table";
+  const columns = t.columnCounts.length > 0 ? Math.max(...t.columnCounts.slice(0, 5000)) : 0;
+  const size =
+    t.rowCount > 0 && columns > 0
+      ? `, ${t.rowCount} row${t.rowCount === 1 ? "" : "s"} × ${columns} column${columns === 1 ? "" : "s"}`
+      : "";
+  const meta = {
+    table: i + 1,
+    tables: totalTables,
+    problem,
+    ...(t.firstPage !== undefined ? { page: t.firstPage } : {}),
+    ...(t.rowCount > 0 ? { rows: t.rowCount } : {}),
+    ...(columns > 0 ? { columns } : {}),
+  };
+  if (problem === "no-headers") {
+    return fd("pdf.table_markup.where_table", {
+      ...(t.firstPage !== undefined ? { pages: [t.firstPage] } : {}),
+      table: meta,
+    })`Where: ${page}, ${which}${size}. None of its cells is marked as a header: mark the cells of its first row as header cells (TH), or of its first column if its labels run down the side.`;
+  }
+  const odd = t.unevenRows ?? [];
+  const rows = odd
+    .map((r) => `row ${r.row} spans ${r.columns}${r.page !== undefined ? ` (page ${r.page})` : ""}`)
+    .join("; ");
+  const more = (t.unevenRowCount ?? odd.length) - odd.length;
+  const pages = [...new Set(odd.map((r) => r.page).filter((p): p is number => p !== undefined))];
+  return fd("pdf.table_markup.where_table", {
+    ...(pages.length > 0 ? { pages: pages.slice(0, 50) } : {}),
+    table: {
+      ...meta,
+      ...(t.usualColumns !== undefined ? { usualColumns: t.usualColumns } : {}),
+      unevenRows: odd.map((r) => ({ ...r })),
+      ...(more > 0 ? { unevenRowCount: t.unevenRowCount } : {}),
+    },
+  })`Where: ${page}, ${which}${size}. Most rows span ${t.usualColumns ?? "the same number of"} columns; ${rows || "some rows do not"}${more > 0 ? `; and ${more} more row(s)` : ""}. Add the missing cells, or correct the span of a cell that should cover more than one column or row.`;
+}
+
 /** How many cells are named one by one; the rest are counted per page. */
 const MAX_LISTED_CELLS = 25;
 const MAX_CELL_QUOTE = 60;
@@ -2609,6 +2661,9 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
         );
       }
     }
+    for (const { t, i } of scored) {
+      if (!t.hasHeaders) findings.push(tableWhereFinding(t, i, qpdf.tables.length, "no-headers"));
+    }
     findings.push(
       fd("pdf.table_markup.some_missing_headers_fix")(
         "Fix: In Adobe Acrobat, open the Tags panel → expand each <Table> → find header rows → change <TD> to <TH>",
@@ -2627,6 +2682,9 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
           "pdf.table_markup.no_headers_item",
         )`  Table ${i + 1}: ${t.dataCellCount} <TD> cells, 0 <TH> cells`,
       );
+    }
+    for (const { t, i } of scored) {
+      findings.push(tableWhereFinding(t, i, qpdf.tables.length, "no-headers"));
     }
     findings.push(
       fd("pdf.table_markup.no_headers_fix")(
@@ -2875,6 +2933,11 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
             "pdf.table_markup.columns_inconsistent_item",
           )`  Table ${i + 1}: inconsistent column counts — rows span [${t.columnCounts.join(", ")}] grid columns (expected uniform ${unique[0]}; ColSpan/RowSpan are already accounted for)`,
         );
+      }
+    }
+    for (const { t, i } of scored) {
+      if (t.hasConsistentColumns === false) {
+        findings.push(tableWhereFinding(t, i, qpdf.tables.length, "uneven"));
       }
     }
     findings.push(

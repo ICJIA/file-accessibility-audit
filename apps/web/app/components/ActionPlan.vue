@@ -190,6 +190,34 @@
                 </p>
               </div>
 
+              <!-- Whole tables: no header cells, or rows of uneven width
+                   (2026-12-03). -->
+              <div
+                v-if="step.whereTables"
+                data-testid="step-where-tables"
+                class="mb-4 border-l-4 border-l-[#dc2626] bg-[var(--surface-card)] px-4 py-3"
+              >
+                <h4 class="m-0 text-base font-bold text-[var(--text-heading)]">
+                  Where to find each table
+                </h4>
+                <ul class="list-none m-0 p-0" role="list">
+                  <li
+                    v-for="(tbl, k) in step.whereTables.tables"
+                    :key="k"
+                    class="mt-3 first:mt-2"
+                    data-testid="step-where-table"
+                  >
+                    <p class="m-0 text-lg font-bold leading-snug text-[var(--text-heading)]">
+                      {{ tbl.place }}
+                    </p>
+                    <p class="m-0 text-sm text-[var(--text-secondary)]">{{ tbl.detail }}.</p>
+                    <p class="m-0 mt-1 text-base text-[var(--text)]">
+                      <strong>{{ tbl.action }}.</strong>
+                    </p>
+                  </li>
+                </ul>
+              </div>
+
               <!-- The same, for images: page, which picture, where on the page
                    (2026-12-03). -->
               <div

@@ -696,6 +696,11 @@ export const PDF_FINDING_CODES = defineFindingCodes({
     "One table and how many of its header cells lack Scope.",
     ["1.3.1"],
   ],
+  "pdf.table_markup.where_table": [
+    "failure",
+    "One table with no header cells, or with rows of uneven width: its page, its number and, for uneven rows, which rows.",
+    ["1.3.1"],
+  ],
   "pdf.table_markup.scope_missing_cell": [
     "failure",
     "One header cell without Scope: its table, page, row, column and words.",

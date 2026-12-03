@@ -9,6 +9,7 @@
  */
 import { cellsToFix, type CellsToFix } from "./tableCells";
 import { imagesToFix, type ImagesToFix } from "./imagePlaces";
+import { tablesToFix, type TablesToFix } from "./tablePlaces";
 import { WCAG_CATEGORY_MAP } from "@file-audit/shared";
 import { firstActionableFinding, partitionCardFindings } from "~/utils/findings";
 import { estimateFixTime, type FixTimeEstimate } from "~/utils/fixTime";
@@ -39,6 +40,8 @@ export interface PlanStep {
   /** The exact images to describe or mark as decoration, when the report
    *  places them (utils/imagePlaces.ts). In the Acrobat steps too. */
   whereImages?: ImagesToFix;
+  /** Whole tables with no header cells or uneven rows (utils/tablePlaces.ts). */
+  whereTables?: TablesToFix;
   /** Anchor of the category's evidence card inside the technical report. */
   detailAnchor: string;
   /** Honest hands-on time for this step, when one exists (utils/fixTime.ts).
@@ -1113,14 +1116,17 @@ export function buildActionPlan(
     // Word is left out: its export writes no Scope, so it would undo them.
     const where = ft === "pdf" ? cellsToFix(c.findingDetails) : null;
     const whereImages = ft === "pdf" ? imagesToFix(c.findingDetails) : null;
-    const placeSteps = where
-      ? [...where.cells.map((x) => x.step), ...(where.more ? [where.more] : [])]
-      : whereImages
+    const whereTables = ft === "pdf" ? tablesToFix(c.findingDetails) : null;
+    const placeSteps = [
+      ...(where ? [...where.cells.map((x) => x.step), ...(where.more ? [where.more] : [])] : []),
+      ...(whereTables ? whereTables.tables.map((x) => x.step) : []),
+      ...(whereImages
         ? [
             ...whereImages.images.map((x) => x.step),
             ...(whereImages.more ? [whereImages.more] : []),
           ]
-        : [];
+        : []),
+    ];
     if (where?.partlyDone) {
       routes.push({
         tool: "acrobat",
@@ -1195,6 +1201,7 @@ export function buildActionPlan(
       routes,
       ...(where ? { where } : {}),
       ...(whereImages ? { whereImages } : {}),
+      ...(whereTables ? { whereTables } : {}),
       detailAnchor: `#cat-${id}`,
       estimate: estimateFixTime(id, findings, ft, c.findingDetails) ?? undefined,
     };

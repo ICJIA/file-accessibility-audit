@@ -115,7 +115,7 @@ export function locateUnscopedHeaders(
   tablePage: unknown,
   r: CellReader,
   budget: WorkBudget = documentBudget(),
-): { cells: HeaderCellLocation[]; firstPage?: number } {
+): { cells: HeaderCellLocation[]; firstPage?: number; rowPages: Array<number | undefined> } {
   const cells: HeaderCellLocation[] = [];
   /** For each column, how many more rows a cell above still covers. */
   let covered: number[] = [];
@@ -223,7 +223,7 @@ export function locateUnscopedHeaders(
     }
     cells.push(cell);
   }
-  return { cells, ...(known.length > 0 ? { firstPage: known[0] } : {}) };
+  return { cells, rowPages, ...(known.length > 0 ? { firstPage: known[0] } : {}) };
 }
 
 /**

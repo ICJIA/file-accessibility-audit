@@ -7,6 +7,7 @@
  */
 import type { CellsToFix } from "~/utils/tableCells";
 import type { ImagesToFix } from "~/utils/imagePlaces";
+import type { TablesToFix } from "~/utils/tablePlaces";
 import { escapeHtml } from "~/utils/escapeHtml";
 import { naReason } from "~/utils/modeDivergence";
 import { BANNER_EYEBROW, bannerMetaLine, fileTypeLabel } from "~/utils/reportBanner";
@@ -80,6 +81,16 @@ function whereList(where: CellsToFix | undefined): string {
   );
   if (where.more) items.push(`<li>${escapeHtml(where.more)}</li>`);
   return `<p style="font-size:13px;color:#fff;margin:8px 0 0"><strong>Where to fix it</strong></p><ul style="font-size:13px;color:#ddd;margin:4px 0 0;padding-left:18px">${items.join("")}</ul>`;
+}
+
+/** The tables to fix as a whole, above a step's routes. */
+function whereTablesList(where: TablesToFix | undefined): string {
+  if (!where) return "";
+  const items = where.tables.map(
+    (c) =>
+      `<li><strong style="color:#fff">${escapeHtml(c.place)}</strong>. ${escapeHtml(c.detail)}. ${escapeHtml(c.action)}.</li>`,
+  );
+  return `<p style="font-size:13px;color:#fff;margin:8px 0 0"><strong>Where to find each table</strong></p><ul style="font-size:13px;color:#ddd;margin:4px 0 0;padding-left:18px">${items.join("")}</ul>`;
 }
 
 /** The exact images to fix, above a step's routes. */
@@ -280,6 +291,7 @@ export function buildHtml(result: ReportResult, branding: BrandingInfo): string 
              <p style="font-size:12px;color:#999;margin:6px 0 0">${escapeHtml(s.why)}</p>
              ${whereList(s.where)}
              ${whereImagesList(s.whereImages)}
+             ${whereTablesList(s.whereTables)}
              ${routes}
            </li>`;
          })

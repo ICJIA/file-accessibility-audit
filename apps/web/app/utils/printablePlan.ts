@@ -178,6 +178,16 @@ function renderStep(step: PlanStep, criterionHref: (sc: string) => string | null
         (step.whereImages.more ? `<li>${escapeHtml(step.whereImages.more)}</li>` : "") +
         `</ul></div>`
       : "";
+  const tables = step.whereTables
+    ? `<div class="where"><p><strong>Where to find each table</strong></p><ul>` +
+      step.whereTables.tables
+        .map(
+          (c) =>
+            `<li><strong>${escapeHtml(c.place)}</strong>. ${escapeHtml(c.detail)}. ${escapeHtml(c.action)}.</li>`,
+        )
+        .join("") +
+      `</ul></div>`
+    : "";
   const routes = step.routes
     .map(
       (r) =>
@@ -212,6 +222,7 @@ function renderStep(step: PlanStep, criterionHref: (sc: string) => string | null
     `</div>` +
     `<p class="why">${escapeHtml(step.why)}</p>` +
     where +
+    tables +
     routes +
     wcag +
     `</li>`

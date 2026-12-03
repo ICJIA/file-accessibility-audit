@@ -62,7 +62,17 @@ export interface TableAnalysis {
   firstPage?: number;
   /** pdf.js ids of the caption's text. */
   captionIds?: string[];
+  /** When the rows do not all span the same number of grid columns: the
+   *  number most rows span, and the rows that differ (1-based, with the page
+   *  of each where the file says), at most MAX_UNEVEN_ROWS of them
+   *  (2026-12-03). For the report's "Where to fix it"; never read by a score. */
+  usualColumns?: number;
+  unevenRows?: Array<{ row: number; columns: number; page?: number }>;
+  unevenRowCount?: number;
 }
+
+/** How many odd rows of one table are named one by one. */
+export const MAX_UNEVEN_ROWS = 25;
 
 /** pdf.js's marked-content id for an MCID on the page whose object reference
  *  is `pageRef` ("12 0 R" → "p12R_mc3"; a non-zero generation "12 2 R" →
@@ -700,6 +710,21 @@ export function analyzeTable(
   if (result.columnCounts.length > 0) {
     const first = result.columnCounts[0];
     result.hasConsistentColumns = result.columnCounts.every((c) => c === first);
+  }
+  if (result.hasConsistentColumns === false) {
+    // The odd rows are the ones that differ from what most rows span — not
+    // from the first row, which is as often the odd one (a title row).
+    const tally = new Map<number, number>();
+    for (const c of result.columnCounts) tally.set(c, (tally.get(c) ?? 0) + 1);
+    const usual = [...tally].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]![0];
+    const odd = result.columnCounts
+      .map((columns, i) => ({ row: i + 1, columns, page: located.rowPages[i] }))
+      .filter((r) => r.columns !== usual);
+    result.usualColumns = usual;
+    result.unevenRowCount = odd.length;
+    result.unevenRows = odd
+      .slice(0, MAX_UNEVEN_ROWS)
+      .map(({ row, columns, page }) => ({ row, columns, ...(page !== undefined ? { page } : {}) }));
   }
 
   return result;

@@ -58,6 +58,24 @@ export interface TableCellLocation {
   scope?: "Row" | "Column";
 }
 
+/** One table with a problem of its own, as an author finds it (2026-12-03). */
+export interface TableLocation {
+  /** Which table, in reading order, out of how many. */
+  table: number;
+  tables: number;
+  /** Page of its first row, when the file says. */
+  page?: number;
+  rows?: number;
+  columns?: number;
+  /** No header cells at all, or rows that span different numbers of columns. */
+  problem: "no-headers" | "uneven";
+  /** For "uneven": what most rows span, and the rows that differ. */
+  usualColumns?: number;
+  unevenRows?: Array<{ row: number; columns: number; page?: number }>;
+  /** How many rows differ in all, when more than are listed. */
+  unevenRowCount?: number;
+}
+
 /** One image that needs a description, as an author finds it on the page. */
 export interface ImageLocation {
   /** 1-based page the image is painted on. Absent when the file does not say. */
@@ -95,6 +113,8 @@ export interface FindingDetail {
   cell?: TableCellLocation;
   /** The exact image, when the finding is about one. */
   image?: ImageLocation;
+  /** The table, when the finding is about one table as a whole. */
+  table?: TableLocation;
   /** WCAG success criteria the finding bears on, e.g. ["1.1.1"]. */
   sc?: string[];
 }
