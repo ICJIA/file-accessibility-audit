@@ -1,6 +1,6 @@
 {
   "name": "@icjia/a11y-audit",
-  "version": "1.189.0",
+  "version": "1.190.0",
   "private": true,
   "type": "module",
   "imports": {

@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.190.0",
+    meta: "Reviewed <strong>2026-12-03</strong> &middot; scope: a red/blue review of v1.189.0 and the table places.",
+    body: [
+      {
+        kind: "p",
+        html: "No new findings that put anyone's data at risk. An independent review of this release and the last one found five small weaknesses, all fixed here: the most a hostile file could have done was make its own report too large to produce, or make a button on a very old saved report do nothing. The new places in reports are page numbers and positions only, never words from your document. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.189.0",
     meta: "Reviewed <strong>2026-12-03</strong> &middot; scope: image places, the text-element image census, page progress, the printable checklist.",
     body: [

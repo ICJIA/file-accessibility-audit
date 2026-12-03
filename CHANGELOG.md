@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.190.0] - 2026-12-03
+
+### Changed
+
+- **Where each table is.** PDF reports place each table with no header cells, or with rows of uneven width: its page, its number among the document's tables in reading order (the numbering the cell places use), its size, and for uneven rows each row that differs from what most rows span, with its page (code pdf.table_markup.where_table; at most 25 of each kind, the rest counted by page with pdf.table_markup.where_more_tables). Shown under "Where to find each table", in the Acrobat steps, the printout and the HTML export; no cell's words or caption are quoted and no score moves. Red/blue review of everything since v1.188.2: nothing High or Medium; five Low/Info fixes (table places capped; the checklist ignores malformed stored entries; a stored list of image numbers is cut before it is read; a non-object message from the PDF process is ignored; tests isolate the activity-log folder). README, Technical Details and data policy v1.28 brought current: a saved report now says where a finding is, as numbers only; the analysis job in memory holds the page being read.
+
+### Notes
+
+- Tests 6,015 across 343 files (API 3,229 · Web 2,610 · CLI 176).
+
 ## [1.189.0] - 2026-12-03
 
 ### Changed
