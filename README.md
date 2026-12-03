@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.190.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6015%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.190.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6018%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1365,7 +1365,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**6,015 tests** across 343 test files (API 3,229 · Web 2,610 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**6,018 tests** across 343 test files (API 3,232 · Web 2,610 · CLI 176) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -2065,12 +2065,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.190.0 — 2026-12-03 · Where each table is (a red/blue review of v1.189.0 and the table places)
+### v1.190.1 — 2026-12-03 · Two ways a picture could be missed (the image census fixes)
 
-Independent red/blue review of 50b90668..HEAD (image places, the text-element image census, page progress IPC, the printable checklist, table places, test isolation). Checked and sound: every stored-report value reaching the checklist, printable plan and HTML export is escaped (probed with markup in every field); PageMap's inline style takes only clamped 0-1 numbers via pageBox; no v-html in the new components; the new arrays stay in the child process or are capped before they reach a report; progress messages are throttled, narrowed in the API process and never restart the time limit; the new location fields hold numbers only. Fixed: Low - per-table findings were uncapped and could push a report past the 4 MB result limit (now 25 per kind plus a count by page); Low - the checklist threw on malformed notAssessed entries in pre-seal stored reports (now filtered); Low - listedAll was mapped in full before trimming (now sliced first); Info - a primitive IPC message from the child would throw in the API process (now ignored); Info - ACTIVITY_LOG_DIR now isolated in tests. Left for a decision, both score-changing: an /Stm marked-content number equal to a page MCID can hide a picture from the in-text census (an author can only affect their own document's result); a 1x1 image stretched across a page is skipped by the 50-pixel rule. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,015 green. Lint, format check, typecheck and the production build were clean; the PDF accuracy gates and `pnpm e2e` passed.
+Closes the two Info items the v1.190.0 red/blue review left open, both about the accuracy of the image census rather than any exposure: a crafted /Stm number could hide a picture from the count, and an image declared tiny but drawn large was skipped. The new per-run formMcids array is a subset of the run's own mcids and stays inside the PDF process; streamOnlyMcidsByPage is bounded by the tag tree the walk already reads. No new input reaches a report; no score moved in the 379-row ledger. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,018 green. Lint, format check, typecheck and the production build were clean; the PDF trap battery, ledger, legal-basis, re-save and encoding gates passed.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.190.0 — 2026-12-03 · Where each table is (a red/blue review of v1.189.0 and the table places)
+
+Independent red/blue review of 50b90668..HEAD (image places, the text-element image census, page progress IPC, the printable checklist, table places, test isolation). Checked and sound: every stored-report value reaching the checklist, printable plan and HTML export is escaped (probed with markup in every field); PageMap's inline style takes only clamped 0-1 numbers via pageBox; no v-html in the new components; the new arrays stay in the child process or are capped before they reach a report; progress messages are throttled, narrowed in the API process and never restart the time limit; the new location fields hold numbers only. Fixed: Low - per-table findings were uncapped and could push a report past the 4 MB result limit (now 25 per kind plus a count by page); Low - the checklist threw on malformed notAssessed entries in pre-seal stored reports (now filtered); Low - listedAll was mapped in full before trimming (now sliced first); Info - a primitive IPC message from the child would throw in the API process (now ignored); Info - ACTIVITY_LOG_DIR now isolated in tests. Left for a decision, both score-changing: an /Stm marked-content number equal to a page MCID can hide a picture from the in-text census (an author can only affect their own document's result); a 1x1 image stretched across a page is skipped by the 50-pixel rule. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,015 green. Lint, format check, typecheck and the production build were clean; the PDF accuracy gates and `pnpm e2e` passed.
 
 ### v1.189.0 — 2026-12-03 · Where each image is (image places, the text-element image census, page progress, the printable checklist)
 

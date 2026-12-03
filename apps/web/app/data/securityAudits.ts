@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.190.1",
+    meta: "Reviewed <strong>2026-12-03</strong> &middot; scope: the image census fixes.",
+    body: [
+      {
+        kind: "p",
+        html: "No new findings. This release closes the last two items from the review in the previous one: two ways a picture in a document could be left out of the image check. Nothing about how files are handled or stored changed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.190.0",
     meta: "Reviewed <strong>2026-12-03</strong> &middot; scope: a red/blue review of v1.189.0 and the table places.",
     body: [

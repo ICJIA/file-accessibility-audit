@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.190.1] - 2026-12-03
+
+### Changed
+
+- **Two ways a picture could be missed.** The two score-changing items from the v1.190.0 red/blue review, fixed at the owner's request. An image under 50 pixels now counts as a picture when it is drawn over at least 5% of the page and is at least 8 pixels each way (pdfjsService shownLarge); a one-colour pixel stretched into a band stays skipped. A marked-content number reached only inside a form XObject (/Stm) no longer makes a picture painted on the page with the same number look tagged: pdf.js runs carry formMcids, qpdf reports streamOnlyMcidsByPage, and both image censuses (untagged, in a text element) match page numbers with page numbers. Traps 258 (a 40-pixel icon drawn a third of the page wide, outside the tags) and 259 (its twin marked as decoration); no score moved in the ledger. What's New entry for the day's fixes and tweaks.
+
+### Notes
+
+- Tests 6,018 across 343 files (API 3,232 · Web 2,610 · CLI 176).
+
 ## [1.190.0] - 2026-12-03
 
 ### Changed
