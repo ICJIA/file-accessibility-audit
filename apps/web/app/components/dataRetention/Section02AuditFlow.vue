@@ -76,14 +76,15 @@ Node.js garbage collector reclaims the buffer
       immediately afterward — which unzips and parses the in-memory buffer directly with JSZip and
       fast-xml-parser (see § 5); no temporary file is ever created for these formats. Since v1.100.0
       the web page usually drives an audit through a progress variant of this same pipeline (it
-      shows per-step status while you wait); the one retention difference is that the finished
-      report — the same result the synchronous path returns, never the file — waits in server
-      process memory until the page collects it, for at most 10 minutes, and delivery removes it
-      immediately (since tool v1.184.0 a timer enforces that limit even when the site has no other
-      visitors; before, an uncollected report was dropped the next time anyone used the service).
-      The uploaded file's own lifetime is unchanged. In every case, the uploaded content does not
-      persist on disk, in a cache, in a log file, or in any other location. The only thing a
-      browser-upload audit produces is metadata in the
+      shows per-step status while you wait, and since tool v1.189.0, for a PDF, the number of the
+      page being read — page numbers only); the one retention difference is that the finished report
+      — the same result the synchronous path returns, never the file — waits in server process
+      memory until the page collects it, for at most 10 minutes, and delivery removes it immediately
+      (since tool v1.184.0 a timer enforces that limit even when the site has no other visitors;
+      before, an uncollected report was dropped the next time anyone used the service). The uploaded
+      file's own lifetime is unchanged. In every case, the uploaded content does not persist on
+      disk, in a cache, in a log file, or in any other location. The only thing a browser-upload
+      audit produces is metadata in the
       <code class="text-xs font-mono">audit_log</code> table — described in § 8 — data about the
       file, never the file, and nothing about the caller (event type, filename, score, grade,
       timestamp, and SHA-256 hash of the file's bytes; the schema has no email, IP-address, or

@@ -242,8 +242,13 @@ try {
         five short lines (80 characters or fewer) that are styled to look like headings but are not
         marked as headings — so the report can name them — and — since v1.83.0 — an excerpt of up to
         80 characters from each box of text the document tags as an image, so the report can point
-        at the right box instead of telling an author to describe it. For example, the alt-text
-        check quotes each image's alt text so a reader can judge it (<code class="text-xs font-mono"
+        at the right box instead of telling an author to describe it. Since policy v1.28 a stored
+        report also says <em>where</em> a finding is, as numbers only: the page; for an image that
+        needs a description, its place among the pictures on that page and its position on the page
+        (as fractions of the page&rsquo;s width and height); for a table, its number among the
+        document&rsquo;s tables, its size, and which of its rows span a different number of columns.
+        These describe the layout of the document, never its words. For example, the alt-text check
+        quotes each image's alt text so a reader can judge it (<code class="text-xs font-mono"
           >packages/analyzer/src/scoring/pdf.ts</code
         >):
       </p>

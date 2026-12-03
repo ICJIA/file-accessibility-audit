@@ -43,11 +43,11 @@ useHead({
   ],
 });
 
-const POLICY_VERSION = "1.27";
+const POLICY_VERSION = "1.28";
 const POLICY_EFFECTIVE = "2026-08-09";
 // Must equal the date on § 14's newest entry — dataRetentionVersion.test.ts
 // holds both this and POLICY_VERSION to that entry.
-const POLICY_UPDATED = "2026-12-01";
+const POLICY_UPDATED = "2026-12-03";
 // The last full review of this policy against the code (§ 8a carries the
 // same date; dataRetentionReview2026_11_30.test.ts holds the two together).
 const POLICY_REVIEWED = "2026-11-30";

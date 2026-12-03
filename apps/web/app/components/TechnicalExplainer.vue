@@ -281,7 +281,10 @@
           >
           + status polling) that runs the identical steps and reports each one's real state while
           you wait — the synchronous endpoint above remains unchanged for every other caller and as
-          the page's automatic fallback.
+          the page's automatic fallback. Since v1.189.0 a PDF's step also says which page is being
+          read (&ldquo;Reading the text: page 74 of 246&rdquo;, then &ldquo;Checking images and
+          layout&rdquo; for PDF.js's second pass); the analysis process sends the page numbers at
+          most every quarter of a second, and nothing from the document travels with them.
         </p>
         <p class="text-[var(--text-muted)] mb-3">
           <strong>An audit survives leaving the page.</strong> A single-file upload runs as a
@@ -681,8 +684,11 @@
                 </td>
                 <td class="px-4 py-2">
                   Fallback image detection when QPDF finds no tagged images — deduplicates per page,
-                  filters out images smaller than 50px (spacers, borders). Count is approximate and
-                  may include decorative graphics.
+                  filters out images smaller than 50px (spacers, borders), reading each image's size
+                  from the paint instruction itself so the answer is the same on every run
+                  (v1.189.0). Count is approximate and may include decorative graphics. The same
+                  pass records where on its page each image is painted, for the report's
+                  &ldquo;Where to find each image&rdquo;.
                 </td>
               </tr>
               <tr class="border-b border-[var(--border-subtle)]">
@@ -1197,9 +1203,15 @@
               <code>/Alt</code> attribute; a figure counts once, described or not, however many
               images it paints (a logo and its drop shadow are one figure). PDF.js then checks every
               image painted on every page: one painted where no tag reaches it, and not marked as a
-              decorative artifact, counts as an undescribed image too (v1.166.1). If images exist
-              but none is tagged, the category scores <strong>0</strong> (Critical) instead of N/A.
-              <strong>N/A</strong> only if no images are detected by either tool.
+              decorative artifact, counts as an undescribed image too (v1.166.1). So does one
+              painted only inside a text element &mdash; a paragraph, heading, list item or table
+              cell &mdash; with no <code>/Figure</code> around it and no text alternative on
+              anything around it: a screen reader reaches it and has nothing to read (v1.189.0). If
+              images exist but none is tagged, the category scores <strong>0</strong> (Critical)
+              instead of N/A. <strong>N/A</strong> only if no images are detected by either tool.
+              Each image that needs a description is also placed for the author: its page, its place
+              among the pictures on that page counting from the top, and where on the page it sits,
+              worked out from the position PDF.js paints it at.
             </p>
           </div>
           <div
@@ -1246,7 +1258,11 @@
               <strong>a regular grid</strong> (consistent column counts after row/column-span
               accounting), and — <em>only</em> for tables whose headers run along more than one edge
               or contain spanned cells — a <code>/Scope</code> or <code>/Headers</code> association,
-              without which the header-to-data relationship cannot be determined.
+              without which the header-to-data relationship cannot be determined. The report places
+              what it finds: each header cell without a Scope by page, table, row and column
+              (v1.188.0), and each table with no header cells or with rows of uneven width by page,
+              its number among the document's tables, its size and the rows that differ (v1.190.0)
+              &mdash; places only, never a score.
               <strong>Reported but never scored:</strong> missing <code>/Scope</code> on plain
               one-header-row tables (the shape already answers the question — a PDF/UA-only item),
               nested tables, captions, and — in every format — header cells that hold no text, or

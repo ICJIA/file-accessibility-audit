@@ -6,6 +6,16 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.28 · 2026-12-03</strong> — A report now says where a finding is, so that an
+        author can find it: the page, an image&rsquo;s place among the pictures on its page and its
+        position on the page, and a table&rsquo;s number, size and uneven rows. These are numbers
+        that describe the document&rsquo;s layout, never its words, and like everything else in a
+        report they are kept only in a report someone chose to save or share (§§ 8, 8a). While a PDF
+        is being checked, the job held in server memory also holds the number of the page being
+        read, which goes with the job (§ 2). The printable checklist for a person is built in the
+        browser from the report already on the page: nothing is sent or kept.
+      </li>
+      <li>
         <strong>v1.27 · 2026-12-01</strong> — A report can now quote the words of a table&rsquo;s
         header cells, so that an author can find the one that needs fixing: only cells with that
         defect, up to 60 characters each and at most 25 of them, with the table&rsquo;s caption (up

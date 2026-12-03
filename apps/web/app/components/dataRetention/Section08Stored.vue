@@ -74,6 +74,11 @@
             styled to look like headings, and — for a box of text that the document tags as an image
             — an excerpt of up to 80 characters of that text, quoted inside the findings (§ 8a)
           </li>
+          <li>
+            For a shared report: where each finding is, as numbers — page numbers, an image&rsquo;s
+            place among the pictures on its page and its position on the page, a table&rsquo;s
+            number, size and uneven rows — never the document&rsquo;s words (§ 8a)
+          </li>
           <li>Server-side timestamps for every lifecycle event</li>
           <li>Job status, step name, progress percentage</li>
           <li>
