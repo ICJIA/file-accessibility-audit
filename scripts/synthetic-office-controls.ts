@@ -4431,11 +4431,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-312-docx-two-undescribed-pictures-in-one-group.docx": {
     label: "Word: two undescribed pictures in one group — each named, not both called the group",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-313-docx-link-with-no-text-in-the-page-header.docx": {
     label: "Word: a link with no text in the page header — placed in the header",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-308-docx-language-code-that-is-no-language.docx": {
     label: "Word: a document whose language is declared as \u201cxx-XX\u201d",
@@ -4443,7 +4443,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-304-docx-descriptions-the-program-wrote.docx": {
     label: "Word: pictures still carrying the description Word guessed for them",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-293-pptx-no-slides.pptx": {
     label: "PowerPoint: a deck with no slides — refused, not graded",
@@ -4451,7 +4451,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-294-xlsx-empty-workbook.xlsx": {
     label: "Excel: a workbook with nothing typed into it — refused, not graded 100",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-295-docx-nothing-in-the-body.docx": {
     label: "Word: a document with nothing in its body — refused, not graded",
@@ -4463,7 +4463,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx": {
     label: "Word: a text box holding a sentence and a described picture — nothing undescribed",
-    chip: "held",
+    chip: "bug",
   },
   "synthetic-288-docx-text-box-with-words-and-an-undescribed-picture.docx": {
     label: "Word: the same text box with the picture undescribed — reported once, not twice",
@@ -4471,16 +4471,16 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-289-docx-deleted-picture-and-deleted-heading-text.docx": {
     label: "Word: a deleted picture and a deleted heading in tracked changes — not the document",
-    chip: "held",
+    chip: "bug",
   },
   "synthetic-284-docx-title-row-marked-as-the-header-row.docx": {
     label: "Word: the header-row mark is on a title row, not on the row of column headings",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx": {
     label:
       "Word: section titles made bold and large by a home-made paragraph style, not a Heading style",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-277-docx-headings-faked-with-a-character-style.docx": {
     label: "Word: section titles made bold and large by a character style",

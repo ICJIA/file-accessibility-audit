@@ -6768,11 +6768,11 @@ type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
   "synthetic-311-language-declared-on-the-document-tag.pdf": {
     label: "The language declared on the top tag, not in the document settings — still declared",
-    chip: "held",
+    chip: "bug",
   },
   "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf": {
     label: "Nine tenths of the text painted outside the tags — not a moderate problem",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf": {
     label: "Four lines of twenty outside the tags — still a moderate one",
@@ -6780,7 +6780,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-305-language-code-that-is-no-language.pdf": {
     label: "A document whose language is declared as “zz”",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-306-language-declared-as-undetermined.pdf": {
     label: "A document whose language is declared as “und” — undetermined",
@@ -6793,7 +6793,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   "synthetic-299-alt-text-that-describes-nothing.pdf": {
     label:
       "Seven pictures “described” as a full stop, TODO, a camera file name, Word’s automatic guess …",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-300-short-descriptions-that-are-descriptions-twin.pdf": {
     label: "Fourteen short but real descriptions, some using the same words — none a placeholder",
@@ -6801,7 +6801,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-301-form-tooltips-that-label-nothing.pdf": {
     label: "Form fields whose tooltips are “Text1” and “undefined”",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-302-form-tooltips-that-are-labels-twin.pdf": {
     label: "Tooltips that begin with the same words and are real labels",
@@ -6809,12 +6809,12 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-303-title-left-as-the-word-title.pdf": {
     label: "A document whose title is the word “Title”",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf": {
     label:
       "A tagged page that is one undescribed drawing — the verdict must name what the grade counts",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf": {
     label: "The same drawing inside a described figure — nothing to report",
@@ -6822,7 +6822,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-290-no-pages.pdf": {
     label: "A PDF with no pages — refused, not graded",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-291-three-blank-tagged-pages.pdf": {
     label: "Three blank pages in a tagged, titled file — refused, not graded",
@@ -6834,7 +6834,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-285-described-figure-around-an-inner-figure.pdf": {
     label: "A described figure with a second figure tag inside it — one picture, described",
-    chip: "held",
+    chip: "bug",
   },
   "synthetic-286-inner-figure-under-a-placeholder-description.pdf": {
     label: "The same nested figures under a placeholder description — still undescribed",
@@ -6842,7 +6842,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-279-one-header-cell-at-the-end-of-a-table.pdf": {
     label: "A table whose only header cell is its last cell",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-280-totals-row-tagged-as-headers.pdf": {
     label: "A table whose totals row, at the bottom, is tagged as its headers",
@@ -6854,7 +6854,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-282-top-row-headings-marked-as-row-headers.pdf": {
     label: "Column headings every one of which is marked as a row heading",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-283-two-columns-of-row-labels-twin.pdf": {
     label: "Two columns of row labels, correctly marked — not the wrong way round",
@@ -6868,7 +6868,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   // trap's `truth` and in the commit that added it.
   "synthetic-274-scanned-pages-wrapped-in-described-figures.pdf": {
     label: "Five scanned pages, each wrapped in a figure described “Scanned page 1”",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-275-cover-and-back-cover-pictures-twin.pdf": {
     label: "Full-page pictures on the front and back cover of a report of real text",
@@ -6880,7 +6880,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-264-same-image-reused-outside-the-tags.pdf": {
     label: "One stored photograph drawn three times — once described, twice outside the tags",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-265-same-image-in-three-described-figures-twin.pdf": {
     label: "The same photograph drawn three times, each in its own described figure",
@@ -6888,7 +6888,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-266-line-drawing-stored-as-a-stencil.pdf": {
     label: "A large line drawing stored as a stencil (an image mask), outside the tags",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-267-picture-written-inline-in-the-page.pdf": {
     label: "A picture written straight into the page instead of stored as an object",
@@ -6896,7 +6896,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-268-wide-banner-under-fifty-pixels-tall.pdf": {
     label: "A letterhead banner 600 pixels wide and 45 tall — not a spacer",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-269-small-logo-drawn-an-inch-wide.pdf": {
     label: "A logo saved at 48 pixels and drawn an inch wide — not a spacer",
@@ -6908,7 +6908,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-271-same-image-in-four-figures-two-undescribed.pdf": {
     label: "Two undescribed photographs the report used to call drawn shapes",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-272-undescribed-small-logo-in-a-figure.pdf": {
     label: "An undescribed small logo the report used to call a drawn shape",
@@ -6916,7 +6916,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-262-body-text-marked-as-decoration.pdf": {
     label: "The whole body marked as decoration, so a screen reader skips it",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-263-running-header-and-page-number-twin.pdf": {
     label: "A running header and a page number marked as decoration — what the mark is for",
@@ -6924,7 +6924,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-260-tag-tree-the-catalog-does-not-use.pdf": {
     label: "A full set of tags left in the file that the document no longer points to",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-261-tags-removed-by-a-later-save.pdf": {
     label: "A tagged document saved again without its tags — the old tags are still in the bytes",
