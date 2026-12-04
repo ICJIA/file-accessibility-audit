@@ -14,8 +14,20 @@ describe("document dates are stable between the server and the browser", () => {
   });
 
   it("without a time zone it is the reader's local time, unlabelled, as before", () => {
+    // The day is the 21st, 22nd or 23rd depending on where the suite runs
+    // (UTC-11 to UTC+14), so the expected text is worked out in that zone.
     const local = formatMetaDate(iso);
-    expect(local).toMatch(/^June 2[12], 2023 at \d{1,2}:\d{2} [AP]M$/);
+    const expected = new Date(iso).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    expect(local).toBe(expected);
+    expect(local).toMatch(/^June 2[123], 2023 at \d{1,2}:\d{2} [AP]M$/);
+    expect(formatMetaDate(iso, "Pacific/Kiritimati")).toBe("June 23, 2023 at 1:32 AM");
+    expect(formatMetaDate(iso, "Pacific/Pago_Pago")).toBe("June 22, 2023 at 12:32 AM");
   });
 
   it("metadataItemsFor passes the time zone to both PDF dates", () => {
