@@ -62,17 +62,25 @@ describe("numeric character references are decoded, as XML requires", () => {
 
   it("PowerPoint's line breaks in alt text arrive as line breaks", async () => {
     // Real PowerPoint writes descr="…&#xA;&#xA;Description automatically generated".
+    // Since 2026-12-04 that closing line marks a description the program
+    // wrote, which counts as missing — so the decoded text is read where a
+    // placeholder is kept, and a description a person wrote shows the same
+    // decoding in altText.
     const a = await analyzePptx(
       await buildPptx({
         slides: [
           {
             title: "Chart",
-            body: picture({ descr: "A bar chart&#xA;&#xA;Description automatically generated" }),
+            body:
+              picture({ descr: "A bar chart&#xA;&#xA;Description automatically generated" }) +
+              picture({ descr: "A bar chart&#xA;&#xA;Job Training received the most." }),
           },
         ],
       }),
     );
-    expect(a.images[0]!.altText).toBe("A bar chart\n\nDescription automatically generated");
+    expect(a.images[0]!.altText).toBeNull();
+    expect(a.images[0]!.placeholderAlt).toBe("A bar chart\n\nDescription automatically generated");
+    expect(a.images[1]!.altText).toBe("A bar chart\n\nJob Training received the most.");
   });
 });
 
