@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.192.0] - 2026-12-04
+
+### Security
+
+- **A full review from seven sides, and what it found.** On 2026-12-04 the site was unreachable for 6 h 45 min (nginx failed to restart after a nightly security upgrade; the fault was a host name in another site's configuration on the shared server). That was followed the same day by seven independent reviews of the whole service, each asked to find what is wrong. This release is what they found, fixed.
+
+**Grading.** A PDF could be graded A although a screen reader could read almost none of it: with all its text marked as decoration; with its tags cut loose by a later save; as a scan with each page labelled as a figure. Pictures stored as stencils or written inline, pictures reused outside the tags, and banners under 50 pixels tall were not counted. One header cell anywhere satisfied a table. Word headings made with a named style were not seen. Descriptions Office writes by itself, placeholders such as "x", form labels such as "Text1", titles such as "Title" and language codes such as "zz" were accepted. A document with nothing in it was graded; it is now refused (new API code `FILE_EMPTY`). Three findings that were reported and not true are fixed (a figure inside a described figure, a Word text box counted as a second picture, tracked deletions read as live content). The deduction for untagged text now grows with how much of it there is. WCAG 2.2-only notes are listed on their own and no longer counted as WCAG 2.1 criteria. A single letterhead line above the first heading of a Word document is not an unmarked heading. In the test set of real documents 22 changed score and 12 changed grade; every one was checked against the document itself. 57 new trap documents (316 in all).
+
+**Security.** One address could hold both analysis slots and the waiting line with a 41 KB PDF, and could push the API past its memory limit with 28 uploads. The analysis line now knows the caller (one running and six waiting each; the next slot goes to whoever has used least), and uploads held in memory are counted in bytes (250 MB in all, 75 MB a caller). The same sealed result saved again returns the same link. Page audits have an allowance of their own (30 an hour). Repair limits count an IPv6 caller by its /56.
+
+**Privacy.** veraPDF and the repair converter wrote pieces of the PDF they were reading to the server's shared temporary directory, and a run that was stopped left them there. Each run now has a private folder that is deleted afterwards. A repaired file's name leaves its event when the job's row is deleted; a purged row leaves the database's main file promptly; API responses are not cacheable; the repair token no longer stays in the address bar or reaches a new tab or the analytics script. Data-retention policy v1.30 corrects the places where it said more than was true.
+
+**Operations.** Only the API migrates the database, and a deploy takes its snapshot before the pull. One deploy at a time. A new version that answers but cannot audit is rolled back. `rebuild.sh` saves PM2's process list after every healthy deploy and says so, and names the cause when nothing answers at the public address (a stopped nginx, a refused certificate and a failed name lookup are told apart). The backup streams the database instead of holding it in memory; a restore refuses while the database is in use. The service checks a small document of its own every 15 minutes and reports `self_test` when that fails. The weekly production check also covers the website's own upload route, a saved report, `/status` and the certificate.
+
+**The website.** Light-theme colours in the fix instructions that were as faint as 1.39:1 are now 6.88:1 or better; a report no longer scrolls sideways at 320 px; scrolling regions can be reached from the keyboard; a mistyped report link answers 404; there is an error page in the site's own layout; an exported report has a heading and working links; the "Shared on" date is right in every time zone.
+
+**The tests.** Category weights are pinned. Seven security behaviours that no test covered are covered. 36 tests that could not fail are replaced. The API suite passes in any order. Two accuracy gates no longer pass when documents cannot be read. The score ledger cannot be re-blessed without a written reason. The command-line tool's output no longer omits the list-structure category.
+
+### Notes
+
+- Tests 6,693 across 380 files (API 3,723 · Web 2,766 · CLI 204).
+
 ## [1.191.1] - 2026-12-04
 
 ### Fixed

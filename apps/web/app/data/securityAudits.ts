@@ -54,6 +54,44 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.192.0",
+    meta: "Reviewed <strong>2026-12-04</strong> &middot; scope: the whole service: grading, security, privacy, the website, the tests and operations.",
+    body: [
+      {
+        kind: "p",
+        html: "On December 4, 2026 this service was reviewed from seven sides at once by reviewers who were asked to find what is wrong with it. Everything below was found that day and is fixed in this version.",
+      },
+      {
+        kind: "p",
+        html: "<strong>Pieces of uploaded PDFs were being left in a shared folder on the server.</strong> One of the tools that reads a PDF wrote working files to a folder other accounts on the server could read, and left them there if the check was cut short. A reviewer found this by putting marker text in test PDFs and then searching the server for it. Those files now go to a private folder that is emptied after every check, and anything left from before is deleted when the service starts. The live server held eight small leftover files.",
+      },
+      {
+        kind: "p",
+        html: "<strong>One visitor could keep everyone else waiting.</strong> A small, specially built PDF could occupy the service for over a minute, and a few of them from one address made other visitors wait and then be told the server was busy. Each visitor's documents are now checked one at a time, so one address can no longer take every place. A second way to exhaust the server's memory with many large uploads is also closed.",
+      },
+      {
+        kind: "p",
+        html: "<strong>No way was found to read someone else's document or report, or to forge a report.</strong>",
+      },
+      {
+        kind: "p",
+        html: "<strong>The data policy said more than was true in a few places</strong>, and has been corrected (policy v1.30). It said an audit never writes to disk; a PDF's working copies are on disk for the seconds the check takes. It called everything a saved report can quote from a document &ldquo;short&rdquo;; a description an author typed for an image can run to 4,000 characters. A repaired file's name was kept in the repair's record for seven years; it is now removed after 30 days.",
+      },
+      {
+        kind: "p",
+        html: "<strong>Smaller things, all fixed:</strong> a deleted record could still be read in the raw database file for a while after deletion; a link that opens a repaired file could be passed to another browser tab; the same report could be saved over and over.",
+      },
+      {
+        kind: "p",
+        html: "<strong>Grading.</strong> The same day's review found documents that a screen reader cannot use being graded A, and fixed each way it could happen; the What&rsquo;s New page and the &ldquo;Can I trust this?&rdquo; page describe every one. <strong>Running the service.</strong> The outage of December 4 (6 hours 45 minutes, caused by another site's settings on the shared server) led to changes that restart the web server by itself and make a deploy say plainly when the site cannot be reached.",
+      },
+      {
+        kind: "p",
+        html: "Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.191.1",
     meta: "Reviewed <strong>2026-12-04</strong> &middot; scope: every outbound link on the site and in reports.",
     body: [

@@ -300,7 +300,7 @@ releases (write a short "no new findings; release covered X" entry).
 
 ---
 
-## API surface (current as of v1.168.0)
+## API surface (current as of v1.192.0)
 
 Every endpoint under `/api` is public — no auth of any kind, rate-limited
 per IP (the optional `API_PRIVILEGED_TOKEN` bearer token selects the
@@ -308,7 +308,7 @@ generous rate tier and the URL-allowlist bypass):
 
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/api/analyze` | POST | Upload + audit a PDF, Word (.docx), PowerPoint (.pptx), or Excel (.xlsx) file |
+| `/api/analyze` | POST | Upload + audit a PDF, Word (.docx), PowerPoint (.pptx), or Excel (.xlsx) file. A document with nothing in it (no pages, blank pages, no slides, an empty workbook or body) is refused 422 `FILE_EMPTY`, not graded (v1.192.0) |
 | `/api/analyze-job` | POST | The same audit as a job with observable steps (v1.100.0) — returns 202 `{ jobId, token }`. What the web page uses; it falls back to `/api/analyze` |
 | `/api/analyze-job/:id` | GET | Poll a job (`?t=<token>`): step states, then the result (or the error body `/api/analyze` would send) exactly once. Exempt from the global limiter; has its own |
 | `/api/analyze-url` | POST | Audit a document (PDF/DOCX/PPTX/XLSX) by URL — returns the full AnalysisResult, not persisted |
