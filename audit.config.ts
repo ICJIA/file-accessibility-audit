@@ -2645,8 +2645,9 @@ export const ANALYSIS = {
    *
    * Why (2026-12-04): the line was first-in-first-out with no idea who was
    * asking, so one address could fill all MAX_QUEUED_ANALYSES places and
-   * every other visitor was refused at once. Six leaves room for several
-   * people behind one shared address, and four places for everyone else.
+   * every other visitor was refused at once. Six leaves room for a batch
+   * (the page keeps two files in flight) and for several people behind one
+   * shared address, and four places for everyone else.
    *
    * The service token is not limited by this.
    *
@@ -2667,8 +2668,12 @@ export const ANALYSIS = {
    *
    * The cost: two people behind one shared address (an office network) who
    * upload at the same moment are checked one after the other, not side by
-   * side. Typical documents take a few seconds. The site sends a batch one
-   * file at a time, so a single visitor never has two running anyway.
+   * side. Typical documents take a few seconds. It also slows a batch: the
+   * page sends two files at a time (BATCH concurrency in apps/web), and the
+   * second now waits for the first, so a 25-file batch takes about as long
+   * as its files do one after another, where before two ran side by side.
+   * (An earlier version of this comment said the page sends one at a time.
+   * It does not.)
    *
    * The service token is not limited by this.
    *
@@ -3717,7 +3722,7 @@ export const UPLOAD_GUARD = {
 
   /**
    * The share of that ONE caller may hold: three full-size documents. The
-   * site sends a batch one file at a time, so a visitor holds one. The
+   * page keeps two files of a batch in flight, so a visitor holds two. The
    * service token is not limited by this (it counts toward the total).
    *
    * SAFE TO CHANGE: Yes — keep it at or above ANALYSIS.MAX_FILE_SIZE_MB.

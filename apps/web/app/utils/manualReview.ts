@@ -7,7 +7,7 @@ import type { PdfUaVerdict } from "@file-audit/shared";
  * the report then has almost nothing to say to its author — who is, reasonably,
  * curious: *what should I still look at?* The honest answer is that these
  * checks verify accessibility structure EXISTS; almost none of them can judge
- * whether it is CORRECT. Alt text of "image" passes. A heading that describes
+ * whether it is CORRECT. Alt text of "a chart" passes. A heading that describes
  * the wrong section passes. A reading order tagged in the wrong sequence
  * passes if it is tagged at all. That gap is invisible on a clean report
  * unless the report names it.

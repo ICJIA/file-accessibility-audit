@@ -404,7 +404,7 @@
           flag, which outputs the PDF's complete internal object graph as machine-readable JSON. The
           server writes the uploaded PDF to a temporary file, runs
           <code class="text-xs bg-[var(--surface-deep)] px-1.5 py-0.5 rounded"
-            >qpdf --json /tmp/&lt;uuid&gt;.pdf</code
+            >qpdf --json &lt;private temp folder&gt;/&lt;uuid&gt;.pdf</code
           >, parses the resulting JSON, and immediately deletes the temp file. The subprocess has a
           30-second timeout and a 50 MB output buffer to handle complex documents safely.
         </p>
@@ -450,7 +450,7 @@
               </tr>
               <tr class="border-b border-[var(--border-subtle)]">
                 <td class="px-4 py-2">Language declaration</td>
-                <td class="px-4 py-2">Catalog <code>/Lang</code></td>
+                <td class="px-4 py-2">Catalog <code>/Lang</code>, or <code>/Lang</code> on the top-level tag</td>
                 <td class="px-4 py-2">Language accessibility (screen reader pronunciation)</td>
               </tr>
               <tr class="border-b border-[var(--border-subtle)]">
@@ -697,12 +697,14 @@
                   <code>page.getOperatorList()</code> + image object resolution
                 </td>
                 <td class="px-4 py-2">
-                  Fallback image detection when QPDF finds no tagged images — deduplicates per page,
-                  filters out images smaller than 50px (spacers, borders), reading each image's size
-                  from the paint instruction itself so the answer is the same on every run
-                  (v1.189.0). An image under 50 pixels still counts when it is drawn over at least
-                  5% of the page (a small icon shown large); one a few pixels across can show only a
-                  colour, and stays skipped (v1.190.1). Count is approximate and may include
+                  Fallback image detection when QPDF finds no tagged images. It counts every place a
+                  picture is drawn (the same stored image drawn in three places is three), including
+                  one-colour stencils and pictures written inline (v1.192.0), reading each image's
+                  size from the paint instruction itself so the answer is the same on every run
+                  (v1.189.0). An image is skipped as a spacer only when it is small both ways: under
+                  50 pixels and drawn under 50 points in both directions, and not covering 5% of the
+                  page. Anything under 8 pixels either way can show only a colour and is always
+                  skipped. Count is approximate and may include
                   decorative graphics. The same pass records where on its page each image is
                   painted, for the report's &ldquo;Where to find each image&rdquo;.
                 </td>
@@ -851,7 +853,7 @@
           Both views end with <strong>&ldquo;Still worth checking by hand&rdquo;</strong>, which
           appears on every report at every score — including a perfect one. These checks confirm
           that accessibility structure is <em>present</em>; almost none of them can judge whether it
-          is <em>correct</em>. Alt text reading &ldquo;image&rdquo; passes. A heading describing the
+          is <em>correct</em>. Alt text reading &ldquo;a chart&rdquo; passes. A heading describing the
           wrong section passes. So each check a document passed contributes the one judgment the
           tool could not make, and the WCAG criteria this tool does not evaluate at all are listed
           by name.
@@ -1128,8 +1130,11 @@
               share of <strong>unmapped glyphs</strong> (characters that extract as unpronounceable
               symbols — 1.1.1, Matterhorn 10) caps at 50, and
               <strong>visible text outside every tagged run</strong> (1.3.1, Matterhorn 01-005/006,
-              with the affected pages named) caps at 50 or 85 by share; a handful of either stays an
-              advisory. <strong>Non-embedded fonts are reported but never scored</strong> — no WCAG
+              with the affected pages named) caps at 85 for a small share and then lower as the share
+              grows, down to 0 when none of the text is in the tags; a handful of either stays an
+              advisory. Text <strong>marked as decoration</strong> is judged the same way (since
+              v1.192.0): when more than half of a document's visible text sits inside artifact runs,
+              a screen reader skips it, and it is scored as content hidden from screen readers. <strong>Non-embedded fonts are reported but never scored</strong> — no WCAG
               criterion requires embedding (a substituted font still renders and reads aloud);
               PDF/UA does, so they appear as a PDF/UA-only item. This category carries the highest
               weight because if text can't be extracted, nothing else matters.
@@ -1159,8 +1164,9 @@
               2026-09-02). Word, PowerPoint and Excel titles get the same check since 2026-10-05 —
               PowerPoint's own default, "PowerPoint Presentation", included. Plus 50 points for a
               usable language declaration. The language <em>value</em> is checked two ways, each a
-              confirmed 3.1.1 failure at half credit: a declaration that is not a usable code
-              ("english", "en_US"), and a declaration that
+              confirmed 3.1.1 failure at half credit: a declaration that is not a real language code
+              ("english", "en_US", "zz", or the codes that mean no particular language: "und",
+              "zxx", "mis", "mul" and the private-use range), and a declaration that
               <em>contradicts the text's actual language</em> (a stopword-based check with four
               guards against false accusations). Word and PowerPoint declarations get the same two
               checks since 2026-10-05, with one more guard: a language the file itself marks on some
@@ -1171,8 +1177,8 @@
               <code>DisplayDocTitle</code> viewer flag counts too (since 2026-09-01): a title that
               is set but not displayed earns half the title credit and is a confirmed 2.4.2 failure
               — W3C's own PDF technique for 2.4.2 (PDF18) sets the flag, and with it off every
-              viewer shows the filename instead. Checked in QPDF's catalog <code>/Lang</code>
-              and PDF.js metadata.
+              viewer shows the filename instead. Checked in the catalog's <code>/Lang</code>, the
+              <code>/Lang</code> on the top-level tag, and PDF.js metadata.
             </p>
           </div>
           <div
@@ -1222,7 +1228,8 @@
               <em>How it's scored:</em> The percentage of images that have alt text. QPDF finds each
               <code>/Figure</code> structure element and checks whether it has an
               <code>/Alt</code> attribute; a figure counts once, described or not, however many
-              images it paints (a logo and its drop shadow are one figure). PDF.js then checks every
+              images it paints (a logo and its drop shadow are one figure), and a figure inside a
+              described figure is covered by that description (v1.192.0). PDF.js then checks every
               image painted on every page: one painted where no tag reaches it, and not marked as a
               decorative artifact, counts as an undescribed image too (v1.166.1). So does one
               painted only inside a text element &mdash; a paragraph, heading, list item or table
@@ -1274,7 +1281,8 @@
               in its area, read from the page itself (since 2026-10-06): a grid used only to line
               things up, which Word has never scored either. A ruled table without header cells is
               still a data table missing its headers. What is scored is what WCAG 1.3.1 requires:
-              <strong>header cells</strong> (<code>/TH</code> present),
+              <strong>header cells</strong> (<code>/TH</code> in the first row, or at the start of a
+              row — one header cell somewhere else does not make a header, since v1.192.0),
               <strong>row structure</strong> (cells grouped in <code>/TR</code>),
               <strong>a regular grid</strong> (consistent column counts after row/column-span
               accounting), and — <em>only</em> for tables whose headers run along more than one edge
@@ -1336,7 +1344,9 @@
             <p class="text-xs text-[var(--text-muted)]">
               <em>How it's scored:</em> <strong>N/A</strong> if no form fields. Percentage of widget
               annotations (form fields) that have a <code>/TU</code> (tooltip) attribute, which
-              serves as the accessible label. QPDF checks both the widget annotation and the
+              serves as the accessible label. A tooltip that is blank, a note left for later, or the
+              form tool's own field name ("Text1", "Check Box 3", "undefined") does not count as a
+              label (v1.192.0). QPDF checks both the widget annotation and the
               <code>/AcroForm</code> fields array. Since v1.94.0, visible widgets that no structure
               element references (no <code>/OBJR</code> — a screen reader following the structure
               never reaches them) reduce the score proportionally as well, the same treatment
@@ -1409,8 +1419,15 @@
             <li>
               <strong>Untagged visible text (PDF, 1.3.1):</strong> characters painted outside the
               tag structure and not marked as artifacts fail when they are at least 2 % of the
-              visible text <em>and</em> at least 50 characters (score capped at 85); at 10 % and 200
-              characters the cap is 50.
+              visible text <em>and</em> at least 50 characters (score capped at 85); from 10 % and 200
+              characters the cap falls as the share rises: 50 at a tenth, 40 at half, 0 when none of
+              the text is in the tags.
+            </li>
+            <li>
+              <strong>Text marked as decoration (PDF, 1.3.1):</strong> when more than half of the
+              visible text, and at least 200 characters, sits inside artifact runs, it is scored as
+              content hidden from screen readers, on the same falling scale. A running header, a
+              footer and page numbers never come near half.
             </li>
             <li>
               <strong>Unmappable characters (PDF, 1.1.1):</strong> glyphs that extract as
@@ -1431,11 +1448,14 @@
             </li>
             <li>
               <strong>Word fake headings (1.3.1 / F2):</strong> a paragraph with no Heading style,
-              120 characters or shorter, whose own runs are bold at 14 pt or larger. Paragraphs
+              120 characters or shorter, whose runs are bold at 14 pt or larger, whether that is set on
+              the text itself or comes from its paragraph or character style. Paragraphs
               inside data-shaped tables (two or more rows and columns) and inside text boxes are not
               counted — a title in a one-row banner table still is; "Title" and "Subtitle" styles
               are structural. With no Heading styles anywhere, a single such paragraph is the
-              document's title and is not scored; two or more are sections.
+              document's title and is not scored; two or more are sections. In a document that has
+              real headings, one such line above the first heading is a letterhead: it is reported
+              and not scored (v1.192.0).
             </li>
           </ul>
         </div>
@@ -1468,10 +1488,12 @@
         </h4>
         <p class="text-xs text-[var(--text-muted)] mb-3">
           In addition to the nine PDF categories scored above, the tool appends additional findings
-          to relevant categories. These are informational and never move a score — the alt-text
-          quality census (boilerplate descriptions such as "image" or "picture") is reported for
-          review only; whitespace-only alternate text is treated as missing by the alt-text check
-          itself. They provide deeper insight into the document's accessibility posture.
+          to relevant categories. These are informational and never move a score. (A description
+          that is only a placeholder word such as "image" or "picture", a file name, a camera or
+          screenshot name, a note such as "TODO", or Office's own "Description automatically
+          generated" text is not one of these: it counts as missing in the alt-text score itself, as
+          whitespace-only text does. The remaining quality notes — hex strings, long strings without
+          spaces — are reported for review only.) They provide deeper insight into the document's accessibility posture.
         </p>
         <!-- A wide table scrolls sideways inside this box on a narrow
              screen, so the box takes keyboard focus (WCAG 2.1.1). -->
@@ -1695,11 +1717,12 @@
       <div>
         <h3 class="font-semibold text-[var(--text-heading)] mb-2">Scanned Document Detection</h3>
         <p class="text-[var(--text-muted)]">
-          A PDF is flagged as a scanned image when
-          <strong>both</strong> conditions are true: PDF.js extracts fewer than 50 characters of
-          text content (indicating no real text layer) and QPDF finds no StructTreeRoot (indicating
-          no semantic tags). This combination means the document is an unremediated scanned image
-          that screen readers cannot access at all.
+          A PDF is treated as scanned in two cases. One: it has no text that can be extracted, it
+          has images, and it has no tags — an unremediated scan that screen readers cannot read at
+          all. Two (since v1.192.0): most of its pages are pictures of pages — one image covering at
+          least 90% of the page with 100 characters of text or fewer — whatever tags or descriptions
+          the file carries. A page number under a picture of a page does not make it text, and a
+          figure labelled "Scanned page 4" does not describe it.
         </p>
       </div>
 
@@ -2030,7 +2053,7 @@ Output finalized OR job marked failed. Scratch dir wiped in `finally`.</pre>
             <strong>Runtime:</strong> OpenJDK 17+ (<code class="font-mono">java -version</code> ≥ 11
             required; install via
             <code class="font-mono">apt install openjdk-17-jre-headless</code>
-            on Ubuntu 22.x).
+            on Ubuntu).
           </li>
           <li>
             <strong>JVM heap cap:</strong>
@@ -2285,7 +2308,7 @@ WCAG criterion failing in output, not in input
 
       <div>
         <h3 class="font-semibold text-[var(--text-heading)] mb-2 mt-5">
-          Deploy Topology (Ubuntu 22.04 + PM2 + Nginx + DigitalOcean)
+          Deploy Topology (Ubuntu 24.04 + PM2 + Nginx + DigitalOcean)
         </h3>
         <p class="text-[var(--text-muted)] mb-3">
           The API spawns the worker via
@@ -2347,8 +2370,9 @@ pm2 restart ecosystem.config.cjs</pre>
               ><strong>Alt text quality:</strong> For PDFs, the tool detects whether alt text exists
               and runs a heuristic check for obviously poor alt text (hex-encoded strings, filenames
               like "IMG_001.jpg", generic placeholders like "image", and long strings without
-              spaces); for Word, PowerPoint, and Excel, alt text is currently checked for presence
-              only, without that heuristic quality pre-filter. In neither case can the tool evaluate
+              spaces); in every format a description that is only a file name, a placeholder word, a
+              note left for later or Office's machine-written guess counts as missing. In no case
+              can the tool evaluate
               whether alt text is <em>semantically meaningful</em> — for example, "a chart"
               technically passes all automated checks, but "Bar chart showing 2024 crime rates by
               county" is far more useful. Human review is still needed to assess alt text quality
@@ -2579,8 +2603,9 @@ pm2 restart ecosystem.config.cjs</pre>
               external storage or cloud backup service. It <em>is</em> snapshotted nightly
               <strong>on that same machine</strong> (v1.49.0+), keeping the 5 newest snapshots, so a
               disk failure does not erase the audit record. A snapshot copies this database and
-              nothing else: audit records, not audited files. Because no uploaded document is ever
-              written to disk, no backup can contain one —
+              nothing else: audit records, not audited files. Because no uploaded document is ever put
+              in the database (a PDF's working copy is in a separate temporary folder for a few
+              seconds and then deleted), no backup can contain one —
               <NuxtLink
                 to="/data-retention#backups-explained"
                 class="text-[var(--link)] hover:text-[var(--link-hover)]"
@@ -2671,10 +2696,10 @@ pm2 restart ecosystem.config.cjs</pre>
           <li class="flex gap-2">
             <span class="text-[var(--text-muted)]">•</span
             ><span
-              ><strong>Per-user concurrency limit.</strong> Each user can have at most one
-              remediation job in flight at a time (<code class="text-xs font-mono"
-                >REMEDIATION.MAX_CONCURRENT_JOBS_PER_USER</code
-              >). The 50 MB file-size cap, 500-page count cap, 5-minute wall-clock timeout, and 768
+              ><strong>Per-caller limit.</strong> One address can have at most two remediation jobs
+              queued or running at a time (<code class="text-xs font-mono"
+                >REMEDIATION.MAX_ACTIVE_JOBS_PER_CALLER</code
+              >; an IPv6 caller is counted by its /56). The 50 MB file-size cap, 500-page count cap, 5-minute wall-clock timeout, and 768
               MB JVM heap cap are additional resource-exhaustion guards.</span
             >
           </li>

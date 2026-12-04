@@ -131,7 +131,7 @@ import type { PdfUaVerdict } from "@file-audit/shared";
 // A clean report used to end with a one-line green card and a list of bare
 // WCAG numbers, which tells an author nothing they can act on. These checks
 // verify that accessibility structure EXISTS; almost none can judge whether it
-// is CORRECT — alt text of "image" passes, a heading describing the wrong
+// is CORRECT — alt text of "a chart" passes, a heading describing the wrong
 // section passes. This card names that gap, so a perfect score is not read as
 // "nothing left to do".
 const props = defineProps<{
