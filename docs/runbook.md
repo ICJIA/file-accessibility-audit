@@ -351,28 +351,36 @@ be loaded in any site's file stops all of them.
 | `/healthz` | Public | Liveness of the web app and its view of the API. 503 only when audits cannot run (API, database or qpdf down); other degradation shows on `/status` |
 | CI | GitHub Actions | Every push and pull request |
 
-### 7.1 What the monitoring does not see (2026-12-04)
+### 7.1 What the monitoring sees, and does not (2026-12-04)
 
 `/status`, `/healthz` and `/api/health` all run INSIDE the application, behind
 nginx. None of them can report that nginx is stopped, that the certificate has
 expired, that DNS is wrong or that the droplet is off: only a monitor outside
-the server can. On 2026-12-04 the site was unreachable from 06:33 to 13:18 UTC
-and nobody was told in time to act.
+the server can. That monitor is **UptimeRobot** (the maintainer's account),
+watching `https://audit.icjia.app/status?format=json` for the word `degraded`
+and for no answer at all.
 
-Still to be done by whoever holds the monitoring account. None of it can be
-done from this repository:
+It worked on 2026-12-04: nginx stopped at 06:33 UTC, UptimeRobot reported the
+site down, and that alert is how the outage was found. It happened at 00:33
+local time and was read in the morning, so the site was unreachable until
+13:18 UTC. The alert was not the gap; the hour was. (An earlier version of
+this section said nobody was told. That was wrong.)
 
-- **Record who owns the monitor** and who it tells, here.
-- **Make one alert wake a person** (a text message or a push notification, not
-  only email), and **send a test alert** to prove the whole path.
-- **Add a certificate-expiry monitor** (most uptime services have one): alert
-  at 14 days or fewer. The certificate in use on 2026-12-04 expires
-  **2027-01-06**; Forge should renew it about a month before. Renewal ends by
-  reloading nginx, which fails if ANY site's configuration does not load.
-  Check after a renewal:
+Optional, and the maintainer's decision, since none of it can be done from
+this repository:
+
+- **A louder alert for "no answer"** (a text message or a push notification),
+  if a night-time outage should wake someone. Since § 6.1 nginx restarts
+  itself, which removes the cause of this one.
+- **A certificate-expiry alert.** The weekly production check
+  (`.github/workflows/prod-sentinels.yml`) now fails when fewer than 14 days
+  are left, and GitHub emails the repository's owner; UptimeRobot can also
+  watch it. The certificate in use on 2026-12-04 expires **2027-01-06**; Forge
+  should renew it about a month before. Renewal ends by reloading nginx, which
+  fails if ANY site's configuration does not load. To look at it:
   `echo | openssl s_client -connect audit.icjia.app:443 -servername audit.icjia.app 2>/dev/null | openssl x509 -noout -dates`
-- **Add a second, plain monitor on `https://audit.icjia.app/healthz`** (HTTP
-  200 expected), so "the page did not answer" does not depend on a keyword.
+- **A second, plain monitor on `https://audit.icjia.app/healthz`** (HTTP 200
+  expected), so "the page did not answer" does not depend on a keyword.
 
 What the application now reports that it did not (all join `degraded`):
 `schema_ahead` — the database is newer than the running code, as after a
