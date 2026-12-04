@@ -57,6 +57,6 @@ withDefaults(
     /** Label-sized, for the report hero. */
     compact?: boolean;
   }>(),
-  { fileType: "pdf" },
+  { fileType: "pdf", pageCount: null },
 );
 </script>

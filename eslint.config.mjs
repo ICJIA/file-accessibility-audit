@@ -87,7 +87,12 @@ export default tseslint.config(
   // pages/report/[id].vue, etc.) — renaming them multi-word would break
   // routing, so the rule can't apply here regardless of file content.
   {
-    files: ["apps/web/app/pages/**/*.vue", "apps/web/app/layouts/**/*.vue"],
+    // app/error.vue is the same case: Nuxt looks for that exact name.
+    files: [
+      "apps/web/app/pages/**/*.vue",
+      "apps/web/app/layouts/**/*.vue",
+      "apps/web/app/error.vue",
+    ],
     rules: {
       "vue/multi-word-component-names": "off",
     },
