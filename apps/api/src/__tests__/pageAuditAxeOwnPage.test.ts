@@ -9,6 +9,7 @@ import { describe, it, expect, vi } from "vitest";
 import puppeteer from "puppeteer";
 import { AxePuppeteer } from "@axe-core/puppeteer";
 import { denyPopups } from "../services/pageAuditor.js";
+import { skipUnlessAvailable } from "./helpers/requiredTools.js";
 
 let chromiumAvailable = true;
 try {
@@ -31,7 +32,9 @@ async function withPage<T>(fn: (b: any, p: any) => Promise<T>): Promise<T> {
   }
 }
 
-describe.skipIf(!chromiumAvailable)(
+// Skipped on a machine without Chromium; a FAILURE where REQUIRE_TEST_TOOLS
+// names chromium (CI), so these cannot go missing from a green run.
+describe.skipIf(skipUnlessAvailable("chromium", chromiumAvailable))(
   "axe's own page survives the popup guard (real Chromium)",
   () => {
     it("WITH the allowance, a real axe scan completes and finds the missing alt", async () => {

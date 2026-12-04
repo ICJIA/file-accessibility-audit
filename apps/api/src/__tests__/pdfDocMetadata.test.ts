@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { applyPdfDocMetadata, parseDocMetadataRequest } from "../services/pdfDocMetadata.js";
 import { analyzePDF } from "../services/pdfAnalyzer.js";
+import { skipUnlessAvailable } from "./helpers/requiredTools.js";
 
 const CONTROL = resolve(
   __dirname,
@@ -58,53 +59,58 @@ describe("parseDocMetadataRequest", () => {
   });
 });
 
-describe.skipIf(!qpdfAvailable)("applyPdfDocMetadata on a real control", () => {
-  let dir: string;
-  beforeAll(() => {
-    dir = mkdtempSync(join(tmpdir(), "docmeta-"));
-    return () => rmSync(dir, { recursive: true, force: true });
-  });
-
-  it("writes title, language and DisplayDocTitle, keeping every other catalog key", async () => {
-    const out = join(dir, "out.pdf");
-    const before = infoOf(CONTROL);
-    const r = await applyPdfDocMetadata(CONTROL, out, {
-      title: "Illinois HEALS — Fall/Winter 2022",
-      language: "en-US",
+// Skipped on a machine without qpdf; a FAILURE where REQUIRE_TEST_TOOLS names
+// qpdf (CI).
+describe.skipIf(skipUnlessAvailable("qpdf", qpdfAvailable))(
+  "applyPdfDocMetadata on a real control",
+  () => {
+    let dir: string;
+    beforeAll(() => {
+      dir = mkdtempSync(join(tmpdir(), "docmeta-"));
+      return () => rmSync(dir, { recursive: true, force: true });
     });
-    expect(r).toEqual({ titleSet: true, languageSet: true, displayDocTitleSet: true });
-    const after = infoOf(out);
-    expect(after.info["/Title"]).toBe("u:Illinois HEALS — Fall/Winter 2022");
-    expect(after.catalog["/Lang"]).toBe("u:en-US");
-    expect(after.viewerPrefs["/DisplayDocTitle"]).toBe(true);
-    for (const k of Object.keys(before.catalog)) expect(after.catalog).toHaveProperty(k);
-    execFileSync("qpdf", ["--check", out]); // throws on a broken file
-  });
 
-  it("the real analyzer's title/language findings clear and the score does not drop", async () => {
-    const out = join(dir, "out2.pdf");
-    await applyPdfDocMetadata(CONTROL, out, {
-      title: "Illinois HEALS newsletter",
-      language: "en-US",
+    it("writes title, language and DisplayDocTitle, keeping every other catalog key", async () => {
+      const out = join(dir, "out.pdf");
+      const before = infoOf(CONTROL);
+      const r = await applyPdfDocMetadata(CONTROL, out, {
+        title: "Illinois HEALS — Fall/Winter 2022",
+        language: "en-US",
+      });
+      expect(r).toEqual({ titleSet: true, languageSet: true, displayDocTitleSet: true });
+      const after = infoOf(out);
+      expect(after.info["/Title"]).toBe("u:Illinois HEALS — Fall/Winter 2022");
+      expect(after.catalog["/Lang"]).toBe("u:en-US");
+      expect(after.viewerPrefs["/DisplayDocTitle"]).toBe(true);
+      for (const k of Object.keys(before.catalog)) expect(after.catalog).toHaveProperty(k);
+      execFileSync("qpdf", ["--check", out]); // throws on a broken file
     });
-    const before = await analyzePDF(readFileSync(CONTROL), "before.pdf");
-    const after = await analyzePDF(readFileSync(out), "after.pdf");
-    const tl = (a: typeof before) => a.categories.find((c) => c.id === "title_language")!;
-    expect(tl(after).score).toBe(100);
-    expect(after.overallScore).toBeGreaterThanOrEqual(before.overallScore);
-    const failing = (a: typeof before) =>
-      (
-        (a as { conformance?: { failures?: Array<{ sc: string }> } }).conformance?.failures ?? []
-      ).map((f) => f.sc);
-    for (const sc of ["2.4.2", "3.1.1"]) expect(failing(after)).not.toContain(sc);
-  }, 60_000);
 
-  it("with no title supplied, an existing title still gets DisplayDocTitle", async () => {
-    const titled = join(dir, "titled.pdf");
-    await applyPdfDocMetadata(CONTROL, titled, { title: "Has a title", language: null });
-    const out = join(dir, "out3.pdf");
-    const r = await applyPdfDocMetadata(titled, out, { title: null, language: null });
-    expect(r).toEqual({ titleSet: false, languageSet: false, displayDocTitleSet: true });
-    expect(infoOf(out).info["/Title"]).toBe("u:Has a title");
-  });
-});
+    it("the real analyzer's title/language findings clear and the score does not drop", async () => {
+      const out = join(dir, "out2.pdf");
+      await applyPdfDocMetadata(CONTROL, out, {
+        title: "Illinois HEALS newsletter",
+        language: "en-US",
+      });
+      const before = await analyzePDF(readFileSync(CONTROL), "before.pdf");
+      const after = await analyzePDF(readFileSync(out), "after.pdf");
+      const tl = (a: typeof before) => a.categories.find((c) => c.id === "title_language")!;
+      expect(tl(after).score).toBe(100);
+      expect(after.overallScore).toBeGreaterThanOrEqual(before.overallScore);
+      const failing = (a: typeof before) =>
+        (
+          (a as { conformance?: { failures?: Array<{ sc: string }> } }).conformance?.failures ?? []
+        ).map((f) => f.sc);
+      for (const sc of ["2.4.2", "3.1.1"]) expect(failing(after)).not.toContain(sc);
+    }, 60_000);
+
+    it("with no title supplied, an existing title still gets DisplayDocTitle", async () => {
+      const titled = join(dir, "titled.pdf");
+      await applyPdfDocMetadata(CONTROL, titled, { title: "Has a title", language: null });
+      const out = join(dir, "out3.pdf");
+      const r = await applyPdfDocMetadata(titled, out, { title: null, language: null });
+      expect(r).toEqual({ titleSet: false, languageSet: false, displayDocTitleSet: true });
+      expect(infoOf(out).info["/Title"]).toBe("u:Has a title");
+    });
+  },
+);
