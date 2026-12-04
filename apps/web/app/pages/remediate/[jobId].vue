@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import { dropTokenFromAddress, jobToken } from "~/utils/remediationToken";
+import { pageTitle } from "~/utils/pageTitle";
 import { useRemediationJob, type CategoryResult } from "~/composables/useRemediationJob";
 import type { PdfUaVerdict } from "@file-audit/shared";
 import {
@@ -45,13 +47,25 @@ const AUDIT_MODE = "strict" as const;
 // audit to short-circuit (noindex pages are exempt from the canonical
 // requirement).
 useHead({
-  title: "PDF Auto-Remediation",
-  meta: [{ name: "robots", content: "noindex,nofollow" }],
+  title: pageTitle("PDF auto-remediation"),
+  meta: [
+    { name: "robots", content: "noindex,nofollow" },
+    // The address carries the job's token until the page has loaded: never
+    // pass it on as a referrer (also a response header, nuxt.config.ts).
+    { name: "referrer", content: "no-referrer" },
+  ],
 });
 
 const route = useRoute();
 const jobId = String(route.params.jobId);
-const downloadToken = String(route.query.t ?? "");
+// The token arrives in the address (?t=). It is kept for this tab and then
+// taken out of the address bar, so it cannot leave in a Referer header, a
+// copied link or the browser's history; a refresh or the Back button finds it
+// again in the tab's own storage. See utils/remediationToken.ts.
+const downloadToken = jobToken(jobId, String(route.query.t ?? ""));
+onMounted(() => {
+  dropTokenFromAddress();
+});
 
 // The download token doubles as the status/receipt read credential in
 // anonymous mode (C5) — the API returns 404 on these reads without it.

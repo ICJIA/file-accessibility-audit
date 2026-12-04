@@ -43,7 +43,8 @@ describe("sharedReportHead", () => {
   });
 
   it("uses the one title everywhere a title shows", () => {
-    expect(head.title).toBe("Accessibility report: a.pdf");
+    // Every page's title ends with the site's name (utils/pageTitle.ts).
+    expect(head.title).toBe("Accessibility report: a.pdf — Accessibility Audit");
     expect(head.meta).toContainEqual({ property: "og:title", content: head.title });
     expect(head.meta).toContainEqual({ name: "twitter:title", content: head.title });
   });

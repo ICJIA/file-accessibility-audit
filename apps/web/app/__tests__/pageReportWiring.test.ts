@@ -361,7 +361,7 @@ describe("pages/page-report/[id].vue — head for an unlisted report", () => {
   it("names the audited page, is noindex, and carries its own canonical", async () => {
     await mountSettled();
     const head = lastHead!();
-    expect(head.title).toBe("Page audit — ICJIA | Example Research Article");
+    expect(head.title).toBe("Page audit — ICJIA | Example Research Article — Accessibility Audit");
     expect(head.meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
     expect(head.link).toEqual([
       { rel: "canonical", href: "https://audit.example.test/page-report/abc123def456" },
@@ -373,7 +373,7 @@ describe("pages/page-report/[id].vue — head for an unlisted report", () => {
     const wrapper = await mountSettled();
     expect(wrapper.find("h1").text()).toBe("Report Not Available");
     expect(wrapper.find("h2").exists()).toBe(false);
-    expect(lastHead!().title).toBe("Report not available");
+    expect(lastHead!().title).toBe("Report not available — Accessibility Audit");
     expect(lastHead!().meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
   });
 
@@ -396,7 +396,7 @@ describe("pages/page-report/[id].vue — head for an unlisted report", () => {
       expect(wrapper.find("h1").text()).toBe("Report Not Available");
       expect(wrapper.text()).toContain("cannot be shown");
       expect(wrapper.text()).not.toContain("undefined");
-      expect(lastHead!().title).toBe("Report not available");
+      expect(lastHead!().title).toBe("Report not available — Accessibility Audit");
     }
   });
 

@@ -178,7 +178,9 @@ describe("pages/report/[id].vue — head for an unlisted report", () => {
     mountSharedReportPage();
     await flushPromises();
     await flushPromises();
-    expect(lastHead!().title).toBe("Accessibility report: acme-benefits-guide.pdf");
+    expect(lastHead!().title).toBe(
+      "Accessibility report: acme-benefits-guide.pdf — Accessibility Audit",
+    );
   });
 
   it("is noindex, nofollow, with its own canonical — not the home page's", async () => {
@@ -207,7 +209,7 @@ describe("pages/report/[id].vue — head for an unlisted report", () => {
     await flushPromises();
     await flushPromises();
     // A string handed to useHead's `title`, never markup of our own making.
-    expect(lastHead!().title).toBe(`Accessibility report: ${hostile}`);
+    expect(lastHead!().title).toBe(`Accessibility report: ${hostile} — Accessibility Audit`);
     const src = readFileSync(resolve(__dirname, "../pages/report/[id].vue"), "utf-8");
     expect(src).not.toMatch(/v-html|innerHTML/);
   });
@@ -224,7 +226,7 @@ describe("pages/report/[id].vue — head for an unlisted report", () => {
     expect(wrapper.find("h1").text()).toBe("Report Not Available");
     expect(wrapper.find("h2").exists()).toBe(false);
     expect(wrapper.text()).toContain("expired");
-    expect(lastHead!().title).toBe("Report not available");
+    expect(lastHead!().title).toBe("Report not available — Accessibility Audit");
     expect(lastHead!().meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
   });
 
@@ -266,7 +268,7 @@ describe("pages/report/[id].vue — head for an unlisted report", () => {
       expect(wrapper.find("h1").text()).toBe("Report Not Available");
       expect(wrapper.text()).toContain("cannot be shown");
       expect(wrapper.find("[data-report-content]").exists()).toBe(false);
-      expect(lastHead!().title).toBe("Report not available");
+      expect(lastHead!().title).toBe("Report not available — Accessibility Audit");
     }
   });
 

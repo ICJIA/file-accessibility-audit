@@ -50,11 +50,12 @@
 </template>
 
 <script setup lang="ts">
+import { pageTitle } from "~/utils/pageTitle";
 const config = useRuntimeConfig();
 const link = "underline text-[var(--link)] hover:text-[var(--link-hover)]";
 
 useHead({
-  title: "About — Accessibility Audit",
+  title: pageTitle("About"),
   meta: [
     {
       name: "description",

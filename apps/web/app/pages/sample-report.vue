@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pageTitle } from "~/utils/pageTitle";
 /**
  * /sample-report — what a report looks like, before uploading anything.
  *
@@ -27,7 +28,7 @@ const runtimeConfig = useRuntimeConfig();
 const siteUrl = String(runtimeConfig.public.siteUrl ?? "");
 
 useHead({
-  title: "Sample accessibility report",
+  title: pageTitle("Sample report"),
   meta: [
     {
       name: "description",

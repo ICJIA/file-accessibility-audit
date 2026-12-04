@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pageTitle } from "~/utils/pageTitle";
 definePageMeta({ middleware: [] });
 
 const runtimeConfig = useRuntimeConfig();
@@ -8,7 +9,7 @@ const iitaaUrl = String(
 const siteUrl = String(runtimeConfig.public.siteUrl ?? "");
 
 useHead({
-  title: "How WCAG 2.2 differs from WCAG 2.1",
+  title: pageTitle("How WCAG 2.2 differs from WCAG 2.1"),
   meta: [
     {
       name: "description",

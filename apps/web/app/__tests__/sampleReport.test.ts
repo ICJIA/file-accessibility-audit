@@ -129,7 +129,7 @@ describe("/sample-report", () => {
   it("has a real title and description, and is not marked noindex", async () => {
     await mountPage();
     const head = g.useHead.mock.calls[0]![0];
-    expect(head.title).toBe("Sample accessibility report");
+    expect(head.title).toBe("Sample report — Accessibility Audit");
     expect(head.meta[0].content.length).toBeGreaterThan(80);
     expect(JSON.stringify(head)).not.toContain("noindex");
   });

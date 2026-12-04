@@ -1,3 +1,5 @@
+import { pageTitle } from "~/utils/pageTitle";
+
 /**
  * Head and HTTP status for the two shared-report pages
  * (pages/report/[id].vue and pages/page-report/[id].vue).
@@ -71,6 +73,7 @@ export function sharedReportDate(dateStr: string, hydrated: boolean, timeZone?: 
  * document through useHead, which escapes it; it is never placed as HTML.
  *
  *   - robots: noindex, nofollow — an unlisted link stays out of search;
+ *   - referrer: no-referrer — the address is never passed on to another page;
  *   - canonical / og:url: the report's OWN address, replacing the home-page
  *     values the site-wide head would otherwise leave on it;
  *   - og/twitter title: the same title, so a pasted link's preview names the
@@ -79,17 +82,24 @@ export function sharedReportDate(dateStr: string, hydrated: boolean, timeZone?: 
 export interface SharedReportHead {
   title: string;
   meta: Array<
-    | { name: "robots" | "twitter:title"; content: string }
+    | { name: "robots" | "twitter:title" | "referrer"; content: string }
     | { property: "og:title" | "og:url"; content: string }
   >;
   link: Array<{ rel: "canonical"; href: string }>;
 }
 
-export function sharedReportHead(title: string, selfUrl: string): SharedReportHead {
+export function sharedReportHead(name: string, selfUrl: string): SharedReportHead {
+  // Ends with the site's name, like every other page's title.
+  const title = pageTitle(name);
   return {
     title,
     meta: [
       { name: "robots", content: "noindex, nofollow" },
+      // The address IS the key to this report: it is never sent as a referrer.
+      // The response header says the same (nuxt.config.ts routeRules); this
+      // covers a visit that arrives by client-side navigation, with no
+      // response of its own.
+      { name: "referrer", content: "no-referrer" },
       { property: "og:title", content: title },
       { property: "og:url", content: selfUrl },
       { name: "twitter:title", content: title },

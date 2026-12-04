@@ -169,6 +169,19 @@ export default defineNuxtConfig({
             ]
           : []),
       ],
+      // With JavaScript off the page still reads, but the drop zone, the
+      // forms and the report's buttons do nothing, and nothing said why. One
+      // plain line at the top of every page, shown only when scripts are off.
+      // Its colours are fixed (white on near-black, 18.9:1) because the theme
+      // is applied by script. Placed through the head config: a <noscript>
+      // written in a Vue template does not survive hydration cleanly.
+      noscript: [
+        {
+          innerHTML:
+            '<p role="note" style="margin:0;padding:12px 16px;background:#111;color:#fff;border-bottom:3px solid #fbbf24;font:16px/1.5 system-ui,sans-serif;text-align:center">This tool needs JavaScript to check a file. Turn JavaScript on in your browser, then reload this page.</p>',
+          tagPosition: "bodyOpen",
+        },
+      ],
       // Self-hosted, cookie-free Plausible analytics (see ANALYTICS in
       // audit.config.ts). Included in dev too: the script ignores localhost
       // by itself, and dev runs no CSP. The production CSP allows this origin
@@ -234,6 +247,15 @@ export default defineNuxtConfig({
     "/publist": {
       headers: { "X-Robots-Tag": "noindex, nofollow" },
     },
+    // These three addresses are keys: the repair page's carries the job's
+    // token (?t=) and a report is reachable only by its unlisted link. The
+    // browser is told to send no referrer at all from them, so a link
+    // followed from the page (or opened in a new tab) never passes the
+    // address on (review 2026-12). Set here, not only for production, so
+    // it can be checked on a development server.
+    "/remediate/**": { headers: { "Referrer-Policy": "no-referrer" } },
+    "/report/**": { headers: { "Referrer-Policy": "no-referrer" } },
+    "/page-report/**": { headers: { "Referrer-Policy": "no-referrer" } },
   },
 
   // Security headers on every frontend response. Production-only so the dev
@@ -260,9 +282,17 @@ export default defineNuxtConfig({
       // report page is reachable only by its unlisted link: neither may be
       // kept by a browser cache or any cache placed in front of the site
       // (red/blue review 2026-11-30).
-      "/remediate/**": { headers: { "Cache-Control": "no-store" } },
-      "/report/**": { headers: { "Cache-Control": "no-store" } },
-      "/page-report/**": { headers: { "Cache-Control": "no-store" } },
+      // Referrer-Policy is repeated here so the site-wide value on "/**"
+      // above can never be the one that reaches these three.
+      "/remediate/**": {
+        headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+      },
+      "/report/**": {
+        headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+      },
+      "/page-report/**": {
+        headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+      },
     },
   },
 

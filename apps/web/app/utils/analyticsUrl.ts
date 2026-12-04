@@ -23,3 +23,26 @@ export function analyticsPagePath(path: string): string {
   if (/^\/page-report(\/|$)/.test(path)) return "/page-report";
   return path;
 }
+
+/**
+ * The referrer the analytics script may read.
+ *
+ * Plausible's script sends `document.referrer` with every pageview, and this
+ * app cannot pass it a different one. When a visitor opens a second tab from
+ * a repair page or a shared report, that tab's referrer is the first tab's
+ * whole address: the job token or the report id. A same-site referrer is
+ * therefore reduced to origin + route (the same collapsing analyticsPagePath
+ * does for the page itself); a referrer from another site is not ours to
+ * change and is returned as it is.
+ */
+export function analyticsReferrer(referrer: string, origin: string): string {
+  if (!referrer) return referrer;
+  let url: URL;
+  try {
+    url = new URL(referrer);
+  } catch {
+    return referrer;
+  }
+  if (url.origin !== origin) return referrer;
+  return origin + analyticsPagePath(url.pathname);
+}

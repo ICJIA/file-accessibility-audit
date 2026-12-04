@@ -70,6 +70,7 @@
 </template>
 
 <script setup lang="ts">
+import { pageTitle } from "~/utils/pageTitle";
 import { SECURITY_AUDIT_ENTRIES, type SecurityAuditEntry } from "~/data/securityAudits";
 import Section10AuditEntry from "~/components/dataRetention/Section10AuditEntry.vue";
 import { reviewDate, reviewScope } from "~/utils/securityLog";
@@ -85,7 +86,7 @@ const DESCRIPTION =
   "Every security review of this document accessibility checker: what each red-team and blue-team audit found, beside the fix that closed it.";
 
 useHead({
-  title: "Security reviews — Accessibility Audit",
+  title: pageTitle("Security reviews"),
   meta: [{ name: "description", content: DESCRIPTION }],
 });
 </script>
