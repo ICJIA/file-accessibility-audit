@@ -284,6 +284,23 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "full-review-2026-12-04",
+    badge: "Fixed",
+    summary:
+      "Seven independent reviews tried to break this service, and what they found is fixed. Some documents a screen reader cannot use were being graded A; a document checked again may now grade lower, and the report says why.",
+    text: 'On December 4 this service was reviewed from seven sides at once: its grading, its security, its privacy promises, its own website, its tests, and the way it is run. The reviewers were asked to find what is wrong, not to confirm that it works. Grading: a PDF could be graded A although a screen reader could read almost none of it — when all its text was marked as decoration, when its tags had been cut loose by a later save, or when it was a scan with each page labelled as a figure. Each of these is now caught. Image descriptions that Office writes by itself ("A picture containing text. Description automatically generated") no longer count as descriptions, and neither do placeholders such as "x" or a camera\'s file name. A document with nothing in it is now refused instead of graded. In our test set of real documents, 22 changed score and 12 changed grade; a re-checked document may read lower than before, and the report names the reason. One rule was relaxed: a single letterhead line above the first heading of a Word document is not an unmarked heading. Privacy: while checking a PDF, one of the tools was leaving pieces of it in a shared folder on the server, where they stayed if the check was cut short. They now go to a private folder that is emptied after every check. The data policy has been corrected where it said more than was true. Security: one visitor could keep everyone else waiting; each visitor\'s documents are now checked one at a time, so that cannot happen. The site itself: colours that were too faint in light mode, pages that scrolled sideways on a phone, and three links that no longer worked are fixed.',
+    linkText: "Security review log",
+    linkTo: "/data-retention#security-audits",
+    linkExternal: false,
+    wcagRefs: [
+      { sc: "1.1.1", name: "Non-text Content", slug: "non-text-content" },
+      { sc: "1.3.1", name: "Info and Relationships", slug: "info-and-relationships" },
+      { sc: "1.4.3", name: "Contrast (Minimum)", slug: "contrast-minimum" },
+      { sc: "1.4.10", name: "Reflow", slug: "reflow" },
+    ],
+    date: "December 4, 2026",
+  },
+  {
     id: "office-places-2026-12-03",
     badge: "New",
     summary:
