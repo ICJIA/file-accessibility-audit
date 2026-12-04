@@ -1,5 +1,5 @@
 {
-  "count": 173,
+  "count": 178,
   "generated": "2026-12-04",
   "items": [
     {
@@ -873,6 +873,31 @@
       "file": "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf",
       "label": "The same drawing inside a described figure — nothing to report",
       "chip": "held"
+    },
+    {
+      "file": "synthetic-299-alt-text-that-describes-nothing.pdf",
+      "label": "Seven pictures “described” as a full stop, TODO, a camera file name, Word’s automatic guess …",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-300-short-descriptions-that-are-descriptions-twin.pdf",
+      "label": "Fourteen short but real descriptions, some using the same words — none a placeholder",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-301-form-tooltips-that-label-nothing.pdf",
+      "label": "Form fields whose tooltips are “Text1” and “undefined”",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-302-form-tooltips-that-are-labels-twin.pdf",
+      "label": "Tooltips that begin with the same words and are real labels",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-303-title-left-as-the-word-title.pdf",
+      "label": "A document whose title is the word “Title”",
+      "chip": "caught"
     }
   ]
 }

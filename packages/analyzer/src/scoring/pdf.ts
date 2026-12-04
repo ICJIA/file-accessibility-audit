@@ -2075,7 +2075,12 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
     for (let fi = 0; fi < figures.length && missingCount < 15; fi++) {
       if (!figures[fi].hasAlt) {
         missingCount++;
-        const placeholder = figures[fi].placeholderAlt;
+        // Quoted on one line (a program's own guess carries line breaks).
+        const rawPlaceholder = figures[fi].placeholderAlt?.replace(/\s+/g, " ").trim();
+        const placeholder =
+          rawPlaceholder && rawPlaceholder.length > 120
+            ? `${rawPlaceholder.slice(0, 119)}…`
+            : rawPlaceholder;
         const kind = figureKind(figures[fi].ref);
         // "no /Alt attribute" was written for every one of these, including
         // the figure whose /Alt is present and blank — what PowerPoint
@@ -2085,7 +2090,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
           placeholder
             ? fd(
                 "pdf.alt_text.missing_list_item_placeholder",
-              )`  Image ${fi + 1}: its description is only "${placeholder}" — a file name, placeholder word or page label, not a description (WCAG failure F30)`
+              )`  Image ${fi + 1}: its description is only "${placeholder}" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)`
             : fd(
                 "pdf.alt_text.missing_list_item",
               )`  Image ${fi + 1}: ${what}${kind === "drawn" ? " (a drawn shape, not a picture)" : kind === "picture" ? " (a picture)" : ""}`,
@@ -3713,9 +3718,14 @@ function scoreFormAccessibility(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryR
     const unlabeled = qpdf.formFields.filter((f) => !f.hasTU);
     for (const field of unlabeled.slice(0, 20)) {
       findings.push(
-        fd(
-          "pdf.form_accessibility.unlabeled_item",
-        )`  ${field.name ? `"${field.name}"` : "(unnamed)"} — missing /TU tooltip label`,
+        field.placeholderLabel
+          ? // A tooltip that is present and labels nothing (2026-12-04).
+            fd(
+              "pdf.form_accessibility.placeholder_label_item",
+            )`  ${field.name ? `"${field.name}"` : "(unnamed)"} — its tooltip is "${field.placeholderLabel.replace(/"/g, "'")}", which is not a label: a screen reader announces it as the field's name`
+          : fd(
+              "pdf.form_accessibility.unlabeled_item",
+            )`  ${field.name ? `"${field.name}"` : "(unnamed)"} — missing /TU tooltip label`,
       );
     }
     if (unlabeled.length > 20) {

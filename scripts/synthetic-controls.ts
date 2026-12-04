@@ -624,7 +624,7 @@ const notTaggedVerdict = (r: AnalysisResult): string | null => {
 /** The well-built document of synthetic-01 (a heading, a paragraph, a
  *  described figure). `catalogNamesTree: false` leaves the whole tag tree in
  *  the file and takes only the catalog's pointer to it away. */
-function wellBuiltDoc(opts: { catalogNamesTree: boolean }): Buffer {
+function wellBuiltDoc(opts: { catalogNamesTree: boolean; title?: string }): Buffer {
   const content =
     `/H1 << /MCID 0 >> BDC\nBT /F1 18 Tf 72 720 Td (Introduction) Tj ET\nEMC\n` +
     `/P << /MCID 1 >> BDC\nBT /F1 11 Tf 72 690 Td (${LONG("This report")}) Tj ET\nEMC\n` +
@@ -644,7 +644,7 @@ function wellBuiltDoc(opts: { catalogNamesTree: boolean }): Buffer {
       GRAY_IMG(11),
       "<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K 2 /Alt (A gray square used for testing.) >>",
     ],
-    "<< /Title (A Well-Built Test Document) >>",
+    `<< /Title (${opts.title ?? "A Well-Built Test Document"}) >>`,
   );
 }
 
@@ -889,6 +889,47 @@ function drawingOnlyDoc(opts: { described: boolean }): Buffer {
     "<< /Title (Crates Packed by Orchard) >>",
   );
 }
+
+/** A tagged form whose two fields are both claimed by the tags (as in
+ *  synthetic-17), with the given tooltips (/TU) — undefined leaves one out. */
+function labelledFormDoc(tooltips: [string | undefined, string | undefined]): Buffer {
+  const content = `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 740 Td (${LONG("Booking form")}) Tj ET\nEMC\n`;
+  const tu = (t: string | undefined) => (t === undefined ? "" : ` /TU (${t})`);
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /AcroForm << /Fields [8 0 R 9 0 R] >> /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 13 0 R >> >> /Contents 4 0 R /StructParents 0 /Annots [8 0 R 9 0 R] /Tabs /S >>",
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 7 0 R >>",
+      "<< /Type /StructElem /S /Document /P 5 0 R /K [12 0 R 10 0 R 11 0 R] >>",
+      "<< /Nums [0 [12 0 R] 1 10 0 R 2 11 0 R] >>",
+      `<< /Type /Annot /Subtype /Widget /FT /Tx /T (Text1)${tu(tooltips[0])} /Rect [72 600 300 620] /F 4 /P 3 0 R /StructParent 1 >>`,
+      `<< /Type /Annot /Subtype /Widget /FT /Tx /T (Text2)${tu(tooltips[1])} /Rect [72 560 300 580] /F 4 /P 3 0 R /StructParent 2 >>`,
+      "<< /Type /StructElem /S /Form /P 6 0 R /Pg 3 0 R /K << /Type /OBJR /Obj 8 0 R >> >>",
+      "<< /Type /StructElem /S /Form /P 6 0 R /Pg 3 0 R /K << /Type /OBJR /Obj 9 0 R >> >>",
+      "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+      FONT,
+    ],
+    "<< /Title (Allotment Booking Form) >>",
+  );
+}
+/** One small described-or-not photograph per alt text, down the page. */
+const altTextDoc = (alts: string[], title: string): Buffer =>
+  pictureDoc(
+    alts.map((alt, k) => ({
+      image: "photo" as const,
+      at: [60, 60, 72 + (k % 6) * 80, 600 - Math.floor(k / 6) * 90] as [
+        number,
+        number,
+        number,
+        number,
+      ],
+      mark: "figure" as const,
+      alt,
+    })),
+    title,
+  );
 
 const SAMPLES: Sample[] = [
   {
@@ -6438,6 +6479,118 @@ const SAMPLES: Sample[] = [
       return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
     },
   },
+  // ---- 2026-12-04 (accuracy review): descriptions and labels that say nothing ----
+  {
+    file: "synthetic-299-alt-text-that-describes-nothing.pdf",
+    truth:
+      'Seven figures, every one with something in its description box and none of it a description: ".", "x", "TODO", "alt text", a camera\'s own file name ("DSC00123"), a screenshot\'s default name, and Word\'s machine-written guess ("A picture containing text" followed by "Description automatically generated" — it says so itself). A screen reader announces each of those and the listener learns nothing about the picture; WCAG calls this a failure of 1.1.1 (F30, text alternatives that are not alternatives). All seven counted as described and the document graded 100/A (accuracy review, 2026-12-04). Each is counted as missing: 0 of 7, alt_text 0, 1.1.1 named, each one quoted so the author can find it.',
+    build: () =>
+      altTextDoc(
+        [
+          ".",
+          "x",
+          "TODO",
+          "alt text",
+          "DSC00123",
+          "Screenshot 2026-05-01 at 10.14.22",
+          "A picture containing text Description automatically generated",
+        ],
+        "Garden Report",
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      const d = (c.findingDetails ?? []).find((x) => x.code === "pdf.alt_text.images_with_alt");
+      if (d?.count !== 0 || d?.total !== 7) return `counted ${d?.count} of ${d?.total}, not 0 of 7`;
+      const listed = c.findings.filter(
+        (_, k) => c.findingDetails?.[k]?.code === "pdf.alt_text.missing_list_item_placeholder",
+      );
+      if (listed.length !== 7) return `${listed.length} of 7 listed as placeholders`;
+      for (const quoted of ["TODO", "DSC00123", "Screenshot", "automatically generated"])
+        if (!listed.some((l) => l.includes(quoted)))
+          return `"${quoted}" was not quoted in the list`;
+      return namesCriterion(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-300-short-descriptions-that-are-descriptions-twin.pdf",
+    truth:
+      'The other side of synthetic-299, and the reason every addition is an exact match: fourteen figures whose descriptions are short, or contain the very words 299 rejects, and are all real answers to "what is this picture?" — one-word names like the real test set\'s "Man" and "Bank", the bare words "Logo" and "Chart" (too short to be good, and still a person\'s call), "Logo of the Allotment Society", "Chart of crates packed by orchard", "X marks the old well on the plan", "Screenshot of the booking page", "A to-do list pinned to the shed door", "Description of plot 12 on the notice board", "Text of the bylaw on the gate". Whether a short description is good enough is a person\'s call; none of these is a placeholder. 14 of 14, alt_text 100, nothing named.',
+    build: () =>
+      altTextDoc(
+        [
+          "Man",
+          "Bank",
+          "Money",
+          "Logo",
+          "Chart",
+          "Logo of the Allotment Society",
+          "Chart of crates packed by orchard",
+          "X marks the old well on the plan",
+          "Screenshot of the booking page",
+          "A to-do list pinned to the shed door",
+          "Description of plot 12 on the notice board",
+          "Text of the bylaw on the gate",
+          "Test bed 3 after the first frost",
+          "Img is the code printed on each seed tray",
+        ],
+        "Garden Report",
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 100) {
+        const listed = (c?.findings ?? []).filter(
+          (_, k) => c?.findingDetails?.[k]?.code === "pdf.alt_text.missing_list_item",
+        );
+        return `alt_text ${c?.score}, not 100 — real descriptions were called placeholders: ${JSON.stringify(listed)}`;
+      }
+      return namesCriterion(r, "1.1.1", "alt_text") ? "1.1.1 asserted" : null;
+    },
+  },
+  {
+    file: "synthetic-301-form-tooltips-that-label-nothing.pdf",
+    truth:
+      'A form with two fields, both properly tagged, both with a tooltip — the text a screen reader announces as the field\'s name. One tooltip is "Text1", the name the form tool gave the field; the other is "undefined". "Text1, edit" tells the person filling in the form nothing. Any tooltip at all counted as a label, so the form scored 100. A tooltip that is blank, a note left for later, or the tool\'s own field name is not a label: 0 of 2 labelled, form accessibility 0, each tooltip quoted.',
+    build: () => labelledFormDoc(["Text1", "undefined"]),
+    check: (r) => {
+      const c = cat("form_accessibility")(r);
+      if (!c || c.score !== 0) return `form_accessibility ${c?.score}, not 0`;
+      const quoted = c.findings.filter(
+        (_, k) => c.findingDetails?.[k]?.code === "pdf.form_accessibility.placeholder_label_item",
+      );
+      if (quoted.length !== 2) return `${quoted.length} placeholder tooltip(s) quoted, not 2`;
+      return quoted.some((l) => l.includes('"undefined"')) &&
+        quoted.some((l) => l.includes('"Text1"'))
+        ? null
+        : `quoted: ${JSON.stringify(quoted)}`;
+    },
+  },
+  {
+    file: "synthetic-302-form-tooltips-that-are-labels-twin.pdf",
+    truth:
+      'The corrected twin of synthetic-301: the same form, the tooltips now "Text of your message" and "Field or plot number" — labels that happen to begin with the very words the tools use for their default names. Only a tooltip that is NOTHING BUT a default name is rejected: 2 of 2 labelled, form accessibility 100.',
+    build: () => labelledFormDoc(["Text of your message", "Field or plot number"]),
+    check: (r) => {
+      const c = cat("form_accessibility")(r);
+      if (!c || c.score !== 100) return `form_accessibility ${c?.score}, not 100`;
+      return hasCode(r, "form_accessibility", "pdf.form_accessibility.placeholder_label_item")
+        ? "a real label was called a placeholder"
+        : null;
+    },
+  },
+  {
+    file: "synthetic-303-title-left-as-the-word-title.pdf",
+    truth:
+      'A well-built document whose title, in its properties, is the word "Title" — the placeholder a template shows where the title goes. A screen reader announces it as the document\'s name. A title was present and shown, so it earned full credit. A placeholder identifies nothing (WCAG 2.4.2, failure F25): it gets the partial credit a file name gets, 2.4.2 is named, and the finding says to replace it.',
+    build: () => wellBuiltDoc({ catalogNamesTree: true, title: "Title" }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (!hasCode(r, "title_language", "pdf.title_language.title_tool_generated"))
+        return 'the placeholder title "Title" was accepted as a title';
+      if (c?.score !== 75) return `title_language ${c?.score}, not 75`;
+      return namesCriterion(r, "2.4.2", "title_language") ? null : "2.4.2 was not named";
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -6451,6 +6604,27 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-299-alt-text-that-describes-nothing.pdf": {
+    label:
+      "Seven pictures “described” as a full stop, TODO, a camera file name, Word’s automatic guess …",
+    chip: "caught",
+  },
+  "synthetic-300-short-descriptions-that-are-descriptions-twin.pdf": {
+    label: "Fourteen short but real descriptions, some using the same words — none a placeholder",
+    chip: "held",
+  },
+  "synthetic-301-form-tooltips-that-label-nothing.pdf": {
+    label: "Form fields whose tooltips are “Text1” and “undefined”",
+    chip: "caught",
+  },
+  "synthetic-302-form-tooltips-that-are-labels-twin.pdf": {
+    label: "Tooltips that begin with the same words and are real labels",
+    chip: "held",
+  },
+  "synthetic-303-title-left-as-the-word-title.pdf": {
+    label: "A document whose title is the word “Title”",
+    chip: "caught",
+  },
   "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf": {
     label:
       "A tagged page that is one undescribed drawing — the verdict must name what the grade counts",
@@ -7135,6 +7309,16 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-301-form-tooltips-that-label-nothing.pdf",
+    good: "synthetic-302-form-tooltips-that-are-labels-twin.pdf",
+    category: "form_accessibility",
+  },
+  {
+    bad: "synthetic-299-alt-text-that-describes-nothing.pdf",
+    good: "synthetic-300-short-descriptions-that-are-descriptions-twin.pdf",
+    category: "alt_text",
+  },
   {
     bad: "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf",
     good: "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf",

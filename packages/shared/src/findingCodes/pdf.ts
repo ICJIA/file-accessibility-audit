@@ -951,6 +951,10 @@ export const PDF_FINDING_CODES = defineFindingCodes({
     "divider",
     "Heading of the list of unlabeled form fields.",
   ],
+  "pdf.form_accessibility.placeholder_label_item": [
+    "signal",
+    "One field whose tooltip is a placeholder or the form tool's own field name, not a label.",
+  ],
   "pdf.form_accessibility.unlabeled_item": [
     "signal",
     "One form field with no tooltip label.",

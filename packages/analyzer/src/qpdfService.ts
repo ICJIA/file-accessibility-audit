@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ANALYSIS } from "#config";
 import { buildChildSpawnEnv } from "./childSpawnEnv.js";
-import { placeholderAltOf } from "./placeholderAlt.js";
+import { placeholderAltOf, isPlaceholderFieldLabel } from "./placeholderAlt.js";
 import { auditTempDir } from "./tempDir.js";
 import { limitedCommand } from "./limitedCommand.js";
 // Pure struct-tree walkers (reference normalization/resolution, the RoleMap
@@ -73,7 +73,15 @@ export interface QpdfResult {
   outlineCount: number;
   outlineTitles: string[];
   hasAcroForm: boolean;
-  formFields: Array<{ ref?: string; hasTU: boolean; name?: string }>;
+  formFields: Array<{
+    ref?: string;
+    hasTU: boolean;
+    name?: string;
+    /** The tooltip (/TU) the field carries when it is not a label — blank, a
+     *  note left for later, or the form tool's own name for the field
+     *  ("Text1", "undefined"). `hasTU` is false then (2026-12-04). */
+    placeholderLabel?: string;
+  }>;
   images: Array<{
     ref: string;
     hasAlt: boolean;
@@ -884,6 +892,30 @@ function parseQpdfJson(json: any): QpdfResult {
       ? collectLiveStructRefs(structTreeRoot, objects)
       : new Set<string>();
 
+    /** A field's tooltip (/TU) as a label (2026-12-04). Present was enough
+     *  until then, so a tooltip of one space, of "undefined", or of the form
+     *  tool's own field name ("Text1") counted as the field's accessible
+     *  name. `placeholder` is what it says when it is one of those. A value
+     *  that is not a string (an unresolved reference) counts as before. */
+    const tooltipOf = (raw: unknown): { usable: boolean; placeholder?: string } => {
+      if (raw === undefined || raw === null) return { usable: false };
+      if (typeof raw !== "string") return { usable: true };
+      const text = decodeQpdfString(raw).trim();
+      if (text === "") return { usable: false, placeholder: "" };
+      return isPlaceholderFieldLabel(text)
+        ? { usable: false, placeholder: text }
+        : { usable: true };
+    };
+    const fieldLabel = (...tooltips: unknown[]): { hasTU: boolean; placeholderLabel?: string } => {
+      let placeholder: string | undefined;
+      for (const raw of tooltips) {
+        const t = tooltipOf(raw);
+        if (t.usable) return { hasTU: true };
+        if (placeholder === undefined && t.placeholder !== undefined) placeholder = t.placeholder;
+      }
+      return placeholder ? { hasTU: false, placeholderLabel: placeholder } : { hasTU: false };
+    };
+
     /** Is this element inside a <Figure> that carries a real text
      *  alternative — /Alt or /ActualText that is not empty and not a
      *  placeholder? Follows /P upward; bounded, and cycle-guarded. */
@@ -1365,7 +1397,7 @@ function parseQpdfJson(json: any): QpdfResult {
             seenWidgetFieldRefs.add(normRef(ref));
             result.formFields.push({
               ref: normRef(ref),
-              hasTU: !!o["/TU"],
+              ...fieldLabel(o["/TU"]),
               name: o["/T"].replace(/^u:/, ""),
             });
           }
@@ -1374,12 +1406,12 @@ function parseQpdfJson(json: any): QpdfResult {
           // /T) and credit that field once across all of its widgets.
           let fieldRef: string | null = null;
           let fieldDict: any = null;
-          let hasTU = !!o["/TU"];
+          const tooltips: unknown[] = [o["/TU"]];
           let cursor = o["/Parent"] as string;
           for (let hop = 0; hop < 5 && typeof cursor === "string"; hop++) {
             const parent = resolveRef(cursor, objects);
             if (!parent) break;
-            if (!hasTU && parent["/TU"]) hasTU = true;
+            tooltips.push(parent["/TU"]);
             if (typeof parent["/T"] === "string") {
               fieldRef = normRef(cursor);
               fieldDict = parent;
@@ -1392,7 +1424,7 @@ function parseQpdfJson(json: any): QpdfResult {
               seenWidgetFieldRefs.add(fieldRef);
               result.formFields.push({
                 ref: fieldRef,
-                hasTU,
+                ...fieldLabel(...tooltips),
                 name: fieldDict["/T"].replace(/^u:/, ""),
               });
             }
@@ -1400,7 +1432,7 @@ function parseQpdfJson(json: any): QpdfResult {
             // Parent chain unresolvable — fall back to counting the widget.
             result.formFields.push({
               ref: normRef(ref),
-              hasTU: !!o["/TU"],
+              ...fieldLabel(o["/TU"]),
               name: undefined,
             });
           }
@@ -1409,7 +1441,7 @@ function parseQpdfJson(json: any): QpdfResult {
           // screen reader user will land on; count it.
           result.formFields.push({
             ref: normRef(ref),
-            hasTU: !!o["/TU"],
+            ...fieldLabel(o["/TU"]),
             name: undefined,
           });
         }
@@ -1545,7 +1577,7 @@ function parseQpdfJson(json: any): QpdfResult {
                   typeof field["/T"] === "string" ? field["/T"].replace(/^u:/, "") : undefined;
                 result.formFields.push({
                   ref: fieldKey,
-                  hasTU: !!field["/TU"],
+                  ...fieldLabel(field["/TU"]),
                   name,
                 });
                 knownRefs.add(fieldKey);

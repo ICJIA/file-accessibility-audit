@@ -45,13 +45,17 @@ describe("isPlaceholderAltText — the whole description is a file name or a pla
     "Illustration (page 1)",
     "Illustration on page 32",
     "Table on page 3",
+    // Word's and PowerPoint's own guess, by the line they add to say so
+    // (2026-12-04, the accuracy review). This text was pinned below as a
+    // description that "stands" until then; the real test set has 63 such
+    // guesses, among them "A bed in a room" on a report about prisons.
+    "A picture containing text Description automatically generated",
   ]) {
     it(`${JSON.stringify(t)} is not a description`, () =>
       expect(isPlaceholderAltText(t)).toBe(true));
   }
   for (const t of [
     "Bar chart of awards by program",
-    "A picture containing text Description automatically generated",
     "Image related to 2008",
     "Image result for anger clipart",
     "Photo of the board members",

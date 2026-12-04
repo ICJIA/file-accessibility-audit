@@ -2664,14 +2664,14 @@ const SAMPLES: Sample[] = [
   {
     file: "synthetic-199-pptx-alt-text-only-line-breaks.pptx",
     truth:
-      'Two pictures on one slide. The first is described the way PowerPoint writes a description that contains line breaks — "A bar chart of awards by program&#xA;&#xA;Description automatically generated", each break as the character reference &#xA;. The second picture\'s description is NOTHING but two line breaks. XML requires character references decoded; the parser kept them as literal text, so every such description carried "&#xA;", and a description made only of line breaks counted as a description (found by the Office encoding-invariance gate, 2026-10-06). One of the two pictures is described: alt_text 50, and 1.1.1 is named.',
+      'Two pictures on one slide. The first is described the way PowerPoint writes a description that contains line breaks — "A bar chart of awards by program&#xA;&#xA;Job Training received the most.", each break as the character reference &#xA;. (Until 2026-12-04 this description ended with PowerPoint\'s own "Description automatically generated" line, as a harmless example of a line break; that line now marks a description the program wrote, which is trap 304\'s subject, so the example was changed.) The second picture\'s description is NOTHING but two line breaks. XML requires character references decoded; the parser kept them as literal text, so every such description carried "&#xA;", and a description made only of line breaks counted as a description (found by the Office encoding-invariance gate, 2026-10-06). One of the two pictures is described: alt_text 50, and 1.1.1 is named.',
     build: () =>
       pptx(
         [
           SLIDE_TITLE("Program Photos") +
             SLIDE_PIC(
               4,
-              "A bar chart of awards by program&#xA;&#xA;Description automatically generated",
+              "A bar chart of awards by program&#xA;&#xA;Job Training received the most.",
             ) +
             SLIDE_PIC(5, "&#xA;&#xA;"),
         ],
@@ -4033,6 +4033,34 @@ const SAMPLES: Sample[] = [
         ? null
         : "a workbook with one cell in it was not analysed",
   },
+  // ---- 2026-12-04 (accuracy review): descriptions the program wrote ----
+  {
+    file: "synthetic-304-docx-descriptions-the-program-wrote.docx",
+    truth:
+      'Three pictures in a Word report. One has a description a person wrote. The other two carry what Word wrote when the picture was pasted in and nobody looked: "A picture containing text" and "A calendar on a wall", each followed by the line Word adds to say so — "Description automatically generated", or in newer versions "AI-generated content may be incorrect." A machine\'s unreviewed guess is not the author\'s description, and the text says of itself that it is one (the real test set has 63, among them "A bed in a room" on a report about prisons). All three counted as described: alt text 100. The two are counted as missing — 1 of 3, alt_text 33, 1.1.1 named — and quoted so the author can find them.',
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Orchard Committee Report"),
+          P(BODY_TEXT),
+          DRAWING(1, "Rows of pear trees in blossom beside the packing shed."),
+          DRAWING(2, "A picture containing text&#xA;&#xA;Description automatically generated"),
+          DRAWING(3, "A calendar on a wall&#xA;&#xA;AI-generated content may be incorrect."),
+        ].join(""),
+        { title: "Orchard Committee Report", styles: true },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 33)
+        return `alt_text ${c?.score}, not 33 — a description the program wrote counted as the author's`;
+      const all = c.findings.join("\n");
+      if (!all.includes("Description automatically generated"))
+        return "the machine-written description was not quoted";
+      if (!all.includes("AI-generated content may be incorrect"))
+        return "the newer machine-written description was not quoted";
+      return names(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
+    },
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
@@ -4199,6 +4227,10 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
  *  docs/brief/checker-brief.template.html (build-brief fails otherwise). */
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-304-docx-descriptions-the-program-wrote.docx": {
+    label: "Word: pictures still carrying the description Word guessed for them",
+    chip: "caught",
+  },
   "synthetic-293-pptx-no-slides.pptx": {
     label: "PowerPoint: a deck with no slides — refused, not graded",
     chip: "caught",

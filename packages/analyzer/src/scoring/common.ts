@@ -913,9 +913,11 @@ export function headingOutlineLines(
 export function placeholderAltFinding(images: Array<{ placeholderAlt?: string }>): string | null {
   const named = images.map((i) => i.placeholderAlt).filter((t): t is string => !!t);
   if (named.length === 0) return null;
-  const quoted = [...new Set(named)]
+  // One line each, and long enough to show the line Word and PowerPoint add
+  // to their own guesses ("… Description automatically generated").
+  const quoted = [...new Set(named.map((t) => t.replace(/\s+/g, " ").trim()))]
     .slice(0, 3)
-    .map((t) => `"${t.length > 60 ? `${t.slice(0, 59)}…` : t}"`)
+    .map((t) => `"${t.length > 90 ? `${t.slice(0, 89)}…` : t}"`)
     .join(", ");
-  return `${named.length} of them carry only a file name, a placeholder word or a page label as their description (${quoted}) — that is not a description (WCAG failure F30), so they count as missing. Programs write these when nobody wrote a description: Google Slides and python-pptx use the image's file name, openpyxl writes "Picture", and auto-taggers (including the one behind automated remediation) write labels such as "Table (page 30)". Replace each with what the picture shows.`;
+  return `${named.length} of them carry only a file name, a placeholder, a page label or a program's automatic guess as their description (${quoted}) — that is not a description (WCAG failure F30), so they count as missing. Programs write these when nobody wrote a description: Google Slides and python-pptx use the image's file name, openpyxl writes "Picture", auto-taggers (including the one behind automated remediation) write labels such as "Table (page 30)", and Word and PowerPoint write a guess of their own that ends "Description automatically generated". Replace each with what the picture shows.`;
 }

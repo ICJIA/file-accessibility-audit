@@ -42,6 +42,19 @@ const TITLE_TOOL_PREFIX_RE =
 // every deck made from it does too. It names the program, not the document.
 const TITLE_PLACEHOLDER_RE =
   /^(untitled\b.*|(new )?document\s*\d*|presentation\s*\d*|(microsoft )?powerpoint presentation\s*\d*|book\s*\d*|slide\s*\d*|(scan|img|image|dsc|dscn|pict|photo|page)[ _-]?\d+)$/i;
+// More of the same (2026-12-04, the accuracy review) — each one the WHOLE
+// title, and each a thing no document is called: the word a template shows
+// where the title goes ("Title"), a tool's name for a new file ("Doc1", "New
+// Microsoft Word Document", "Copy of Document", "document (1)", "Layout 1",
+// "Normal", "Template"), a note to self ("test", "asdf"), or no word at all
+// (".", "1"). NOT added: single ordinary words that
+// could be a short title ("Report", "Memo", "Draft", "Agenda") — whether one
+// word identifies a document is a person's call, and F25 is asserted only
+// where a machine can be sure.
+const TITLE_PLACEHOLDER_MORE_RE =
+  /^(title|doc\s*\d*|normal|template\s*\d*|test\s*\d*|asdf|layout\s*\d+|\(?anonymous\)?|new microsoft (word document|powerpoint presentation|excel worksheet)(\s*\(\d+\))?|(copy of )?(document|presentation|workbook|book)\s*\d*(\s*\(\d+\))?)$/i;
+// (No letters and at most three digits: "2024" and "2024-2025" are titles.)
+const TITLE_NO_WORDS_RE = /^[\p{P}\p{S}\s]*\d{0,3}[\p{P}\p{S}\s]*$/u;
 /** Export/download timestamps ("Report-210525T15080148") and long datetime
  *  digit runs ("…20240115120000") — filename machinery, never prose. */
 const TITLE_STAMP_RE = /\d{6}t\d{6,}/i;
@@ -70,6 +83,7 @@ export function classifyTitleShape(title: string): TitleShape {
   const t = title.trim();
   if (!t) return "descriptive";
   if (TITLE_PLACEHOLDER_RE.test(t)) return "tool-generated";
+  if (TITLE_PLACEHOLDER_MORE_RE.test(t) || TITLE_NO_WORDS_RE.test(t)) return "tool-generated";
   const hasExtension = TITLE_EXTENSION_RE.test(t);
   const hasToolPrefix = TITLE_TOOL_PREFIX_RE.test(t);
   const hasStamp =

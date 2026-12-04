@@ -1,5 +1,5 @@
 {
-  "count": 125,
+  "count": 126,
   "generated": "2026-12-04",
   "items": [
     {
@@ -628,6 +628,11 @@
       "file": "synthetic-296-xlsx-one-cell-twin.xlsx",
       "label": "Excel: one word in one cell — small is not empty, so it is checked",
       "chip": "held"
+    },
+    {
+      "file": "synthetic-304-docx-descriptions-the-program-wrote.docx",
+      "label": "Word: pictures still carrying the description Word guessed for them",
+      "chip": "caught"
     }
   ]
 }

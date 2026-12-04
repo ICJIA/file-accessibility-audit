@@ -24,6 +24,32 @@
  * 32"). A real description that merely mentions a picture ("Photo of the
  * board members", "Image related to 2008") is never caught — vague, maybe,
  * but a description.
+ *
+ * MORE OF THE SAME (2026-12-04, the accuracy review). Each addition is still
+ * the WHOLE text and nothing else:
+ *   - nothing but punctuation, or the single letter "x" ("." and "x" are what
+ *     gets typed to make a "missing alt text" warning go away);
+ *   - the words an author leaves for later: "TODO", "TBD", "alt text",
+ *     "description", "null", "undefined" — alone, with or without brackets;
+ *   - a camera's or phone's own file name with no extension ("DSC00123",
+ *     "IMG_1234", "PXL_20240501_101422");
+ *   - a screenshot's default name ("Screenshot 2024-05-01 at 10.14.22",
+ *     "Screen Shot (12)");
+ *   - Word's and PowerPoint's own machine-written guess, which always ends
+ *     "Description automatically generated" (sometimes "… with low
+ *     confidence"; newer versions end "AI-generated content may be
+ *     incorrect."): the author was shown it and did not review it, and the
+ *     text says so itself. The real test set has 54 of them, among them "A
+ *     bed in a room" in a report on prisons and "A picture containing text,
+ *     soup, dish" on a report about deaths in custody.
+ * NOT added: single ordinary nouns — "logo", "chart", "map", "icon", or the
+ * name of a thing. Short, perhaps too short, but an answer to "what is
+ * this?". Neither "logo" nor "chart" occurs alone in the real test set (428
+ * alt texts), so there was nothing to measure them against; what the test
+ * set does have is "Man", "Bank", "Money" and "Users" on the icons of a fact
+ * sheet, which are real one-word descriptions. Whether one word is enough is
+ * a person's call, and "Logo" and "Chart" have been pinned as standing
+ * descriptions since 2026-10-06 (placeholderAltText.test.ts).
  */
 const IMAGE_EXTENSIONS = "png|jpe?g|jfif|gif|bmp|tiff?|emf|wmf|svg|webp|heic|heif";
 const FILE_NAME_RE = new RegExp(`^[^<>"|?*\\r\\n]{0,240}\\.(?:${IMAGE_EXTENSIONS})$`, "i");
@@ -33,11 +59,33 @@ const PLACEHOLDER_WORD_RE =
  *  "Illustration on page 32". */
 const PAGE_LABEL_RE =
   /^(?:table|image|figure|chart|graph|picture|diagram|illustration)\s*(?:\(\s*page\s+\d+\s*\)|on\s+page\s+\d+)$/i;
+/** Nothing but the punctuation typed to fill a box, or the lone letter "x".
+ *  (Not every symbol: "✓" or "→" as a figure's replacement text is real.) */
+const NO_WORDS_RE = /^(?:[\s.\-_?*~,;:!'"…]+|x)$/i;
+/** A note the author left for later, standing alone. Brackets, quotes and a
+ *  closing colon or full stop around it are ignored ("[alt]", "TODO:"). */
+const LEFT_FOR_LATER_RE =
+  /^(?:todo|tbd|tba|fixme|alt|alt[\s_-]?text|alternative text|alt text (?:here|goes here)|(?:add|insert|enter) (?:alt(?:ernative)? text|(?:a )?description)(?: here)?|(?:image )?description|caption|null|undefined|none|n\/a|asdf|test)$/i;
+/** A camera or phone's own name for the file, without its extension. */
+const CAMERA_NAME_RE = /^(?:dsc[nf]?|img|pxl|mvimg|pict|gopr|dji)[ _-]?\d{4,}(?:[ _-][a-z0-9]+)*$/i;
+/** A screenshot's default name: the word, then at most a date, a time and a
+ *  counter. */
+const SCREENSHOT_NAME_RE =
+  /^screen[ _-]?shot(?:[ _-]+(?:\d{4}-\d{2}-\d{2}|\d{8}))?(?:[ _-]+(?:at[ _-]+)?\d{1,2}[.:\-_]\d{2}(?:[.:\-_]\d{2})?(?:[ _]?[ap]m)?)?(?:[ _-]*\(\d+\))?$/i;
+/** Office's machine-written alt text, by the phrase it always ends with
+ *  ("Description automatically generated", and since 2024 "AI-generated
+ *  content may be incorrect."). */
+const MACHINE_WRITTEN_RE =
+  /\b(?:description automatically generated(?: with (?:very )?(?:low|medium|high) confidence)?|AI-generated content may be incorrect)\.?$/i;
 
 export function isPlaceholderAltText(text: string | null | undefined): boolean {
   const t = (text ?? "").trim();
   if (!t) return false;
   if (PLACEHOLDER_WORD_RE.test(t) || PAGE_LABEL_RE.test(t)) return true;
+  if (NO_WORDS_RE.test(t) || CAMERA_NAME_RE.test(t) || SCREENSHOT_NAME_RE.test(t)) return true;
+  if (MACHINE_WRITTEN_RE.test(t)) return true;
+  const bare = t.replace(/^[\s[\](){}<>"'“”‘’]+/, "").replace(/[\s[\](){}<>"'“”‘’:.!]+$/, "");
+  if (bare && LEFT_FOR_LATER_RE.test(bare)) return true;
   // A file name, not a sentence that ends with one: no comma-separated
   // clauses, and no more words than a file name plausibly has.
   return FILE_NAME_RE.test(t) && !/,\s/.test(t) && t.split(/\s+/).length <= 8;
@@ -47,4 +95,21 @@ export function isPlaceholderAltText(text: string | null | undefined): boolean {
  *  placeholder — so a report can name it ("GA details.png") — else undefined. */
 export function placeholderAltOf(text: string | null | undefined): string | undefined {
   return isPlaceholderAltText(text) ? (text ?? "").trim() : undefined;
+}
+
+/**
+ * A form field's tooltip (/TU) that is not a label (2026-12-04): blank, a
+ * note left for later, or the name the form tool gave the field ("Text1",
+ * "Check Box 3", "undefined"). A screen reader announces the tooltip as the
+ * field's name, so "Text1, edit" tells the person filling the form nothing.
+ * The WHOLE tooltip, and nothing else: "Text of the complaint" is a label.
+ */
+const TOOL_FIELD_NAME_RE =
+  /^(?:(?:text(?:[ _-]?(?:field|box))?|field|check[ _-]?box|radio[ _-]?button|button|combo[ _-]?box|drop[ _-]?down|list[ _-]?box|untitled)[ _-]?\d*|signature[ _-]?\d+)$/i;
+export function isPlaceholderFieldLabel(text: string | null | undefined): boolean {
+  const t = (text ?? "").trim();
+  if (!t) return false;
+  if (NO_WORDS_RE.test(t) || TOOL_FIELD_NAME_RE.test(t)) return true;
+  const bare = t.replace(/^[\s[\](){}<>"'“”‘’]+/, "").replace(/[\s[\](){}<>"'“”‘’:.!]+$/, "");
+  return !!bare && LEFT_FOR_LATER_RE.test(bare);
 }
