@@ -463,6 +463,50 @@ function wordTextLanguageTally(
 }
 
 // ---------------------------------------------------------------------------
+// Tracked deletions (2026-12-04)
+// ---------------------------------------------------------------------------
+
+/**
+ * Take tracked DELETIONS that have not been accepted out of a parsed Word
+ * part, before anything reads it: `w:del` (deleted runs, with their text in
+ * w:delText and any pictures they hold) and `w:moveFrom` (the old place of
+ * moved text). They are struck through on screen and gone the moment the
+ * changes are accepted — not the document. Read as live, a deleted picture
+ * was an image missing alt text, and its words would be counted twice once
+ * moved.
+ *
+ * Returns the paragraphs that lost content, so a heading whose words were all
+ * a pending deletion is not then reported as "a heading style on a blank
+ * line": it is a heading somebody is in the middle of removing.
+ */
+function dropTrackedDeletions(root: PONode): Set<PONode> {
+  const touched = new Set<PONode>();
+  const visit = (node: PONode, paragraph: PONode | null): void => {
+    const tag = tagOf(node);
+    if (!tag || tag === "#text") return;
+    const kids = node[tag];
+    if (!Array.isArray(kids)) return;
+    const here = tag === "p" ? node : paragraph;
+    const kept: PONode[] = [];
+    for (const child of kids as PONode[]) {
+      const childTag = tagOf(child);
+      if (childTag === "del" || childTag === "moveFrom") {
+        // Only a deletion that HOLDS something is content taken out; the
+        // empty w:del inside w:rPr or w:trPr is a mark on a paragraph or row.
+        const held = child[childTag];
+        if (Array.isArray(held) && held.length > 0 && here) touched.add(here);
+        continue;
+      }
+      kept.push(child);
+      visit(child, here);
+    }
+    if (kept.length !== kids.length) node[tag] = kept;
+  };
+  visit(root, null);
+  return touched;
+}
+
+// ---------------------------------------------------------------------------
 // Run properties (for fake-heading + contrast heuristics)
 // ---------------------------------------------------------------------------
 
@@ -681,6 +725,25 @@ function extractImages(body: PONode, sections?: SectionMap): DocxAnalysis["image
   return images;
 }
 
+/** The pictures that belong to a drawing ITSELF — not the ones inside the
+ *  text it holds. A picture typed into a text box is a w:drawing of its own
+ *  inside the box's w:txbxContent, and extractImages judges it in its own
+ *  right; counting it as the BOX's picture too made a box of words with a
+ *  described picture an undescribed image (2026-12-04). */
+function ownPictures(drawing: PONode): PONode[] {
+  const out: PONode[] = [];
+  const visit = (n: PONode): void => {
+    for (const c of childrenOf(n)) {
+      const t = tagOf(c);
+      if (t === "txbxContent") continue;
+      if (t === "pic") out.push(c);
+      visit(c);
+    }
+  };
+  visit(drawing);
+  return out;
+}
+
 function drawingImages(drawing: PONode, images: DocxAnalysis["images"]): void {
   {
     const docPr = descendants(drawing, "docPr")[0];
@@ -719,13 +782,17 @@ function drawingImages(drawing: PONode, images: DocxAnalysis["images"]): void {
       }
       // No readable group payload: the drawing as a whole, as before.
       const hasText = descendants(drawing, "txbxContent").some((tb) => textOf(tb).trim() !== "");
-      if (hasText && descendants(drawing, "pic").length === 0) return;
+      if (hasText && ownPictures(drawing).length === 0) return;
       images.push(own);
       return;
     }
     if (uri.endsWith("/wordprocessingShape")) {
-      const hasText = descendants(drawing, "txbxContent").some((tb) => textOf(tb).trim() !== "");
-      const hasPicture = descendants(drawing, "pic").length > 0;
+      // A box that holds anything to read — words, or a picture typed into
+      // it, which is counted as itself — is not an image.
+      const hasText = descendants(drawing, "txbxContent").some(
+        (tb) => textOf(tb).trim() !== "" || descendants(tb, "drawing").length > 0,
+      );
+      const hasPicture = ownPictures(drawing).length > 0;
       if (hasText && !hasPicture) return;
       const wsp = graphicData ? firstChild(graphicData, "wsp") : undefined;
       const plain =
@@ -1627,6 +1694,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   );
 
   const docRoot = rootElement(parseMainXml(documentXml, ["document"]), "document");
+  const paragraphsWithDeletions = docRoot ? dropTrackedDeletions(docRoot) : new Set<PONode>();
   const body = docRoot ? firstChild(docRoot, "body") : undefined;
   // A BODY THAT CANNOT BE READ IS REFUSED (2026-11-12) — PDF's rule that both
   // analyzers failing never reaches scoring. Scoring it produced a grade from
@@ -1754,7 +1822,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
       if (text || pictureHeadingText) headingOf.set(p, text || pictureHeadingText!);
       if (text) headings.push({ level, text });
       else if (pictureHeadingText) headings.push({ level, text: pictureHeadingText });
-      else if (!carriesNonTextContent) emptyHeadingCount++;
+      else if (!carriesNonTextContent && !paragraphsWithDeletions.has(p)) emptyHeadingCount++;
     } else if (
       !hostedParagraphs.has(p) &&
       isFakeHeading(p, headingStyles, styleInfo.structuralStyles, styleInfo)
@@ -1856,6 +1924,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
       rootElement(roots, "footnotes") ??
       rootElement(roots, "endnotes");
     if (!partRoot) continue;
+    dropTrackedDeletions(partRoot);
     const partRels = parseRelationships(
       await read(partName.replace(/^word\/([^/]+)$/, "word/_rels/$1.rels")),
     );

@@ -962,6 +962,18 @@ const SECTION_HEAD_STYLES =
   `<w:style w:type="paragraph" w:styleId="ChapterHead"><w:name w:val="Chapter Head"/><w:basedOn w:val="Normal"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="36"/></w:rPr></w:style>` +
   `<w:style w:type="paragraph" w:styleId="NoteLine"><w:name w:val="Note Line"/><w:basedOn w:val="Normal"/><w:rPr><w:b/><w:sz w:val="22"/></w:rPr></w:style>`;
 
+/** A picture as Word writes one: an inline drawing whose payload is a
+ *  pic:pic (the DRAWING helper above writes only the outer wp:docPr). */
+const PICTURE_DRAWING = (id: number, descr?: string) =>
+  `<w:drawing><wp:inline><wp:extent cx="900000" cy="600000"/><wp:docPr id="${id}" name="Picture ${id}"${descr === undefined ? "" : ` descr="${descr}"`}/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Picture ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill/><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+/** A text box (a drawn shape holding paragraphs) — `inner` is the body XML
+ *  inside it, which may itself hold a picture. */
+const TEXT_BOX = (id: number, inner: string) =>
+  `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="2000000" cy="900000"/><wp:docPr id="${id}" name="Text Box ${id}"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:cNvSpPr txBox="1"/><wps:spPr/><wps:txbx><w:txbxContent>${inner}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+/** Run content marked as a tracked deletion that has not been accepted. */
+const TRACKED_DELETION = (runs: string) =>
+  `<w:del w:id="901" w:author="Reviewer" w:date="2026-11-30T09:00:00Z">${runs}</w:del>`;
+
 const SAMPLES: Sample[] = [
   {
     file: "synthetic-101-docx-bold-fake-headings.docx",
@@ -3865,10 +3877,111 @@ const SAMPLES: Sample[] = [
       return unheaderedTableParity(r, { wholeDocument: true });
     },
   },
+  // ---- 2026-12-04 (accuracy review): reported, and not true (Word) ----
+  {
+    file: "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx",
+    truth:
+      'A text box holding a sentence and, under it, a picture with a description. Two things to read, both readable. The image count judged the text box by looking for any picture anywhere inside it, found the described one, and counted the BOX as a second, undescribed image: "1 of 2 meaningful image(s) have alt text", a 1.1.1 failure, with the report sending the author to add alt text to a box of words (accuracy review, 2026-12-04). A picture inside a text box is counted once, as itself: 1 of 1 described, alt_text 100, nothing placed.',
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Orchard Committee Report"),
+          P(BODY_TEXT),
+          TEXT_BOX(
+            7,
+            P("Key fact: the north orchard packed 412 crates.") +
+              `<w:p><w:r>${PICTURE_DRAWING(8, "Bar chart of crates packed by orchard; the north orchard is highest at 412.")}</w:r></w:p>`,
+          ),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", styles: true },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 100)
+        return `alt_text ${c?.score}, not 100 — the text box was counted as an undescribed image`;
+      if (hasCode(r, "alt_text", "docx.alt_text.images_missing_alt"))
+        return "an image was reported as missing alt text";
+      if (hasCode(r, "alt_text", "docx.alt_text.where_image")) return "an image was placed";
+      if (accused(r, "alt_text")) return "1.1.1 asserted";
+      return noAccusation(r);
+    },
+  },
+  {
+    file: "synthetic-288-docx-text-box-with-words-and-an-undescribed-picture.docx",
+    truth:
+      "The other side of synthetic-287: the same text box, the picture inside it with no description. It must be reported — once. The picture is the image; the box of words is not a second one: 0 of 1 described, alt_text 0, the picture placed by its own name, 1.1.1 named.",
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Orchard Committee Report"),
+          P(BODY_TEXT),
+          TEXT_BOX(
+            7,
+            P("Key fact: the north orchard packed 412 crates.") +
+              `<w:p><w:r>${PICTURE_DRAWING(8)}</w:r></w:p>`,
+          ),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", styles: true },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      const d = (c.findingDetails ?? []).find((x) => x.code === "docx.alt_text.images_with_alt");
+      if (d?.count !== 0 || d?.total !== 1)
+        return `counted ${d?.count} of ${d?.total} described, not 0 of 1`;
+      const where = linesOf(r, "alt_text", "docx.alt_text.where_image");
+      if (where.length !== 1 || !where[0]!.includes("Picture 8"))
+        return `placed: ${JSON.stringify(where)}`;
+      return names(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-289-docx-deleted-picture-and-deleted-heading-text.docx",
+    truth:
+      'A report with one described picture and a real outline — and two tracked changes nobody has accepted yet: an undescribed picture that was DELETED, and a Heading 2 whose words were deleted. Deleted content is struck through on screen and gone the moment the changes are accepted; it is not the document. The checker read it as live: the deleted picture was an image missing alt text (1.1.1), and the heading whose text was a pending deletion was "a heading style applied to a blank line". Tracked deletions are left out: 1 of 1 pictures described, no empty heading reported, 100/A.',
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Orchard Committee Report"),
+          P(BODY_TEXT),
+          `<w:p><w:r>${PICTURE_DRAWING(21, "Rows of pear trees in blossom beside the packing shed.")}</w:r></w:p>`,
+          `<w:p>${TRACKED_DELETION(`<w:r>${PICTURE_DRAWING(22)}</w:r>`)}</w:p>`,
+          HEADING(2, "Packing"),
+          P(BODY_TEXT),
+          `<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr>${TRACKED_DELETION("<w:r><w:delText>Storage over winter</w:delText></w:r>")}</w:p>`,
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", styles: true },
+      ),
+    check: (r) => {
+      const alt = cat("alt_text")(r);
+      if (!alt || alt.score !== 100)
+        return `alt_text ${alt?.score}, not 100 — a deleted picture was counted`;
+      const d = (alt.findingDetails ?? []).find(
+        (x) => x.code === "docx.alt_text.all_images_have_alt",
+      );
+      if (d && (d.count !== 1 || d.total !== 1))
+        return `counted ${d.count} of ${d.total}, not 1 of 1`;
+      if (hasCode(r, "heading_structure", "docx.heading_structure.empty_headings"))
+        return "a heading whose text is a pending deletion was reported as a blank heading";
+      const h = cat("heading_structure")(r);
+      if (h?.score !== 100) return `heading_structure ${h?.score}, not 100`;
+      if (linesOf(r, "heading_structure", "docx.heading_structure.outline_item").length !== 2)
+        return "the outline does not hold exactly the two live headings";
+      return noAccusation(r);
+    },
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-288-docx-text-box-with-words-and-an-undescribed-picture.docx",
+    good: "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx",
+    category: "alt_text",
+  },
   {
     bad: "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx",
     good: "synthetic-278-docx-styled-headings-and-emphasis-twin.docx",
@@ -4026,6 +4139,18 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
  *  docs/brief/checker-brief.template.html (build-brief fails otherwise). */
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx": {
+    label: "Word: a text box holding a sentence and a described picture — nothing undescribed",
+    chip: "held",
+  },
+  "synthetic-288-docx-text-box-with-words-and-an-undescribed-picture.docx": {
+    label: "Word: the same text box with the picture undescribed — reported once, not twice",
+    chip: "caught",
+  },
+  "synthetic-289-docx-deleted-picture-and-deleted-heading-text.docx": {
+    label: "Word: a deleted picture and a deleted heading in tracked changes — not the document",
+    chip: "held",
+  },
   "synthetic-284-docx-title-row-marked-as-the-header-row.docx": {
     label: "Word: the header-row mark is on a title row, not on the row of column headings",
     chip: "caught",

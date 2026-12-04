@@ -1,5 +1,5 @@
 {
-  "count": 166,
+  "count": 168,
   "generated": "2026-12-04",
   "items": [
     {
@@ -838,6 +838,16 @@
       "file": "synthetic-283-two-columns-of-row-labels-twin.pdf",
       "label": "Two columns of row labels, correctly marked — not the wrong way round",
       "chip": "held"
+    },
+    {
+      "file": "synthetic-285-described-figure-around-an-inner-figure.pdf",
+      "label": "A described figure with a second figure tag inside it — one picture, described",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-286-inner-figure-under-a-placeholder-description.pdf",
+      "label": "The same nested figures under a placeholder description — still undescribed",
+      "chip": "caught"
     }
   ]
 }

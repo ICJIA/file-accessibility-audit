@@ -1,5 +1,5 @@
 {
-  "count": 118,
+  "count": 121,
   "generated": "2026-12-04",
   "items": [
     {
@@ -593,6 +593,21 @@
       "file": "synthetic-284-docx-title-row-marked-as-the-header-row.docx",
       "label": "Word: the header-row mark is on a title row, not on the row of column headings",
       "chip": "caught"
+    },
+    {
+      "file": "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx",
+      "label": "Word: a text box holding a sentence and a described picture — nothing undescribed",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-288-docx-text-box-with-words-and-an-undescribed-picture.docx",
+      "label": "Word: the same text box with the picture undescribed — reported once, not twice",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-289-docx-deleted-picture-and-deleted-heading-text.docx",
+      "label": "Word: a deleted picture and a deleted heading in tracked changes — not the document",
+      "chip": "held"
     }
   ]
 }

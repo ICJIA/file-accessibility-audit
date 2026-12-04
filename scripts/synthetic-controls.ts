@@ -824,6 +824,33 @@ function pageImagesDoc(pages: Array<"picture" | "text">, altFor: (page: number) 
   return buildPdf(objs, "<< /Title (Minutes of the Allotment Society) >>");
 }
 
+/** A page with one photograph tagged as a <Figure> INSIDE another <Figure>
+ *  (how some exporters write a picture with its frame, or a grouped
+ *  illustration). `outerAlt` is the description on the OUTER figure; the
+ *  inner one never has its own. */
+function nestedFigureDoc(outerAlt: string | undefined): Buffer {
+  const content =
+    `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 720 Td (${LONG("Body text")}) Tj ET\nEMC\n` +
+    `/Figure << /MCID 1 >> BDC\nq 120 0 0 120 72 520 cm /Im1 Do Q\nEMC\n`;
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> /XObject << /Im1 11 0 R >> >> /Contents 4 0 R /StructParents 0 >>",
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >>",
+      "<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R 8 0 R] >>",
+      "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+      `<< /Type /StructElem /S /Figure /P 6 0 R /K 12 0 R${outerAlt ? ` /Alt (${outerAlt})` : ""} >>`,
+      "<< /Nums [0 [7 0 R 12 0 R]] >>",
+      FONT,
+      GRAY_IMG(11),
+      "<< /Type /StructElem /S /Figure /P 8 0 R /Pg 3 0 R /K 1 >>",
+    ],
+    "<< /Title (Garden Report) >>",
+  );
+}
+
 const SAMPLES: Sample[] = [
   {
     file: "synthetic-01-well-built.pdf",
@@ -6248,6 +6275,38 @@ const SAMPLES: Sample[] = [
       return namesCriterion(r, "1.3.1", "table_markup") ? "1.3.1 asserted" : null;
     },
   },
+  // ---- 2026-12-04 (accuracy review): reported, and not true ----
+  {
+    file: "synthetic-285-described-figure-around-an-inner-figure.pdf",
+    truth:
+      'One photograph, tagged as a <Figure> inside another <Figure>, with the description on the OUTER one — a shape some exporters write for a framed picture or a grouped illustration. A screen reader reads the outer figure\'s description and treats what is inside as that one picture. The count took the two tags as two images and reported "1 of 2 image(s) have alternative text", a 1.1.1 failure against a described picture (accuracy review, 2026-12-04). A figure inside a figure that has a description is covered by it: one image, described — alt_text 100, nothing listed as missing, nothing placed.',
+    build: () => nestedFigureDoc("A gray square on a white page."),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 100)
+        return `alt_text ${c?.score}, not 100 — the inner figure was counted as an undescribed image`;
+      if (hasCode(r, "alt_text", "pdf.alt_text.missing_list_item"))
+        return "an image was listed as missing its description";
+      if (!hasCode(r, "alt_text", "pdf.alt_text.all_images_have_alt"))
+        return "the one described picture was not reported as described";
+      const d = (c.findingDetails ?? []).find((x) => x.code === "pdf.alt_text.all_images_have_alt");
+      if (d?.count !== 1 || d?.total !== 1) return `counted ${d?.count} of ${d?.total}, not 1 of 1`;
+      return namesCriterion(r, "1.1.1", "alt_text") ? "1.1.1 asserted" : null;
+    },
+  },
+  {
+    file: "synthetic-286-inner-figure-under-a-placeholder-description.pdf",
+    truth:
+      'The other side of synthetic-285: the same nested figures, but the outer one is "described" only as "image 1" — a placeholder, which counts as no description. A placeholder covers nothing, so the picture inside is still undescribed and must still be reported: alt_text 0, 1.1.1 named.',
+    build: () => nestedFigureDoc("image 1"),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      if (!hasCode(r, "alt_text", "pdf.alt_text.missing_list_item"))
+        return "the undescribed picture was not listed";
+      return namesCriterion(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -6261,6 +6320,14 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-285-described-figure-around-an-inner-figure.pdf": {
+    label: "A described figure with a second figure tag inside it — one picture, described",
+    chip: "held",
+  },
+  "synthetic-286-inner-figure-under-a-placeholder-description.pdf": {
+    label: "The same nested figures under a placeholder description — still undescribed",
+    chip: "caught",
+  },
   "synthetic-279-one-header-cell-at-the-end-of-a-table.pdf": {
     label: "A table whose only header cell is its last cell",
     chip: "caught",
@@ -6916,6 +6983,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-286-inner-figure-under-a-placeholder-description.pdf",
+    good: "synthetic-285-described-figure-around-an-inner-figure.pdf",
+    category: "alt_text",
+  },
   {
     bad: "synthetic-282-top-row-headings-marked-as-row-headers.pdf",
     good: "synthetic-283-two-columns-of-row-labels-twin.pdf",

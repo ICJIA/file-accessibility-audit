@@ -884,6 +884,34 @@ function parseQpdfJson(json: any): QpdfResult {
       ? collectLiveStructRefs(structTreeRoot, objects)
       : new Set<string>();
 
+    /** Is this element inside a <Figure> that carries a real text
+     *  alternative — /Alt or /ActualText that is not empty and not a
+     *  placeholder? Follows /P upward; bounded, and cycle-guarded. */
+    const insideDescribedFigure = (elem: any): boolean => {
+      const seen = new Set<any>([elem]);
+      let cursor: any = elem;
+      for (let hop = 0; hop < 60; hop++) {
+        const parentRef = cursor?.["/P"];
+        const parent =
+          typeof parentRef === "string"
+            ? resolveRef(parentRef, objects)
+            : parentRef && typeof parentRef === "object"
+              ? parentRef
+              : null;
+        if (!parent || typeof parent !== "object" || seen.has(parent)) return false;
+        seen.add(parent);
+        if (mapToStandardTag(parent["/S"], roleMap) === "/Figure") {
+          for (const key of ["/Alt", "/ActualText"]) {
+            const raw = parent[key];
+            const text = typeof raw === "string" ? decodeQpdfString(raw) : "";
+            if (text.trim() !== "" && !placeholderAltOf(text)) return true;
+          }
+        }
+        cursor = parent;
+      }
+      return false;
+    };
+
     // Walk all objects looking for key structures
     for (const [ref, obj] of Object.entries(objects)) {
       if (!obj || typeof obj !== "object") continue;
@@ -1211,7 +1239,12 @@ function parseQpdfJson(json: any): QpdfResult {
         // ISO 32000 also allows /ActualText as replacement text (Matterhorn
         // 13-004 fails only when NEITHER is present) — LaTeX and remediation
         // tools emit ActualText-only figures for formulas and logos.
-        if (tag === "/Figure" && structReachable) {
+        // A figure inside a figure that HAS a description is covered by it
+        // (2026-12-04): a screen reader reads the outer figure's alternative
+        // and treats what is inside as that one picture. Counting the inner
+        // tag as a second image reported "1 of 2 have alt text" against one
+        // described picture. A placeholder on the outer figure covers nothing.
+        if (tag === "/Figure" && structReachable && !insideDescribedFigure(o)) {
           const rawAlt = o["/Alt"];
           const rawActual = o["/ActualText"];
           // TRIMMED emptiness, matching the formula branch below (v1.92.0) —
