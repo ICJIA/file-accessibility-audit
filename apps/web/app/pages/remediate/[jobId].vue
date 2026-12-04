@@ -690,7 +690,8 @@ function labelForEvent(name: string): string {
        reservation, Lighthouse measured CLS=0.252 on desktop because the
        result section (~3000px tall) appears in one paint and pushes the
        (initially empty) page from short to tall. -->
-  <div class="max-w-3xl mx-auto px-4 py-10 min-h-[calc(100vh-4rem)]">
+  <!-- report-wrap: long unbroken text from the document wraps (main.css). -->
+  <div class="report-wrap max-w-3xl mx-auto px-4 py-10 min-h-[calc(100vh-4rem)]">
     <h1 class="text-2xl font-semibold mb-2">PDF Auto-Remediation</h1>
     <p class="text-sm text-[var(--text-muted)] mb-8">
       Receipt ID:

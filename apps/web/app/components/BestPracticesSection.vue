@@ -121,7 +121,7 @@
         <div class="flex items-center">
           <button
             type="button"
-            class="bp-row-header flex-1 min-w-0 flex items-center gap-2 text-left px-3 py-2.5 cursor-pointer"
+            class="bp-row-header flex-1 min-w-0 flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 text-left px-3 py-2.5 cursor-pointer"
             :aria-expanded="open.has(row.practice.id) ? 'true' : 'false'"
             :aria-controls="`bp-body-${row.practice.id}`"
             @click="toggle(row.practice.id)"
@@ -129,16 +129,20 @@
             <span aria-hidden="true" class="flex-shrink-0" :class="statusIconClass(row.status)">{{
               statusIcon(row.status)
             }}</span>
-            <span class="flex-1 text-sm font-semibold text-[var(--text-heading)]">{{
-              row.practice.label
-            }}</span>
+            <!-- On a narrow screen the row wraps: the name keeps most of the
+                 first line and the status pill and Show/Hide drop below it.
+                 On one line they ran 55px past a 320px screen (WCAG 1.4.10). -->
+            <span
+              class="flex-1 min-w-[55%] sm:min-w-0 text-sm font-semibold text-[var(--text-heading)] [overflow-wrap:anywhere]"
+              >{{ row.practice.label }}</span
+            >
             <span
               class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap border"
               :class="statusPillClass(row.status)"
               >{{ statusLabel(row.status) }}</span
             >
             <span
-              class="text-xs text-[var(--link)] whitespace-nowrap w-[72px] text-right flex-shrink-0"
+              class="text-xs text-[var(--link)] whitespace-nowrap sm:w-[72px] text-right flex-shrink-0"
               data-export-exclude
               >{{ open.has(row.practice.id) ? "Hide" : "Show" }}</span
             >

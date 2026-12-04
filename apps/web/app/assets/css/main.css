@@ -734,9 +734,9 @@ html.light .text-amber-300\/80 {
    text-blue-300/90 …). The rules above name the plain class, and a class with
    an opacity suffix is a different class: "Fix:" in the PDF/UA panel
    (text-emerald-300/80) stayed pale green on white at 1.4:1 (review 2026-12).
-   Matched by substring so a new opacity step needs no new rule. The two amber
-   variants named just above keep their own value: these rules come first only
-   in specificity terms for other hues. */
+   Matched by substring so a new opacity step needs no new rule. (These come
+   after the two amber variants named just above and have the same weight, so
+   those two now take this block's amber, which is the darker of the two.) */
 html.light [class*="text-sky-200/"],
 html.light [class*="text-sky-300/"],
 html.light [class*="text-sky-400/"] {

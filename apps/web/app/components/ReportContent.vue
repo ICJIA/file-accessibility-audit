@@ -1,5 +1,6 @@
 <template>
-  <div>
+  <!-- report-wrap: see main.css (long unbroken text wraps; WCAG 1.4.10). -->
+  <div class="report-wrap">
     <!-- Which rulebook produced the grade — the Detailed view opens with the
          same two-standards strip as the Visual view, so switching views never
          changes the story. Suppressed (show-standards-strip=false) when this

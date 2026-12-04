@@ -121,6 +121,16 @@ describe("1.4.10 reflow: long unbroken text does not widen the page", () => {
     );
   });
 
+  it("the report components carry the rule themselves, so no page can leave it off", () => {
+    // /sample-report has no [data-report-content] wrapper: a long address in
+    // "What this checks" made it 375px wide at 320.
+    expect(read("components/ReportVisualView.vue")).toMatch(/<div class="@container report-wrap">/);
+    expect(read("components/ReportContent.vue")).toMatch(
+      /<template>\s*(<!--[\s\S]*?-->\s*)?<div class="report-wrap">/,
+    );
+    expect(read("pages/remediate/[jobId].vue")).toMatch(/<div class="report-wrap /);
+  });
+
   it("the technical signal lines (font-mono) may break", () => {
     const content = read("components/ReportContent.vue");
     expect(content).toMatch(
@@ -143,6 +153,16 @@ describe("1.4.10 reflow: long unbroken text does not widen the page", () => {
     const narrow = /@media \(max-width: 480px\) \{([\s\S]*?)\n\}/.exec(issues)?.[1] ?? "";
     expect(narrow).toMatch(/\.row \{\s*flex-wrap: wrap;/);
     expect(narrow).toMatch(/\.summary \{[^}]*white-space: normal;/);
+  });
+
+  it("a best-practice row wraps on a narrow screen", () => {
+    const bp = read("components/BestPracticesSection.vue");
+    const header = /class="(bp-row-header[^"]*)"/.exec(bp)?.[1] ?? "";
+    expect(header).toContain("flex-wrap");
+    expect(header).toContain("sm:flex-nowrap");
+    // The Show/Hide end has its fixed width only where there is room for it.
+    expect(bp).toMatch(/whitespace-nowrap sm:w-\[72px\]/);
+    expect(bp).not.toMatch(/whitespace-nowrap w-\[72px\]/);
   });
 
   it("flex children that hold report text can shrink (min-w-0)", () => {
