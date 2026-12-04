@@ -163,6 +163,31 @@ When you want a constant exposed to the frontend, add it to the
 `runtimeConfig.public` block in `apps/web/nuxt.config.ts` and read it
 via `useRuntimeConfig().public.<name>`.
 
+### Gates and tests that guard themselves (2026-12-04)
+
+- **Re-blessing the score ledger needs a reason.**
+  `pnpm score-ledger --bless --reason "<what changed and why the new scores are right>"`.
+  Plain `--bless` is refused. Each bless appends an entry (reason, rows and
+  grades that moved, the ledger's hash) to `scripts/score-ledger-log.json`;
+  commit it with the ledger. `scoreLedgerLog.test.ts` and `pnpm score-ledger`
+  fail when the ledger is not the one the newest entry recorded, so never
+  edit `score-ledger.json` by hand.
+- **`pnpm legal-basis` and `pnpm best-practice-basis` fail when a control
+  document cannot be analysed**, unless its name is recorded with a reason in
+  `scripts/basis-unreadable.json` (`scripts/lib/corpus.ts`). They used to skip
+  such a document in silence.
+- **Category weights and rate tiers are written out twice on purpose**
+  (`categoryWeights.test.ts`, `rateTiers.test.ts`). Changing one is a decision:
+  update the literal in the test in the same commit.
+- **A test that needs Chromium or qpdf** gates itself with
+  `describe.skipIf(skipUnlessAvailable("chromium", available))` from
+  `__tests__/helpers/requiredTools.ts`. CI sets
+  `REQUIRE_TEST_TOOLS=chromium,qpdf`, which turns such a skip into a failure.
+- **Do not test a copy.** A helper that a test needs is exported from the
+  product file and imported; a route is exercised over HTTP
+  (`urlRoutesReal.test.ts` is the pattern). A test that calls
+  `res.status(502)` and then expects 502 proves nothing.
+
 ### Versioning
 
 Project uses semver: patch for fixes, minor for features, major for
