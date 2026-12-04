@@ -99,6 +99,13 @@ const historySpan =
     : `${monthName(spanFrom)} ${spanFrom.getFullYear()} to ${monthName(spanTo)} ${spanTo.getFullYear()}`;
 const version = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
 const versions = version.split(".")[1]; // 1.117.0 → 117
+// What the page calls "versions": every release that has an entry in the
+// change log. It used to print the MINOR number (191 for v1.191.1), which is
+// neither the number of versions nor the number of version notes: patch
+// releases have entries too (2026-12-04).
+const releaseCount = (
+  fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8").match(/^## \[\d+\.\d+\.\d+\]/gm) ?? []
+).length;
 
 // The /trust timeline is the section a sceptical reader scrolls to for "is
 // this still maintained?", and it is hand-curated — not every release earns an
@@ -306,7 +313,7 @@ const SUBS = {
   WEEKS: String(weeks),
   MONTHS_WORD: monthsWord,
   HISTORY_SPAN: historySpan,
-  VERSIONS: fmt(versions),
+  VERSIONS: fmt(releaseCount),
   REAUDITED: String(live.reaudited),
   REACHED_A: String(live.reached_a),
 };
