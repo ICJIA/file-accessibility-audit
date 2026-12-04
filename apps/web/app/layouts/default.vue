@@ -815,7 +815,10 @@ const referenceLinks = [
     label: "What's New in WCAG 2.2 (W3C)",
     url: "https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/",
   },
-  { label: "ADA Title II Final Rule (2024)", url: "https://www.ada.gov/resources/2024-03-08-web-rule/" },
+  {
+    label: "ADA Title II Final Rule (2024)",
+    url: "https://www.ada.gov/resources/2024-03-08-web-rule/",
+  },
   {
     label: "Illinois IITAA 2.1 Standards",
     url: "https://doit.illinois.gov/initiatives/accessibility/iitaa/iitaa-2-1-standards.html",
