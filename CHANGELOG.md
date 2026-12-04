@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.191.1] - 2026-12-04
+
+### Fixed
+
+- **Three links corrected.** Three links on the site and in reports no longer went where they said. The "PAC" link on PDF reports and the sample report pointed at pdfua.foundation, a domain that has changed hands and now redirects to unrelated sites; it points at pac.pdf-accessibility.org, where the tool is published. The ADA Title II link (home page, footer, score card, methodology and technical pages) answered "page not found" at ada.gov; it points at the department's page for the 2024 rule. The "Title a slide" help link in PowerPoint reports carried a mistyped address. Found by checking all 177 outbound addresses the site and its reports use.
+
+### Notes
+
+- Tests 6,032 across 345 files (API 3,243 · Web 2,613 · CLI 176).
+
 ## [1.191.0] - 2026-12-03
 
 ### Changed

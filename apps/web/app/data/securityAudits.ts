@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.191.1",
+    meta: "Reviewed <strong>2026-12-04</strong> &middot; scope: every outbound link on the site and in reports.",
+    body: [
+      {
+        kind: "p",
+        html: 'A link on PDF reports, to a free checking tool called PAC, pointed at a web address that has since been taken over by someone else and sent visitors to unrelated sites. It now points at the tool\'s real home. Two other links that led to "page not found" (the ADA Title II rule, and a Microsoft help page) are corrected. Every link the site and its reports use was checked. Dependency scan for this release: no known advisories in production dependencies.',
+      },
+    ],
+  },
+  {
     version: "v1.191.0",
     meta: "Reviewed <strong>2026-12-03</strong> &middot; scope: Office places, the sample report and the accessibility pass.",
     body: [
