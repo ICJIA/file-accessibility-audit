@@ -74,7 +74,11 @@ describe("the wiring", () => {
       .filter((line) => !line.includes("requiredTools.test.ts"))
       // A platform gate is not a tool gate: the code under test exists on one
       // platform only, and CI runs on it.
-      .filter((line) => !/runIf\(process\.platform === "linux"\)/.test(line));
+      .filter((line) => !/runIf\(process\.platform === "linux"\)/.test(line))
+      // findingCodes.test.ts skips its trap check where the generated traps
+      // are absent, and has a switch of its own that turns that skip into a
+      // failure (REQUIRE_TRAP_DOCUMENTS=1).
+      .filter((line) => !line.includes("skipIf(!TRAPS_PRESENT && !TRAPS_REQUIRED)"));
     expect(hits.length).toBeGreaterThan(0);
     for (const line of hits) {
       expect(line, "a skipIf that is not routed through skipUnlessAvailable").toMatch(
