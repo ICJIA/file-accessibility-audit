@@ -1,0 +1,28 @@
+{
+  "about": "The control documents that are in the repository (git ls-files controls). findingCodes.test.ts analyses exactly these, and fails when this list and the repository disagree.",
+  "files": [
+    "2009 MV Annual Report.pdf",
+    "2022 SFS Process Evaluation Report-230622T16355531.pdf",
+    "2022-DVFR-Annual-Report-A0.pdf",
+    "2022_DVFR_Annual_Report_Final_a688e16b10_a00d65b63f.pdf",
+    "2026_dvfrc_biennial_report.pdf",
+    "2026_dvfrc_biennial_report_A1_c33b9d5430.pdf",
+    "COVID arrests PDF to post on web-210305T17262965.pdf",
+    "Community-Based-Corrections-TF.pdf",
+    "DVFR_Biennial_Report_2024_FINAL_PUBLISHED_d01bf7bffd.pdf",
+    "DVFR_Biennial_Report_2024_FINAL_PUBLISHED_d01bf7bffd_b7889a939d.pdf",
+    "FINAL REPORT PDF FOR POSTING-230207T16344430.pdf",
+    "FY_22_ICJIA_Annual_Report_7c7ba4f4f0-remediated.pdf",
+    "FY_22_ICJIA_Annual_Report_7c7ba4f4f0.pdf",
+    "Full_DJJ_Recidivism_Report_3-7-2019-191011T20092914.pdf",
+    "IL FRO Interview Recruitment Flyer.pdf",
+    "ILHEALSFallWinter2022FINAL-remediated.pdf",
+    "ILHEALSFallWinter2022FINAL-untagged-original.pdf",
+    "ILHEALSFallWinter2022FINAL.pdf",
+    "InfoNet_Data_Quality_Paper.pdf",
+    "Juvenile Justice System and Risk Factor Data 2007 Annual Report.pdf",
+    "WomenInPolicing2021-210525T15080148-remediated.pdf",
+    "WomenInPolicing2021-210525T15080148.pdf",
+    "icjia-PHA-2025-report.pdf"
+  ]
+}

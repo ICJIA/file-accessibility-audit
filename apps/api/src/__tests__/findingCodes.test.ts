@@ -21,13 +21,26 @@
  *                  against the same written rule from two sides.
  *   5. FROZEN      no code that has shipped disappears (findingCodes.snapshot.ts).
  *
- * The documents: the four PDF fixtures and the Office builders in this
- * directory (always available, CI included), hand-built analyses that reach
- * branches those do not, and — where controls/ exists (dev machines; CI
- * builds only the synthetic traps, after the tests) — every control document.
+ * The documents — the same set on every machine, printed by the first test:
+ *
+ *   a. the four PDF fixtures and the Office builders in this directory, and
+ *      hand-built analyses that reach branches those do not;
+ *   b. the control documents that are IN THE REPOSITORY, named one by one in
+ *      findingCodes.controls.json (controls/ is otherwise ignored by git, and
+ *      what else a developer keeps there is not this test's business: it
+ *      used to analyse whatever was in the folder — about 377 documents on
+ *      one machine, 23 in CI). A listed document that is missing, or that
+ *      the analyzer refuses, fails the test;
+ *   c. the trap documents the two batteries generate, named by their
+ *      manifests (scripts/trap-manifest.json, trap-manifest-office.json).
+ *      They are files `pnpm synthetic-controls` and `pnpm
+ *      synthetic-office-controls` write; all of them or none: a partial set
+ *      fails. With none, the trap test is reported as SKIPPED — and fails
+ *      instead where REQUIRE_TRAP_DOCUMENTS=1 says they must be there.
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import {
   FINDING_CODES,
@@ -257,31 +270,71 @@ function handBuiltDocuments(): Scored[] {
   return out;
 }
 
-/** Every control document, where the corpus exists. */
-async function controlDocuments(): Promise<Scored[]> {
-  const out: Scored[] = [];
-  if (!fs.existsSync(CONTROLS)) return out;
-  const supported = new Set([".pdf", ".docx", ".pptx", ".xlsx"]);
-  const files: string[] = [];
-  for (const e of fs.readdirSync(CONTROLS, { withFileTypes: true })) {
-    if (e.name.startsWith("._") || e.name === "_not-documents") continue;
-    if (e.isDirectory()) {
-      for (const f of fs.readdirSync(path.join(CONTROLS, e.name))) {
-        if (!f.startsWith("._") && supported.has(path.extname(f).toLowerCase()))
-          files.push(path.join(e.name, f));
-      }
-    } else if (supported.has(path.extname(e.name).toLowerCase())) files.push(e.name);
-  }
-  for (const f of files.sort()) {
-    try {
-      const r = await analyzeDocument(fs.readFileSync(path.join(CONTROLS, f)), path.basename(f));
-      out.push({ name: `controls/${f}`, ...r });
-    } catch {
-      // A file the analyzer refuses has no findings to check.
-    }
-  }
-  return out;
+// ---------------------------------------------------------------------------
+// The control documents: named, never "whatever is in the folder".
+// ---------------------------------------------------------------------------
+const SUPPORTED = new Set([".pdf", ".docx", ".pptx", ".xlsx"]);
+/** The control documents in the repository (path below controls/). */
+const TRACKED_CONTROLS: string[] = JSON.parse(
+  fs.readFileSync(path.join(HERE, "findingCodes.controls.json"), "utf8"),
+).files;
+const TRAP_MANIFESTS = ["scripts/trap-manifest.json", "scripts/trap-manifest-office.json"];
+/** Every trap document the two batteries generate. */
+const TRAP_FILES: string[] = TRAP_MANIFESTS.flatMap((m) =>
+  (
+    JSON.parse(fs.readFileSync(path.join(REPO, m), "utf8")) as { items: Array<{ file: string }> }
+  ).items.map((i) => i.file),
+);
+const trapsOnDisk = TRAP_FILES.filter((f) => fs.existsSync(path.join(CONTROLS, f)));
+const TRAPS_PRESENT = trapsOnDisk.length > 0;
+const TRAPS_REQUIRED = process.env.REQUIRE_TRAP_DOCUMENTS === "1";
+
+interface Covered {
+  docs: Scored[];
+  /** Listed, but not there to read. */
+  missing: string[];
+  /** Listed and read, and the analyzer threw. */
+  refused: Array<{ file: string; why: string }>;
 }
+const nothing = (): Covered => ({ docs: [], missing: [], refused: [] });
+
+/** Two at a time — what the service itself runs at once
+ *  (ANALYSIS.MAX_CONCURRENT_ANALYSES), so nothing here waits in its line —
+ *  and reported in the order listed. */
+async function analyzeListed(files: string[]): Promise<Covered> {
+  type One = { doc: Scored } | { missing: string } | { refused: { file: string; why: string } };
+  const results: One[] = new Array(files.length);
+  let next = 0;
+  const worker = async () => {
+    for (let i = next++; i < files.length; i = next++) {
+      const f = files[i];
+      const full = path.join(CONTROLS, f);
+      if (!fs.existsSync(full)) {
+        results[i] = { missing: f };
+        continue;
+      }
+      try {
+        const r = await analyzeDocument(fs.readFileSync(full), path.basename(f));
+        results[i] = { doc: { name: `controls/${f}`, ...r } };
+      } catch (err) {
+        results[i] = {
+          refused: { file: f, why: err instanceof Error ? err.message : String(err) },
+        };
+      }
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  const covered = nothing();
+  for (const r of results) {
+    if ("doc" in r) covered.docs.push(r.doc);
+    else if ("missing" in r) covered.missing.push(r.missing);
+    else covered.refused.push(r.refused);
+  }
+  return covered;
+}
+
+const byFormat = (list: Scored[]): string =>
+  FORMATS.map((f) => `${f} ${list.filter((d) => d.fileType === f).length}`).join(", ");
 
 function everyCategory(doc: Scored): CategoryResult[] {
   const seen = new Set<CategoryResult>(doc.categories);
@@ -300,21 +353,88 @@ function everyDetail(
 }
 
 let docs: Scored[] = [];
-let corpusSize = 0;
+let built: Scored[] = [];
+let tracked = nothing();
+let traps = nothing();
+
+let tookMs = 0;
 
 beforeAll(async () => {
-  const corpus = await controlDocuments();
-  corpusSize = corpus.length;
-  docs = [...(await builtDocuments()), ...handBuiltDocuments(), ...corpus];
+  const started = Date.now();
+  built = [...(await builtDocuments()), ...handBuiltDocuments()];
+  tracked = await analyzeListed(TRACKED_CONTROLS);
+  // All of the traps or none (the tests below say which, and fail a partial set).
+  if (TRAPS_PRESENT) traps = await analyzeListed(TRAP_FILES);
+  docs = [...built, ...tracked.docs, ...traps.docs];
+  tookMs = Date.now() - started;
 }, 600_000);
+
+// ---------------------------------------------------------------------------
+describe("finding codes: what was covered", () => {
+  it("prints the documents judged, by source and format", () => {
+    process.stdout.write(
+      [
+        `\n[findingCodes] documents judged: ${docs.length} (analysed in ${Math.round(tookMs / 1000)} s)`,
+        `  built in the test (fixtures, Office builders, hand-built): ${built.length} (${byFormat(built)})`,
+        `  control documents in the repository (findingCodes.controls.json): ${tracked.docs.length} of ${TRACKED_CONTROLS.length} (${byFormat(tracked.docs)})`,
+        TRAPS_PRESENT
+          ? `  trap documents (${TRAP_MANIFESTS.join(" + ")}): ${traps.docs.length} of ${TRAP_FILES.length} (${byFormat(traps.docs)})`
+          : `  trap documents: NOT COVERED — none of the ${TRAP_FILES.length} is on disk (run pnpm synthetic-controls and pnpm synthetic-office-controls)`,
+      ].join("\n") + "\n",
+    );
+    expect(docs.length).toBe(built.length + tracked.docs.length + traps.docs.length);
+  });
+
+  it("every control document in the repository is there and is analysed", () => {
+    expect(TRACKED_CONTROLS.length).toBeGreaterThanOrEqual(23);
+    expect(tracked.missing).toEqual([]);
+    expect(tracked.refused).toEqual([]);
+    expect(tracked.docs).toHaveLength(TRACKED_CONTROLS.length);
+  });
+
+  it("the list is exactly what git tracks under controls/", ({ skip }) => {
+    // The list is the source (the test also runs from a copy with no .git);
+    // in a checkout it is held to the repository, so a control document
+    // added with `git add -f` cannot be left out of this test.
+    let out = "";
+    try {
+      out = execFileSync("git", ["ls-files", "-z", "--", "controls"], {
+        cwd: REPO,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    } catch {
+      skip("not a git checkout");
+    }
+    const inGit = out
+      .split("\0")
+      .filter((f) => f && SUPPORTED.has(path.extname(f).toLowerCase()))
+      .map((f) => f.slice("controls/".length))
+      .sort();
+    expect([...TRACKED_CONTROLS].sort()).toEqual(inGit);
+  });
+
+  it.skipIf(!TRAPS_PRESENT && !TRAPS_REQUIRED)(
+    "every trap document the batteries generate is there and is analysed",
+    () => {
+      // Reached when at least one trap is on disk, or when they are required.
+      expect(
+        trapsOnDisk.length,
+        "no trap documents: run pnpm synthetic-controls and pnpm synthetic-office-controls first",
+      ).toBeGreaterThan(0);
+      expect(traps.missing).toEqual([]);
+      expect(traps.refused).toEqual([]);
+      expect(traps.docs).toHaveLength(TRAP_FILES.length);
+      for (const f of FORMATS) expect(traps.docs.some((d) => d.fileType === f)).toBe(true);
+    },
+  );
+});
 
 // ---------------------------------------------------------------------------
 describe("finding codes: the result carries them", () => {
   it("has documents of all four formats to judge", () => {
     for (const f of FORMATS) expect(docs.some((d) => d.fileType === f)).toBe(true);
-    expect(docs.length).toBeGreaterThanOrEqual(15);
-    // Where the corpus exists it is used whole; say so in the log.
-    if (corpusSize > 0) console.info(`[findingCodes] ${corpusSize} control document(s) included`);
+    expect(built.length).toBeGreaterThanOrEqual(15);
   });
 
   it("stamps every result with schemaVersion and engineVersion", () => {
