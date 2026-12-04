@@ -12,7 +12,6 @@ const analyzer = (f: string) =>
     resolve(__dirname, "..", "..", "..", "..", "packages", "analyzer", "src", f),
     "utf-8",
   );
-const api = (f: string) => readFileSync(resolve(__dirname, "..", "services", f), "utf-8");
 
 describe("pdf.js runs with eval disabled and a bounded image size", () => {
   const src = analyzer("pdfjsService.ts");
@@ -31,10 +30,6 @@ describe("audit temp files are written owner-only (0600), like the remediation o
     expect(writes.length).toBeGreaterThan(0);
     for (const w of writes) expect(w).toMatch(/mode:\s*0o600/);
   });
-  it("veraPdfBuffer writes its temp PDF with mode 0o600", () => {
-    const src = api("veraPdfBuffer.ts");
-    const writes = src.match(/fs\.writeFileSync\(tmpPath, buffer[^)]*\)/g) ?? [];
-    expect(writes.length).toBeGreaterThan(0);
-    for (const w of writes) expect(w).toMatch(/mode:\s*0o600/);
-  });
+  // veraPdfBuffer's temp copy is checked on the real file, not in the source
+  // text: veraPdfTempFile.test.ts (its mode, its contents, its deletion).
 });
