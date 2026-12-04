@@ -156,7 +156,9 @@ describe("OOXML child process: result is intact end-to-end through the IPC bound
   });
 
   it("xlsx: analyzeDocument's result survives the child round-trip", async () => {
-    const buf = await buildXlsx({ sheets: [{ name: "A" }, { name: "B" }] });
+    const buf = await buildXlsx({
+      sheets: [{ name: "A", cells: [{ ref: "A1", value: "1" }] }, { name: "B" }],
+    });
     const r = await analyzeDocument(buf, "worker.xlsx");
     expect(r.fileType).toBe("xlsx");
     expect(r.xlsxMetadata?.title).toBe("Grant Ledger");
@@ -201,7 +203,7 @@ describe("OOXML child process: timeout SIGKILLs the child instead of abandoning 
   });
 
   it("xlsx: rejects with a killed/ETIMEDOUT error", async () => {
-    const buf = await buildXlsx({ sheets: [{ name: "A" }] });
+    const buf = await buildXlsx({ sheets: [{ name: "A", cells: [{ ref: "A1", value: "1" }] }] });
     await withScopedConfig(
       (actual) => ({ XLSX: { ...actual.XLSX, ANALYSIS_TIMEOUT_MS: TINY_TIMEOUT_MS } }),
       async () => {
@@ -215,7 +217,7 @@ describe("OOXML child process: timeout SIGKILLs the child instead of abandoning 
   });
 
   it("frees the concurrency slot after a timeout (a second call does not hang behind it)", async () => {
-    const buf = await buildXlsx({ sheets: [{ name: "A" }] });
+    const buf = await buildXlsx({ sheets: [{ name: "A", cells: [{ ref: "A1", value: "1" }] }] });
     await withScopedConfig(
       (actual) => ({
         XLSX: { ...actual.XLSX, ANALYSIS_TIMEOUT_MS: TINY_TIMEOUT_MS },
@@ -387,7 +389,7 @@ describe("RB2-a: timeout settlement waits for the child's OS-confirmed exit", ()
   }, 10_000);
 
   it("frees the concurrency slot after a timeout (a second call does not hang behind it) — unchanged regression", async () => {
-    const buf = await buildXlsx({ sheets: [{ name: "A" }] });
+    const buf = await buildXlsx({ sheets: [{ name: "A", cells: [{ ref: "A1", value: "1" }] }] });
     await withScopedConfig(
       (actual) => ({
         XLSX: { ...actual.XLSX, ANALYSIS_TIMEOUT_MS: TINY_TIMEOUT_MS },
@@ -412,7 +414,7 @@ describe("RB2-d: OOXML worker spawn env excludes API secrets", () => {
     process.env.SMTP_PASS = "unit-test-smtp-pass-probe";
     try {
       spawnCalls.length = 0;
-      const buf = await buildXlsx({ sheets: [{ name: "A" }] });
+      const buf = await buildXlsx({ sheets: [{ name: "A", cells: [{ ref: "A1", value: "1" }] }] });
       // Real spawn + real analysis — proves the OOXML worker still boots
       // and produces a correct result under the stripped env, not just
       // that the outgoing env object lacks the probed keys.

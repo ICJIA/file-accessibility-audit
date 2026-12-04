@@ -75,7 +75,9 @@ describe("detectFileType: pptx", () => {
 
 describe("detectFileType: xlsx", () => {
   it("detects a real xlsx by content and dispatches with sheet-count pageCount", async () => {
-    const buf = await buildXlsx({ sheets: [{ name: "A" }, { name: "B" }] });
+    const buf = await buildXlsx({
+      sheets: [{ name: "A", cells: [{ ref: "A1", value: "1" }] }, { name: "B" }],
+    });
     expect(await detectFileType(buf)).toBe("xlsx");
     const r = await analyzeDocument(buf, "book.xlsx");
     expect(r.fileType).toBe("xlsx");
