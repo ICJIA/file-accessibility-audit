@@ -123,10 +123,26 @@ describe("the retention sweep keeps a document's reports from its two newest eng
     expect(left()).toHaveLength(9);
   });
 
-  it("a web page's reports carry no version: the page keeps its newest two", async () => {
-    for (const i of [1, 2, 3, 4]) store("page-hash", `page-run-${i}`, null);
+  it("a web page's reports follow the same rule, and requests arriving together cannot push one out", async () => {
+    // Older page reports, stored before page audits recorded a version.
+    store("page-hash", "page-old-1", null);
+    store("page-hash", "page-old-2", null);
+    // Five requests for the same page at once, each storing a report: all
+    // carry the running version, so they are ONE version.
+    for (let i = 0; i < 5; i++) store("page-hash", `page-now-${i}`, "1.9.0");
     await cleanup.runCleanup();
-    expect(left()).toEqual(["page-run-3", "page-run-4"]);
+    expect(left()).toContain("page-old-2");
+    expect(left()).not.toContain("page-old-1");
+    expect(left().filter((l) => l.startsWith("page-now-"))).toHaveLength(5);
+  });
+
+  it("the page-audit route records the version it stored a report with", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(join(__dirname, "../routes/audit-url-page.ts"), "utf8");
+    expect(src).toMatch(
+      /INSERT INTO shared_reports \(id, filename, report_json, content_hash, expires_at, engine_version\)/,
+    );
+    expect(src).toMatch(/reportExpiresAt,\s+engineVersion\(\),/);
   });
 
   it("takes at most one batch per sweep and finishes over the next ones", async () => {

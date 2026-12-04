@@ -123,8 +123,9 @@ const purgeOldEvents = db.prepare(`DELETE FROM remediation_events WHERE occurred
 // would have removed nothing; one document had 19 of them. The safety
 // argument still holds for these: no route can add an un-versioned report of
 // a document any more (the fleet and bulk routes always record the version;
-// a page audit without the service token never stores a second report of a
-// page). Page reports carry no version, so a page keeps its newest N.
+// and since the same day page audits do too — before that a page report
+// carried none, and several requests for one page arriving together could
+// each have stored one).
 // "Newest version" is the one whose newest row was stored last (the row id
 // only ever grows). The choice is made from the index on (content_hash,
 // engine_version) alone, without reading a report. At most the batch size is

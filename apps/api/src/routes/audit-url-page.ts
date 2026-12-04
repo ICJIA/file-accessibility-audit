@@ -1,5 +1,6 @@
 import { Router, Request, Response, type IRouter } from "express";
 import { forLog } from "../services/logSanitize.js";
+import { engineVersion } from "../services/engineVersion.js";
 import crypto from "node:crypto";
 import {
   analyzeLimiter,
@@ -275,8 +276,14 @@ router.post(
       const reportToStore = sanitized.ok ? sanitized.report : result;
 
       db.prepare(
-        `INSERT INTO shared_reports (id, filename, report_json, content_hash, expires_at)
-           VALUES (?, ?, ?, ?, ?)`,
+        // engine_version (2026-12-04): the retention sweep keeps a page's
+        // reports from its two newest versions. A page report used to carry
+        // none, and an un-versioned report counts as a version of its own —
+        // so several requests for one page arriving together, each missing
+        // the stored report and each storing a new one, could have pushed an
+        // older report out. With the version recorded they are one version.
+        `INSERT INTO shared_reports (id, filename, report_json, content_hash, expires_at, engine_version)
+           VALUES (?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         // For page audits we put the URL in the `filename` column. The
@@ -287,6 +294,7 @@ router.post(
         JSON.stringify(reportToStore),
         contentHash,
         reportExpiresAt,
+        engineVersion(),
       );
 
       // Audit-log metadata for the remediation-gate / usage accounting.

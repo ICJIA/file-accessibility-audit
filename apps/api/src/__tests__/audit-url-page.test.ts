@@ -214,14 +214,15 @@ describe("audit-url-page: sanitizeStoredReport applied before shared_reports ins
 
     expect(res._json?.reportId).toBeTruthy();
     // db.prepare/.run is shared by BOTH this route's own shared_reports
-    // insert (5 args: id, filename, report_json, content_hash, expires_at)
+    // insert (6 args since 2026-12-04: id, filename, report_json, content_hash,
+    // expires_at, engine_version)
     // AND auditLog.ts's recordAudit() audit_log insert (also 5 args since
     // v1.68.0) — both funnel through the same mocked db. Arg COUNT no
     // longer discriminates; the report insert is the call whose third arg
     // is a JSON object string (audit_log's third arg is a numeric score).
     const reportInsertCall = runCalls.find(
       (args) =>
-        args.length === 5 && typeof args[2] === "string" && (args[2] as string).startsWith("{"),
+        args.length === 6 && typeof args[2] === "string" && (args[2] as string).startsWith("{"),
     );
     expect(reportInsertCall).toBeTruthy();
     const storedReportJson = reportInsertCall![2] as string;
@@ -256,7 +257,7 @@ describe("audit-url-page: sanitizeStoredReport applied before shared_reports ins
 
     const reportInsertCall = runCalls.find(
       (args) =>
-        args.length === 5 && typeof args[2] === "string" && (args[2] as string).startsWith("{"),
+        args.length === 6 && typeof args[2] === "string" && (args[2] as string).startsWith("{"),
     );
     expect(reportInsertCall).toBeTruthy();
     const stored = JSON.parse(reportInsertCall![2] as string);
