@@ -14,9 +14,9 @@ import { createShutdown, inFlight } from "./services/shutdown.js";
 // Import db to trigger table creation on startup
 import db from "./db/sqlite.js";
 import { compactOnce } from "./db/secureDelete.js";
-import { ACTIVITY_EXPORT, DEPLOY, REQUEST_BODY, SHUTDOWN } from "#config";
+import { ACTIVITY_EXPORT, ANALYSIS, DEPLOY, REQUEST_BODY, SHUTDOWN } from "#config";
 import { resolveBindHost } from "./bindHost.js";
-import { service as statusService } from "./routes/status.js";
+import { selfTest, service as statusService } from "./routes/status.js";
 import { installErrorLogTee } from "./services/errorLog.js";
 import { activityLogDir } from "./services/dataDir.js";
 
@@ -108,6 +108,13 @@ const onListen = () => {
   // probe here, in the background, makes /api/health and /healthz true
   // within seconds of a start.
   void statusService.getStatus().catch(() => {});
+
+  // …and check a small document of its own, a minute after the start and
+  // then on a timer (services/selfTest.ts): the one signal that says an
+  // upload would actually be checked, not only that the parts are present.
+  const selfTestTimer = setInterval(() => void selfTest.runOnce(), ANALYSIS.SELF_TEST_EVERY_MS);
+  selfTestTimer.unref();
+  setTimeout(() => void selfTest.runOnce(), 60_000).unref();
 };
 // Conditional call rather than passing an undefined host, so the dev path is an
 // unambiguous listen(port, callback) with no reliance on how the overload

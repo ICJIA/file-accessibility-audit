@@ -401,6 +401,8 @@ export interface StatusDeps {
   privilegedWindow?: () => Promise<PrivilegedWindowStatus> | PrivilegedWindowStatus;
   /** Completed checks not yet written to the database (services/auditLog.ts). */
   pendingWrites?: () => number;
+  /** True when the service's own test document is failing (selfTest.ts). */
+  selfTestFailing?: () => boolean;
   /** True when the database is newer than this code (db/sqlite.ts). */
   schemaAhead?: () => boolean;
   /** Whether the all-time count is at least what was shown before
@@ -1156,6 +1158,7 @@ export function privilegedTierStatus(env: NodeJS.ProcessEnv = process.env): Priv
 const PROBLEM_LABELS: Record<string, { label: string; state: string }> = {
   audit_log: { label: "Recording of checks", state: "waiting to be written" },
   check_count: { label: "Count of documents checked", state: "below an earlier reading" },
+  self_test: { label: "Checking a test document", state: "failing" },
   schema_ahead: {
     label: "Database version",
     state: "newer than this version of the software",
@@ -1266,6 +1269,8 @@ export function createStatusService(deps: StatusDeps) {
     if (!countOk) out.push("check_count");
     // The database is newer than this code (db/sqlite.ts `schemaAhead`).
     if (deps.schemaAhead?.()) out.push("schema_ahead");
+    // The service's own test document has failed twice in a row (selfTest.ts).
+    if (deps.selfTestFailing?.()) out.push("self_test");
     return out;
   }
 

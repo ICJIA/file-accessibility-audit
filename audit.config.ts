@@ -2670,6 +2670,17 @@ export const ANALYSIS = {
   CALLER_USAGE_WINDOW_MS: 10 * 60 * 1000,
 
   /**
+   * How often the service checks a small document of its own through the
+   * real analysis path (apps/api services/selfTest.ts). Two failures in a
+   * row put `self_test` in `degraded` on /status; one success clears it.
+   * The document is built in memory, holds one invented line, and is not
+   * recorded or counted.
+   *
+   * SAFE TO CHANGE: Yes. Each run uses one analysis slot for about a second.
+   */
+  SELF_TEST_EVERY_MS: 15 * 60 * 1000,
+
+  /**
    * The `Retry-After` value, in seconds, sent with every 503 that means "the
    * analysis line is full" (or a page-audit slot is busy). Without the header
    * an automated client can only guess; the fleet client honours it in full.

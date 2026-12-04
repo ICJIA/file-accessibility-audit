@@ -10,6 +10,8 @@ import { pendingAuditWrites } from "../services/auditLog.js";
 import { createCheckCountMark } from "../services/checkCountMark.js";
 import { statusLimiter, privilegedWindowStatus } from "../middleware/rateLimiter.js";
 import db, { schemaAhead } from "../db/sqlite.js";
+import { analyzePDF } from "../services/pdfAnalyzer.js";
+import { buildSelfTestPdf, createSelfTest } from "../services/selfTest.js";
 import { REMEDIATION } from "#config";
 import {
   createStatusService,
@@ -30,6 +32,11 @@ const STARTED_AT_MS = Date.now();
 // Exported so /api/health can report the SAME verdict from the same cached
 // state, rather than answering the weaker "is this process alive" question or
 // paying /status's rate limit to ask properly.
+/** The service's own test document, through the real analysis path. Not an
+ *  upload: no caller, no audit_log row, no count. Started by index.ts. */
+const SELF_TEST_PDF = buildSelfTestPdf();
+export const selfTest = createSelfTest(() => analyzePDF(SELF_TEST_PDF, "self-test.pdf"));
+
 export const service = createStatusService({
   now: () => Date.now(),
   db: db as unknown as StatusDb,
@@ -45,6 +52,7 @@ export const service = createStatusService({
   privilegedWindow: () => privilegedWindowStatus(),
   pendingWrites: () => pendingAuditWrites(),
   schemaAhead: () => schemaAhead,
+  selfTestFailing: () => selfTest.failing(),
   // Not in the test suite, whose databases come and go beside one data folder.
   countMark: process.env.VITEST
     ? undefined
