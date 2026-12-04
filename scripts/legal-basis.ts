@@ -14,42 +14,39 @@
 import fs from "node:fs";
 import path from "node:path";
 import { analyzeDocument } from "../apps/api/src/services/analyzer.js";
+import {
+  corpusFiles,
+  describeError,
+  judgeUnreadable,
+  readUnreadableLedger,
+  reportUnreadable,
+  type Unreadable,
+} from "./lib/corpus.js";
 
-const ROOTS = ["controls"];
 /** Floor for how many documents must actually analyse. See the check below. */
 const MIN_DOCUMENTS = 120;
-const EXTS = new Set([".pdf", ".docx", ".pptx", ".xlsx"]);
 
 async function main() {
-  const files: string[] = [];
-  for (const root of ROOTS) {
-    for (const entry of fs.readdirSync(root)) {
-      // Dotfiles are never documents (macOS AppleDouble `._*` stubs, .DS_Store).
-      if (entry.startsWith(".")) continue;
-      const p = path.join(root, entry);
-      const st = fs.statSync(p);
-      if (st.isDirectory()) {
-        for (const sub of fs.readdirSync(p)) {
-          if (sub.startsWith(".")) continue;
-          if (EXTS.has(path.extname(sub).toLowerCase())) files.push(path.join(p, sub));
-        }
-      } else if (EXTS.has(path.extname(entry).toLowerCase())) {
-        files.push(p);
-      }
-    }
-  }
-  files.sort();
+  const files = corpusFiles();
 
   const violations: Array<{ file: string; cat: string; score: number; firstFinding: string }> = [];
   let checked = 0;
+  // A document that cannot be analysed is COUNTED and NAMED, never skipped in
+  // silence (2026-12-04). This loop used to `catch { continue }`: an engine
+  // that threw on most of the corpus left the gate green as long as 120
+  // documents still got through, having said nothing about the rest.
+  const unreadable: Unreadable[] = [];
+  const analysed = new Set<string>();
   for (const f of files) {
     let r;
     try {
       r = await analyzeDocument(fs.readFileSync(f), path.basename(f));
-    } catch {
+    } catch (err) {
+      unreadable.push({ file: path.basename(f), error: describeError(err) });
       continue;
     }
     checked++;
+    analysed.add(path.basename(f));
     const conf = (r as any).conformance;
     const failing = new Set((conf?.failures ?? []).map((x: any) => x.category));
     for (const c of r.categories as any[]) {
@@ -102,14 +99,25 @@ async function main() {
     }
   }
 
+  // Every document that threw must be one a person has accepted as
+  // unreadable (scripts/basis-unreadable.json); see scripts/lib/corpus.ts.
+  const readable = reportUnreadable(
+    judgeUnreadable(unreadable, analysed, readUnreadableLedger()),
+    "legal-basis",
+  );
+  if (!readable) process.exitCode = 1;
+
   if (violations.length === 0) {
-    // A FLOOR, not a formality (2026-08-31). Every read is wrapped in
-    // `catch { continue }`, so with `controls/` empty, unbuilt, or qpdf
-    // missing from the PATH this gate walked zero documents, found zero
-    // violations, printed success and exited 0 — a green CI step proving
+    // A FLOOR, not a formality (2026-08-31). With `controls/` empty, unbuilt,
+    // or qpdf missing from the PATH this gate walked zero documents, found
+    // zero violations, printed success and exited 0 — a green CI step proving
     // nothing. The corpus only ever grows; a sudden collapse is a broken
     // environment, not a clean bill.
-    if (checked < MIN_DOCUMENTS) {
+    if (!readable) {
+      console.log(
+        `\nlegal-basis FAILED: ${checked} document(s) analysed with no violation, but the documents above could not be judged at all`,
+      );
+    } else if (checked < MIN_DOCUMENTS) {
       console.log(
         `only ${checked} document(s) could be analysed, below the floor of ${MIN_DOCUMENTS} — the corpus is missing or the pipeline is broken, so this gate proves nothing\n    (regenerate with: pnpm synthetic-controls && pnpm synthetic-office-controls)`,
       );

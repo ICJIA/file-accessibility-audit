@@ -38,17 +38,22 @@ import fs from "node:fs";
 import path from "node:path";
 import { analyzeDocument } from "../apps/api/src/services/analyzer.js";
 import { evaluateBestPractices } from "~/utils/bestPractices";
+import {
+  corpusFiles,
+  describeError,
+  judgeUnreadable,
+  readUnreadableLedger,
+  reportUnreadable,
+  type Unreadable,
+} from "./lib/corpus.js";
 
-const ROOTS = ["controls"];
-/** Floor for how many documents must actually analyse: every read is wrapped
- *  in `catch { continue }`, so an empty or unbuilt corpus would otherwise
- *  report success over zero documents. */
+/** Floor for how many documents must actually analyse: an empty or unbuilt
+ *  corpus would otherwise report success over zero documents. */
 const MIN_DOCUMENTS = 120;
 /** The placeholder --bless writes. Leaving it in the ledger means the pairing
  *  was recorded but never actually reviewed, which is the whole point of the
  *  gate — so it must fail the build exactly like an unblessed pair. */
 const PLACEHOLDER = /^REVIEW ME/;
-const EXTS = new Set([".pdf", ".docx", ".pptx", ".xlsx"]);
 const LEDGER = path.join(import.meta.dirname, "best-practice-basis.json");
 const BLESS = process.argv.includes("--bless");
 
@@ -70,37 +75,30 @@ async function collect(): Promise<{
   pairs: Map<string, Pair>;
   examples: Map<string, string[]>;
   checked: number;
+  unreadable: Unreadable[];
+  analysed: Set<string>;
 }> {
-  const files: string[] = [];
-  for (const root of ROOTS) {
-    for (const entry of fs.readdirSync(root)) {
-      // Dotfiles are never documents (macOS AppleDouble `._*` stubs, .DS_Store).
-      if (entry.startsWith(".")) continue;
-      const p = path.join(root, entry);
-      if (fs.statSync(p).isDirectory()) {
-        for (const sub of fs.readdirSync(p)) {
-          if (sub.startsWith(".")) continue;
-          if (EXTS.has(path.extname(sub).toLowerCase())) files.push(path.join(p, sub));
-        }
-      } else if (EXTS.has(path.extname(entry).toLowerCase())) {
-        files.push(p);
-      }
-    }
-  }
-  files.sort();
+  const files = corpusFiles();
 
   const pairs = new Map<string, Pair>();
   const examples = new Map<string, string[]>();
   let checked = 0;
+  // Counted and named, never skipped in silence (2026-12-04). The comment
+  // here used to say an unreadable document "is legal-basis's problem, not
+  // this gate's" — and legal-basis skipped it without a word as well.
+  const unreadable: Unreadable[] = [];
+  const analysed = new Set<string>();
 
   for (const f of files) {
     let r: Awaited<ReturnType<typeof analyzeDocument>>;
     try {
       r = await analyzeDocument(fs.readFileSync(f), path.basename(f));
-    } catch {
-      continue; // a document the pipeline cannot read is legal-basis's problem, not this gate's
+    } catch (err) {
+      unreadable.push({ file: path.basename(f), error: describeError(err) });
+      continue;
     }
     checked++;
+    analysed.add(path.basename(f));
 
     const failing = new Map<string, Array<{ sc: string; level: string }>>();
     const conf = (r as unknown as { conformance?: { failures?: Array<Record<string, unknown>> } })
@@ -132,12 +130,25 @@ async function collect(): Promise<{
       }
     }
   }
-  return { pairs, examples, checked };
+  return { pairs, examples, checked, unreadable, analysed };
 }
 
-const { pairs, examples, checked } = await collect();
+const { pairs, examples, checked, unreadable, analysed } = await collect();
 
-if (BLESS) {
+// Every document that threw must be one a person has accepted as unreadable
+// (scripts/basis-unreadable.json); see scripts/lib/corpus.ts. Checked in both
+// modes: --bless must not record pairs from a corpus it could only half read.
+const readable = reportUnreadable(
+  judgeUnreadable(unreadable, analysed, readUnreadableLedger()),
+  "best-practice-basis",
+);
+if (!readable) process.exitCode = 1;
+
+if (!readable) {
+  console.log(
+    `\nbest-practice-basis FAILED: the documents above could not be judged at all${BLESS ? " — nothing was recorded" : ""}`,
+  );
+} else if (BLESS) {
   const existing: Pair[] = fs.existsSync(LEDGER)
     ? (JSON.parse(fs.readFileSync(LEDGER, "utf8")).pairs ?? [])
     : [];
