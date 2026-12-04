@@ -419,6 +419,15 @@ describe("pages/page-report/[id].vue — head for an unlisted report", () => {
     (globalThis as any).navigateTo = () => {};
   });
 
+  it("reads the API's zone-less timestamps as UTC before anything uses them", () => {
+    const src = readFileSync(
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../pages/page-report/[id].vue"),
+      "utf-8",
+    );
+    expect(src).toMatch(/createdAt: storedTimeToIso\(fetched\.value\.createdAt\)/);
+    expect(src).toMatch(/expiresAt: storedTimeToIso\(fetched\.value\.expiresAt\)/);
+  });
+
   it("sets the real HTTP status on the server, and only there", () => {
     const here = path.dirname(fileURLToPath(import.meta.url));
     const src = readFileSync(path.resolve(here, "../pages/page-report/[id].vue"), "utf-8");

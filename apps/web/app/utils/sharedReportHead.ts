@@ -48,6 +48,26 @@ export const REPORT_UNREADABLE_MESSAGE =
   "This report cannot be shown. It was saved in a form this page cannot read. Check the document again to get a new report.";
 
 /**
+ * A stored timestamp as an unambiguous ISO string.
+ *
+ * The API hands back `createdAt` exactly as SQLite keeps it:
+ * "2026-12-04 16:34:51". That is UTC, but nothing in the text says so, and
+ * JavaScript reads a date-time with no zone as LOCAL time. So the server and
+ * each reader's browser placed the same report at different moments: "Shared
+ * on" was off by the reader's distance from UTC, and whenever that crossed
+ * midnight the page's two renders disagreed (a hydration mismatch; found
+ * 2026-12 by loading a report with the browser set to Pago Pago).
+ * A zone-less SQLite date-time gets its "Z"; anything else is left alone.
+ */
+export function storedTimeToIso(value: string): string;
+export function storedTimeToIso(value: unknown): unknown;
+export function storedTimeToIso(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2}(?:\.\d+)?)$/.exec(value.trim());
+  return m ? `${m[1]}T${m[2]}Z` : value;
+}
+
+/**
  * The date a shared report shows, on a page that is rendered on the server and
  * then again in the browser. A date written in "whoever is running the code"'s
  * time zone differs between the two whenever the report was shared in the
@@ -57,7 +77,7 @@ export const REPORT_UNREADABLE_MESSAGE =
  * the page has mounted (`hydrated`).
  */
 export function sharedReportDate(dateStr: string, hydrated: boolean, timeZone?: string): string {
-  const date = new Date(dateStr);
+  const date = new Date(storedTimeToIso(dateStr));
   if (Number.isNaN(date.getTime())) return "";
   const text = date.toLocaleDateString("en-US", {
     year: "numeric",

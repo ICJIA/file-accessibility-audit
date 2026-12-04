@@ -5,6 +5,7 @@ import {
   sharedReportErrorMessage,
   sharedReportErrorStatus,
   sharedReportHead,
+  storedTimeToIso,
 } from "../utils/sharedReportHead";
 
 describe("sharedReportErrorStatus", () => {
@@ -98,5 +99,43 @@ describe("sharedReportDate", () => {
   it("a value that is not a date gives no text, not 'Invalid Date'", () => {
     expect(sharedReportDate("not a date", false)).toBe("");
     expect(sharedReportDate("not a date", true)).toBe("");
+  });
+});
+
+// GET /api/reports/:id returns created_at as SQLite keeps it: UTC, with no
+// zone in the text. JavaScript reads that as local time.
+describe("storedTimeToIso", () => {
+  it("marks a zone-less SQLite date-time as UTC", () => {
+    expect(storedTimeToIso("2026-12-04 16:34:51")).toBe("2026-12-04T16:34:51Z");
+    expect(storedTimeToIso("2026-12-04T16:34:51")).toBe("2026-12-04T16:34:51Z");
+    expect(storedTimeToIso("2026-12-04 16:34:51.250")).toBe("2026-12-04T16:34:51.250Z");
+  });
+
+  it("leaves a value that already names its zone, and anything else, alone", () => {
+    expect(storedTimeToIso("2027-12-04T16:34:51.703Z")).toBe("2027-12-04T16:34:51.703Z");
+    expect(storedTimeToIso("2026-12-04T16:34:51+02:00")).toBe("2026-12-04T16:34:51+02:00");
+    expect(storedTimeToIso("not a date")).toBe("not a date");
+    expect(storedTimeToIso(undefined)).toBeUndefined();
+    expect(storedTimeToIso(5)).toBe(5);
+  });
+
+  it("the same moment whatever zone the code runs in", () => {
+    // Without the fix this is 16:34 LOCAL: a different moment in every zone.
+    expect(new Date(storedTimeToIso("2026-12-04 16:34:51")).getTime()).toBe(
+      Date.UTC(2026, 11, 4, 16, 34, 51),
+    );
+  });
+
+  it("sharedReportDate reads a SQLite date-time as UTC", () => {
+    // 23:30 UTC on the 4th.
+    const sqlite = "2026-12-04 23:30:00";
+    expect(sharedReportDate(sqlite, false)).toBe("December 4, 2026 (UTC)");
+    expect(sharedReportDate(sqlite, true, "Pacific/Kiritimati")).toBe("December 5, 2026");
+    expect(sharedReportDate(sqlite, true, "Pacific/Pago_Pago")).toBe("December 4, 2026");
+    expect(sharedReportDate(sqlite, true, "America/Chicago")).toBe("December 4, 2026");
+    // Early morning UTC is still the evening before in the US.
+    expect(sharedReportDate("2026-12-04 03:00:00", true, "America/Chicago")).toBe(
+      "December 3, 2026",
+    );
   });
 });

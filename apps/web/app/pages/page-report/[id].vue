@@ -265,6 +265,7 @@ import {
   sharedReportErrorMessage,
   sharedReportErrorStatus,
   sharedReportHead,
+  storedTimeToIso,
 } from "~/utils/sharedReportHead";
 import { isDocumentReport, isPageReport } from "~/utils/storedReportShape";
 import { useTokenColors } from "~/composables/useTokenColors";
@@ -347,7 +348,16 @@ if (storedKind.value === "document") {
   });
 }
 const unreadable = computed(() => storedKind.value !== null && storedKind.value !== "page");
-const data = computed(() => (storedKind.value === "page" ? fetched.value : null));
+// The two timestamps are made unambiguous on the way in (storedTimeToIso).
+const data = computed(() =>
+  storedKind.value === "page" && fetched.value
+    ? {
+        ...fetched.value,
+        createdAt: storedTimeToIso(fetched.value.createdAt),
+        expiresAt: storedTimeToIso(fetched.value.expiresAt),
+      }
+    : null,
+);
 
 // Server-rendered (the fetch above is awaited in setup), so a report that
 // does not exist or has expired answers with the real status instead of

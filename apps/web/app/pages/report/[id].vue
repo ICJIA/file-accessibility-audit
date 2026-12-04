@@ -359,6 +359,7 @@ import {
   sharedReportErrorMessage,
   sharedReportErrorStatus,
   sharedReportHead,
+  storedTimeToIso,
 } from "~/utils/sharedReportHead";
 import { isDocumentReport, isPageReport } from "~/utils/storedReportShape";
 import { useTokenColors } from "~/composables/useTokenColors";
@@ -432,7 +433,17 @@ if (storedKind.value === "page") {
 const unreadable = computed(() => storedKind.value !== null && storedKind.value !== "document");
 // What the template renders: the fetched report only when it is a document
 // report. In every other case it is null and the "not available" state shows.
-const data = computed(() => (storedKind.value === "document" ? fetched.value : null));
+// The two timestamps are made unambiguous on the way in (storedTimeToIso):
+// every component below that reads them then agrees with the server.
+const data = computed(() =>
+  storedKind.value === "document" && fetched.value
+    ? {
+        ...fetched.value,
+        createdAt: storedTimeToIso(fetched.value.createdAt),
+        expiresAt: storedTimeToIso(fetched.value.expiresAt),
+      }
+    : null,
+);
 
 // This page is server-rendered (the fetch above is awaited in setup), so a
 // report that does not exist or has expired can and should answer with the
