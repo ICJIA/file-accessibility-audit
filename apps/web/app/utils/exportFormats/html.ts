@@ -10,6 +10,7 @@ import type { ImagesToFix } from "~/utils/imagePlaces";
 import type { TablesToFix } from "~/utils/tablePlaces";
 import type { OfficeToFix } from "~/utils/officePlaces";
 import { escapeHtml } from "~/utils/escapeHtml";
+import { BEYOND_WCAG_21_LABEL, BEYOND_WCAG_21_NOTE, beyondWcag21 } from "~/utils/beyondWcag21";
 import { naReason } from "~/utils/modeDivergence";
 import { BANNER_EYEBROW, bannerMetaLine, fileTypeLabel } from "~/utils/reportBanner";
 import { buildActionPlan, publicationVerdict } from "~/utils/actionPlan";
@@ -62,11 +63,21 @@ function conformanceHtmlBlock(c: ConformanceVerdict, wcagVersion: string): strin
         )
         .join(", ")}. These still require manual review.</p>`
     : "";
+  const beyond21 = beyondWcag21(c);
+  const beyondHtml = beyond21.length
+    ? `<p style="font-size:13px;color:#888;margin:12px 0 0">${escapeHtml(BEYOND_WCAG_21_LABEL)}: ${beyond21
+        .map(
+          (n) =>
+            `<a href="${escapeHtml(safeHttpUrl(n.url) ?? "#")}" target="_blank" rel="noopener noreferrer" style="color:#60a5fa">${escapeHtml(n.sc)} ${escapeHtml(n.name)}</a>`,
+        )
+        .join(", ")}. ${escapeHtml(BEYOND_WCAG_21_NOTE)}</p>`
+    : "";
   return `<div style="background:${fail ? "#ef444415" : "#1a1a1a"};border:1px solid ${fail ? "#ef4444" : "#333"};border-radius:12px;padding:16px 20px;margin-bottom:24px">
     <p style="font-size:15px;font-weight:700;color:${fail ? "#ef4444" : "#aaa"};margin:0 0 8px">${fail ? "⚠ " : ""}${escapeHtml(conformanceHeading(c, wcagVersion))}</p>
     <p style="font-size:13px;color:#ccc;margin:0">${escapeHtml(c.headline)}</p>
     ${failuresHtml}
     ${naHtml}
+    ${beyondHtml}
     <p style="font-size:12px;color:#777;margin:12px 0 0;padding-top:10px;border-top:1px solid #333">${escapeHtml(standardsBasis(wcagVersion))}</p>
   </div>`;
 }

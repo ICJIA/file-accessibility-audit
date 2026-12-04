@@ -34,6 +34,7 @@ import {
   fdEach,
   withFindingDetails,
   officeWhereFindings,
+  docxLookalikeHeadings,
 } from "./common.js";
 import type { OfficeLocation } from "@file-audit/shared";
 const imagePlace = (i: {
@@ -364,7 +365,10 @@ const MAX_FAKE_HEADING_LINES = 15;
 
 function scoreDocxHeadings(a: DocxAnalysis): CategoryResult {
   const total = a.headings.length;
-  const fakes = a.fakeHeadings.length;
+  // One look-alike line above the first real heading is a letterhead, not a
+  // heading (owner decision 2026-12-04 — docxLookalikeHeadings).
+  const { scored: scoredFakes, letterhead } = docxLookalikeHeadings(a);
+  const fakes = scoredFakes.length;
   // ONE IS A TITLE (2026-10-05) — the rule PDF has applied since 2026-09-02
   // (VISUAL_HEADINGS_FOR_FAILURE): with no heading markup at all, a single
   // paragraph that looks like a heading is the document's title, and two or
@@ -468,6 +472,13 @@ function scoreDocxHeadings(a: DocxAnalysis): CategoryResult {
       })`${emptyHeadings} Heading-styled paragraph(s) contain no text — a heading style applied to a blank line, usually to make space. Someone navigating by heading lands on silence, and the outline shows a section that is not there. In Word: delete the blank line, or set it to Normal style and use paragraph spacing instead.`,
     );
   }
+  if (letterhead) {
+    findings.push(
+      fd(
+        "docx.heading_structure.letterhead_line_lookalike",
+      )`Advisory — not scored: one paragraph above the first heading is formatted like a heading ("${truncateHeadingText(letterhead.text).replace(/"/g, "'")}") — a single line there is a letterhead or title line, such as an organisation's name, not a section heading, so it is not scored. If it IS the document's main heading, give it a Heading style so screen-reader users can jump to it.`,
+    );
+  }
   if (loneTitle) {
     findings.push(
       fd(
@@ -511,7 +522,7 @@ function scoreDocxHeadings(a: DocxAnalysis): CategoryResult {
     findings.push(
       fd("docx.heading_structure.lookalike_list_heading")`--- Paragraphs Styled Like Headings ---`,
     );
-    for (const fh of a.fakeHeadings.slice(0, MAX_FAKE_HEADING_LINES)) {
+    for (const fh of scoredFakes.slice(0, MAX_FAKE_HEADING_LINES)) {
       findings.push(
         fd("docx.heading_structure.lookalike_list_item")`  "${truncateHeadingText(fh.text)}"`,
       );

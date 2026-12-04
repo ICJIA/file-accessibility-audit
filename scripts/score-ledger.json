@@ -1,6 +1,6 @@
 {
   "blessed": "2026-12-04",
-  "note": "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless",
+  "note": "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless --reason \"<why the scores moved>\"",
   "entries": {
     "10drug_arrests_1999-2008.pdf": {
       "score": 69,
@@ -1044,12 +1044,12 @@
       }
     },
     "Ocotber  13th USCS Task Force Meeting Agenda.docx": {
-      "score": 89,
-      "grade": "B",
+      "score": 100,
+      "grade": "A",
       "categories": {
         "text_extractability": "100|No issues found",
         "title_language": "100|No issues found",
-        "heading_structure": "85|Minor",
+        "heading_structure": "100|No scored issues",
         "alt_text": "100|No issues found",
         "table_markup": "100|No issues found",
         "color_contrast": "100|No issues found",
@@ -5727,6 +5727,54 @@
         "color_contrast": "null|none",
         "list_structure": "null|none",
         "link_quality": "0|Critical",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-314-docx-letterhead-line-above-the-first-heading.docx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No scored issues",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-315-docx-two-lookalike-lines-above-the-first-heading.docx": {
+      "score": 89,
+      "grade": "B",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "70|Minor",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx": {
+      "score": 89,
+      "grade": "B",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "85|Minor",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
         "reading_order": "null|none",
         "form_accessibility": "null|none"
       }

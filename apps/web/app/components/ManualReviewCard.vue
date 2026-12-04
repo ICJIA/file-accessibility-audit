@@ -95,6 +95,26 @@
         </li>
       </ul>
     </div>
+
+    <!-- WCAG 2.2-only notes (2026-12-04): a list of their own, outside the
+         WCAG 2.1 count above. Absent on reports that do not carry them. -->
+    <div v-if="beyond21.length" class="mt-5" data-testid="beyond-wcag-21">
+      <h3 class="text-sm font-semibold text-[var(--text-heading)]">{{ BEYOND_WCAG_21_LABEL }}</h3>
+      <p class="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed max-w-3xl">
+        {{ BEYOND_WCAG_21_NOTE }}
+      </p>
+      <ul class="mt-3 space-y-2">
+        <li v-for="n in beyond21" :key="n.sc" class="text-xs text-[var(--text-secondary)]">
+          <a
+            :href="safeHttpUrl(n.url)"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-mono font-semibold underline text-[var(--link)] hover:text-[var(--link-hover)]"
+            >{{ n.sc }} {{ n.name }}</a
+          ><span v-if="n.level" class="text-[var(--text-muted)]"> (Level {{ n.level }})</span>
+        </li>
+      </ul>
+    </div>
   </section>
 </template>
 
@@ -103,6 +123,7 @@ import { publicationStatus } from "~/utils/publicationStatus";
 import { computed } from "vue";
 import { safeHttpUrl } from "@file-audit/shared";
 import { manualChecks, withVeraContrast } from "~/utils/manualReview";
+import { BEYOND_WCAG_21_LABEL, BEYOND_WCAG_21_NOTE, beyondWcag21 } from "~/utils/beyondWcag21";
 import { useWcag } from "~/composables/useWcag";
 import type { ConformanceVerdict } from "~/utils/exportFormats/shared";
 import type { PdfUaVerdict } from "@file-audit/shared";
@@ -139,6 +160,7 @@ const checks = computed(() => manualChecks(props.categories, props.fileType));
 const criteria = computed(() =>
   withVeraContrast(props.conformance?.notAssessed ?? [], props.wcagVerdict ?? null),
 );
+const beyond21 = computed(() => beyondWcag21(props.conformance));
 const hasFindings = computed(() =>
   props.categories.some((c) => c && typeof c.score === "number" && c.score < 100),
 );

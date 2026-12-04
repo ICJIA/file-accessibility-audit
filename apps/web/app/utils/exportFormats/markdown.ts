@@ -4,6 +4,7 @@
  */
 import { bannerMetaLine } from "~/utils/reportBanner";
 import { naReason } from "~/utils/modeDivergence";
+import { BEYOND_WCAG_21_LABEL, BEYOND_WCAG_21_NOTE, beyondWcag21 } from "~/utils/beyondWcag21";
 import { safeHttpUrl } from "@file-audit/shared";
 import {
   type ReportResult,
@@ -165,6 +166,12 @@ export function buildMarkdown(result: ReportResult, branding: BrandingInfo): str
     if (c.notAssessed.length) {
       const na = c.notAssessed.map((n) => mdLink(`${n.sc} ${n.name}`, n.url)).join(", ");
       lines.push(`_Not evaluated automatically: ${na}. These require manual review._`);
+      lines.push("");
+    }
+    const beyond21 = beyondWcag21(c);
+    if (beyond21.length) {
+      const list = beyond21.map((n) => mdLink(`${n.sc} ${n.name}`, n.url)).join(", ");
+      lines.push(`_${md(BEYOND_WCAG_21_LABEL)}: ${list}. ${md(BEYOND_WCAG_21_NOTE)}_`);
       lines.push("");
     }
     lines.push(`_${standardsBasis(branding.wcagVersion)}_`);

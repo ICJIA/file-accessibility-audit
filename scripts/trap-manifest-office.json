@@ -1,5 +1,5 @@
 {
-  "count": 129,
+  "count": 132,
   "generated": "2026-12-04",
   "items": [
     {
@@ -647,6 +647,21 @@
     {
       "file": "synthetic-313-docx-link-with-no-text-in-the-page-header.docx",
       "label": "Word: a link with no text in the page header — placed in the header",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-314-docx-letterhead-line-above-the-first-heading.docx",
+      "label": "Word: one bold letterhead line above the first real heading — not an unmarked heading",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-315-docx-two-lookalike-lines-above-the-first-heading.docx",
+      "label": "Word: two look-alike lines above the first real heading — still scored",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx",
+      "label": "Word: a look-alike line after the first real heading — still scored",
       "chip": "caught"
     }
   ]
