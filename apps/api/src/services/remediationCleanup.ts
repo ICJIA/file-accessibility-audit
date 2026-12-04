@@ -102,28 +102,54 @@ const purgeOldJobs = db.prepare(
 
 const purgeOldEvents = db.prepare(`DELETE FROM remediation_events WHERE occurred_at < ?`);
 
-// Saved reports of one document beyond the newest N (SHARED_REPORTS
-// .KEEP_PER_DOCUMENT). "One document" is one stored fingerprint: a content
-// hash, or a web page's address hash. Reports saved by hand carry a "seal:"
-// fingerprint that is unique to each and are left out, as are the few old
-// rows with no fingerprint at all. Newest first by the order they were stored
-// in (the row id, which only ever grows): that is answered from the
-// (content_hash, expires_at) index alone, without reading a single report.
-// Ordering by created_at would read every row, and a row is a whole report.
-// At most the batch size is deleted per sweep.
+// Saved reports of one document from all but its newest N ENGINE VERSIONS
+// (SHARED_REPORTS.KEEP_PER_DOCUMENT). "One document" is one stored
+// fingerprint: a content hash, or a web page's address hash.
+//
+// By engine version, not by counting rows — the first version of this rule
+// counted rows, and an automated review of that commit pointed out the hole:
+// anyone who can add a row for a document could then push an older report
+// out, and the bulk-inventory route added one on every call. A caller cannot
+// make up an engine version: every row they add carries the version that is
+// running, which is at most one of the two kept. Several reports from the
+// same version are all kept.
+//
+// Reports saved by hand carry a "seal:" fingerprint that is unique to each
+// and are left out, as are the few old rows with no fingerprint at all.
+//
+// A row from before versions were recorded (migration 17, 2026-11-12) counts
+// as a version of its own. On 2026-12-04 that was EVERY row in production —
+// 18,611, the fleet not having re-run since — so counting them together
+// would have removed nothing; one document had 19 of them. The safety
+// argument still holds for these: no route can add an un-versioned report of
+// a document any more (the fleet and bulk routes always record the version;
+// a page audit without the service token never stores a second report of a
+// page). Page reports carry no version, so a page keeps its newest N.
+// "Newest version" is the one whose newest row was stored last (the row id
+// only ever grows). The choice is made from the index on (content_hash,
+// engine_version) alone, without reading a report. At most the batch size is
+// deleted per sweep.
 const purgeSupersededReports = db.prepare(
   `DELETE FROM shared_reports
     WHERE rowid IN (
-      SELECT rowid FROM (
-        SELECT rowid,
-               ROW_NUMBER() OVER (PARTITION BY content_hash ORDER BY rowid DESC) AS place
-          FROM shared_reports
-         WHERE content_hash IS NOT NULL
-           AND content_hash != ''
-           AND content_hash NOT LIKE 'seal:%'
-      )
-      WHERE place > ?
-      LIMIT ?
+      SELECT s.rowid
+        FROM shared_reports s
+        JOIN (
+          SELECT content_hash,
+                 COALESCE(engine_version, 'unversioned-' || rowid) AS version,
+                 DENSE_RANK() OVER (
+                   PARTITION BY content_hash ORDER BY MAX(rowid) DESC
+                 ) AS place
+            FROM shared_reports
+           WHERE content_hash IS NOT NULL
+             AND content_hash != ''
+             AND content_hash NOT LIKE 'seal:%'
+           GROUP BY content_hash, COALESCE(engine_version, 'unversioned-' || rowid)
+        ) v
+          ON v.content_hash = s.content_hash
+         AND v.version = COALESCE(s.engine_version, 'unversioned-' || s.rowid)
+       WHERE v.place > ?
+       LIMIT ?
     )`,
 );
 
@@ -449,8 +475,9 @@ export async function runCleanup(): Promise<CleanupResult> {
     });
   }
 
-  /* 6b. Saved reports a newer one has replaced: keep the newest
-   *     SHARED_REPORTS.KEEP_PER_DOCUMENT of each document (2026-12-04). */
+  /* 6b. Saved reports that newer engine versions have replaced: keep each
+   *     document's reports from its newest SHARED_REPORTS.KEEP_PER_DOCUMENT
+   *     engine versions (2026-12-04). */
   try {
     result.supersededReports = purgeSupersededReports.run(
       SHARED_REPORTS.KEEP_PER_DOCUMENT,

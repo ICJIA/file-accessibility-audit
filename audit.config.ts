@@ -2981,8 +2981,12 @@ export const SHARED_REPORTS = {
    * 2026-12-04 the table held 18,610 reports for 9,563 documents, 770 MB of
    * report text, and one document had 19.
    *
-   * The newest KEEP_PER_DOCUMENT reports of a document are kept; older ones
-   * are deleted by the retention sweep. A link to a deleted one answers
+   * A document's reports from its newest KEEP_PER_DOCUMENT ENGINE VERSIONS
+   * are kept; reports from older versions are deleted by the retention
+   * sweep. (Counted by version, not by row: a caller cannot make up a
+   * version, so nobody can push a report out by adding rows. A report stored
+   * before versions were recorded, 2026-11-12, counts as a version of its
+   * own; nothing can add one of those any more.) A link to a deleted one answers
    * "report not found", so an inventory made three or more engine versions
    * ago may hold links that no longer open; its newest two always do. The
    * owner chose two on 2026-12-04.

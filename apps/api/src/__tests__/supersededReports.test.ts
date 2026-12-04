@@ -33,7 +33,7 @@ afterAll(() => {
 beforeEach(() => db.exec("DELETE FROM shared_reports"));
 
 let n = 0;
-function store(hash: string | null, label: string, engine = "1.0.0"): string {
+function store(hash: string | null, label: string, engine: string | null = "1.0.0"): string {
   const id = (n++).toString(16).padStart(32, "0");
   db.prepare(
     `INSERT INTO shared_reports (id, filename, report_json, content_hash, expires_at, engine_version)
@@ -53,31 +53,69 @@ const left = (): string[] =>
     db.prepare("SELECT filename FROM shared_reports ORDER BY rowid").all() as { filename: string }[]
   ).map((r) => r.filename.replace(".pdf", ""));
 
-describe("the retention sweep keeps the newest two reports of each document", () => {
+describe("the retention sweep keeps a document's reports from its two newest engine versions", () => {
   it("is set to two", () => {
     expect(SHARED_REPORTS.KEEP_PER_DOCUMENT).toBe(2);
   });
 
-  it("removes the older reports of a document that has more than two, and nothing else", async () => {
-    for (const v of ["v1", "v2", "v3", "v4", "v5"]) store("hash-A", `A-${v}`, v);
-    store("hash-B", "B-v1");
-    store("hash-B", "B-v2");
-    store("hash-C", "C-only");
+  it("removes the reports from older versions of a document, and nothing else", async () => {
+    for (const v of ["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"]) store("hash-A", `A-${v}`, v);
+    store("hash-B", "B-1.4.0", "1.4.0");
+    store("hash-B", "B-1.5.0", "1.5.0");
+    store("hash-C", "C-only", "1.1.0");
 
     const result = await cleanup.runCleanup();
 
     expect(result.errors).toEqual([]);
     expect(result.supersededReports).toBe(3);
-    expect(left()).toEqual(["A-v4", "A-v5", "B-v1", "B-v2", "C-only"]);
+    expect(left()).toEqual(["A-1.4.0", "A-1.5.0", "B-1.4.0", "B-1.5.0", "C-only"]);
     expect(cleanup.summarizeCleanup(result)).toContain("superseded reports removed: 3");
   });
 
+  it("several reports from the SAME version are all kept: adding rows cannot push a report out", async () => {
+    // The fleet's two reports of a document…
+    store("hash-F", "fleet-1.4.0", "1.4.0");
+    store("hash-F", "fleet-1.5.0", "1.5.0");
+    // …and then someone adds the same document again and again. Every row
+    // they can add carries the version that is running.
+    for (let i = 0; i < 6; i++) store("hash-F", `added-${i}`, "1.5.0");
+
+    const result = await cleanup.runCleanup();
+
+    expect(result.supersededReports).toBe(0);
+    expect(left()).toContain("fleet-1.4.0");
+    expect(left()).toContain("fleet-1.5.0");
+    expect(left()).toHaveLength(8);
+  });
+
+  it("a report from a NEW version retires the oldest version, which is the rule working", async () => {
+    store("hash-G", "g-1.3.0", "1.3.0");
+    store("hash-G", "g-1.4.0", "1.4.0");
+    store("hash-G", "g-1.5.0", "1.5.0");
+    await cleanup.runCleanup();
+    expect(left()).toEqual(["g-1.4.0", "g-1.5.0"]);
+  });
+
+  it("a report from before versions were recorded counts as a version of its own", async () => {
+    // Production on 2026-12-04: every stored report was one of these.
+    for (const i of [1, 2, 3, 4, 5]) store("hash-H", `h-old-${i}`, null);
+    await cleanup.runCleanup();
+    expect(left()).toEqual(["h-old-4", "h-old-5"]);
+  });
+
+  it("old and new together: the two newest win, whichever kind they are", async () => {
+    store("hash-I", "i-old-1", null);
+    store("hash-I", "i-old-2", null);
+    store("hash-I", "i-1.5.0", "1.5.0");
+    await cleanup.runCleanup();
+    expect(left()).toEqual(["i-old-2", "i-1.5.0"]);
+  });
+
   it("never touches a report someone saved by hand, or an old row with no fingerprint", async () => {
-    // Hand-saved reports each carry their own "seal:" fingerprint; even three
-    // that somehow shared one are not this rule's business.
-    for (const i of [1, 2, 3]) store("seal:" + "a".repeat(64), `saved-${i}`);
-    for (const i of [1, 2, 3]) store(null, `no-hash-${i}`);
-    for (const i of [1, 2, 3]) store("", `empty-hash-${i}`);
+    let v = 0;
+    for (const i of [1, 2, 3]) store("seal:" + "a".repeat(64), `saved-${i}`, `1.${v++}.0`);
+    for (const i of [1, 2, 3]) store(null, `no-hash-${i}`, `1.${v++}.0`);
+    for (const i of [1, 2, 3]) store("", `empty-hash-${i}`, `1.${v++}.0`);
 
     const result = await cleanup.runCleanup();
 
@@ -85,15 +123,15 @@ describe("the retention sweep keeps the newest two reports of each document", ()
     expect(left()).toHaveLength(9);
   });
 
-  it("a web page's reports follow the same rule (their fingerprint is the page's address)", async () => {
-    for (const i of [1, 2, 3, 4]) store("page-hash", `page-run-${i}`);
+  it("a web page's reports carry no version: the page keeps its newest two", async () => {
+    for (const i of [1, 2, 3, 4]) store("page-hash", `page-run-${i}`, null);
     await cleanup.runCleanup();
     expect(left()).toEqual(["page-run-3", "page-run-4"]);
   });
 
   it("takes at most one batch per sweep and finishes over the next ones", async () => {
     const many = SHARED_REPORTS.SUPERSEDED_BATCH + 40;
-    for (let i = 0; i < many + 2; i++) store("hash-big", `big-${i}`);
+    for (let i = 0; i < many + 2; i++) store("hash-big", `big-${i}`, `1.${i}.0`);
 
     const first = await cleanup.runCleanup();
     expect(first.supersededReports).toBe(SHARED_REPORTS.SUPERSEDED_BATCH);
@@ -104,18 +142,29 @@ describe("the retention sweep keeps the newest two reports of each document", ()
     expect(left()).toEqual([`big-${many}`, `big-${many + 1}`]);
   });
 
-  it("chooses from the index alone — it does not read the reports to decide", () => {
+  it("decides from the index alone — it does not read the reports to choose", () => {
     const plan = db
       .prepare(
         `EXPLAIN QUERY PLAN
-         SELECT rowid FROM (
-           SELECT rowid, ROW_NUMBER() OVER (PARTITION BY content_hash ORDER BY rowid DESC) AS place
-             FROM shared_reports
-            WHERE content_hash IS NOT NULL AND content_hash != '' AND content_hash NOT LIKE 'seal:%'
-         ) WHERE place > 2`,
+         SELECT content_hash, COALESCE(engine_version, 'unversioned-' || rowid) AS version,
+                DENSE_RANK() OVER (PARTITION BY content_hash ORDER BY MAX(rowid) DESC) AS place
+           FROM shared_reports
+          WHERE content_hash IS NOT NULL AND content_hash != '' AND content_hash NOT LIKE 'seal:%'
+          GROUP BY content_hash, COALESCE(engine_version, 'unversioned-' || rowid)`,
       )
       .all() as { detail: string }[];
-    const text = plan.map((p) => p.detail).join(" | ");
-    expect(text).toMatch(/COVERING INDEX idx_shared_reports_dedup/);
+    expect(plan.map((p) => p.detail).join(" | ")).toMatch(
+      /COVERING INDEX idx_shared_reports_versions/,
+    );
+  });
+});
+
+describe("/api/bulk-from-inventory reuses the report this version already stored", () => {
+  it("looks for one before storing, and stores only when there is none", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(join(__dirname, "../routes/bulk-from-inventory.ts"), "utf8");
+    expect(src).toMatch(/WHERE content_hash = \? AND expires_at > \? AND engine_version = \?/);
+    expect(src).toMatch(/const id = already\?\.id \?\? crypto\.randomBytes/);
+    expect(src).toMatch(/if \(!already\)\s+db\s*\.prepare\(/);
   });
 });

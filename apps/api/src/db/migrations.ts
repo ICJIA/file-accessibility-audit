@@ -470,6 +470,21 @@ export const MIGRATIONS: Migration[] = [
       db.exec(LIFETIME_TRIGGERS);
     },
   },
+  {
+    version: 20,
+    // The retention sweep keeps a document's reports from its two newest
+    // engine versions (SHARED_REPORTS.KEEP_PER_DOCUMENT, 2026-12-04) and must
+    // decide which those are without reading the reports themselves: a row
+    // is a whole report, and engine_version sits after it. With this index
+    // the choice is made from the index alone.
+    name: "index shared_reports(content_hash, engine_version) for the superseded-report sweep",
+    up(db) {
+      db.exec(
+        "CREATE INDEX IF NOT EXISTS idx_shared_reports_versions " +
+          "ON shared_reports(content_hash, engine_version)",
+      );
+    },
+  },
 ];
 
 /**

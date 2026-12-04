@@ -536,8 +536,21 @@ router.post(
           result.overallScore = analysis.overallScore;
           result.grade = analysis.grade;
 
-          // Persist to shared_reports for a stable shareable URL
-          const id = crypto.randomBytes(16).toString("hex");
+          // Persist to shared_reports for a stable shareable URL — or reuse
+          // the report this engine version already stored for this exact
+          // content (2026-12-04). This route stored a new report on every
+          // call, three calls an hour of up to a full inventory each, from
+          // anyone: the same document's report over and over, each kept a
+          // year. /api/audit-url has always reused; now both do.
+          const already = db
+            .prepare<[string, string, string]>(
+              `SELECT id FROM shared_reports
+                WHERE content_hash = ? AND expires_at > ? AND engine_version = ?
+                ORDER BY rowid DESC LIMIT 1`,
+            )
+            .get(contentHash, new Date().toISOString(), engineVersion()) as
+            { id: string } | undefined;
+          const id = already?.id ?? crypto.randomBytes(16).toString("hex");
           const expiresAt = new Date();
           expiresAt.setDate(expiresAt.getDate() + SHARED_REPORTS.EXPIRY_DAYS);
 
@@ -555,19 +568,20 @@ router.post(
           const sanitized = sanitizeStoredReport(analysis);
           const reportToStore = sanitized.ok ? sanitized.report : analysis;
 
-          db.prepare(
-            // engine_version: recorded like /api/audit-url's inserts, whose
-            // version-aware dedup reads this same table by content hash — a
-            // bulk row without it would be a permanent cache miss there.
-            "INSERT INTO shared_reports (id, filename, report_json, content_hash, expires_at, engine_version) VALUES (?, ?, ?, ?, ?, ?)",
-          ).run(
-            id,
-            storedName,
-            JSON.stringify(reportToStore),
-            contentHash,
-            expiresAt.toISOString(),
-            engineVersion(),
-          );
+          if (!already)
+            db.prepare(
+              // engine_version: recorded like /api/audit-url's inserts, whose
+              // version-aware dedup reads this same table by content hash — a
+              // bulk row without it would be a permanent cache miss there.
+              "INSERT INTO shared_reports (id, filename, report_json, content_hash, expires_at, engine_version) VALUES (?, ?, ?, ?, ?, ?)",
+            ).run(
+              id,
+              storedName,
+              JSON.stringify(reportToStore),
+              contentHash,
+              expiresAt.toISOString(),
+              engineVersion(),
+            );
 
           // Canonical audit-log write so each bulk-audited entry
           // counts for the remediation gate (v1.20.1+). Metadata only.
