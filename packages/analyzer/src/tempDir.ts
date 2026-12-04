@@ -79,9 +79,7 @@ export function removeJavaTempDir(dir: string | null | undefined): void {
  * started by a launcher script or a library, which is why it is used.
  */
 export function javaOptionsWithTmpdir(existing: string | undefined, dir: string): string {
-  const kept = (existing ?? "")
-    .split(/\s+/)
-    .filter((o) => o && !o.startsWith("-Djava.io.tmpdir="));
+  const kept = (existing ?? "").split(/\s+/).filter((o) => o && !o.startsWith("-Djava.io.tmpdir="));
   return [...kept, `-Djava.io.tmpdir=${dir}`].join(" ");
 }
 
