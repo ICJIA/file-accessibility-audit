@@ -419,7 +419,14 @@
         <h4 class="font-medium text-[var(--text-secondary)] mb-2 text-xs uppercase tracking-wide">
           What QPDF extracts
         </h4>
-        <div class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto">
+        <!-- A wide table scrolls sideways inside this box on a narrow
+             screen, so the box takes keyboard focus (WCAG 2.1.1). -->
+        <div
+          class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+          tabindex="0"
+          role="region"
+          aria-label="What QPDF extracts (table)"
+        >
           <table class="w-full text-xs">
             <caption class="sr-only">
               Data QPDF extracts from a PDF, its source, and what it's used for
@@ -643,7 +650,14 @@
         <h4 class="font-medium text-[var(--text-secondary)] mb-2 text-xs uppercase tracking-wide">
           What PDF.js extracts
         </h4>
-        <div class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto">
+        <!-- A wide table scrolls sideways inside this box on a narrow
+             screen, so the box takes keyboard focus (WCAG 2.1.1). -->
+        <div
+          class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+          tabindex="0"
+          role="region"
+          aria-label="What PDF.js extracts (table)"
+        >
           <table class="w-full text-xs">
             <caption class="sr-only">
               Data PDF.js extracts, its extraction method, and what it's used for
@@ -903,7 +917,12 @@
             the report says which finding is holding it there.
           </p>
         </div>
-        <div class="overflow-x-auto mb-4">
+        <div
+          class="overflow-x-auto mb-4 focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+          tabindex="0"
+          role="region"
+          aria-label="Scoring category weights (table)"
+        >
           <table class="w-full text-xs border border-[var(--border-subtle)] rounded-lg">
             <caption class="sr-only">
               Scoring category weights (WCAG + IITAA §E205.4)
@@ -1454,7 +1473,14 @@
           review only; whitespace-only alternate text is treated as missing by the alt-text check
           itself. They provide deeper insight into the document's accessibility posture.
         </p>
-        <div class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto">
+        <!-- A wide table scrolls sideways inside this box on a narrow
+             screen, so the box takes keyboard focus (WCAG 2.1.1). -->
+        <div
+          class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+          tabindex="0"
+          role="region"
+          aria-label="Supplementary analysis checks (table)"
+        >
           <table class="w-full text-xs">
             <caption class="sr-only">
               Supplementary analysis checks, which category they append to, and what they report

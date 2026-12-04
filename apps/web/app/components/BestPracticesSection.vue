@@ -208,9 +208,15 @@
             <p v-if="row.block" class="text-[11px] text-[var(--text-muted)] mt-2 mb-1">
               {{ row.block.caption }}
             </p>
+            <!-- Wraps (pre-wrap + anywhere) so a long address does not need
+                 a sideways scroll; if a line still cannot fit, the box scrolls
+                 and so takes keyboard focus (WCAG 2.1.1). -->
             <pre
               v-if="row.block"
-              class="text-xs font-mono text-[var(--text-secondary)] bg-[var(--surface-raised)] rounded px-3 py-2 overflow-x-auto whitespace-pre-wrap"
+              class="text-xs font-mono text-[var(--text-secondary)] bg-[var(--surface-raised)] rounded px-3 py-2 overflow-x-auto whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+              tabindex="0"
+              role="group"
+              :aria-label="row.block.caption || 'Details'"
               >{{ row.block.lines.join("\n") }}</pre>
           </div>
 

@@ -183,8 +183,8 @@ export function useReportExport() {
    *     removed with the control that owned it — the content is simply there;
    *   - form controls are disabled, which also takes them out of the tab order;
    *   - a tabindex that made a non-control focusable is removed, except on a
-   *     labelled scrolling region (role="region"), which a keyboard still
-   *     needs to reach in order to scroll it.
+   *     named scrolling box (role="region" or "group", or a list), which a
+   *     keyboard still needs to reach in order to scroll it.
    *
    * Links and native <details>/<summary> are left alone: they work unaided.
    *
@@ -249,7 +249,11 @@ export function useReportExport() {
       if (/^(A|BUTTON|SUMMARY|INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) return;
       // A labelled scrolling region keeps its place in the tab order: with no
       // script it is still the only way a keyboard reaches what it scrolls.
-      if (n.getAttribute("role") === "region" && n.hasAttribute("aria-label")) return;
+      // (A box of that kind is a region, a group or a list, and has a name.)
+      const role = n.getAttribute("role");
+      const named = n.hasAttribute("aria-label") || n.hasAttribute("aria-labelledby");
+      const box = role === "region" || role === "group" || (!role && /^(UL|OL)$/.test(n.tagName));
+      if (named && box) return;
       n.removeAttribute("tabindex");
     });
   }

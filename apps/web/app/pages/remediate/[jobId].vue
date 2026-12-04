@@ -861,7 +861,12 @@ function labelForEvent(name: string): string {
             <p class="text-xs text-[var(--text-muted)] mb-3">
               Strict (WCAG + IITAA §E205.4) score before and after remediation.
             </p>
-            <div class="overflow-x-auto">
+            <div
+              class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+              tabindex="0"
+              role="region"
+              aria-label="Score before and after remediation (table)"
+            >
               <table class="w-full text-sm">
                 <caption class="sr-only">
                   Score before and after remediation

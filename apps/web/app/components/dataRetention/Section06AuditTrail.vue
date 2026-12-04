@@ -7,7 +7,10 @@
       SQLite database file (<code class="text-xs font-mono">apps/api/data/audit.db</code>, table
       <code class="text-xs font-mono">remediation_events</code>). The same database also holds the
       lighter-weight audit log (<code class="text-xs font-mono">audit_log</code> table) for plain
-      audit requests — its schema is shown in § 8a. The two remediation tables:
+      audit requests — its schema is shown in § 8a. The two remediation tables are below. An event
+      row names its job by <code class="text-xs font-mono">job_id</code> but is not tied to the job
+      row by a database constraint: events are kept for the full retention period, long after the
+      job row itself is removed (see § 7).
     </p>
     <pre
       class="rounded-lg bg-[var(--surface-deep)] border border-[var(--border-subtle)] px-4 py-3 font-mono text-xs text-[var(--text-muted)] overflow-x-auto"
@@ -18,9 +21,8 @@
   job_id      <span class="text-purple-300">TEXT</span> <span class="text-sky-300">NOT NULL</span>,
   event       <span class="text-purple-300">TEXT</span> <span class="text-sky-300">NOT NULL</span>,
   occurred_at <span class="text-purple-300">INTEGER</span> <span class="text-sky-300">NOT NULL</span>,   <span class="text-[var(--text-muted)]">-- milliseconds since Unix epoch</span>
-  details     <span class="text-purple-300">TEXT</span>,               <span class="text-[var(--text-muted)]">-- JSON, content-free metadata only</span>
-  <span class="text-sky-300">FOREIGN KEY</span> (job_id) <span class="text-sky-300">REFERENCES</span> remediation_jobs(id)
-);
+  details     <span class="text-purple-300">TEXT</span>                <span class="text-[var(--text-muted)]">-- JSON, content-free metadata only</span>
+);                                   <span class="text-[var(--text-muted)]">-- no FOREIGN KEY: events are kept after their job row is purged</span>
 <span class="text-sky-300">CREATE INDEX</span> idx_remediation_events_job   <span class="text-sky-300">ON</span> remediation_events(job_id, occurred_at);
 <span class="text-sky-300">CREATE INDEX</span> idx_remediation_events_event <span class="text-sky-300">ON</span> remediation_events(event);
 
@@ -54,8 +56,12 @@
     <p class="text-sm text-[var(--text-secondary)] mt-4 mb-3 leading-relaxed">
       <strong>The closed set of event types</strong> emitted per job is:
     </p>
+    <!-- One column on a narrow screen: in two, "intermediate_deleted" needs
+         169px in a 113px cell and the page scrolled sideways at 320px and at
+         400% zoom (WCAG 1.4.10). A name that still cannot fit may break. -->
     <div
-      class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-1 text-xs text-[var(--text-muted)] font-mono mb-3"
+      data-testid="event-types"
+      class="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-1 text-xs text-[var(--text-muted)] font-mono mb-3 [&>span]:min-w-0 [&>span]:[overflow-wrap:anywhere]"
     >
       <span>received</span>
       <span>processing_started</span>

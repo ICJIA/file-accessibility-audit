@@ -79,10 +79,11 @@ function fmt(n: number): string {
         aria-hidden="true"
         >–</span
       >
-      <div class="flex-1 text-sm">
-        <p class="font-medium mb-1 text-[var(--text-muted)]">
+      <div class="flex-1 min-w-0 text-sm">
+        <!-- A heading: this line titles the panel (it was a bold <p>). -->
+        <h3 class="font-medium mb-1 text-[var(--text-muted)] tracking-normal">
           WCAG machine checks (veraPDF second opinion): Did not run
-        </p>
+        </h3>
         <p class="text-xs text-[var(--text-muted)] leading-relaxed">
           The separate
           <a
@@ -113,20 +114,27 @@ function fmt(n: number): string {
         aria-hidden="true"
         >{{ couldNotValidate ? "?" : verdict.passed ? "✓" : "+" }}</span
       >
-      <div class="flex-1 text-sm">
-        <p v-if="couldNotValidate" class="font-medium mb-1 text-[var(--text-muted)]">
+      <div class="flex-1 min-w-0 text-sm">
+        <h3
+          v-if="couldNotValidate"
+          class="font-medium mb-1 text-[var(--text-muted)] tracking-normal"
+        >
           WCAG machine checks (veraPDF second opinion): Could not validate
-        </p>
-        <p v-else-if="verdict.passed" class="font-medium mb-1" data-testid="wcag-clean">
+        </h3>
+        <h3
+          v-else-if="verdict.passed"
+          class="font-medium mb-1 tracking-normal"
+          data-testid="wcag-clean"
+        >
           WCAG machine checks (veraPDF second opinion): No machine-detected failures
-        </p>
-        <p v-else class="font-medium mb-1" data-testid="wcag-flagged">
+        </h3>
+        <h3 v-else class="font-medium mb-1 tracking-normal" data-testid="wcag-flagged">
           WCAG machine checks (veraPDF second opinion):
           {{ fmt(distinctRuleCount) }} rule type{{ distinctRuleCount === 1 ? "" : "s" }} flagged
           <span class="text-[var(--text-muted)] font-normal">
             · {{ fmt(totalOccurrences) }} occurrence{{ totalOccurrences === 1 ? "" : "s" }}</span
           >
-        </p>
+        </h3>
 
         <p v-if="couldNotValidate" class="text-xs text-[var(--text-muted)] leading-relaxed mb-2">
           {{ verdict.error }}

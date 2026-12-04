@@ -144,10 +144,11 @@ function fmt(n: number): string {
         aria-hidden="true"
         >–</span
       >
-      <div class="flex-1 text-sm">
-        <p class="font-medium mb-1 text-[var(--text-muted)]">
+      <div class="flex-1 min-w-0 text-sm">
+        <!-- A heading: this line titles the panel (it was a bold <p>). -->
+        <h3 class="font-medium mb-1 text-[var(--text-muted)] tracking-normal">
           {{ uaLabel }} machine checks (veraPDF): Did not run
-        </p>
+        </h3>
         <p class="text-xs text-[var(--text-muted)] leading-relaxed mb-2">
           <template v-if="verdict === null"
             >This report was created without the
@@ -192,14 +193,17 @@ function fmt(n: number): string {
         "
         >{{ couldNotValidate ? "?" : verdict?.passed ? "✓" : "+" }}</span
       >
-      <div class="flex-1 text-sm">
-        <p v-if="couldNotValidate" class="font-medium mb-1 text-[var(--text-muted)]">
+      <div class="flex-1 min-w-0 text-sm">
+        <h3
+          v-if="couldNotValidate"
+          class="font-medium mb-1 text-[var(--text-muted)] tracking-normal"
+        >
           {{ uaLabel }} machine checks (veraPDF): Could not validate
-        </p>
-        <p v-else class="font-medium mb-1">
+        </h3>
+        <h3 v-else class="font-medium mb-1 tracking-normal">
           {{ uaLabel }} machine checks (veraPDF):
           {{ verdict?.passed ? "Pass" : "Additional checks could be addressed" }}
-        </p>
+        </h3>
         <p v-if="showPassCaveat" class="mb-2 text-[var(--text-secondary)]">
           <strong class="text-[var(--text-heading)]">This is not a publishing green light</strong>
           — {{ outstandingCritical }} critical
@@ -208,7 +212,10 @@ function fmt(n: number): string {
           actually use the document.
         </p>
         <template v-if="showDontPanic">
-          <p class="mb-2">
+          <!-- A <div>, not a <p>: the only thing in it is a button, and a
+               paragraph holding one large bold line is read by checkers (and
+               can be read by people) as a heading that is not marked up. -->
+          <div class="mb-2">
             <!-- inline-block (not inline-flex) so the footnote marker can be a true
                  superscript; `relative` keeps it out of the line box, so the pill's
                  geometry is byte-for-byte what v1.37.4 shipped. -->
@@ -227,7 +234,7 @@ function fmt(n: number): string {
                 >*</span
               >
             </button>
-          </p>
+          </div>
           <p
             v-if="adamsOpen"
             data-testid="pdfua-adams-note"
