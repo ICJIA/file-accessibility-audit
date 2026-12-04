@@ -47,6 +47,7 @@ import {
   documentIsPicturesOfPages,
   hasHeaderStructure,
   drawingsOnlyDocument,
+  docxLookalikeHeadings,
   untaggedContentImageCount,
 } from "./common.js";
 import { WCAG_UNDERSTANDING_SLUGS } from "@file-audit/shared";
@@ -1301,15 +1302,19 @@ export function evaluateDocxConformance(analysis: DocxAnalysis): ConformanceVerd
   //     including its one-is-a-title exemption (2026-10-05): with no Heading
   //     styles at all, a single heading-looking paragraph is the document's
   //     title, not sections whose structure the markup fails to convey.
+  //     And its letterhead exemption (owner decision 2026-12-04): one
+  //     look-alike line above the first real heading is not counted — the
+  //     scorer's own function decides which lines are.
+  const docxScoredFakes = docxLookalikeHeadings(analysis).scored.length;
   const docxLoneTitle =
-    analysis.headings.length === 0 && analysis.fakeHeadings.length < VISUAL_HEADINGS_FOR_FAILURE;
-  if (analysis.fakeHeadings.length > 0 && !docxLoneTitle) {
+    analysis.headings.length === 0 && docxScoredFakes < VISUAL_HEADINGS_FOR_FAILURE;
+  if (docxScoredFakes > 0 && !docxLoneTitle) {
     add(
       "1.3.1",
       "Info and Relationships",
       "A",
       "heading_structure",
-      `${analysis.fakeHeadings.length} paragraph(s) are formatted to look like headings (bold/large text) without a real Heading style — the visual structure is not programmatically determinable (WCAG failure F2). Apply Heading 1–6 styles.`,
+      `${docxScoredFakes} paragraph(s) are formatted to look like headings (bold/large text) without a real Heading style — the visual structure is not programmatically determinable (WCAG failure F2). Apply Heading 1–6 styles.`,
       true, // likely — judged from how text looks, not from markup (decision 2026-11-18)
     );
   }

@@ -254,6 +254,35 @@ export function drawingsOnlyDocument(
 }
 
 /**
+ * Which of a Word document's look-alike headings are scored, and which one —
+ * if any — is a letterhead line.
+ *
+ * ONE LINE ABOVE THE FIRST HEADING IS A LETTERHEAD (owner decision,
+ * 2026-12-04). In a document that HAS real headings, a SINGLE paragraph that
+ * only looks like a heading and sits ABOVE the first real heading is a
+ * letterhead or title line — an organisation's name over an agenda — not an
+ * unmarked section heading: it is not scored and no criterion is asserted.
+ * Two or more such lines above the first real heading are scored as before,
+ * and so is every look-alike line after it. (A document with NO real
+ * headings is the older one-is-a-title rule, VISUAL_HEADINGS_FOR_FAILURE, and
+ * is not touched here.)
+ *
+ * The one function scoreDocxHeadings and the Word conformance gate both call,
+ * so the grade and the verdict cannot disagree about which lines count.
+ */
+export function docxLookalikeHeadings<T extends { beforeFirstHeading?: boolean }>(a: {
+  headings: readonly unknown[];
+  fakeHeadings: readonly T[];
+}): { scored: T[]; letterhead: T | null } {
+  const above = a.fakeHeadings.filter((f) => f.beforeFirstHeading === true);
+  const letterhead = a.headings.length > 0 && above.length === 1 ? above[0]! : null;
+  return {
+    scored: letterhead ? a.fakeHeadings.filter((f) => f !== letterhead) : [...a.fakeHeadings],
+    letterhead,
+  };
+}
+
+/**
  * Does this table have header cells where a header is?
  *
  * `hasHeaders` says only that a <TH> exists somewhere in the table. One in

@@ -111,6 +111,10 @@ export const DOCX_FINDING_CODES = defineFindingCodes({
     "Heading-styled paragraphs contain no text.",
     ["1.3.1"],
   ],
+  "docx.heading_structure.letterhead_line_lookalike": [
+    "advisory",
+    "One look-alike line above the first real heading is a letterhead or title line; not scored.",
+  ],
   "docx.heading_structure.lone_title_lookalike": [
     "advisory",
     "One paragraph is formatted like a heading; a single title is not scored.",

@@ -11,6 +11,23 @@
       "gradesChanged": 0,
       "gradeMoves": [],
       "ledgerSha256": "5d32fddde9dc2e6330fc7e1fcd7e4562a6192fd736c64ce5a23de7d0a9b2259f"
+    },
+    {
+      "date": "2026-12-04",
+      "reason": "Accuracy review of 2026-12-04: in a Word document that has real headings, a single look-alike line above the first real heading is a letterhead line and is not scored (owner decision); the USCS Task Force agenda returns to 100/A, and traps 314 to 316 are added.",
+      "rows": 437,
+      "rowsAdded": 3,
+      "rowsRemoved": 0,
+      "rowsChanged": 1,
+      "gradesChanged": 1,
+      "gradeMoves": [
+        {
+          "file": "Ocotber  13th USCS Task Force Meeting Agenda.docx",
+          "from": "B",
+          "to": "A"
+        }
+      ],
+      "ledgerSha256": "ca9c6ff794c418f7feaed5cebb4db76bb55dd7804cc03a1409521f230fa9bf55"
     }
   ]
 }

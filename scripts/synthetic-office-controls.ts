@@ -989,6 +989,12 @@ const TEXT_BOX = (id: number, inner: string) =>
 const TRACKED_DELETION = (runs: string) =>
   `<w:del w:id="901" w:author="Reviewer" w:date="2026-11-30T09:00:00Z">${runs}</w:del>`;
 
+/** An office template's own style for the organisation's name on the first
+ *  line: bold, 14 point, centred — and not a heading style. */
+const LETTERHEAD_STYLE =
+  `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:sz w:val="24"/></w:rPr></w:style>` +
+  `<w:style w:type="paragraph" w:customStyle="1" w:styleId="LetterheadLine"><w:name w:val="Letterhead Line"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:b/><w:bCs/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>`;
+
 const SAMPLES: Sample[] = [
   {
     file: "synthetic-101-docx-bold-fake-headings.docx",
@@ -4135,10 +4141,120 @@ const SAMPLES: Sample[] = [
         : `the link in the header is placed as: ${where[0]}`;
     },
   },
+  // ---- 2026-12-04 (owner decision): one line above the first heading ----
+  {
+    file: "synthetic-314-docx-letterhead-line-above-the-first-heading.docx",
+    truth:
+      "A committee agenda the way an office template makes one: the organisation's name on the first line, in the template's own bold 14-point \"Letterhead\" style, then a real Heading 1 and Heading 2 sections. Since bold and size are read through styles (synthetic-276), that first line looked like a heading that was not marked as one, and the agenda lost a grade: 89/B, with WCAG 1.3.1 named. It is a letterhead. In a document that HAS real headings, a single look-alike line above the first of them is a letterhead or title line, not an unmarked section heading (owner decision, 2026-12-04, on a real agenda in the test set): not scored, no criterion named, and reported as an advisory note that quotes the line. 100/A.",
+    build: () =>
+      docx(
+        [
+          STYLED_P("LetterheadLine", "Riverside Allotment Society"),
+          HEADING(1, "Committee Meeting Agenda"),
+          P(BODY_TEXT),
+          HEADING(2, "Reports"),
+          P(BODY_TEXT),
+          HEADING(2, "Any other business"),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Committee Meeting Agenda", stylesExtra: LETTERHEAD_STYLE },
+      ),
+    check: (r) => {
+      const c = cat("heading_structure")(r);
+      if (c?.score !== 100)
+        return `heading_structure ${c?.score}, not 100 — a letterhead line was scored as an unmarked heading`;
+      if (hasCode(r, "heading_structure", "docx.heading_structure.lookalike_headings"))
+        return "the letterhead line was reported as a look-alike heading";
+      const note = linesOf(
+        r,
+        "heading_structure",
+        "docx.heading_structure.letterhead_line_lookalike",
+      );
+      if (note.length !== 1) return "the advisory note about the line is missing";
+      if (
+        !note[0]!.startsWith("Advisory — not scored") ||
+        !note[0]!.includes("Riverside Allotment Society")
+      )
+        return `the note reads: ${note[0]}`;
+      if (accused(r, "heading_structure")) return "1.3.1 asserted against a letterhead line";
+      return r.overallScore === 100 && r.grade === "A"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 100/A`;
+    },
+  },
+  {
+    file: "synthetic-315-docx-two-lookalike-lines-above-the-first-heading.docx",
+    truth:
+      "The other side of synthetic-314: the same agenda with TWO bold 14-point lines above the first real heading. One line is a letterhead; two are a title block doing the work of headings without being marked. The exemption is for a single line only: both are named as look-alike headings, heading structure loses its points (70), 1.3.1 is named, 89/B.",
+    build: () =>
+      docx(
+        [
+          STYLED_P("LetterheadLine", "Riverside Allotment Society"),
+          STYLED_P("LetterheadLine", "Annual General Meeting"),
+          HEADING(1, "Committee Meeting Agenda"),
+          P(BODY_TEXT),
+          HEADING(2, "Reports"),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Committee Meeting Agenda", stylesExtra: LETTERHEAD_STYLE },
+      ),
+    check: (r) => {
+      const c = cat("heading_structure")(r);
+      const named = linesOf(r, "heading_structure", "docx.heading_structure.lookalike_list_item");
+      if (named.length !== 2) return `${named.length} look-alike heading(s) named, not 2`;
+      if (hasCode(r, "heading_structure", "docx.heading_structure.letterhead_line_lookalike"))
+        return "two lines above the first heading were excused as a letterhead";
+      if (c?.score !== 70) return `heading_structure ${c?.score}, not 70`;
+      if (!names(r, "1.3.1", "heading_structure")) return "1.3.1 was not named";
+      return r.overallScore === 89 && r.grade === "B"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 89/B`;
+    },
+  },
+  {
+    file: "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx",
+    truth:
+      "And the third side: one bold 14-point line AFTER the first real heading, over its own paragraph of text. Below the first heading a look-alike line is a section title somebody did not mark, exactly as before: it is named, heading structure loses its points (85), 1.3.1 is named, 89/B.",
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Committee Meeting Agenda"),
+          P(BODY_TEXT),
+          STYLED_P("LetterheadLine", "Treasurer's report"),
+          P(BODY_TEXT),
+          HEADING(2, "Any other business"),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Committee Meeting Agenda", stylesExtra: LETTERHEAD_STYLE },
+      ),
+    check: (r) => {
+      const c = cat("heading_structure")(r);
+      const named = linesOf(r, "heading_structure", "docx.heading_structure.lookalike_list_item");
+      if (named.length !== 1 || !named[0]!.includes("Treasurer"))
+        return `named: ${JSON.stringify(named)}`;
+      if (hasCode(r, "heading_structure", "docx.heading_structure.letterhead_line_lookalike"))
+        return "a line after the first heading was excused as a letterhead";
+      if (c?.score !== 85) return `heading_structure ${c?.score}, not 85`;
+      if (!names(r, "1.3.1", "heading_structure")) return "1.3.1 was not named";
+      return r.overallScore === 89 && r.grade === "B"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 89/B`;
+    },
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx",
+    good: "synthetic-314-docx-letterhead-line-above-the-first-heading.docx",
+    category: "heading_structure",
+  },
+  {
+    bad: "synthetic-315-docx-two-lookalike-lines-above-the-first-heading.docx",
+    good: "synthetic-314-docx-letterhead-line-above-the-first-heading.docx",
+    category: "heading_structure",
+  },
   {
     bad: "synthetic-288-docx-text-box-with-words-and-an-undescribed-picture.docx",
     good: "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx",
@@ -4301,6 +4417,18 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
  *  docs/brief/checker-brief.template.html (build-brief fails otherwise). */
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-314-docx-letterhead-line-above-the-first-heading.docx": {
+    label: "Word: one bold letterhead line above the first real heading — not an unmarked heading",
+    chip: "held",
+  },
+  "synthetic-315-docx-two-lookalike-lines-above-the-first-heading.docx": {
+    label: "Word: two look-alike lines above the first real heading — still scored",
+    chip: "caught",
+  },
+  "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx": {
+    label: "Word: a look-alike line after the first real heading — still scored",
+    chip: "caught",
+  },
   "synthetic-312-docx-two-undescribed-pictures-in-one-group.docx": {
     label: "Word: two undescribed pictures in one group — each named, not both called the group",
     chip: "caught",

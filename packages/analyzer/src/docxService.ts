@@ -63,7 +63,13 @@ export interface DocxAnalysis {
   /** Headings from real heading styles, in document order. */
   headings: Array<{ level: number; text: string }>;
   /** Bold, large, styleless paragraphs that visually read as headings. */
-  fakeHeadings: Array<{ text: string }>;
+  fakeHeadings: Array<{
+    text: string;
+    /** The paragraph comes before the document's first real heading
+     *  (2026-12-04: one such line is a letterhead — see
+     *  docxLookalikeHeadings in scoring/common.ts). */
+    beforeFirstHeading?: boolean;
+  }>;
   /** Heading-styled paragraphs with no text (spacing habit) — advisory. */
   emptyHeadingCount: number;
   /** Inline/anchored images with their alt text (null when missing). */
@@ -1846,7 +1852,10 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
       !hostedParagraphs.has(p) &&
       isFakeHeading(p, headingStyles, styleInfo.structuralStyles, styleInfo)
     ) {
-      fakeHeadings.push({ text: textOf(p).trim() });
+      fakeHeadings.push({
+        text: textOf(p).trim(),
+        ...(headings.length === 0 ? { beforeFirstHeading: true } : {}),
+      });
     }
   }
 
