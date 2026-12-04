@@ -13,13 +13,16 @@
 import "./test-helpers";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { mount } from "@vue/test-utils";
-import { defineComponent, h, reactive } from "vue";
+import { defineComponent, h, nextTick, reactive } from "vue";
 import { useTokenColors } from "../composables/useTokenColors";
 import DefaultLayout from "../layouts/default.vue";
 
 const g = globalThis as any;
 const route = reactive({ fullPath: "/", path: "/", meta: {} as Record<string, unknown> });
 const goAnalyze = vi.fn();
+// One colour-mode object for the whole mounted tree, as @nuxtjs/color-mode
+// gives: `preference` is what the visitor chose, `value` what is shown.
+const colorMode = reactive({ value: "dark", preference: "dark" });
 
 // The Scoring Rubric modal: its trigger (default slot) and its content, both
 // rendered, so the links inside the rubric are on the page under test.
@@ -46,6 +49,7 @@ function mountLayout() {
 let previous: Record<string, unknown>;
 beforeEach(() => {
   previous = {
+    useColorMode: g.useColorMode,
     useRoute: g.useRoute,
     useTokenColors: g.useTokenColors,
     useRuntimeConfig: g.useRuntimeConfig,
@@ -63,6 +67,9 @@ beforeEach(() => {
   route.fullPath = "/";
   route.meta = {};
   goAnalyze.mockReset();
+  colorMode.value = "dark";
+  colorMode.preference = "dark";
+  g.useColorMode = () => colorMode;
   g.useRoute = () => route;
   g.useTokenColors = useTokenColors;
 });
@@ -202,6 +209,40 @@ describe("default layout — links that leave the site", () => {
     for (const a of w.findAll('a[target="_blank"]')) {
       expect(a.attributes("rel") ?? "", a.attributes("href")).toMatch(/\bnoopener\b/);
     }
+    w.unmount();
+  });
+});
+
+describe("default layout — the colour-mode button", () => {
+  const toggle = (w: ReturnType<typeof mountLayout>) =>
+    w
+      .findAll("header button")
+      .filter((b) => /^Switch to (light|dark) mode$/.test(b.attributes("aria-label") ?? ""));
+
+  it("is one button, named for what pressing it will do", async () => {
+    const w = mountLayout();
+    expect(toggle(w)).toHaveLength(1);
+    expect(toggle(w)[0]!.attributes("aria-label")).toBe("Switch to light mode");
+    expect(toggle(w)[0]!.attributes("type")).toBe("button");
+    // Icon only: the name is the aria-label, the icon is decoration.
+    expect(toggle(w)[0]!.text()).toBe("");
+    expect(toggle(w)[0]!.find("svg").attributes("aria-hidden")).toBe("true");
+
+    colorMode.value = "light";
+    await nextTick();
+    expect(toggle(w)[0]!.attributes("aria-label")).toBe("Switch to dark mode");
+    w.unmount();
+  });
+
+  it("pressing it chooses the other theme, and pressing again chooses the first", async () => {
+    const w = mountLayout();
+    await toggle(w)[0]!.trigger("click");
+    expect(colorMode.preference).toBe("light");
+
+    colorMode.value = "light"; // the module applies the preference
+    await nextTick();
+    await toggle(w)[0]!.trigger("click");
+    expect(colorMode.preference).toBe("dark");
     w.unmount();
   });
 });

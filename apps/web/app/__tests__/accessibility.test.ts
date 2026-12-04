@@ -117,7 +117,8 @@ function failures(
 // What text is drawn on: the page, a card, and the alternate card.
 const PAGE_SURFACES = ["--surface-body", "--surface-card", "--surface-card-alt"] as const;
 // The lifted surface (announcement banner, view chooser, alert boxes).
-const WITH_RAISED = [...PAGE_SURFACES, "--surface-raised"] as const;
+// ...and the deep one (code blocks, inset panels).
+const WITH_RAISED = [...PAGE_SURFACES, "--surface-raised", "--surface-deep"] as const;
 
 const BODY_TEXT = ["--text-heading", "--text-primary", "--text-secondary", "--text-muted"] as const;
 const LINKS = ["--link", "--link-hover"] as const;
@@ -163,15 +164,15 @@ describe("main.css token parsing", () => {
 // WCAG 2.1 Color Contrast Tests (SC 1.4.3 — Level AA: 4.5:1 for normal text)
 // ---------------------------------------------------------------------------
 describe.each(THEMES)("WCAG 2.1 colour contrast of the real tokens — %s mode", (theme, tokens) => {
-  it("body text (heading, primary, secondary, muted) is 4.5:1 on the page, cards and the raised surface", () => {
+  it("body text (heading, primary, secondary, muted) is 4.5:1 on the page, cards, raised and deep surfaces", () => {
     expect(failures(tokens, theme, BODY_TEXT, WITH_RAISED, 4.5)).toEqual([]);
   });
 
-  it("links, at rest and on hover, are 4.5:1 on the page, cards and the raised surface", () => {
+  it("links, at rest and on hover, are 4.5:1 on the page, cards, raised and deep surfaces", () => {
     expect(failures(tokens, theme, LINKS, WITH_RAISED, 4.5)).toEqual([]);
   });
 
-  it("status text (error, warnings, success) is 4.5:1 on the page, cards and the raised surface", () => {
+  it("status text (error, warnings, success) is 4.5:1 on the page, cards, raised and deep surfaces", () => {
     expect(failures(tokens, theme, STATUS_TEXT, WITH_RAISED, 4.5)).toEqual([]);
   });
 
