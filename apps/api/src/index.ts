@@ -141,6 +141,13 @@ process.on("unhandledRejection", (reason) => {
 });
 process.on("uncaughtException", (err) => {
   console.error("[API] Uncaught exception:", err);
+  // Checks that were waiting to be recorded are written before the process
+  // goes (the ordinary shutdown path does this; this one did not).
+  try {
+    flushPendingAudits();
+  } catch {
+    // the database may be the thing that failed
+  }
   process.exitCode = 1;
   server.close(() => process.exit(1));
   setTimeout(() => process.exit(1), 5000).unref();

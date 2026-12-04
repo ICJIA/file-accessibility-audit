@@ -103,6 +103,13 @@ async function launchPinnedBrowser(pin?: { host: string; ip: string }): Promise<
   try {
     browser = await puppeteer.launch({
       headless: true,
+      // Talk to the browser over a pipe, not a network socket (2026-12-04).
+      // When this process is killed outright (the kernel's out-of-memory
+      // killer, or PM2 after its grace period) the pipe closes and Chromium
+      // exits with it. Over a socket it stayed running, with its renderers,
+      // until the server was restarted: nothing reconciled browsers the way
+      // repair workers are reconciled.
+      pipe: true,
       args: chromiumLaunchArgs(pin),
       env: buildChildSpawnEnv(),
       userDataDir,

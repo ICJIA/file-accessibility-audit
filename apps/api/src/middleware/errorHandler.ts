@@ -37,6 +37,19 @@ export function statusOf(err: unknown): number {
   // to 500 and log a full error object, which includes the caller-written
   // field name, exactly like a crash.
   if (e.name === "MulterError") return 400;
+  // The multipart parser (busboy) refusing the body itself — a part header it
+  // cannot read (a 60,000-character file name is one), a body that ends
+  // early, a missing boundary. These are plain Errors with no code and no
+  // status, so they were answered 500 and logged in full, like a crash
+  // (2026-12-04). Matched by message because that is all busboy gives.
+  if (
+    typeof e.message === "string" &&
+    /^(Malformed part header|Unexpected end of form|Multipart: Boundary not found|Malformed urlencoded form)/.test(
+      e.message,
+    )
+  ) {
+    return 400;
+  }
   return (e.status as number) || 500;
 }
 

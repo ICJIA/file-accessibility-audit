@@ -94,3 +94,20 @@ describe("both upload routes use it, and always give the bytes back", () => {
     expect(src).toMatch(/\} finally \{\s*releaseHeld\(\);/);
   });
 });
+
+describe("a body the multipart parser refuses is the caller's mistake, not a crash", () => {
+  it("answers 400 for the parser's own refusals (it used to be 500, logged in full)", async () => {
+    const { statusOf } = await import("../middleware/errorHandler.js");
+    // A 60,000-character file name produces the first of these.
+    for (const message of [
+      "Malformed part header",
+      "Unexpected end of form",
+      "Multipart: Boundary not found",
+    ]) {
+      expect(statusOf(new Error(message)), message).toBe(400);
+    }
+    // Anything else without a status is still a server fault.
+    expect(statusOf(new Error("database is locked"))).toBe(500);
+    expect(statusOf(new Error("Malformed something else"))).toBe(500);
+  });
+});
