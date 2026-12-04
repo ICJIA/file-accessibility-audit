@@ -50,7 +50,7 @@ import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import db from "../db/sqlite.js";
 import { ACTIVITY_EXPORT, DEPLOY, REMEDIATION, SHARED_REPORTS, TEMP_FILES } from "#config";
-import { purgeAuditTempFiles } from "@file-audit/analyzer/tempDir";
+import { purgeAuditTempFiles, purgeLegacyJavaTempFiles } from "@file-audit/analyzer/tempDir";
 import { runActivityExport } from "./activityExport.js";
 import { activityLogDir } from "./dataDir.js";
 import { pruneErrorLogs } from "./errorLog.js";
@@ -600,9 +600,19 @@ if (isMain) {
  * number of files deleted; never throws.
  */
 export function purgeTempFilesAtBoot(nowMs: number = Date.now()): number {
+  let deleted = 0;
   try {
-    return purgeAuditTempFiles(TEMP_FILES.BOOT_PURGE_MIN_AGE_MS, nowMs);
+    deleted += purgeAuditTempFiles(TEMP_FILES.BOOT_PURGE_MIN_AGE_MS, nowMs);
   } catch {
-    return 0;
+    // the periodic sweep looks again
   }
+  // What the Java tools wrote to the SHARED system temp directory before
+  // each run had a folder of its own (2026-12-04). Nothing writes there now,
+  // so this finds something only on a server updated from an older version.
+  try {
+    deleted += purgeLegacyJavaTempFiles();
+  } catch {
+    // not fatal
+  }
+  return deleted;
 }

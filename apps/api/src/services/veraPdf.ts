@@ -14,6 +14,11 @@
 import { REMEDIATION } from "#config";
 import { buildChildSpawnEnv } from "./childSpawnEnv.js";
 import { execFileKillingGroup } from "./execGroup.js";
+import {
+  javaOptionsWithTmpdir,
+  makeJavaTempDir,
+  removeJavaTempDir,
+} from "@file-audit/analyzer/tempDir";
 
 export interface VeraPdfRuleFailure {
   ruleId: string;
@@ -87,7 +92,12 @@ export async function runVeraPdf(
 
   let stdout: string;
   let exitWasError = false;
+  // veraPDF writes pieces of the document it is checking to java.io.tmpdir.
+  // Give this run a folder of its own, inside the service's owner-only temp
+  // directory, and delete it whatever happens (tempDir.ts, 2026-12-04).
+  let javaTmp: string | null = null;
   try {
+    javaTmp = makeJavaTempDir();
     // Started in its own process group and killed as a group on timeout or
     // abort (execGroup.ts): the launcher script's JVM must not outlive it.
     // The JVM also gets a heap limit here, as it has in the remediation
@@ -97,6 +107,7 @@ export async function runVeraPdf(
     if (!(env.JAVA_TOOL_OPTIONS ?? "").includes("-Xmx")) {
       env.JAVA_TOOL_OPTIONS = `${env.JAVA_TOOL_OPTIONS ?? ""} ${heapFlag}`.trim();
     }
+    env.JAVA_TOOL_OPTIONS = javaOptionsWithTmpdir(env.JAVA_TOOL_OPTIONS, javaTmp);
     const result = await execFileKillingGroup(
       bin,
       profileFile
@@ -136,6 +147,8 @@ export async function runVeraPdf(
       };
     }
     exitWasError = true;
+  } finally {
+    removeJavaTempDir(javaTmp);
   }
 
   // veraPDF JSON shape varies slightly between versions; we extract

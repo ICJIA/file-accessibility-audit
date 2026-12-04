@@ -48,6 +48,11 @@ import {
 } from "../services/remediationJobs.js";
 import { qpdfNormalize } from "../services/qpdfNormalize.js";
 import { qpdfCommand } from "@file-audit/analyzer/qpdfService";
+import {
+  javaOptionsWithTmpdir,
+  makeJavaTempDir,
+  removeJavaTempDir,
+} from "@file-audit/analyzer/tempDir";
 import { keepVeraPdfInCallersGroup, runVeraPdf } from "../services/veraPdf.js";
 import { veraPdfOutcome } from "./remediateVeraPdf.js";
 import { killWorkerGroup } from "../services/workerGroup.js";
@@ -98,6 +103,24 @@ function setupJavaEnv(): void {
   const heapFlag = `-Xmx${REMEDIATION.JVM_HEAP_MB}m`;
   if (!(process.env.JAVA_TOOL_OPTIONS ?? "").includes(heapFlag)) {
     process.env.JAVA_TOOL_OPTIONS = `${process.env.JAVA_TOOL_OPTIONS ?? ""} ${heapFlag}`.trim();
+  }
+}
+
+/**
+ * OpenDataLoader's JVM is started by a library call (`convert`) that takes no
+ * environment, so it reads this process's. Point its `java.io.tmpdir` at a
+ * folder of this job's own inside the service's owner-only temp directory:
+ * left alone, the JVM writes pieces of the document to the shared system temp
+ * directory (tempDir.ts, 2026-12-04). veraPDF runs get their own folder each
+ * (services/veraPdf.ts). Returns the folder, to be deleted when the job ends.
+ */
+function setupJavaTempDir(): string | null {
+  try {
+    const dir = makeJavaTempDir();
+    process.env.JAVA_TOOL_OPTIONS = javaOptionsWithTmpdir(process.env.JAVA_TOOL_OPTIONS, dir);
+    return dir;
+  } catch {
+    return null;
   }
 }
 
@@ -153,6 +176,7 @@ export async function runRemediationJob(jobId: string): Promise<void> {
   }
 
   setupJavaEnv();
+  const javaTmp = setupJavaTempDir();
   const paths = jobPaths(jobId);
 
   if (!existsSync(paths.inputPath)) {
@@ -162,6 +186,7 @@ export async function runRemediationJob(jobId: string): Promise<void> {
       message: "expected input file not present in scratch dir",
     });
     purgeJobDir(jobId, paths.jobDir, "cleanup");
+    removeJavaTempDir(javaTmp);
     return;
   }
 
@@ -205,6 +230,7 @@ export async function runRemediationJob(jobId: string): Promise<void> {
       childrenGone = false;
     }
     if (childrenGone) {
+      removeJavaTempDir(javaTmp);
       try {
         purgeJobDir(jobId, paths.jobDir, "cleanup");
       } catch {
@@ -474,6 +500,7 @@ export async function runRemediationJob(jobId: string): Promise<void> {
   } finally {
     // Pipeline finished within budget — disarm the master kill timer.
     clearTimeout(killTimer);
+    removeJavaTempDir(javaTmp);
     // A completed job keeps exactly one thing on disk — its output, at
     // paths.finalOutputPath, outside workDir — so only the scratch dir goes.
     // Any other outcome keeps nothing: delete and verify the whole job
