@@ -102,6 +102,31 @@ const purgeOldJobs = db.prepare(
 
 const purgeOldEvents = db.prepare(`DELETE FROM remediation_events WHERE occurred_at < ?`);
 
+// Saved reports of one document beyond the newest N (SHARED_REPORTS
+// .KEEP_PER_DOCUMENT). "One document" is one stored fingerprint: a content
+// hash, or a web page's address hash. Reports saved by hand carry a "seal:"
+// fingerprint that is unique to each and are left out, as are the few old
+// rows with no fingerprint at all. Newest first by the order they were stored
+// in (the row id, which only ever grows): that is answered from the
+// (content_hash, expires_at) index alone, without reading a single report.
+// Ordering by created_at would read every row, and a row is a whole report.
+// At most the batch size is deleted per sweep.
+const purgeSupersededReports = db.prepare(
+  `DELETE FROM shared_reports
+    WHERE rowid IN (
+      SELECT rowid FROM (
+        SELECT rowid,
+               ROW_NUMBER() OVER (PARTITION BY content_hash ORDER BY rowid DESC) AS place
+          FROM shared_reports
+         WHERE content_hash IS NOT NULL
+           AND content_hash != ''
+           AND content_hash NOT LIKE 'seal:%'
+      )
+      WHERE place > ?
+      LIMIT ?
+    )`,
+);
+
 // The "received" event records the file's name, and events are kept for
 // EVENT_LOG_RETENTION_DAYS (seven years) while the job's own row — the other
 // place the name is — goes after JOB_ROW_RETENTION_DAYS (30 days). A file
@@ -162,6 +187,8 @@ export interface CleanupResult {
   errorLogFilesPruned: number;
   /** Temp copies of documents deleted by step 9 (left by a killed process). */
   tempFilesPurged: number;
+  /** Saved reports removed in step 6b because two newer ones exist. */
+  supersededReports?: number;
   /** "received" events whose file name was removed in step 4b. */
   eventFilenamesBlanked?: number;
   /** Whether step 10 folded the write-ahead log back into the database. */
@@ -227,6 +254,7 @@ export async function runCleanup(): Promise<CleanupResult> {
     errorLogFilesPruned: 0,
     tempFilesPurged: 0,
     eventFilenamesBlanked: 0,
+    supersededReports: 0,
     walCheckpointed: false,
     errors: [],
   };
@@ -421,6 +449,17 @@ export async function runCleanup(): Promise<CleanupResult> {
     });
   }
 
+  /* 6b. Saved reports a newer one has replaced: keep the newest
+   *     SHARED_REPORTS.KEEP_PER_DOCUMENT of each document (2026-12-04). */
+  try {
+    result.supersededReports = purgeSupersededReports.run(
+      SHARED_REPORTS.KEEP_PER_DOCUMENT,
+      SHARED_REPORTS.SUPERSEDED_BATCH,
+    ).changes;
+  } catch (e) {
+    result.errors.push({ step: "superseded_reports", message: (e as Error).message });
+  }
+
   /* 7. Purge shared_reports past expiry + grace (v1.51.0). Rows inside the
    *    grace window survive so GET /api/reports/:id can keep answering the
    *    informative 410 before the id finally goes 404. */
@@ -489,6 +528,7 @@ export async function runCleanup(): Promise<CleanupResult> {
       result.purgedEvents +
       result.purgedAuditLog +
       result.purgedSharedReports +
+      (result.supersededReports ?? 0) +
       (result.eventFilenamesBlanked ?? 0) >
     0
   ) {
@@ -518,6 +558,7 @@ export function summarizeCleanup(r: CleanupResult): string {
     ` · error logs pruned: ${r.errorLogFilesPruned}` +
     ` · audit_log rows purged: ${r.purgedAuditLog}` +
     ` · shared reports purged: ${r.purgedSharedReports}` +
+    ` · superseded reports removed: ${r.supersededReports ?? 0}` +
     ` · temp files purged: ${r.tempFilesPurged}` +
     ` · remediation: ${r.expiredOutputs} expired, ${r.stuckJobs} stuck, ${r.orphanDirs} orphans,` +
     ` ${r.queueExpiredJobs} queue-expired, ${r.jobDirsPurged} job dirs purged,` +

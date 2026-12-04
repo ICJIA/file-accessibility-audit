@@ -354,7 +354,10 @@
                 >
                 <span class="block mt-1 text-[var(--text-muted)]"
                   >Link stops working 365 days from share creation; the stored row is deleted by the
-                  cleanup sweep roughly 30 days after that (≈395 days total)</span
+                  cleanup sweep roughly 30 days after that (≈395 days total). Sooner, for a document
+                  checked by its address again and again: since tool v1.192.1 only the two newest
+                  reports of one document are kept, and an older one is deleted when a third is
+                  stored. A report saved from this site by hand is never deleted early.</span
                 >
               </td>
               <td class="px-4 py-3">

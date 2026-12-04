@@ -19,7 +19,11 @@
         A purged row could stay readable in the database's main file until the database folded its
         side file in; the service now does that after every purge (§ 7). (6) § 7a now says what a
         file's fingerprint lets someone confirm, and that a whole-disk backup can catch a working
-        copy that exists at that moment. Nothing new is collected.
+        copy that exists at that moment. Nothing new is collected. Added the same day (tool
+        v1.192.1): only the two newest saved reports of one document are kept. A document checked by
+        its address by each new version of the tool used to gain another stored report every time,
+        each kept about 395 days; the older ones are now deleted (§ 7). This keeps less, for a
+        shorter time. A report saved by hand from this site is not affected.
       </li>
       <li>
         <strong>v1.29 · 2026-12-03</strong> — A report on a Word, PowerPoint or Excel file now says

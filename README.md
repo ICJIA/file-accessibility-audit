@@ -747,7 +747,7 @@ The difference from `/api/analyze-url`:
 | Endpoint | Returns | Persisted? | Best for |
 | --- | --- | --- | --- |
 | `POST /api/analyze-url` | full `AnalysisResult` (every category + finding) | no | one-off programmatic auditing, the `?prefill=` hand-off, deep inspection |
-| `POST /api/audit-url` | trimmed scalar payload + `reportUrl` | yes (365 days) | fleet inventory enrichment — CSV cells + click-through links |
+| `POST /api/audit-url` | trimmed scalar payload + `reportUrl` | yes (365 days; only the two newest reports of one document are kept — v1.192.1) | fleet inventory enrichment — CSV cells + click-through links |
 | `POST /api/bulk-from-inventory` | per-file scores in a manifest | yes | when you already have a filecap NDJSON inventory |
 
 ### Request

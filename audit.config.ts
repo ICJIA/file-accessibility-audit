@@ -2974,6 +2974,38 @@ export const SHARED_REPORTS = {
   PURGE_GRACE_DAYS: 30,
 
   /**
+   * How many saved reports of ONE document are kept. When a document is
+   * checked again by a newer version of the engine (the fleet's re-runs after
+   * a release do this for every document), a new report is stored beside the
+   * old one. Without a limit every release added the whole fleet again: on
+   * 2026-12-04 the table held 18,610 reports for 9,563 documents, 770 MB of
+   * report text, and one document had 19.
+   *
+   * The newest KEEP_PER_DOCUMENT reports of a document are kept; older ones
+   * are deleted by the retention sweep. A link to a deleted one answers
+   * "report not found", so an inventory made three or more engine versions
+   * ago may hold links that no longer open; its newest two always do. The
+   * owner chose two on 2026-12-04.
+   *
+   * Counted per stored fingerprint: a document's content hash, or a web
+   * page's address. A report someone saved by hand from the site ("seal:"
+   * fingerprints) is one of a kind and is never counted or removed by this.
+   *
+   * SAFE TO CHANGE: Yes. A larger number keeps more; it never brings a
+   * deleted report back.
+   */
+  KEEP_PER_DOCUMENT: 2,
+
+  /**
+   * The most superseded reports one sweep deletes. Deleting overwrites each
+   * row with zeros, and the database is busy while it does: the first sweeps
+   * after this rule arrived had about 4,000 reports (270 MB) to remove.
+   *
+   * SAFE TO CHANGE: Yes.
+   */
+  SUPERSEDED_BATCH: 300,
+
+  /**
    * Number of days before audit_log rows are eligible for cleanup.
    *
    * audit_log is the canonical "this content has been audited" record
