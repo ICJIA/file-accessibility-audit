@@ -27,15 +27,16 @@ site is served from. In order:
 | --- | --- | --- |
 | Preflight | node 22+, pnpm and pm2 are required; qpdf, Java and veraPDF are reported | Stops. Nothing has been changed. |
 | Local edits | Lists uncommitted edits to tracked files, saves them as a patch in `~/deploy-logs/discarded-edits-<time>.patch`, then discards them | Stops if the patch cannot be saved. Nothing has been changed. |
+| One deploy at a time | (since 2026-12-04) A lock directory in `~/deploy-logs` holding the run's process id; refuses to run as an account that does not own the checkout | Stops. Nothing has changed. A lock whose process is gone is taken over. |
+| Database snapshot | `scripts/backup-db.sh` into `backups/pre-deploy/` (newest 3 kept; the nightly backup deletes any older than 5 days). **Taken before the pull** since 2026-12-04: it used to be taken just before the restart, by which time a fresh process started from the new source could already have migrated the database | Stops. Nothing has changed yet. No deploy without a snapshot unless `REBUILD_SKIP_DB_SNAPSHOT=1`. |
 | `git pull origin main` | Moves the source. If `rebuild.sh` itself changed, the script restarts itself | Stops. |
 | `pnpm install --frozen-lockfile` | Relinks `node_modules` under the running site | Stops. Mixed state — the banner says what to do. |
 | Build | Typechecks, then `nuxt build` rewrites `apps/web/.output`. The previous build is parked first | Stops; the parked build is put back. |
-| Database snapshot | `scripts/backup-db.sh` into `backups/pre-deploy/` (newest 3 kept; the nightly backup deletes any older than 5 days) | Stops. No restart without a snapshot unless `REBUILD_SKIP_DB_SNAPSHOT=1`. |
 | PM2 restart | `pm2 restart ecosystem.config.cjs --update-env` (re-registers if the start command changed) | Stops; state uncertain; the banner names the snapshot. |
-| Health gate | `http://127.0.0.1:5103/api/health` and `http://127.0.0.1:5102/healthz` must each answer 200 within 90 s | **Automatic rollback** — next section. |
+| Health gate | `http://127.0.0.1:5103/api/health` and `http://127.0.0.1:5102/healthz` must each answer 200 within 90 s. **Then (since 2026-12-04)** the script asks `/api/status`, which runs the engine checks, and reads `/api/health`: if it names `database` or `qpdf` the version cannot audit and is treated as one that did not answer | **Automatic rollback** — next section. |
 | Save PM2's list | (since 2026-12-04) `pm2 save`, then a check that `~/.pm2/dump.pm2` was written in the last two minutes. Prints `✓ PM2 settings saved: … written <time>` here and in the last lines. This file is what a reboot brings back | Warning only: `PM2 settings were NOT saved`. Run `pm2 save` by hand. |
 | Smoke checks | Public URL, `/status`, `robots.txt`, veraPDF, and that the version the live site reports matches this checkout (printed as `✓ app version -> vX.Y.Z`) | Warnings only. The deploy has succeeded. |
-| Nothing answers at the public URL | (since 2026-12-04) No HTTP response at all: the script says so, prints `nginx.service`'s state and the last lines of its error log, and skips the smoke checks, which would mean nothing | Warning only: the app is running, nginx or the network in front of it is not. `docs/runbook.md` § 10 |
+| Nothing answers at the public URL | (since 2026-12-04) No HTTP response at all: the script prints what curl reported (a refused certificate and a name this server cannot look up are told apart from a stopped nginx), `nginx.service`'s state, the lines of nginx's error log that stop it when this account may read them, and skips the smoke checks, which would mean nothing. **The script still ends with status 0**: the deploy succeeded; what is down is in front of it | Warning only: the app is running, nginx or the network in front of it is not. `docs/runbook.md` § 10 |
 
 Every run writes its full output to `~/deploy-logs/rebuild-<time>.log` (the
 newest 30 are kept).

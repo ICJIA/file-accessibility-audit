@@ -13,7 +13,7 @@ working tree, where a `git clean -xdf` would delete it.
 | --- | --- | --- |
 | Core | `apps/api/scripts/backup-db.mjs` | SQLite **online backup** via better-sqlite3's `db.backup()` — safe while the API is writing. Verifies `PRAGMA integrity_check` and the `audit_log` row count on the snapshot, gzips it, rotates old snapshots, writes `last-backup.json`. Plain JS: needs only `node`, no pnpm/tsx, so it runs under cron's minimal PATH. |
 | Cron wrapper | `scripts/backup-db.sh` | Resolves the repo from its own location, probes for `node`, pins cwd to `apps/api` (so a relative `DB_PATH` means what it means under PM2), runs the core, then copies the report-seal key beside the snapshots (mode 0600). |
-| Restore | `scripts/restore-db.sh` | Verifies the snapshot **before** touching anything, sets the current DB aside (including `-wal`/`-shm` — a stale WAL next to a restored main file corrupts it), then swaps the snapshot in. Nothing is deleted. Puts the report-seal key back only when the database directory has none. |
+| Restore | `scripts/restore-db.sh` | Verifies the snapshot **before** touching anything, sets the current DB aside (including `-wal`/`-shm` — a stale WAL next to a restored main file corrupts it), then swaps the snapshot in. Nothing is deleted. Puts the report-seal key back only when the database directory has none. Since 2026-12-04 it **refuses** while any process has the database open (`--force` overrides): a restore under a running writer is silently lost. |
 | Tests | `apps/api/src/__tests__/backup.test.ts` | 8 tests pinning the safety properties below. |
 
 ## What a snapshot contains (and why anyone asks)
@@ -357,3 +357,32 @@ DigitalOcean's whole-disk backups (layer 2 above) are outside all of this:
 they are taken daily and each is kept 7 days (set in the DigitalOcean account;
 stated by the owner on 2026-11-30). The policy's § 7 lists them as an adjacent
 system with that period.
+
+## Changes of 2026-12-04
+
+From an operations review that rehearsed backup and restore on scratch copies.
+
+- **The backup streams.** `apps/api/scripts/backup-db.mjs` used to read the
+  whole database into memory, compress it there, read the snapshot back whole
+  and decompress every older snapshot whole during rotation. Node cannot read
+  a file over 2 GiB that way at all; production's database was 847 MB. Past
+  the limit the nightly backup, the snapshot a deploy takes first and
+  `--verify` would all have failed together. It now compresses and verifies as
+  a stream, so the memory it uses does not depend on the database's size.
+- **`--verify` works in a folder only this account can open.** The plain copy
+  it checks used to be written straight into the shared temp directory, mode
+  0644, for as long as the check ran.
+- **`restore-db.sh` refuses while the database is in use**, and names the
+  processes. `pm2 stop file-audit-api` does not stop a repair that is already
+  running: wait for it (up to five minutes).
+- **A deploy takes its snapshot before `git pull`**, not before the restart.
+- **Only the API changes the database's schema.** The repair worker used to
+  migrate too, from whatever source was on disk.
+- **Still open:** a saved report is stored again for every engine version a
+  document is checked with (`/api/audit-url` de-duplicates on content and
+  engine version), each kept 395 days, which is most of the database's size.
+  Deleting the older copy would break the report links older fleet
+  inventories point to, so it is the owner's decision, not made here.
+- **Still open:** layer 2 (the provider's whole-droplet backups) has never
+  been restored as a drill, and layer 1 only on a development machine.
+

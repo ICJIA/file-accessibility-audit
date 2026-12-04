@@ -38,17 +38,20 @@ import {
   unlinkSync,
   writeFileSync,
   renameSync,
-  readFileSync,
   existsSync,
   openSync,
-  writeSync,
   fsyncSync,
   closeSync,
   rmSync,
+  mkdtempSync,
+  createReadStream,
+  createWriteStream,
 } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gzipSync, gunzipSync } from "node:zlib";
+import { createGzip, createGunzip } from "node:zlib";
+import { pipeline } from "node:stream/promises";
+import { Writable } from "node:stream";
 import { tmpdir } from "node:os";
 
 const SNAPSHOT_RE = /^audit-\d{4}-\d{2}-\d{2}T\d{6}\.db\.gz$/;
@@ -136,20 +139,6 @@ function inspect(path) {
   }
 }
 
-/** Write `data` to `path` and force it to disk before returning. A short
- *  write (ENOSPC) throws here, while the file still carries a name no reader
- *  or rotation pass mistakes for a snapshot. */
-function writeFileDurably(path, data) {
-  const fd = openSync(path, "w", 0o600);
-  try {
-    let offset = 0;
-    while (offset < data.length) offset += writeSync(fd, data, offset, data.length - offset);
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
-}
-
 /** fsync a directory so a rename inside it survives a crash. Best effort:
  *  not every platform lets a directory be opened this way. */
 function syncDir(dir) {
@@ -165,11 +154,52 @@ function syncDir(dir) {
   }
 }
 
-/** True when a `.gz` file decompresses completely (gzip carries a CRC-32 and
- *  a length trailer, so a truncated or damaged file fails here). */
-function decompressesCleanly(gzPath) {
+// ---------------------------------------------------------------------------
+// Everything below reads and writes the database as a STREAM (2026-12-04).
+//
+// This file used to hold the whole database in memory, three times over:
+// readFileSync + gzipSync to compress it, gunzipSync to read the snapshot
+// back, and one more full decompression of each older snapshot while
+// rotating. Node cannot read a file larger than 2 GiB that way at all
+// (ERR_FS_FILE_TOO_LARGE), and well before that the copies do not fit beside
+// the running service: production's database was 847 MB when an operations
+// review measured a 373 MB peak for a 100 MB one. The day it crossed the
+// limit, the nightly backup, the snapshot a deploy takes first (which stops
+// the deploy) and `--verify` (which stops a restore) would all have failed
+// together. Streamed, the memory used does not depend on the file's size.
+// ---------------------------------------------------------------------------
+
+/** Compress `from` into `to` (0600) and force it to disk. A short write
+ *  (ENOSPC) rejects here, while `to` still carries a name no reader or
+ *  rotation pass mistakes for a snapshot. */
+async function gzipFileDurably(from, to) {
+  await pipeline(createReadStream(from), createGzip(), createWriteStream(to, { mode: 0o600 }));
+  const fd = openSync(to, "r+");
   try {
-    gunzipSync(readFileSync(gzPath));
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Decompress `from` into `to` (0600). gzip carries a CRC-32 and a length
+ *  trailer, so a truncated or damaged file rejects here. */
+async function gunzipFile(from, to) {
+  await pipeline(createReadStream(from), createGunzip(), createWriteStream(to, { mode: 0o600 }));
+}
+
+/** True when a `.gz` file decompresses completely. Nothing is kept. */
+async function decompressesCleanly(gzPath) {
+  try {
+    await pipeline(
+      createReadStream(gzPath),
+      createGunzip(),
+      new Writable({
+        write(_chunk, _enc, done) {
+          done();
+        },
+      }),
+    );
     return true;
   } catch {
     return false;
@@ -207,7 +237,7 @@ export async function runBackup({ dbPath, destDir, keepCount = DEFAULT_KEEP_COUN
   let auditLogRows;
   try {
     auditLogRows = inspect(rawPath);
-    writeFileDurably(partialPath, gzipSync(readFileSync(rawPath)));
+    await gzipFileDurably(rawPath, partialPath);
     // Prove what is ON DISK, not what was in memory: decompress the written
     // file and run the same integrity + audit_log inspection restore-db.sh
     // runs before it trusts a snapshot. The raw copy goes first, so the
@@ -215,7 +245,7 @@ export async function runBackup({ dbPath, destDir, keepCount = DEFAULT_KEEP_COUN
     removeDbCopy(rawPath);
     const verifyPath = `${rawPath}.verify`;
     try {
-      writeFileSync(verifyPath, gunzipSync(readFileSync(partialPath)));
+      await gunzipFile(partialPath, verifyPath);
       const rowsOnDisk = inspect(verifyPath);
       if (rowsOnDisk !== auditLogRows) {
         throw new Error(
@@ -283,7 +313,7 @@ export async function runBackup({ dbPath, destDir, keepCount = DEFAULT_KEEP_COUN
       rotated.push(file);
       continue;
     }
-    if (decompressesCleanly(full)) kept++;
+    if (await decompressesCleanly(full)) kept++;
     else unverified.push(file);
   }
   if (unverified.length > 0) {
@@ -313,13 +343,16 @@ export async function runBackup({ dbPath, destDir, keepCount = DEFAULT_KEEP_COUN
 /** Decompress a snapshot to a temp file and run the same inspection the
  *  backup ran — the restore drill's proof that a snapshot is restorable. */
 export async function verifySnapshot(gzPath) {
-  const raw = gunzipSync(readFileSync(gzPath));
-  const tempPath = join(tmpdir(), `audit-verify-${process.pid}-${Date.now()}.db`);
-  writeFileSync(tempPath, raw);
+  // In a folder of its own that only this account can open: the copy is the
+  // whole database in plain form for as long as the check runs, and it used
+  // to be written straight into the shared temp directory, mode 0644.
+  const tempDir = mkdtempSync(join(tmpdir(), "audit-verify-"));
+  const tempPath = join(tempDir, "audit.db");
   try {
+    await gunzipFile(gzPath, tempPath);
     return { ok: true, auditLogRows: inspect(tempPath) };
   } finally {
-    removeDbCopy(tempPath);
+    rmSync(tempDir, { recursive: true, force: true });
   }
 }
 

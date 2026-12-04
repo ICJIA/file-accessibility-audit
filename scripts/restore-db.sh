@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
 # Restore a snapshot produced by backup-db.sh.
 #
-#   Usage: restore-db.sh <snapshot.db.gz> [target-db-path]
+#   Usage: restore-db.sh [--force] <snapshot.db.gz> [target-db-path]
 #
 # Default target is apps/api/data/audit.db (or $DB_PATH, resolved against
 # apps/api — the same semantics as the API and the backup).
 #
 # STOP THE API FIRST:  pm2 stop file-audit-api
-# The script refuses nothing on its own — SQLite has no cross-process lock
-# it can take here — so stopping the writer is on the operator. Every step
-# is non-destructive: the current database (and its -wal/-shm) is moved
+# and wait for any repair in progress to end (a repair worker is a separate
+# process that keeps the database open for up to five minutes).
+#
+# Since 2026-12-04 the script REFUSES to restore while any process has the
+# target open. It used to refuse nothing, and a restore under a running
+# writer loses data quietly: the writer keeps writing to the file that was
+# just moved aside (deleted five days later), and the restored file is not
+# used until the next restart — at which point everything written in between
+# is gone. A review reproduced it (seven rows written after the "restore"
+# were in the set-aside copy, none in the restored database). `--force`
+# restores anyway. Every step is non-destructive: the current database (and its -wal/-shm) is moved
 # aside as <target>.pre-restore-<timestamp>*, not deleted by this script. The
 # nightly backup deletes a set-aside copy once it is older than
 # BACKUP_SET_ASIDE_MAX_AGE_DAYS (default 5): it is a whole copy of the
@@ -20,8 +28,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
 API_DIR="$REPO_DIR/apps/api"
 
+FORCE=0
+if [ "${1:-}" = "--force" ]; then
+  FORCE=1
+  shift
+fi
 if [ $# -lt 1 ]; then
-  echo "usage: restore-db.sh <snapshot.db.gz> [target-db-path]" >&2
+  echo "usage: restore-db.sh [--force] <snapshot.db.gz> [target-db-path]" >&2
   exit 1
 fi
 SNAPSHOT="$1"
@@ -49,6 +62,38 @@ fi
 if [ -z "$NODE_BIN" ]; then
   echo "restore-db.sh: node not found" >&2
   exit 1
+fi
+
+# Is anything using the database? (see the note at the top)
+holders=""
+if [ -e "$TARGET" ]; then
+  if command -v lsof >/dev/null 2>&1; then
+    holders="$(lsof -t -- "$TARGET" "$TARGET-wal" "$TARGET-shm" 2>/dev/null | sort -u | tr '\n' ' ' || true)"
+  elif command -v fuser >/dev/null 2>&1; then
+    holders="$(fuser "$TARGET" 2>/dev/null | tr -s ' ' || true)"
+  else
+    echo "restore-db.sh: WARNING — neither lsof nor fuser is installed, so this script" >&2
+    echo "  cannot tell whether the database is in use. Make sure the API is stopped." >&2
+  fi
+fi
+holders="$(echo "$holders" | xargs 2>/dev/null || true)"
+if [ -n "$holders" ]; then
+  if [ "$FORCE" -eq 1 ]; then
+    echo "restore-db.sh: WARNING — the database is open in process(es) $holders; restoring anyway (--force)." >&2
+  else
+    echo "restore-db.sh: REFUSED — the database is open in process(es): $holders" >&2
+    echo "" >&2
+    echo "  $TARGET" >&2
+    echo "" >&2
+    echo "  A restore now would be lost: those processes keep writing to the old file," >&2
+    echo "  and the restored one is ignored until they restart. Stop them first:" >&2
+    echo "" >&2
+    echo "      pm2 stop file-audit-api        # then wait for repairs to end:" >&2
+    echo "      ps -p $(echo "$holders" | tr ' ' ',') -o pid,etime,command" >&2
+    echo "" >&2
+    echo "  Nothing has been changed. To restore regardless:  $0 --force <snapshot>" >&2
+    exit 1
+  fi
 fi
 
 echo "==> Verifying snapshot before touching anything: $SNAPSHOT"

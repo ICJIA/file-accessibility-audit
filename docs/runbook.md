@@ -20,7 +20,7 @@ Related: `docs/deploys.md` (deploy and rollback), `docs/database-backups.md`
 
 | Thing | Value |
 | --- | --- |
-| Host | One DigitalOcean droplet, Ubuntu 22.04, managed through Laravel Forge |
+| Host | One DigitalOcean droplet, Ubuntu 24.04, managed through Laravel Forge. It also serves three other sites through the same nginx (§ 6.1 says why that matters) |
 | User | `forge` |
 | Site directory | `/home/forge/audit.icjia.app/` |
 | Checkout | `/home/forge/audit.icjia.app/file-accessibility-audit/` |
@@ -132,8 +132,11 @@ What this means on the server: the build needs outbound HTTPS to
 `fonts.googleapis.com` and `fonts.gstatic.com`, the same way `pnpm install`
 needs the npm registry. A build with those hosts blocked has not been tested;
 the stylesheet names Helvetica and Arial after Archivo, so those are what a
-visitor would see if the files were missing from a build. `@nuxt/fonts` caches the files under `apps/web/node_modules/.cache`, so
-a rebuild without network reuses them.
+visitor would see if the files were missing from a build. `@nuxt/fonts` caches
+the files under `apps/web/node_modules/.cache/nuxt`, **but `./rebuild.sh`
+deletes that folder before every web build**, so a deploy always needs those
+two hosts. (This paragraph used to say a rebuild without network reuses the
+cache. It does not.)
 
 ### 2.2 Chromium
 
@@ -150,12 +153,21 @@ usual list from puppeteer's troubleshooting guide for Ubuntu — **check on the
 server**, and correct it here:
 
 ```bash
-sudo apt-get install -y ca-certificates fonts-liberation libasound2 \
-  libatk-bridge2.0-0 libatk1.0-0 libcairo2 libcups2 libdbus-1-3 libdrm2 \
-  libgbm1 libglib2.0-0 libgtk-3-0 libnspr4 libnss3 libpango-1.0-0 libx11-6 \
-  libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 \
-  libxrandr2 xdg-utils
+. /etc/os-release
+case "$VERSION_ID" in 24.04|13) S=t64 ;; *) S= ;; esac
+sudo apt-get install -y fonts-liberation libasound2$S libatk-bridge2.0-0$S libatk1.0-0$S \
+  libatspi2.0-0$S libcairo2 libcups2$S libdbus-1-3 libdrm2 libgbm1 libglib2.0-0$S libnspr4 \
+  libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 \
+  libxkbcommon0 libxrandr2
 ```
+
+(On Ubuntu 24.04 several of these packages carry a `t64` suffix; plain
+`libasound2` has no install candidate there and the whole line fails. This is
+the same command as README step 4.)
+
+`better-sqlite3` downloads a ready-built binary. When none matches the Node
+version it compiles one, which needs `build-essential` and `python3`:
+`sudo apt-get install -y build-essential python3`.
 
 To see what is missing: run `ldd` on the downloaded `chrome` binary and look
 for "not found". The service starts Chromium with `--no-sandbox`
@@ -297,6 +309,13 @@ log is kept. What must hold:
   site, whose DNS points straight here. Remove it if the site is ever put
   behind Cloudflare.
 - `client_max_body_size 1m;` inside `location /`. The pages take no uploads.
+- **To add in Forge (recommended 2026-12-04, not yet live when written):**
+  `proxy_max_temp_file_size 0;` in BOTH `location` blocks. Without it nginx
+  writes any response larger than its memory buffers — a saved report is 44 to
+  580 KB — to a temporary file under `/var/lib/nginx` while it sends it. With
+  it, nginx holds only what fits in memory and reads the rest from the app as
+  the visitor takes it. Then `sudo nginx -t && sudo service nginx reload`, and
+  update `ops/nginx/audit.icjia.app.conf.example` to say it is live.
 
 ### 6.1 nginx starts itself again (since 2026-12-04)
 
@@ -332,19 +351,50 @@ be loaded in any site's file stops all of them.
 | `/healthz` | Public | Liveness of the web app and its view of the API. 503 only when audits cannot run (API, database or qpdf down); other degradation shows on `/status` |
 | CI | GitHub Actions | Every push and pull request |
 
+### 7.1 What the monitoring does not see (2026-12-04)
+
+`/status`, `/healthz` and `/api/health` all run INSIDE the application, behind
+nginx. None of them can report that nginx is stopped, that the certificate has
+expired, that DNS is wrong or that the droplet is off: only a monitor outside
+the server can. On 2026-12-04 the site was unreachable from 06:33 to 13:18 UTC
+and nobody was told in time to act.
+
+Still to be done by whoever holds the monitoring account. None of it can be
+done from this repository:
+
+- **Record who owns the monitor** and who it tells, here.
+- **Make one alert wake a person** (a text message or a push notification, not
+  only email), and **send a test alert** to prove the whole path.
+- **Add a certificate-expiry monitor** (most uptime services have one): alert
+  at 14 days or fewer. The certificate in use on 2026-12-04 expires
+  **2027-01-06**; Forge should renew it about a month before. Renewal ends by
+  reloading nginx, which fails if ANY site's configuration does not load.
+  Check after a renewal:
+  `echo | openssl s_client -connect audit.icjia.app:443 -servername audit.icjia.app 2>/dev/null | openssl x509 -noout -dates`
+- **Add a second, plain monitor on `https://audit.icjia.app/healthz`** (HTTP
+  200 expected), so "the page did not answer" does not depend on a keyword.
+
+What the application now reports that it did not (all join `degraded`):
+`schema_ahead` — the database is newer than the running code, as after a
+rollback. A core engine that is missing is now known within seconds of a
+start, not at the first visit to `/status`.
+
 ## 8. Building a server from nothing
 
-1. Create the droplet (Ubuntu 22.04) and attach it to Forge. **Turn on
+1. Create the droplet (Ubuntu 24.04) and attach it to Forge. **Turn on
    DigitalOcean backups for it** — nothing in this repository can.
 2. Install the software in § 2.
 3. Create the Forge site `audit.icjia.app`; clone the repository into
    `/home/forge/audit.icjia.app/file-accessibility-audit`.
 4. Add the § 3 variables to `/etc/environment`. Log out and back in.
 5. `./rebuild.sh --check`. Fix every ERROR and read every WARNING.
-6. First start: `pnpm install --frozen-lockfile && pnpm build`, then § 4.
-7. Put the database back, if there is one to put back:
-   `./scripts/restore-db.sh <snapshot>` (see `docs/database-backups.md`).
-   With no snapshot the API starts with an empty database.
+6. Put the database back **before the first start**, if there is one to put
+   back: `./scripts/restore-db.sh <snapshot>` (see `docs/database-backups.md`).
+   With no snapshot the API starts with an empty database. Before, not after:
+   a first start creates a new database and a new report-seal key, and a
+   restore under a running API is lost (the script now refuses to do it).
+7. First start: `pnpm install --frozen-lockfile && pnpm build`, then § 4
+   (`pm2 start ecosystem.config.cjs`, `pm2 save`, `pm2 startup`).
 8. nginx (§ 6, and the restart file in § 6.1), TLS, DNS.
 9. Add the Scheduler job (§ 5) and run it once by hand.
 10. Point the uptime monitor at the new server if the address changed.
@@ -378,21 +428,39 @@ curl -s http://127.0.0.1:5103/api/health
 
 ### …nothing answers at the public address
 
-Signs: the browser waits and then gives up (no error page); the uptime monitor
-reports the site down; `pm2 status` shows both processes online and
-`curl http://127.0.0.1:5103/api/health` answers. `./rebuild.sh` ends with
-"NOTHING IS ANSWERING AT https://audit.icjia.app".
+Signs: the browser says it cannot connect — at once, or after a wait — or
+shows a certificate warning; the uptime monitor reports the site down;
+`pm2 status` shows both processes online and
+`curl http://127.0.0.1:5103/api/health` answers. `./rebuild.sh` prints a box
+headed "NO ANSWER FROM https://audit.icjia.app" that says what curl reported
+and what state nginx is in.
 
 The application is running. What is not answering is in front of it, and a
 rebuild will not change that.
 
 ```bash
-systemctl is-active nginx                 # "failed" or "inactive": nginx is stopped
-cat /var/log/nginx/error.log.1 | tail -5  # why (readable without sudo once rotated)
-sudo tail -n 20 /var/log/nginx/error.log
+curl -sS -o /dev/null https://audit.icjia.app/healthz ; echo "curl exit $?"
+#   7 = nothing listening   28 = no reply   60 = certificate refused   6 = name not found
+systemctl is-active nginx
+#   failed / inactive = stopped      activating = systemd keeps retrying and it keeps failing
+sudo grep -E '\[(emerg|alert|crit)\]' /var/log/nginx/error.log | tail -5   # why
 sudo nginx -t                             # will the configuration load now?
 sudo systemctl start nginx && systemctl is-active nginx
 ```
+
+The reason is in the CURRENT `error.log` until the next nightly rotation, and
+the `forge` account cannot read that file: use `sudo`. `error.log.1` is the
+day before. (An earlier version of this page pointed at `error.log.1` first
+and called it readable without sudo. On the day of a failure it is the wrong
+file.)
+
+- curl exit **60**: the certificate. nginx is fine. § 7.1 has the command that
+  shows its dates; renew in Forge.
+- curl exit **6**: this server could not look the name up. Visitors may be
+  unaffected: check from another machine.
+- nginx **activating**: since § 6.1 systemd retries a failed start every five
+  seconds, for ever. While the configuration does not load, starting it by
+  hand changes nothing: `sudo nginx -t` names the line.
 
 - `[emerg] host not found in upstream "…"`: nginx could not look up a hostname
   when it started. If DNS works now (`getent hosts <name>`), starting nginx is
@@ -426,9 +494,29 @@ du -sh ~/.pm2/logs ~/deploy-logs ~/audit.icjia.app/backups \
   them sooner once the restore is known to be good.
 - `apps/web/node_modules/.cache/rebuild-*`: a parked web build left by an
   interrupted deploy. The next `./rebuild.sh` tidies it.
+- Also worth a look: the pnpm store (`pnpm store path`) and `/tmp`. Since
+  2026-12-04 the Java tools write inside `/tmp/file-audit-tmp` and are cleaned
+  up after every run; before that they left `tmp_pdf_file*.pdf` in `/tmp`
+  itself, which the API now deletes at start.
 - `~/.cache/puppeteer`: old Chromium builds from earlier puppeteer versions.
   Only the version the current release uses is needed.
 - Do **not** delete the newest database snapshot to make room.
+
+### …`pm2 status` says "errored"
+
+PM2 gives up on an app that fails to start ten times in a row
+(`max_restarts` in `ecosystem.config.cjs`), and with `exp_backoff_restart_delay`
+set those ten tries take about a minute, not the half-minute intervals the
+plain `restart_delay` suggests. A fault that lasts a minute — the disk full so
+the database cannot open, a port still held, `node_modules` half-installed
+during a deploy — therefore leaves the app down after the cause has gone.
+Nothing restarts it: it is the same shape as nginx before § 6.1.
+
+```bash
+pm2 describe file-audit-api | grep -E 'status|restarts|unstable'
+./logs.sh errors
+pm2 restart ecosystem.config.cjs --update-env && pm2 save
+```
 
 ### …the API keeps restarting on memory
 

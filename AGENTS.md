@@ -395,7 +395,7 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
 
 ## Deploy posture (production)
 
-- DigitalOcean droplet, Ubuntu 22.04
+- DigitalOcean droplet, Ubuntu 24.04 (shared with three other sites under the same nginx)
 - Managed via Laravel Forge
 - Two PM2 apps: `file-audit-api` (port 5103, 768 MB cap) and
   `file-audit-web` (port 5102, 512 MB cap), defined in
