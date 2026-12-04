@@ -22,7 +22,11 @@
       <p class="pk-label text-[var(--text-muted)] mb-1">
         {{ BANNER_EYEBROW }}
       </p>
+      <!-- data-report-filename: the HTML download turns this line into the
+           file's <h1> (useReportExport.fixOutline). On screen it stays a <p>:
+           the page it sits in already has its own <h1>. -->
       <p
+        data-report-filename
         class="text-[var(--text-heading)] break-words"
         :class="compact ? 'text-lg font-bold tracking-tight' : 'pk-display text-3xl sm:text-5xl'"
       >
@@ -46,7 +50,8 @@ import { BANNER_EYEBROW, bannerMetaLine } from "~/utils/reportBanner";
 withDefaults(
   defineProps<{
     filename: string;
-    pageCount: number;
+    /** Missing or 0 on most Word reports: the count is then left out. */
+    pageCount?: number | null;
     isScanned?: boolean;
     fileType?: "pdf" | "docx" | "pptx" | "xlsx";
     /** Label-sized, for the report hero. */

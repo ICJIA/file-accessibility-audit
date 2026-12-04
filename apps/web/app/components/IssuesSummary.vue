@@ -1,5 +1,9 @@
 <template>
-  <div v-if="rows.length" class="issues-summary">
+  <!-- id="action-plan": where "Go to the fixes" (TwoStandardsStrip) lands in
+       the Detailed view, which has this list in place of the ActionPlan
+       section that carries the same id in the Visual view. Only one of the
+       two is ever on a page. -->
+  <div v-if="rows.length" id="action-plan" class="issues-summary">
     <h2 class="title">Issues to fix</h2>
     <p class="subtitle">
       Sorted by severity.<span data-export-exclude> Click a row to see the fix steps.</span>

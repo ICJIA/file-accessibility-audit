@@ -1,7 +1,10 @@
 <template>
   <div class="text-center space-y-4">
     <p v-if="showFilename" class="text-sm text-[var(--text-muted)]">
-      {{ result.filename }} — {{ result.pageCount }} page{{ result.pageCount !== 1 ? "s" : "" }}
+      {{ result.filename
+      }}<template v-if="pageCountPhrase(result.pageCount, result.fileType)">
+        — {{ pageCountPhrase(result.pageCount, result.fileType) }}</template
+      >
     </p>
 
     <!-- Grade circle -->
@@ -246,6 +249,7 @@
 
 <script setup lang="ts">
 import { fixProgress } from "~/utils/fixProgress";
+import { pageCountPhrase } from "~/utils/reportBanner";
 import { formatScopeNote } from "~/utils/formatScope";
 import {
   categoriesForScoringMode,

@@ -328,7 +328,7 @@ export function buildHtml(result: ReportResult, branding: BrandingInfo): string 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Accessibility Report — ${escapeHtml(result.filename)}</title>
 <style>
-  body { background:#0a0a0a; color:#f5f5f5; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; margin:0; padding:40px 20px; line-height:1.5 }
+  body { background:#0a0a0a; color:#f5f5f5; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; margin:0; padding:40px 20px; line-height:1.5; overflow-wrap:anywhere }
   .container { max-width:800px; margin:0 auto }
   a { color:#60a5fa }
   .file-banner { display:flex; align-items:flex-start; gap:14px; border:1px solid #333; border-radius:12px; padding:16px 20px; margin-bottom:28px }
@@ -349,14 +349,14 @@ export function buildHtml(result: ReportResult, branding: BrandingInfo): string 
 
   <div class="file-banner">
     <span class="doc" aria-hidden="true">📄</span>
-    <div>
+    <div style="min-width:0">
       <p class="eyebrow">${BANNER_EYEBROW}</p>
-      <p class="fname">${escapeHtml(result.filename)}</p>
+      <h1 class="fname">${escapeHtml(result.filename)}</h1>
       <p class="meta">${escapeHtml(bannerMetaLine(result.pageCount, result.fileType))}${result.isScanned ? " · Scanned" : ""}</p>
     </div>
   </div>
 
-  <h1 style="text-align:center;font-size:24px;margin-bottom:4px">${fileTypeLabel(result.fileType)} Accessibility Report</h1>
+  <p style="text-align:center;font-size:24px;font-weight:700;margin:0 0 4px">${fileTypeLabel(result.fileType)} Accessibility Report</p>
   <p style="text-align:center;font-size:13px;color:#888;margin-top:0">${timestamp()}</p>
 
   <div style="text-align:center;margin:30px 0">

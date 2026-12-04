@@ -6,12 +6,15 @@
 import { getWcagCriteriaStrings } from "~/utils/wcag";
 import { partitionCardFindings } from "~/utils/findings";
 import { evaluateBestPractices } from "~/utils/bestPractices";
-import { fileTypeLabel, pageNoun } from "~/utils/reportBanner";
+import { fileTypeLabel, pageCountPhrase, pageNoun } from "~/utils/reportBanner";
 import { publicationStatus } from "~/utils/publicationStatus";
 import { type ReportResult, type BrandingInfo, getScoreProfiles } from "./shared";
 
 /** "- Pages: 12" / "- Slides: 9" / "- Sheets: 4" for the AI-analysis export. */
-function pageCountLine(result: ReportResult): string {
+function pageCountLine(result: ReportResult): string | null {
+  // No line at all when the report has no count (most Word files): "Pages: 0"
+  // would tell the model the document is empty.
+  if (!pageCountPhrase(result.pageCount, result.fileType)) return null;
   const noun = pageNoun(result.fileType);
   return `- ${noun.charAt(0).toUpperCase()}${noun.slice(1)}s: ${result.pageCount}`;
 }
@@ -248,7 +251,8 @@ export function buildAiAnalysis(
     lines.push("");
     lines.push(`## File`);
     lines.push(`- Filename: ${safeName(result.filename)}`);
-    lines.push(pageCountLine(result));
+    const countLine = pageCountLine(result);
+    if (countLine) lines.push(countLine);
     lines.push(
       `- Strict score (WCAG / IITAA §E205.4): ${result.overallScore}/100 (${result.grade})`,
     );
@@ -298,7 +302,8 @@ export function buildAiAnalysis(
   lines.push("");
   lines.push(`## File`);
   lines.push(`- Filename: ${safeName(result.filename)}`);
-  lines.push(pageCountLine(result));
+  const pagesLine = pageCountLine(result);
+  if (pagesLine) lines.push(pagesLine);
   lines.push(`- Strict score (WCAG / IITAA §E205.4): ${result.overallScore}/100 (${result.grade})`);
   if (remediationProfile) {
     const rawNote =

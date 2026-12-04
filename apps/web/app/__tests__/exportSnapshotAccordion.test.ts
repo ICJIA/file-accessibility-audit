@@ -1,6 +1,6 @@
 import "./test-helpers";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { useReportExport } from "../composables/useReportExport";
+import { useReportExport, withoutFontFaces } from "../composables/useReportExport";
 import type { ReportResult } from "../composables/useReportExport";
 
 // ---------------------------------------------------------------------------
@@ -319,5 +319,160 @@ describe("useReportExport — the exported HTML has no dead controls", () => {
 
   it("no longer exposes an `exporting` flag nothing ever read", () => {
     expect(useReportExport()).not.toHaveProperty("exporting");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Adversarial review 2026-12: the downloaded file had no <h1>, a "Go to the
+// fixes" link to an id that was not in it, and @font-face addresses
+// (/_fonts/…) that fail when the file is opened from a disk.
+// ---------------------------------------------------------------------------
+describe("useReportExport — the exported HTML stands on its own", () => {
+  let capturedBlob: Blob | null;
+
+  beforeEach(() => {
+    capturedBlob = null;
+    (URL as any).createObjectURL = vi.fn((b: Blob) => {
+      capturedBlob = b;
+      return "blob:mock-url";
+    });
+    (URL as any).revokeObjectURL = vi.fn();
+    HTMLAnchorElement.prototype.click = vi.fn();
+    document.body.innerHTML = "";
+    document.head.querySelectorAll("style[data-test]").forEach((n) => n.remove());
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = "";
+    document.head.querySelectorAll("style[data-test]").forEach((n) => n.remove());
+  });
+
+  function mount(html: string): HTMLElement {
+    const el = document.createElement("div");
+    el.setAttribute("data-report-content", "");
+    el.innerHTML = html;
+    document.body.appendChild(el);
+    return el;
+  }
+
+  async function exportedText(result = minimalResult()): Promise<string> {
+    const { exportHtml } = useReportExport();
+    await exportHtml(result);
+    expect(capturedBlob).not.toBeNull();
+    return capturedBlob!.text();
+  }
+  const parse = (html: string) => new DOMParser().parseFromString(html, "text/html");
+
+  it("makes the file-name line the one <h1>, keeping its classes", async () => {
+    mount(`
+      <p class="pk-label">ACCESSIBILITY REPORT FOR</p>
+      <p data-report-filename class="pk-display text-3xl">report.pdf</p>
+      <h2>Issues to fix</h2>
+    `);
+    const doc = parse(await exportedText());
+    const h1s = doc.querySelectorAll("h1");
+    expect(h1s.length).toBe(1);
+    expect(h1s[0]!.textContent).toBe("report.pdf");
+    expect(h1s[0]!.className).toBe("pk-display text-3xl");
+    expect(doc.querySelector("p[data-report-filename]")).toBeNull();
+  });
+
+  it("leaves one <h1> when the page already had one (the shared-report page)", async () => {
+    const live = mount(`
+      <p data-report-filename class="name">report.pdf</p>
+      <h1 class="title">File Accessibility Report</h1>
+    `);
+    const doc = parse(await exportedText());
+    expect(doc.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelector("h1")!.textContent).toBe("report.pdf");
+    expect(doc.querySelector("p.title")!.textContent).toBe("File Accessibility Report");
+    // The page on screen is not changed.
+    expect(live.querySelector("h1")!.textContent).toBe("File Accessibility Report");
+    expect(live.querySelector("p[data-report-filename]")).not.toBeNull();
+  });
+
+  it("turns a same-page link with no target in the file into plain text", async () => {
+    mount(`
+      <p><a href="#action-plan" class="underline">Go to the fixes</a>.</p>
+      <p><a href="#by-hand">Checks by hand</a></p>
+      <section id="by-hand">By hand</section>
+      <a href="https://www.w3.org/WAI/">W3C</a>
+    `);
+    const doc = parse(await exportedText());
+    expect(doc.querySelector('a[href="#action-plan"]')).toBeNull();
+    expect(doc.body.textContent).toContain("Go to the fixes");
+    expect(doc.querySelector("span.underline")!.textContent).toBe("Go to the fixes");
+    // A link whose target IS in the file, and an outside link, are kept.
+    expect(doc.querySelector('a[href="#by-hand"]')).not.toBeNull();
+    expect(doc.querySelector('a[href="https://www.w3.org/WAI/"]')).not.toBeNull();
+  });
+
+  it("every same-page link left in the file has its target in the file", async () => {
+    mount(`
+      <div id="action-plan"><h2>Issues to fix</h2></div>
+      <a href="#action-plan">Go to the fixes</a>
+      <a href="#gone">Nowhere</a>
+    `);
+    const doc = parse(await exportedText());
+    const links = Array.from(doc.querySelectorAll('a[href^="#"]'));
+    expect(links.length).toBe(1);
+    for (const a of links) {
+      expect(doc.getElementById(a.getAttribute("href")!.slice(1))).not.toBeNull();
+    }
+  });
+
+  it("ships no @font-face rule and no root-relative address", async () => {
+    const style = document.createElement("style");
+    style.setAttribute("data-test", "");
+    style.textContent = `
+      @font-face { font-family: "Archivo"; src: url("/_fonts/archivo-400.woff2") format("woff2"); font-weight: 400; }
+      .pk-display { font-family: Archivo, system-ui, sans-serif; }
+    `;
+    document.head.appendChild(style);
+    mount(`<p data-report-filename>report.pdf</p>`);
+    const html = await exportedText();
+    expect(html).not.toMatch(/@font-face/);
+    expect(html).not.toMatch(/\/_fonts\//);
+    expect(html).not.toMatch(/url\(["']?\//);
+  });
+
+  it("withoutFontFaces removes every @font-face block and nothing else", () => {
+    const css =
+      '@font-face { font-family: "A"; src: url("/_fonts/a.woff2"); }\n' +
+      ".x { color: red; }\n" +
+      "@media print { .y { display: none; } }\n" +
+      "@font-face{font-family:B;src:url(/_fonts/b.woff2)}\n" +
+      ".z { font-family: A, sans-serif; }";
+    const out = withoutFontFaces(css);
+    expect(out).not.toContain("@font-face");
+    expect(out).not.toContain("/_fonts/");
+    expect(out).toContain(".x { color: red; }");
+    expect(out).toContain("@media print { .y { display: none; } }");
+    expect(out).toContain(".z { font-family: A, sans-serif; }");
+  });
+
+  it("escapes the file name in the title", async () => {
+    mount(`<p data-report-filename>x</p>`);
+    const hostile = `"><img src=x onerror=alert(1)>.pdf`;
+    const html = await exportedText({ ...minimalResult(), filename: hostile });
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;.pdf</title>");
+  });
+
+  it("wraps long unbroken text instead of widening the page", async () => {
+    mount(`<p data-report-filename>report.pdf</p>`);
+    const html = await exportedText();
+    expect(html).toMatch(/\.report-export \{[^}]*overflow-wrap: anywhere/);
+  });
+
+  it("keeps a labelled scrolling region in the tab order", async () => {
+    mount(`
+      <div tabindex="0" role="region" aria-label="Table of scores" class="overflow-x-auto"><table></table></div>
+      <div tabindex="0" class="scroller">not a region</div>
+    `);
+    const doc = parse(await exportedText());
+    expect(doc.querySelector('[role="region"]')!.getAttribute("tabindex")).toBe("0");
+    expect(doc.querySelector(".scroller")!.hasAttribute("tabindex")).toBe(false);
   });
 });
