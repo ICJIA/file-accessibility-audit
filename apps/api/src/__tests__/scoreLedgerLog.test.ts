@@ -12,7 +12,7 @@
  * To fix a failure here, do not edit the hash. Re-bless:
  *     pnpm score-ledger --bless --reason "<why the scores moved>"
  */
-import { describe, it, expect, afterAll, afterEach, beforeAll } from "vitest";
+import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
@@ -248,6 +248,11 @@ describe("pnpm score-ledger, the real script, on a throwaway corpus", () => {
   // The real script, the real engine, one real PDF — with the ledger, the log
   // and the corpus all redirected to a temp folder, so nothing here can touch
   // scripts/score-ledger.json whatever the script does.
+  //
+  // A NEW folder for every test, and each test that needs a blessed ledger
+  // blesses it itself: the first version shared one folder, and failed under
+  // --sequence.shuffle, in the very commit series that removed that mistake
+  // from eight other files.
   let dir: string;
   let env: NodeJS.ProcessEnv;
   const run = (...args: string[]) =>
@@ -259,7 +264,7 @@ describe("pnpm score-ledger, the real script, on a throwaway corpus", () => {
   const ledgerFile = () => join(dir, "ledger.json");
   const logFile = () => join(dir, "log.json");
 
-  beforeAll(() => {
+  beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "score-ledger-e2e-"));
     mkdirSync(join(dir, "controls"));
     copyFileSync(resolve(__dirname, "fixtures/accessible.pdf"), join(dir, "controls", "one.pdf"));
@@ -271,7 +276,14 @@ describe("pnpm score-ledger, the real script, on a throwaway corpus", () => {
       SCORE_LEDGER_MIN_COMPARED: "1",
     };
   });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  /** A ledger blessed with a reason, for the tests about what happens AFTER. */
+  const blessed = () => {
+    const r = run("--bless", "--reason", "First bless of the throwaway corpus used by this test");
+    expect(r.status, r.stderr).toBe(0);
+    return readFileSync(ledgerFile(), "utf8");
+  };
 
   const realLedger = () => sha256(readFileSync(LEDGER));
 
@@ -321,7 +333,7 @@ describe("pnpm score-ledger, the real script, on a throwaway corpus", () => {
   }, 120_000);
 
   it("a ledger edited by hand afterwards fails the gate as an UNRECORDED change — even an edit that moves no score", () => {
-    const text = readFileSync(ledgerFile(), "utf8");
+    const text = blessed();
     const edited = text.replace(/"blessed": "\d{4}-\d{2}-\d{2}"/, '"blessed": "1999-01-01"');
     expect(edited).not.toBe(text);
     writeFileSync(ledgerFile(), edited);
@@ -336,7 +348,7 @@ describe("pnpm score-ledger, the real script, on a throwaway corpus", () => {
   }, 120_000);
 
   it("a hand edit that DOES move a score is reported as both: unrecorded, and drift", () => {
-    const text = readFileSync(ledgerFile(), "utf8");
+    const text = blessed();
     const ledger = JSON.parse(text) as { entries: Record<string, { score: number }> };
     ledger.entries["one.pdf"]!.score = ledger.entries["one.pdf"]!.score === 0 ? 1 : 0;
     writeFileSync(ledgerFile(), `${JSON.stringify(ledger, null, 2)}\n`);
