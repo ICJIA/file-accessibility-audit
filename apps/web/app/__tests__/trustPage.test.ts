@@ -43,7 +43,7 @@ describe("Can I trust this? — the /trust page", () => {
 
   it("the generated body exists, carries the date stamp, and the old static file is gone", () => {
     const body = readFileSync(resolve(WEB, "data/trustBody.ts"), "utf8");
-    expect(body).toMatch(/pulled live/);
+    expect(body).toMatch(/Every number below was counted on/);
     expect(body).toMatch(/class=\\"stamp\\"|class="stamp"/);
     // The /trust.html era must not linger — two copies of one page is drift.
     expect(existsSync(resolve(WEB, "../public/trust.html"))).toBe(false);
