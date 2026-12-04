@@ -26,7 +26,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { analyzeDocument } from "../apps/api/src/services/analyzer.js";
 import type { AnalysisResult } from "../apps/api/src/services/pdfAnalyzer.js";
-import { twinViolations } from "./gateLogic.mjs";
+import { diffRow, twinViolations } from "./gateLogic.mjs";
 import { TYPED_LIST_FLOOR, UNHEADERED_DATA_TABLE_SCORE } from "@file-audit/shared";
 
 // jszip lives in the analyzer package's dependency tree, not the root's.
@@ -1279,10 +1279,16 @@ const SAMPLES: Sample[] = [
     check: (r) => {
       const c = cat("heading_structure")(r);
       if (!c || c.score === null) return "heading_structure unscored";
-      if (c.score >= 100) return `empty headings did not move the score (got ${c.score})`;
-      // Not a proof of the 30-point cap: three empty headings cost exactly 30
-      // with or without it. The cap is covered at n=3/8/40 in docxScorer.test.
-      if (c.score < 70) return `three empty headings cost more than 30 points (got ${c.score})`;
+      // EXACT since 2026-12-04. "Lost points, and not more than 30" let the
+      // deduction be halved without this trap noticing — the ledger row for
+      // this very file moved and the battery stayed green. Three empty
+      // headings cost 10 points each. (Not a proof of the 30-point cap: three
+      // cost exactly 30 with or without it. The cap is covered at n=3/8/40 in
+      // docxScorer.test.)
+      if (c.score !== 70)
+        return `three empty headings must cost 30 points and leave 70 (got ${c.score})`;
+      if (r.overallScore !== 89 || r.grade !== "B")
+        return `graded ${r.overallScore}/${r.grade}, not 89/B`;
       if (!/contain no text/i.test(allFindings(r))) return "the empty headings are not named";
       // Only a named criterion may move a score (the legal-basis rule).
       const failing = (
@@ -1929,7 +1935,11 @@ const SAMPLES: Sample[] = [
       if (!c) return "heading_structure is missing from the report";
       if (c.score === null)
         return "heading_structure came back NOT ASSESSED — the scorer's early return fired on a document whose only headings are blank, which is what let a 1.3.1 failure sit beside grade A";
-      if (c.score >= 100) return `blank-only headings did not move the score (got ${c.score})`;
+      // EXACT since 2026-12-04 (see synthetic-128): the same deduction, pinned.
+      if (c.score !== 70)
+        return `blank-only headings must leave heading_structure at 70 (got ${c.score})`;
+      if (r.overallScore !== 89 || r.grade !== "B")
+        return `graded ${r.overallScore}/${r.grade}, not 89/B`;
       if (!/contain no text/i.test(allFindings(r))) return "the empty headings are not named";
       const failing = (
         r as unknown as { conformance?: { failures?: Array<Record<string, unknown>> } }
@@ -4710,6 +4720,11 @@ const ONLY =
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const resultsByFile = new Map<string, AnalysisResult>();
+  // Each trap's result in the score ledger's own form (scripts/score-ledger.ts).
+  const ledgerRows = new Map<
+    string,
+    { score?: number; grade?: string; categories?: Record<string, string>; error?: string }
+  >();
   let hardFailures = 0;
   const rows: string[] = [];
   for (const s of SAMPLES) {
@@ -4720,6 +4735,16 @@ async function main() {
     try {
       const r = await analyzeDocument(buf, s.file);
       resultsByFile.set(s.file, r);
+      ledgerRows.set(s.file, {
+        score: r.overallScore,
+        grade: r.grade,
+        categories: Object.fromEntries(
+          r.categories.map((c) => [
+            c.id,
+            `${c.score === null ? "null" : c.score}|${c.severity ?? "none"}`,
+          ]),
+        ),
+      });
       const problem = s.refused ? neverGraded(r) : s.check(r);
       if (problem === null) verdict = `PASS    ${String(r.overallScore).padStart(3)}/${r.grade}`;
       else {
@@ -4727,6 +4752,11 @@ async function main() {
         hardFailures++;
       }
     } catch (e: any) {
+      ledgerRows.set(s.file, {
+        error: String(e?.message ?? e)
+          .split("\n")[0]!
+          .slice(0, 160),
+      });
       const problem = s.refused
         ? s.refused({ code: e?.code, message: String(e?.message ?? e) })
         : `THREW   ${e?.message ?? e}`;
@@ -4830,6 +4860,39 @@ async function main() {
     }
     console.log(
       `verdict and grade agree: no Critical or Moderate category without a named failure (${unattributed} disagreement(s))`,
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // AS TIGHT AS THE LEDGER (2026-12-04). A trap's own check asserts its
+  // designed truth, and many are deliberately loose about the number ("lost
+  // points", "not 100"). The score ledger pins every trap's exact score,
+  // grade and per-category verdict — so a change that halved a deduction
+  // passed this battery and was caught only by the ledger gate, and "N of N
+  // traps hold" said less than it seemed to. Every trap is now also held to
+  // its ledger row here. A trap not yet in the ledger is counted, not failed:
+  // the ledger gate itself fails on it until it is blessed.
+  // ------------------------------------------------------------------
+  {
+    const ledger = JSON.parse(
+      fs.readFileSync(path.join(import.meta.dirname, "score-ledger.json"), "utf8"),
+    ).entries as Record<string, Parameters<typeof diffRow>[1]>;
+    let moved = 0;
+    let unblessed = 0;
+    for (const [file, got] of ledgerRows) {
+      const want = ledger[file];
+      if (!want) {
+        unblessed++;
+        continue;
+      }
+      const drift = diffRow(file, want, got);
+      if (drift.length === 0) continue;
+      console.error(`LEDGER ROW MOVED\n${drift.join("\n")}`);
+      moved++;
+      hardFailures++;
+    }
+    console.log(
+      `ledger rows: every trap scores exactly what the ledger records (${moved} moved${unblessed > 0 ? `; ${unblessed} not in the ledger yet — pnpm score-ledger --bless` : ""})`,
     );
   }
 

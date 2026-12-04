@@ -26,7 +26,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { analyzePDF } from "../apps/api/src/services/pdfAnalyzer.js";
-import { twinViolations } from "./gateLogic.mjs";
+import { diffRow, twinViolations } from "./gateLogic.mjs";
 import { UNHEADERED_DATA_TABLE_SCORE } from "@file-audit/shared";
 import type { AnalysisResult } from "../apps/api/src/services/pdfAnalyzer.js";
 // The report's plain-language to-do list. Two traps (2026-11-16) assert it
@@ -7242,6 +7242,11 @@ const SHARD = (() => {
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const resultsByFile = new Map<string, AnalysisResult>();
+  // Each trap's result in the score ledger's own form (scripts/score-ledger.ts).
+  const ledgerRows = new Map<
+    string,
+    { score?: number; grade?: string; categories?: Record<string, string>; error?: string }
+  >();
   let hardFailures = 0;
   const rows: string[] = [];
   for (const [index, s] of SAMPLES.entries()) {
@@ -7253,6 +7258,16 @@ async function main() {
     try {
       const r = await analyzePDF(buf, s.file);
       resultsByFile.set(s.file, r);
+      ledgerRows.set(s.file, {
+        score: r.overallScore,
+        grade: r.grade,
+        categories: Object.fromEntries(
+          r.categories.map((c) => [
+            c.id,
+            `${c.score === null ? "null" : c.score}|${c.severity ?? "none"}`,
+          ]),
+        ),
+      });
       const problem = s.refused ? neverGraded(r) : s.check(r);
       if (problem === null) verdict = `PASS    ${String(r.overallScore).padStart(3)}/${r.grade}`;
       else {
@@ -7260,6 +7275,11 @@ async function main() {
         hardFailures++;
       }
     } catch (e: any) {
+      ledgerRows.set(s.file, {
+        error: String(e?.message ?? e)
+          .split("\n")[0]!
+          .slice(0, 160),
+      });
       const problem = s.refused
         ? s.refused({ code: e?.code, message: String(e?.message ?? e) })
         : `THREW   ${e?.message ?? e}`;
@@ -7363,6 +7383,39 @@ async function main() {
     }
     console.log(
       `verdict and grade agree: no Critical or Moderate category without a named failure (${unattributed} disagreement(s))`,
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // AS TIGHT AS THE LEDGER (2026-12-04). A trap's own check asserts its
+  // designed truth, and many are deliberately loose about the number ("lost
+  // points", "not 100"). The score ledger pins every trap's exact score,
+  // grade and per-category verdict — so a change that halved a deduction
+  // passed this battery and was caught only by the ledger gate, and "N of N
+  // traps hold" said less than it seemed to. Every trap is now also held to
+  // its ledger row here. A trap not yet in the ledger is counted, not failed:
+  // the ledger gate itself fails on it until it is blessed.
+  // ------------------------------------------------------------------
+  {
+    const ledger = JSON.parse(
+      fs.readFileSync(path.join(import.meta.dirname, "score-ledger.json"), "utf8"),
+    ).entries as Record<string, Parameters<typeof diffRow>[1]>;
+    let moved = 0;
+    let unblessed = 0;
+    for (const [file, got] of ledgerRows) {
+      const want = ledger[file];
+      if (!want) {
+        unblessed++;
+        continue;
+      }
+      const drift = diffRow(file, want, got);
+      if (drift.length === 0) continue;
+      console.error(`LEDGER ROW MOVED\n${drift.join("\n")}`);
+      moved++;
+      hardFailures++;
+    }
+    console.log(
+      `ledger rows: every trap scores exactly what the ledger records (${moved} moved${unblessed > 0 ? `; ${unblessed} not in the ledger yet — pnpm score-ledger --bless` : ""})`,
     );
   }
 
