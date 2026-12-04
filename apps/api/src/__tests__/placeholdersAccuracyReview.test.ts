@@ -164,3 +164,77 @@ describe("classifyTitleShape — placeholder titles added 2026-12-04", () => {
     expect(classifyTitleShape(title)).toBe("descriptive");
   });
 });
+
+/**
+ * These tests read text the document's author wrote — alt text, a tooltip, a
+ * title — which can be very long and written to be slow. The first versions
+ * of the 2026-12-04 additions stripped trailing brackets with `[…]+$` and
+ * tested a title with a quantified class on each side of its digits: both
+ * quadratic (found by an automated review of the commits before release).
+ * No placeholder is longer than 200 characters, so the new tests are applied
+ * only to text that short, and the stripping is two index walks.
+ */
+describe("hostile length: every placeholder test is judged in linear time", () => {
+  const N = 100_000;
+  const FILLER = ["   ", "[]", "((", "..", "  .", "\"'", "] [", "- ", "1 "];
+  const adversarial = FILLER.flatMap((f) => {
+    const run = f.repeat(Math.ceil(N / f.length)).slice(0, N);
+    return [
+      `${run}x`,
+      `x${run}`,
+      `x${run}x`,
+      `document${run}x`,
+      `image${run}x`,
+      `Screenshot${run}x`,
+    ];
+  });
+  const timed = (fn: () => unknown): number => {
+    const t0 = performance.now();
+    fn();
+    return performance.now() - t0;
+  };
+
+  it("has adversarial inputs of 100,000 characters and more", () => {
+    expect(adversarial.length).toBe(54);
+    expect(adversarial.every((s) => s.length > N)).toBe(true);
+  });
+
+  it("alt text: each in under 50 ms, and none but a bare x is a placeholder", () => {
+    for (const s of adversarial) {
+      let answer: boolean | undefined;
+      const ms = timed(() => (answer = isPlaceholderAltText(s)));
+      expect(ms, `${s.slice(0, 12)}… took ${ms.toFixed(1)} ms`).toBeLessThan(50);
+      // ("x" followed by 100,000 spaces IS the placeholder "x": the text is
+      // trimmed first, as it always was.)
+      expect(answer).toBe(s.trim() === "x");
+    }
+  });
+
+  it("form tooltips: each in under 50 ms, and none but a bare x is a placeholder", () => {
+    for (const s of adversarial) {
+      let answer: boolean | undefined;
+      const ms = timed(() => (answer = isPlaceholderFieldLabel(s)));
+      expect(ms, `${s.slice(0, 12)}… took ${ms.toFixed(1)} ms`).toBeLessThan(50);
+      // ("x" followed by 100,000 spaces IS the placeholder "x": the text is
+      // trimmed first, as it always was.)
+      expect(answer).toBe(s.trim() === "x");
+    }
+  });
+
+  it("titles: each in under 50 ms, none called a placeholder", () => {
+    for (const s of adversarial) {
+      let answer: string | undefined;
+      const ms = timed(() => (answer = classifyTitleShape(s)));
+      expect(ms, `${s.slice(0, 12)}… took ${ms.toFixed(1)} ms`).toBeLessThan(50);
+      expect(answer).not.toBe("tool-generated");
+    }
+  });
+
+  it("the cap is 200 characters: a wrapped placeholder up to it is still caught", () => {
+    expect(isPlaceholderAltText(`${"[".repeat(98)}TODO${"]".repeat(98)}`)).toBe(true); // 200
+    expect(isPlaceholderAltText(`${"[".repeat(99)}TODO${"]".repeat(99)}`)).toBe(false); // 202
+    expect(isPlaceholderFieldLabel(`${"(".repeat(95)}undefined${")".repeat(96)}`)).toBe(true); // 200
+    expect(classifyTitleShape(".".repeat(200))).toBe("tool-generated");
+    expect(classifyTitleShape(".".repeat(201))).toBe("descriptive");
+  });
+});

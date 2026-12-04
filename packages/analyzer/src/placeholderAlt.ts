@@ -78,14 +78,34 @@ const SCREENSHOT_NAME_RE =
 const MACHINE_WRITTEN_RE =
   /\b(?:description automatically generated(?: with (?:very )?(?:low|medium|high) confidence)?|AI-generated content may be incorrect)\.?$/i;
 
+/** No placeholder is longer than this. The 2026-12-04 tests are applied only
+ *  to text this short: alt text is the document author's to write, can be
+ *  thousands of characters long, and can be written to be slow to test. */
+const PLACEHOLDER_MAX_CHARS = 200;
+const WRAPPING_CHARS = new Set([..." \t\r\n [](){}<>\"'“”‘’"]);
+const CLOSING_CHARS = new Set([...WRAPPING_CHARS, ":", ".", "!"]);
+/** `t` without the brackets and quotes around it, or a closing colon, full
+ *  stop or exclamation mark. Two index walks, not a regular expression: a
+ *  quantified class anchored at the END of a long string is tried again from
+ *  every position, which is quadratic. */
+function withoutWrapping(t: string): string {
+  let start = 0;
+  let end = t.length;
+  while (start < end && WRAPPING_CHARS.has(t[start]!)) start++;
+  while (end > start && CLOSING_CHARS.has(t[end - 1]!)) end--;
+  return t.slice(start, end);
+}
+
 export function isPlaceholderAltText(text: string | null | undefined): boolean {
   const t = (text ?? "").trim();
   if (!t) return false;
   if (PLACEHOLDER_WORD_RE.test(t) || PAGE_LABEL_RE.test(t)) return true;
-  if (NO_WORDS_RE.test(t) || CAMERA_NAME_RE.test(t) || SCREENSHOT_NAME_RE.test(t)) return true;
-  if (MACHINE_WRITTEN_RE.test(t)) return true;
-  const bare = t.replace(/^[\s[\](){}<>"'“”‘’]+/, "").replace(/[\s[\](){}<>"'“”‘’:.!]+$/, "");
-  if (bare && LEFT_FOR_LATER_RE.test(bare)) return true;
+  if (t.length <= PLACEHOLDER_MAX_CHARS) {
+    if (NO_WORDS_RE.test(t) || CAMERA_NAME_RE.test(t) || SCREENSHOT_NAME_RE.test(t)) return true;
+    if (MACHINE_WRITTEN_RE.test(t)) return true;
+    const bare = withoutWrapping(t);
+    if (bare && LEFT_FOR_LATER_RE.test(bare)) return true;
+  }
   // A file name, not a sentence that ends with one: no comma-separated
   // clauses, and no more words than a file name plausibly has.
   return FILE_NAME_RE.test(t) && !/,\s/.test(t) && t.split(/\s+/).length <= 8;
@@ -108,8 +128,8 @@ const TOOL_FIELD_NAME_RE =
   /^(?:(?:text(?:[ _-]?(?:field|box))?|field|check[ _-]?box|radio[ _-]?button|button|combo[ _-]?box|drop[ _-]?down|list[ _-]?box|untitled)[ _-]?\d*|signature[ _-]?\d+)$/i;
 export function isPlaceholderFieldLabel(text: string | null | undefined): boolean {
   const t = (text ?? "").trim();
-  if (!t) return false;
+  if (!t || t.length > PLACEHOLDER_MAX_CHARS) return false;
   if (NO_WORDS_RE.test(t) || TOOL_FIELD_NAME_RE.test(t)) return true;
-  const bare = t.replace(/^[\s[\](){}<>"'“”‘’]+/, "").replace(/[\s[\](){}<>"'“”‘’:.!]+$/, "");
+  const bare = withoutWrapping(t);
   return !!bare && LEFT_FOR_LATER_RE.test(bare);
 }

@@ -53,8 +53,17 @@ const TITLE_PLACEHOLDER_RE =
 // where a machine can be sure.
 const TITLE_PLACEHOLDER_MORE_RE =
   /^(title|doc\s*\d*|normal|template\s*\d*|test\s*\d*|asdf|layout\s*\d+|\(?anonymous\)?|new microsoft (word document|powerpoint presentation|excel worksheet)(\s*\(\d+\))?|(copy of )?(document|presentation|workbook|book)\s*\d*(\s*\(\d+\))?)$/i;
-// (No letters and at most three digits: "2024" and "2024-2025" are titles.)
-const TITLE_NO_WORDS_RE = /^[\p{P}\p{S}\s]*\d{0,3}[\p{P}\p{S}\s]*$/u;
+/** No placeholder title is longer than this. The two tests of 2026-12-04
+ *  are applied only to titles this short: a title can be megabytes long, and
+ *  the pattern above has two runs of optional spaces in a row. */
+const PLACEHOLDER_TITLE_MAX_CHARS = 200;
+/** No word at all: with punctuation, symbols and spaces taken out, nothing is
+ *  left but at most three digits ("2024" and "2024-2025" are titles). One
+ *  global replace, then an anchored test of what remains — never a quantified
+ *  class on each side of the digits, which is quadratic on a long title. */
+function titleHasNoWords(t: string): boolean {
+  return /^\d{0,3}$/.test(t.replace(/[\p{P}\p{S}\s]/gu, ""));
+}
 /** Export/download timestamps ("Report-210525T15080148") and long datetime
  *  digit runs ("…20240115120000") — filename machinery, never prose. */
 const TITLE_STAMP_RE = /\d{6}t\d{6,}/i;
@@ -83,7 +92,11 @@ export function classifyTitleShape(title: string): TitleShape {
   const t = title.trim();
   if (!t) return "descriptive";
   if (TITLE_PLACEHOLDER_RE.test(t)) return "tool-generated";
-  if (TITLE_PLACEHOLDER_MORE_RE.test(t) || TITLE_NO_WORDS_RE.test(t)) return "tool-generated";
+  if (
+    t.length <= PLACEHOLDER_TITLE_MAX_CHARS &&
+    (TITLE_PLACEHOLDER_MORE_RE.test(t) || titleHasNoWords(t))
+  )
+    return "tool-generated";
   const hasExtension = TITLE_EXTENSION_RE.test(t);
   const hasToolPrefix = TITLE_TOOL_PREFIX_RE.test(t);
   const hasStamp =
