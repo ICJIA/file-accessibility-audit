@@ -91,6 +91,15 @@ export interface ConformanceVerdict {
    * never mistaken for a clean bill of health.
    */
   notAssessed: NotAssessedCriterion[];
+  /**
+   * Criteria that exist only in WCAG 2.2, noted for a PDF with form fields
+   * as worth a look by hand. NEVER part of `notAssessed` (2026-12-04): that
+   * list is counted and exported as "N WCAG 2.1 criteria were not
+   * machine-checked", and these are not WCAG 2.1 criteria — two of them were
+   * being counted as if they were. Absent when there are none, and on stored
+   * reports (which carry them inside `notAssessed`, as written at the time).
+   */
+  notAssessedBeyond21?: NotAssessedCriterion[];
   /** One-line plain-language verdict. */
   headline: string;
 }
@@ -977,10 +986,16 @@ export function evaluateConformance(
   // disclosure that no longer happened. They are restored as ASPIRATIONAL:
   // the reason says plainly that they sit beyond the standard being measured,
   // so no reader can mistake one for something the law asks of them.
+  //
+  // IN A LIST OF THEIR OWN (2026-12-04). They were pushed onto `notAssessed`,
+  // which every surface counts and labels as WCAG 2.1 ("9 WCAG 2.1 criteria
+  // were not machine-checked") — so a form PDF's report counted two criteria
+  // that are not in WCAG 2.1 as WCAG 2.1 criteria.
+  const notAssessedBeyond21: NotAssessedCriterion[] = [];
   if (qpdf.hasAcroForm) {
     for (const c of WCAG_22_NEW_AA) {
       if (!c.pdfFormRelevant) continue;
-      notAssessed.push({
+      notAssessedBeyond21.push({
         sc: c.sc,
         name: c.name,
         level: c.level as "A" | "AA",
@@ -1072,7 +1087,13 @@ export function evaluateConformance(
         `This document does not meet WCAG 2.1 Level AA — ${failBreakdown} confirmed by automated checks. WCAG 2.1 Level AA is the standard required by the Illinois IITAA and the ADA Title II rule, and it requires every Level A and Level AA success criterion to pass.`
       : `No automated WCAG failures were detected. This is not a determination of conformance — WCAG ${WCAG.VERSION} Level AA also requires color contrast (not evaluated here) and the correctness of alt text, headings, reading order, and tags, all of which require manual review.`;
 
-  return { status, failures, notAssessed, headline };
+  return {
+    status,
+    failures,
+    notAssessed,
+    ...(notAssessedBeyond21.length > 0 ? { notAssessedBeyond21 } : {}),
+    headline,
+  };
 }
 
 /**

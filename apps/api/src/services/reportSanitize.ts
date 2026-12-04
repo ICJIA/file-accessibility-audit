@@ -50,7 +50,7 @@ function stripUnsafeHelpLinks(node: unknown): void {
 
 /**
  * Recursively neutralize unsafe URLs on `conformance.failures[]` /
- * `conformance.notAssessed[]` findings, ANYWHERE in the payload (mirrors
+ * `conformance.notAssessed[]` / `conformance.notAssessedBeyond21[]` findings, ANYWHERE in the payload (mirrors
  * stripUnsafeHelpLinks's full-tree walk — same F1 class, format-agnostic).
  * Clears just the `url` field to `''` on an unsafe finding; the finding
  * itself is kept (its sc/name/level/issue/reason are legitimate content, not
@@ -65,7 +65,9 @@ function stripUnsafeConformanceUrls(node: unknown): void {
     const obj = node as Record<string, unknown>;
     if (obj.conformance && typeof obj.conformance === "object") {
       const conformance = obj.conformance as Record<string, unknown>;
-      for (const listKey of ["failures", "notAssessed"]) {
+      // `notAssessedBeyond21` since 2026-12-04: the WCAG 2.2-only notes have
+      // a list of their own, and its entries carry a `url` like the others.
+      for (const listKey of ["failures", "notAssessed", "notAssessedBeyond21"]) {
         const list = conformance[listKey];
         if (!Array.isArray(list)) continue;
         for (const finding of list) {

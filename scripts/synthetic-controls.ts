@@ -1600,7 +1600,29 @@ const SAMPLES: Sample[] = [
       const reading = cat("reading_order")(r);
       if (reading && typeof reading.score === "number" && reading.score < 100)
         return `reading order SCORED (${reading.score}) on a form — v1.107 says report, don't score`;
-      return null;
+      // A form's two WCAG 2.2-only notes (Target Size, Redundant Entry) are in
+      // a list of their own, never in the list every surface counts as "WCAG
+      // 2.1 criteria not machine-checked" (2026-12-04: they were counted in).
+      const only22 = [
+        "2.4.11",
+        "2.4.12",
+        "2.4.13",
+        "2.5.7",
+        "2.5.8",
+        "3.2.6",
+        "3.3.7",
+        "3.3.8",
+        "3.3.9",
+      ];
+      const counted = r.conformance.notAssessed
+        .map((n) => n.sc)
+        .filter((sc) => only22.includes(sc));
+      if (counted.length > 0)
+        return `WCAG 2.2-only criteria counted as WCAG 2.1: ${counted.join(", ")}`;
+      const beyond = (r.conformance.notAssessedBeyond21 ?? []).map((n) => n.sc);
+      return beyond.join(",") === "2.5.8,3.3.7"
+        ? null
+        : `the form's WCAG 2.2 notes are ${JSON.stringify(beyond)}, not 2.5.8 and 3.3.7 in their own list`;
     },
   },
   {

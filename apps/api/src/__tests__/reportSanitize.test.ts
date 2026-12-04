@@ -158,6 +158,32 @@ describe("sanitizeStoredReport — conformance finding URL scheme (F1b)", () => 
     expect(na.reason).toBe("not automated");
   });
 
+  it("neutralizes an unsafe URL in the WCAG 2.2-only list as well (2026-12-04)", () => {
+    const res = sanitizeStoredReport({
+      filename: "x.pdf",
+      overallScore: 50,
+      conformance: {
+        status: "no-automated-failures",
+        headline: "x",
+        failures: [],
+        notAssessed: [],
+        notAssessedBeyond21: [
+          {
+            sc: "2.5.8",
+            name: "Target Size (Minimum)",
+            level: "AA",
+            reason: "beyond the standard your grade measures",
+            url: "javascript:alert(1)",
+          },
+        ],
+      },
+    });
+    expect(res.ok).toBe(true);
+    const na = (res.report as any).conformance.notAssessedBeyond21[0];
+    expect(na.url).toBe("");
+    expect(na.sc).toBe("2.5.8");
+  });
+
   it("leaves safe https conformance URLs untouched (value-equal)", () => {
     const clean = {
       filename: "x.pdf",
