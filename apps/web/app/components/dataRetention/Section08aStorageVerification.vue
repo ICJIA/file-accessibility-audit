@@ -190,9 +190,15 @@ export const uploadMiddleware = multer({
       last 24 hours (numbers only, mode 0600, no address and no text; § 7). Tool v1.187.0 adds one
       more: a file holding the highest all-time count of documents checked this service has shown
       (one number, mode 0600; § 7). There is no
-      <code class="text-xs font-mono">createWriteStream</code> anywhere in the server code, no cache
-      of any document, and no other write. The two analysis tools that need a file path get a temp
-      copy under a <em>random name</em> (the user's filename never appears on disk), deleted in a
+      <code class="text-xs font-mono">createWriteStream</code> anywhere in the server code (the
+      backup script, which is not part of the server, uses one to write a snapshot — tool v1.192.0),
+      no cache of any document, and no other write by the service's own code. One writer is not the
+      service's own code: veraPDF and the repair converter are Java programs that write scratch
+      files while they read a PDF. Since tool v1.192.0 each run is given a folder of its own inside
+      the owner-only folder described next, deleted when the run ends and swept like the other temp
+      copies; before that those files went to the server's shared temporary directory and were not
+      in this inventory at all (§ 2). The two analysis tools that need a file path get a temp copy
+      under a <em>random name</em> (the user's filename never appears on disk), deleted in a
       <code class="text-xs font-mono">finally</code> block so failure cannot leak it. Since
       2026-11-24 those copies live in one owner-only folder of their own, emptied of leftovers when
       the service starts and swept of anything older than 15 minutes, so a copy orphaned by a
@@ -231,29 +237,34 @@ try {
         above: filename, score, grade, hash. But when a report is
         <em>saved</em> (you click share, or a report is created by the URL/fleet audit paths, or a
         remediation job stores its before/after reports), the stored report includes the findings
-        text — and
-        <strong>findings can quote short strings copied from inside the document</strong>, because
-        naming the problem requires showing it. Specifically: the document's own metadata (title,
-        author, subject, keywords, creator/producer), image alt-text values, link text and link
-        destinations with their page numbers, the words of a table's header cells that need fixing
-        (up to 60 characters each, at most 25 cells) and that table's caption (up to 80 characters),
-        heading text (an outline of up to 40 headings, each cut at 80 characters), slide titles,
-        worksheet and table names, bookmark titles, form-field <em>names</em>, font names, up to
-        five short lines (80 characters or fewer) that are styled to look like headings but are not
-        marked as headings — so the report can name them — and — since v1.83.0 — an excerpt of up to
-        80 characters from each box of text the document tags as an image, so the report can point
-        at the right box instead of telling an author to describe it. Since policy v1.28 a stored
-        report also says <em>where</em> a finding is, as numbers only: the page; for an image that
-        needs a description, its place among the pictures on that page and its position on the page
-        (as fractions of the page&rsquo;s width and height); for a table, its number among the
-        document&rsquo;s tables, its size, and which of its rows span a different number of columns.
-        These describe the layout of the document, never its words. For a Word, PowerPoint or Excel
-        file (since policy v1.29) the place is what the program shows: the slide, or the sheet and
-        cell; the heading the item sits under (heading text, already quoted above); and the name of
-        each picture or shape that needs fixing as it appears in the program&rsquo;s Selection Pane,
-        up to 60 characters &mdash; usually &ldquo;Picture 3&rdquo;, but an author can rename an
-        object, so it is listed here. For example, the alt-text check quotes each image's alt text
-        so a reader can judge it (<code class="text-xs font-mono"
+        text — and <strong>findings can quote text copied from inside the document</strong>, because
+        naming the problem requires showing it. Most of it is short and each kind has a limit, given
+        below. Two limits are long: an item of the document's own metadata, an image's description
+        or a link's wording is quoted at up to 4,000 characters, and up to 20 image descriptions are
+        quoted for one document. Earlier versions of this page called all of it &ldquo;short
+        strings&rdquo;; a review on 2026-12-04 stored a test report holding 78,000 characters of
+        image descriptions. A link's destination is quoted as written in the document, including
+        anything after a <code class="text-xs font-mono">?</code>. Specifically: the document's own
+        metadata (title, author, subject, keywords, creator/producer), image alt-text values, link
+        text and link destinations with their page numbers, the words of a table's header cells that
+        need fixing (up to 60 characters each, at most 25 cells) and that table's caption (up to 80
+        characters), heading text (an outline of up to 40 headings, each cut at 80 characters),
+        slide titles, worksheet and table names, bookmark titles, form-field <em>names</em>, font
+        names, up to five short lines (80 characters or fewer) that are styled to look like headings
+        but are not marked as headings — so the report can name them — and — since v1.83.0 — an
+        excerpt of up to 80 characters from each box of text the document tags as an image, so the
+        report can point at the right box instead of telling an author to describe it. Since policy
+        v1.28 a stored report also says <em>where</em> a finding is, as numbers only: the page; for
+        an image that needs a description, its place among the pictures on that page and its
+        position on the page (as fractions of the page&rsquo;s width and height); for a table, its
+        number among the document&rsquo;s tables, its size, and which of its rows span a different
+        number of columns. These describe the layout of the document, never its words. For a Word,
+        PowerPoint or Excel file (since policy v1.29) the place is what the program shows: the
+        slide, or the sheet and cell; the heading the item sits under (heading text, already quoted
+        above); and the name of each picture or shape that needs fixing as it appears in the
+        program&rsquo;s Selection Pane, up to 60 characters &mdash; usually &ldquo;Picture 3&rdquo;,
+        but an author can rename an object, so it is listed here. For example, the alt-text check
+        quotes each image's alt text so a reader can judge it (<code class="text-xs font-mono"
           >packages/analyzer/src/scoring/pdf.ts</code
         >):
       </p>
@@ -324,11 +335,14 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
         that overstated what is kept.
       </li>
       <li>
-        <strong>The web server does not write uploads or repaired files to disk.</strong> A web
-        server normally holds a large upload or download in a temporary file of its own while it
-        passes it along. Since 2026-11-24 this one is set to pass an upload straight to the
-        application, and since tool v1.176.2 the application tells it to pass a repaired PDF
-        straight to the browser, so neither is written anywhere by the web server.
+        <strong>The web server does not write uploads or repaired files to disk.</strong> It can
+        hold a <em>report</em> in a temporary file of its own for the moment it takes to send it, if
+        the report is larger than its memory buffers; the setting that stops that is recommended in
+        the runbook and was not yet in place on 2026-12-04. A web server normally holds a large
+        upload or download in a temporary file of its own while it passes it along. Since 2026-11-24
+        this one is set to pass an upload straight to the application, and since tool v1.176.2 the
+        application tells it to pass a repaired PDF straight to the browser, so neither is written
+        anywhere by the web server.
       </li>
     </ul>
 
@@ -356,8 +370,9 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
             <td class="py-2.5 pr-4">File content of audited documents is never stored</td>
             <td class="py-2.5 pr-4 text-emerald-300 font-semibold">Verified</td>
             <td class="py-2.5">
-              memory-only uploads; no BLOB column; every filesystem write accounted for (re-run
-              2026-11-30)
+              uploads held in memory; no BLOB column; every filesystem write by the service
+              accounted for (re-run 2026-11-30). On 2026-12-04 a review found one writer this had
+              missed, the Java tools' scratch files; fixed in tool v1.192.0 (§ 2)
             </td>
           </tr>
           <tr class="border-b border-[var(--border)]/40">

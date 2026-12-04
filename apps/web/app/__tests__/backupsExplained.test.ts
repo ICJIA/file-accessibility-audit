@@ -75,7 +75,9 @@ describe("/status backup card — what is in a backup", () => {
     // reworded into something that no longer poses it.
     expect(text).toContain("Why back up anything if documents aren't stored?");
     expect(text).toMatch(/document.{0,40}never saved/i);
-    expect(text).toMatch(/no document is ever written to disk/i);
+    // Reworded 2026-12-04: a PDF's working copies ARE on disk for seconds.
+    expect(text).toMatch(/no document is ever put in the database/i);
+    expect(text).not.toMatch(/ever written to disk/i);
   });
 
   it("states what a backup contains and what it cannot contain", () => {
@@ -170,7 +172,14 @@ describe("data-retention § 7a — the same answer, for someone reading the poli
     expect(text).toContain("Your document");
     expect(text).toContain("The audit metadata");
     // Each lane ends in its own verdict — the point of setting them side by side.
-    expect(text).toMatch(/Never written to disk, so it cannot be in a backup/i);
+    // Reworded 2026-12-04 (policy v1.30): "Never written to disk" was not true
+    // of a PDF, whose working copies exist for seconds. The lane now rests on
+    // what IS true — no document is in the database the backup copies — and
+    // names the one way a copy could be caught.
+    expect(text).toMatch(/Not stored, so the nightly backup has nothing to copy/i);
+    expect(text).toMatch(/no document is ever in the database/i);
+    expect(text).toMatch(/whole disk, taken in the seconds a PDF's working copy exists/i);
+    expect(text).not.toMatch(/Never written to disk/i);
     expect(text).toMatch(/all-time totals, is what the nightly backup copies/i);
   });
 

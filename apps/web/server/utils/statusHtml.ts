@@ -1095,13 +1095,13 @@ function backupExplainer(): string {
     `</ul></div></div>` +
     `<p class="why"><strong>Why back up anything if documents aren&#39;t stored?</strong> ` +
     `Because two different things are involved. Your <em>document</em> is never saved — it is ` +
-    `read in memory, scored, and gone within seconds. What is kept is <em>metadata about the ` +
+    `read, scored, and gone within seconds. What is kept is <em>metadata about the ` +
     `audit</em>: data about the file, never the file — a note that a file with this name was ` +
     `checked on this date and received this grade, so an agency can show what it reviewed ` +
     `and when. The metadata says the file was checked, not what the file said, and it says ` +
     `nothing about who did the checking. The nightly backup protects that metadata. A ` +
-    `document cannot be inside a backup, because no document is ever written to disk in the ` +
-    `first place.</p>` +
+    `document cannot be inside that backup: it copies the database, and no document is ever ` +
+    `put in the database.</p>` +
     `<p class="blmark">Bottom line: a backup could not reproduce one page of anyone&#39;s ` +
     `document, and could not say who audited anything. It is a copy of the logbook — audit ` +
     `metadata — not of the files or the people that passed through it.</p>`

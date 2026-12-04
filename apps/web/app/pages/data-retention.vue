@@ -43,11 +43,11 @@ useHead({
   ],
 });
 
-const POLICY_VERSION = "1.29";
+const POLICY_VERSION = "1.30";
 const POLICY_EFFECTIVE = "2026-08-09";
 // Must equal the date on § 14's newest entry — dataRetentionVersion.test.ts
 // holds both this and POLICY_VERSION to that entry.
-const POLICY_UPDATED = "2026-12-03";
+const POLICY_UPDATED = "2026-12-04";
 // The last full review of this policy against the code (§ 8a carries the
 // same date; dataRetentionReview2026_11_30.test.ts holds the two together).
 const POLICY_REVIEWED = "2026-11-30";
@@ -189,7 +189,7 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
             100%
           </div>
           <p class="text-xs text-[var(--text-muted)] leading-tight">
-            Deletion verified via fs.stat
+            Of repaired files: deletion checked on disk (fs.stat)
           </p>
         </div>
         <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-4">

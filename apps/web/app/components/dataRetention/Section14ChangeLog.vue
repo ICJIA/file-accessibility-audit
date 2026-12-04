@@ -6,6 +6,22 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.30 · 2026-12-04</strong> — Corrections after a privacy review that put marker
+        text in test documents and then searched everything the service can write. (1) §§ 1, 2 and
+        7a said an audit never writes to disk. A PDF's working copies are written to a private
+        folder for the seconds the check takes; the page now says so everywhere. (2) veraPDF, a Java
+        program, was writing pieces of the PDF it checks to the server's shared temporary directory,
+        and a check stopped part-way left them there. Since tool v1.192.0 each check has a private
+        folder that is deleted afterwards, and leftovers are deleted at start (§ 2, § 8a). (3)
+        &ldquo;Short strings&rdquo; understated what a saved report can quote: the limits are now
+        stated, including the two long ones (§ 8a). (4) A repaired file's name stayed in its first
+        event for seven years; it is now removed when the job's row is deleted at 30 days (§ 7). (5)
+        A purged row could stay readable in the database's main file until the database folded its
+        side file in; the service now does that after every purge (§ 7). (6) § 7a now says what a
+        file's fingerprint lets someone confirm, and that a whole-disk backup can catch a working
+        copy that exists at that moment. Nothing new is collected.
+      </li>
+      <li>
         <strong>v1.29 · 2026-12-03</strong> — A report on a Word, PowerPoint or Excel file now says
         where each image, table or link that needs fixing is: the slide, or the sheet and cell; the
         heading it sits under; and the picture&rsquo;s or shape&rsquo;s name as the program shows it

@@ -184,6 +184,11 @@
               <td class="px-4 py-3">
                 Yes —
                 <code class="font-mono">REMEDIATION.EVENT_LOG_RETENTION_DAYS</code>
+                <span class="block mt-1 text-[var(--text-muted)]"
+                  >The file's name is taken out of a repair's first event when the job's own row is
+                  deleted (30 days), since tool v1.192.0. Before that the name stayed in the event
+                  for the full period.</span
+                >
               </td>
             </tr>
             <tr class="border-b border-[var(--border)]/40">
@@ -425,8 +430,10 @@
                 Whole-server disk backups (DigitalOcean — outside this application). The hosting
                 provider's backup feature copies the server's entire disk. That disk holds this
                 database, its snapshots and the log files listed above — so the same metadata, and
-                never a document that has already been deleted. Listed here since 2026-11-30;
-                earlier versions of this policy described only the application's own snapshots
+                never a document that has already been deleted. A PDF's working copy, or a repair's
+                files, that exist at the moment such a backup runs can be in it. Listed here since
+                2026-11-30; earlier versions of this policy described only the application's own
+                snapshots
               </td>
               <td class="px-4 py-3">
                 DigitalOcean's backup storage, inside ICJIA's own DigitalOcean account — the same
@@ -549,7 +556,11 @@
       file until something is written over them — so a purged file name could still be read out of
       the raw file, or out of a snapshot copied from it, by someone holding that file. The database
       now overwrites a deleted row with zeros as it deletes it, and the first start of tool v1.184.0
-      rewrites the whole file once to clear out rows deleted before then.
+      rewrites the whole file once to clear out rows deleted before then. One gap was left, closed
+      in tool v1.192.0: the database first writes those zeros to a side file (its write-ahead log)
+      and only later folds them into the main file, and nothing made it do so promptly, so for a
+      while a purged row could still be read in the main file and in a whole-disk copy of it (found
+      by a review on 2026-12-04). The service now folds the side file in after every purge.
     </p>
 
     <!-- 7a. The question this page has to answer out loud.
@@ -591,7 +602,10 @@
                 aria-hidden="true"
                 >1</span
               >
-              <span>You upload it. It is held in the server's memory only.</span>
+              <span
+                >You upload it. It is held in the server's memory. A PDF also has working copies in
+                a private folder for the seconds the check takes.</span
+              >
             </li>
             <li class="flex gap-3">
               <span
@@ -613,8 +627,9 @@
           <p
             class="mt-4 pt-3 border-t border-red-700/30 text-xs font-semibold text-red-200 leading-relaxed"
           >
-            <span aria-hidden="true">✕</span> Never written to disk, so it cannot be in a backup —
-            there is nothing to copy.
+            <span aria-hidden="true">✕</span> Not stored, so the nightly backup has nothing to copy:
+            that backup copies the database, and no document is ever in the database. (A copy of the
+            whole disk, taken in the seconds a PDF's working copy exists, could catch that copy.)
           </p>
         </div>
 
@@ -675,14 +690,15 @@
         copy of the logbook — audit metadata — not of the files or the people that passed through
         it. If every snapshot were handed to a stranger, they would learn which file names were
         checked, when, and what they scored — not what any document said, and not who brought it.
-        For auditors, the precise claim matters: this policy still never claims the metadata is free
-        of personal detail. The one personal thing it can carry is the
-        <em>file name as uploaded</em> — a file named after a person stores that person's name — and
-        a <em>saved or shared</em> report quotes short labels from inside the document (§&nbsp;8a).
-        What no row can carry any more is an email address, an IP address, or a browser identifier:
-        since tool v1.68.0 the database schema has no such columns, there are no accounts and no
-        sign-in, and the caller's address is used only in server memory to rate-limit requests,
-        written nowhere.
+        Someone who already holds a copy of a particular file could also confirm, from the file's
+        fingerprint, that this exact file was checked and when. For auditors, the precise claim
+        matters: this policy still never claims the metadata is free of personal detail. The one
+        personal thing it can carry is the <em>file name as uploaded</em> — a file named after a
+        person stores that person's name — and a <em>saved or shared</em> report quotes labels and
+        descriptions from inside the document (§&nbsp;8a gives each one's limit). What no row can
+        carry any more is an email address, an IP address, or a browser identifier: since tool
+        v1.68.0 the database schema has no such columns, there are no accounts and no sign-in, and
+        the caller's address is used only in server memory to rate-limit requests, written nowhere.
       </p>
 
       <!-- The honest counterweight. A page that claimed "no personal data" here
@@ -693,14 +709,15 @@
           >What personal details the metadata can still contain:</strong
         >
         the <em>file name</em> as uploaded — so a file named after a person stores that person's
-        name — and, for a report someone chose to <em>save or share</em>, short quoted labels from
-        inside the document: image alt text, link wording, heading text, bookmark titles, the words
-        of table header cells that need fixing (which can be people's names, when a table's rows are
-        people) and the table's caption, the document's own title and author fields, and a short
-        excerpt (up to 80 characters) from any box of text the document tags as an image — because
-        the findings have to point at what to fix (§ 8a). Never the pages themselves, and never who
-        uploaded anything: there is no account to record, and the schema has no email, IP-address,
-        or browser column to fill. The complete accounting is in
+        name — and, for a report someone chose to <em>save or share</em>, labels and descriptions
+        quoted from inside the document (most are short; a description an author typed for an image
+        can run to 4,000 characters — § 8a): image alt text, link wording, heading text, bookmark
+        titles, the words of table header cells that need fixing (which can be people's names, when
+        a table's rows are people) and the table's caption, the document's own title and author
+        fields, and a short excerpt (up to 80 characters) from any box of text the document tags as
+        an image — because the findings have to point at what to fix (§ 8a). Never the pages
+        themselves, and never who uploaded anything: there is no account to record, and the schema
+        has no email, IP-address, or browser column to fill. The complete accounting is in
         <a href="#stored" class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
           >§ 8, What is and isn't stored</a
         >.

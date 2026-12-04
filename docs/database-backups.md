@@ -31,10 +31,12 @@ user-agent column anywhere in the schema (migration 11 dropped the columns and
 their data), and the `otp_codes`, `access_tokens`, and `revoked_jtis` tables
 no longer exist. Snapshots taken **before** v1.68.0 still carry the old shape
 — the identifier columns and the deleted tables — until the keep-5 rotation
-ages them out (≈5 days of nightly runs). **No audited document is in it**,
-because no audited document is ever written to disk in the first place — the
-audit path holds the buffer in memory (a PDF's qpdf temp copy is deleted in
-the same request).
+ages them out (≈5 days of nightly runs). **No audited document is in it**:
+it is a copy of the database, and no document is ever put in the database.
+(The audit path holds the upload in memory; a PDF's working copies exist in a
+private temp folder for the seconds the check takes and are deleted in the
+same request, so they are not in a database snapshot either. A copy of the
+whole DISK taken in those seconds could include one.)
 
 This gets asked because the tool's headline promise is *your file is never
 stored*, and a nightly backup reads as a contradiction until someone separates

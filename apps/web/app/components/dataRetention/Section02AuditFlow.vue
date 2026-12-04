@@ -5,9 +5,12 @@
       2. Audit pipeline (always available)
     </h2>
     <p class="text-sm text-[var(--text-secondary)] mb-3 leading-relaxed">
-      When a user uploads a file — PDF, Word, PowerPoint, or Excel — for auditing, it is processed
-      entirely in volatile server memory. No copy is written to disk at any point during the audit
-      pipeline, regardless of format.
+      When a user uploads a file — PDF, Word, PowerPoint, or Excel — for auditing, it is held in the
+      server's memory while it is checked. A Word, PowerPoint or Excel file is never written to
+      disk. A PDF is also written to disk for a few seconds, because the tools that read it need a
+      file: those working copies sit in a folder that only the service's own account can open and
+      are deleted in the same request (described under the diagram). Earlier versions of this
+      paragraph said no copy was written to disk at any point; for a PDF that was not so.
     </p>
     <pre
       class="rounded-lg bg-[var(--surface-deep)] border border-[var(--border-subtle)] px-4 py-3 font-mono text-xs text-[var(--text-muted)] overflow-x-auto"
@@ -47,7 +50,8 @@ HTTP response → client (typically &lt; 10 seconds total)
   │
   ▼
 Node.js garbage collector reclaims the buffer
-(file no longer exists in any form, anywhere)</pre>
+(nothing of the file is kept: a PDF's working copies
+ were deleted earlier in this same request)</pre>
 
     <div class="mt-4">
       <DiagramFigure
@@ -66,25 +70,35 @@ Node.js garbage collector reclaims the buffer
       temp copy — separate from qpdf's, but following the same pattern and lifecycle — so veraPDF
       can produce the PDF/UA machine-check verdict (PDF/UA-1, or PDF/UA-2 when the document declares
       it), and that copy is likewise deleted within the same request, even when the check fails.
-      Both copies are written to one folder that only the service's own account can open. If the
-      service is stopped in the middle of an audit — a restart during a deploy, for example — or an
-      analysis is stopped because it ran past its time or memory limit, the copy that was in use can
-      be left behind; the service deletes any such leftover when it next starts, and the cleanup
-      that runs in the background every 5 minutes deletes any temp copy older than 15 minutes, so a
-      leftover is gone within about 20 minutes. For a Word, PowerPoint, or Excel file, analysis runs
-      inside a dedicated child Node.js process — spawned fresh for that request and terminated
-      immediately afterward — which unzips and parses the in-memory buffer directly with JSZip and
-      fast-xml-parser (see § 5); no temporary file is ever created for these formats. Since v1.100.0
-      the web page usually drives an audit through a progress variant of this same pipeline (it
-      shows per-step status while you wait, and since tool v1.189.0, for a PDF, the number of the
-      page being read — page numbers only); the one retention difference is that the finished report
-      — the same result the synchronous path returns, never the file — waits in server process
-      memory until the page collects it, for at most 10 minutes, and delivery removes it immediately
-      (since tool v1.184.0 a timer enforces that limit even when the site has no other visitors;
-      before, an uncollected report was dropped the next time anyone used the service). The uploaded
-      file's own lifetime is unchanged. In every case, the uploaded content does not persist on
-      disk, in a cache, in a log file, or in any other location. The only thing a browser-upload
-      audit produces is metadata in the
+      Both copies are written to one folder that only the service's own account can open. veraPDF is
+      a Java program, and while it reads a PDF it also writes pieces of that PDF to scratch files of
+      its own. Since tool v1.192.0 those go into a folder made for that one check, inside the same
+      private folder, and the folder is deleted when the check ends, however it ends. Before
+      v1.192.0 nothing told the program where to put them, so they went to the server's shared
+      temporary directory, where other accounts on the server could read them and where a check that
+      was stopped part-way left them until the server was restarted. A review found this on
+      2026-12-04 by putting marker text in test PDFs and searching the server for it; the live
+      server held eight small leftover files. The service now deletes any such leftover when it
+      starts. If the service is stopped in the middle of an audit — a restart during a deploy, for
+      example — or an analysis is stopped because it ran past its time or memory limit, the copy
+      that was in use can be left behind; the service deletes any such leftover when it next starts,
+      and the cleanup that runs in the background every 5 minutes deletes any temp copy older than
+      15 minutes, so a leftover is gone within about 20 minutes. For a Word, PowerPoint, or Excel
+      file, analysis runs inside a dedicated child Node.js process — spawned fresh for that request
+      and terminated immediately afterward — which unzips and parses the in-memory buffer directly
+      with JSZip and fast-xml-parser (see § 5); no temporary file is ever created for these formats.
+      Since v1.100.0 the web page usually drives an audit through a progress variant of this same
+      pipeline (it shows per-step status while you wait, and since tool v1.189.0, for a PDF, the
+      number of the page being read — page numbers only); the one retention difference is that the
+      finished report — the same result the synchronous path returns, never the file — waits in
+      server process memory until the page collects it, for at most 10 minutes, and delivery removes
+      it immediately (since tool v1.184.0 a timer enforces that limit even when the site has no
+      other visitors; before, an uncollected report was dropped the next time anyone used the
+      service). The uploaded file's own lifetime is unchanged. In every case, the uploaded content
+      is not kept on disk, in a cache, in a log file, or in any other location once the request has
+      ended. One limit to that: a copy of the server's whole disk taken in the seconds a PDF's
+      working copy exists would include it (§ 7). The only thing a browser-upload audit produces is
+      metadata in the
       <code class="text-xs font-mono">audit_log</code> table — described in § 8 — data about the
       file, never the file, and nothing about the caller (event type, filename, score, grade,
       timestamp, and SHA-256 hash of the file's bytes; the schema has no email, IP-address, or

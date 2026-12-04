@@ -33,8 +33,10 @@
     </ul>
     <p class="text-sm text-[var(--text-secondary)] mt-3 leading-relaxed">
       Both pipelines are described separately below because their data lifecycle differs. The audit
-      pipeline operates entirely in memory; the remediation pipeline requires brief on-disk storage
-      during processing, which is described in detail with corresponding deletion verification.
+      pipeline holds an upload in the server's memory; for a PDF it also writes short-lived working
+      copies to a private folder, deleted in the same request (§ 2). The remediation pipeline keeps
+      files on disk for longer, up to 30 minutes, which is described in detail with corresponding
+      deletion verification.
     </p>
   </section>
 </template>
