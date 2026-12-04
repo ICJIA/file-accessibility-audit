@@ -112,7 +112,7 @@ export function buildHandChecklist(input: HandChecklistOptions): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Checklist for a person — ${escapeHtml(o.filename)}</title>
+<title>Personal checklist — ${escapeHtml(o.filename)}</title>
 <style>${STYLE}</style>
 </head>
 <body>

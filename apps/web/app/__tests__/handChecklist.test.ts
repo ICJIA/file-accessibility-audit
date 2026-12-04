@@ -109,7 +109,7 @@ describe("the card that opens it", () => {
     });
     const btn = w.find('[data-testid="print-checklist"]');
     expect(btn.exists()).toBe(true);
-    expect(btn.text()).toBe("Checklist for a person");
+    expect(btn.text()).toBe("Personal checklist");
     expect(w.find('[data-testid="print-plan"]').exists()).toBe(true);
   });
 });

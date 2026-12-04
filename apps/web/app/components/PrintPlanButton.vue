@@ -4,7 +4,7 @@
          heading-markup, 2026-11-26): the title is an h3 holding the button,
          and the button's ::after stretches over the whole card so all of it
          stays clickable. The blurb describes the button. Two cards since
-         2026-12-03: the action steps, and the checklist for a person. -->
+         2026-12-03: the action steps, and the personal checklist. -->
     <div
       v-for="card in cards"
       :key="card.testid"
@@ -228,7 +228,7 @@ const cards = computed(() => [
         {
           testid: "print-checklist",
           icon: "list",
-          title: "Checklist for a person",
+          title: "Personal checklist",
           blurb: `Opens in a new tab: the ${checklistCount.value} check${checklistCount.value === 1 ? "" : "s"} only a person can make on this document, each with a box to tick, room for notes, and a place to sign. Print it, or tick it on screen first.`,
           blurbId: checklistBlurbId,
           open: openChecklist,
