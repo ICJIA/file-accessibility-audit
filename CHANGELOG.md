@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.192.1] - 2026-12-04
+
+### Changed
+
+- **Two saved reports a document, a current sample, and pages checked against the code.** **Saved reports.** A document checked by its address is stored again by every new version of the engine, each copy kept about 395 days. Measured on production: 18,611 reports for 9,563 documents, 770 MB of report text; one document had 19. A document's reports are now kept only from the two newest engine versions that checked it (the owner's decision); the retention sweep deletes the rest, 300 a sweep. About 4,030 reports (270 MB) go. A link to a deleted report answers "report not found". Reports saved by hand from the site are never deleted early. `/api/bulk-from-inventory` now reuses a report the running version already stored, and page audits record the version they were stored with.
+
+**The sample report** showed its document at 77/C, computed by the engine before v1.192.0. It is regenerated: 69/D, because the document's two image descriptions are ones Office wrote by itself.
+
+**Checked against the code.** An independent review compared every factual statement on the trust page, the technical page and the README with the code after v1.192.0 and found 34 that were stale or wrong; all are corrected. Among them: wording that an audit happens "in memory only"; scoring descriptions that predated the new rules; test and finding-code counts; and a statement in v1.192.0's own notes that a single visitor never has two documents in the line. The page sends two files of a batch at a time, so since v1.192.0 a batch is checked one file after another where two used to run side by side.
+
+**Measured, and not built:** a rule for Word headings made with bold alone. The test set has six real Word documents; the one with bold lines above body text has four, and none is a heading.
+
+### Notes
+
+- Tests 6,705 across 381 files (API 3,735 · Web 2,766 · CLI 204).
+
 ## [1.192.0] - 2026-12-04
 
 ### Security

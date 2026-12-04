@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.192.1",
+    meta: "Reviewed <strong>2026-12-04</strong> &middot; scope: saved-report retention, the sample report, and the three public descriptions of the service.",
+    body: [
+      {
+        kind: "p",
+        html: "A document that is checked by its web address is checked again by each new version of this tool, and each check used to leave another saved report, kept for about a year. The service now keeps a document's saved reports only from the two newest versions of the tool that checked it, and deletes the older ones. This keeps less, for a shorter time. A report someone saved by hand from the site is not affected. One way this rule could have been misused to make an older report disappear was found by an automated check before release and closed. The data policy (v1.30) describes the change. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.192.0",
     meta: "Reviewed <strong>2026-12-04</strong> &middot; scope: the whole service: grading, security, privacy, the website, the tests and operations.",
     body: [
