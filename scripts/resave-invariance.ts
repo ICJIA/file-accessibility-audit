@@ -39,6 +39,8 @@ const EXCLUDED: Record<string, string> = {
     "the designed defect IS a dangling reference — qpdf nulls it, repairing the document",
   "synthetic-79-indesign-dangling-bookmark.pdf":
     "the designed defect IS a dangling bookmark destination — qpdf nulls it, repairing the document",
+  "synthetic-290-no-pages.pdf":
+    "the designed defect IS having no pages — qpdf cannot write a linearized copy of a file with none",
 };
 
 const DETERMINISM_SENTINELS = [
@@ -88,10 +90,17 @@ async function main() {
         continue;
       }
     }
-    const a = await analyzeDocument(fs.readFileSync(src), f);
-    const b = await analyzeDocument(fs.readFileSync(out), f);
-    const sa = summary(a);
-    const sb = summary(b);
+    // A refusal is an answer too (2026-12-04: an empty document is refused,
+    // not graded) and must survive a re-save like any grade.
+    const answer = async (file: string): Promise<string> => {
+      try {
+        return summary(await analyzeDocument(fs.readFileSync(file), f));
+      } catch (e: any) {
+        return `REFUSED ${e?.code ?? ""}: ${String(e?.message ?? e).split("\n")[0]}`;
+      }
+    };
+    const sa = await answer(src);
+    const sb = await answer(out);
     if (sa === sb) {
       held++;
       process.stdout.write(".");
