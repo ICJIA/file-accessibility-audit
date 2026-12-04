@@ -157,7 +157,14 @@
     font-size:14px;color:var(--muted)}
   footer a{color:var(--act);text-decoration:none;font-weight:600}
   footer a:hover,footer a:focus-visible{text-decoration:underline;outline:none}
-  @media (max-width:560px){ .tl{grid-template-columns:70px 14px 1fr} .tl .ver{font-size:11.5px} }
+  .tl-more>summary{margin:0 0 26px 142px;display:inline-block;cursor:pointer;font-weight:700;font-size:15px;color:var(--act);
+    border:1px solid var(--act);border-radius:999px;padding:9px 18px;list-style:none}
+  .tl-more>summary::-webkit-details-marker{display:none}
+  .tl-more>summary::before{content:"+";display:inline-block;width:1.1em;font-family:"IBM Plex Mono",monospace}
+  .tl-more[open]>summary::before{content:"\2212"}
+  .tl-more>summary:hover{background:var(--act-dim)}
+  .tl-more>summary:focus-visible{outline:3px solid var(--act);outline-offset:3px}
+  @media (max-width:560px){ .tl{grid-template-columns:70px 14px 1fr} .tl .ver{font-size:11.5px} .tl-more>summary{margin-left:100px} }
 </style>
 
 <div class="wrap">
@@ -436,6 +443,11 @@
       <div class="tl"><div class="ver mono">v1.184</div><div class="rail"><div class="dot"></div></div><div class="body"><b>The data policy checked line by line, and a full security review</b><span>Every statement in the data-retention policy was checked against the software, and every limit it states now holds exactly. A security review of the whole service followed; every finding was fixed, each with a test. The site takes uploaded files only.</span></div></div>
       <div class="tl"><div class="ver mono">v1.176</div><div class="rail"><div class="dot"></div></div><div class="body"><b>More files at once, and a report to look at first</b><span>Up to 25 files can be checked in one go, with a summary table to download. A document can be checked by its link, a fixed file shows what changed since the last check, and a sample report shows what a report looks like before anything is uploaded.</span></div></div>
       <div class="tl"><div class="ver mono">v1.175</div><div class="rail"><div class="dot"></div></div><div class="body"><b>Hiding content is not rewarded</b><span>A PDF whose tags hold no content and mark every image as decoration now scores zero for alt text and reading order, with the reason given, instead of having both left out of its average. Failures judged from how text looks are labelled &ldquo;Likely &mdash; please verify&rdquo;.</span></div></div>
+      <!-- Only the three newest steps show. Everything older sits in this
+           <details>, closed, for a reader who wants it. When adding a step at
+           the top, move the fourth one down into it: build-brief stops if more
+           or fewer than three are outside. -->
+      <details class="tl-more"><summary>Earlier steps, back to the first version</summary>
       <div class="tl"><div class="ver mono">v1.174</div><div class="rail"><div class="dot"></div></div><div class="body"><b>The repair sets the title and language</b><span>The automatic repair now asks for the document&rsquo;s title and language, the most common failure in the test set, and writes them into the repaired PDF. A repair is thrown away if it makes any single category worse, not only when the total drops.</span></div></div>
       <div class="tl"><div class="ver mono">v1.173</div><div class="rail"><div class="dot"></div></div><div class="body"><b>PowerPoint colours, computed</b><span>Text on a see-through fill and colours that PowerPoint stores as a lighter or darker shade of a theme colour are now worked out and measured for contrast, where they used to be skipped.</span></div></div>
       <div class="tl"><div class="ver mono">v1.168</div><div class="rail"><div class="dot"></div></div><div class="body"><b>A report cannot contradict its own verdict</b><span>Every part of a report &mdash; banner, plan, printable plan and each export &mdash; now takes &ldquo;passes&rdquo; or &ldquo;fails&rdquo; from the same verdict. A file whose main body cannot be read is refused rather than graded.</span></div></div>
@@ -464,6 +476,7 @@
       <div class="tl"><div class="ver mono">v1.91&ndash;95</div><div class="rail"><div class="dot"></div></div><div class="body"><b>Covered all 31 industry checkpoints</b><span>The Matterhorn Protocol &mdash; the PDF industry's own test model &mdash; mapped on every report.</span></div></div>
       <div class="tl"><div class="ver mono">v1.68</div><div class="rail"><div class="dot"></div></div><div class="body"><b>Removed all accounts and identity</b><span>No logins, no emails, nothing stored about who uses it.</span></div></div>
       <div class="tl"><div class="ver mono">v1.24&ndash;130</div><div class="rail"><div class="dot"></div></div><div class="body"><b>Settled on WCAG 2.1 AA</b><span>v1.24 adopted WCAG 2.2; since v1.130 only WCAG 2.1 &mdash; the version Title II ADA and IITAA name &mdash; can move a grade. What 2.2 adds is still reported, never counted.</span></div></div>
+      </details>
     </div>
   </section>
 

@@ -839,12 +839,46 @@ html.light .trust-page {
 .trust-page a {
   color: var(--tp-act);
 }
+/* Only the three newest steps show; the older ones are in a closed
+   <details> (2026-12-04). Twin of .tl-more in checker-brief.template.html. */
+.trust-page .tl-more > summary {
+  margin: 0 0 26px 132px;
+  display: inline-block;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--tp-act);
+  border: 1px solid var(--tp-act);
+  padding: 9px 18px;
+  list-style: none;
+}
+.trust-page .tl-more > summary::-webkit-details-marker {
+  display: none;
+}
+.trust-page .tl-more > summary::before {
+  content: "+";
+  display: inline-block;
+  width: 1.1em;
+}
+.trust-page .tl-more[open] > summary::before {
+  content: "\2212";
+}
+.trust-page .tl-more > summary:hover {
+  text-decoration: underline;
+}
+.trust-page .tl-more > summary:focus-visible {
+  outline: 3px solid var(--tp-act);
+  outline-offset: 3px;
+}
 @media (max-width: 560px) {
   .trust-page .tl {
     grid-template-columns: 64px 14px 1fr;
   }
   .trust-page .tl .ver {
     font-size: 11px;
+  }
+  .trust-page .tl-more > summary {
+    margin-left: 94px;
   }
 }
 

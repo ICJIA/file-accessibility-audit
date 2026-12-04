@@ -108,6 +108,16 @@ const versions = version.split(".")[1]; // 1.117.0 → 117
   const tpl = fs.readFileSync(path.join(ROOT, "docs/brief/checker-brief.template.html"), "utf8");
   const timeline = tpl.slice(tpl.indexOf('class="timeline"'));
   const minors = [...timeline.matchAll(/class="ver mono">v1\.(\d+)/g)].map((m) => Number(m[1]));
+  // Three steps show; the rest are inside <details class="tl-more">. A step
+  // added at the top without moving the fourth one down would show four.
+  const more = timeline.indexOf('<details class="tl-more">');
+  const shown = more === -1 ? -1 : (timeline.slice(0, more).match(/class="tl"/g) ?? []).length;
+  if (shown !== 3) {
+    throw new Error(
+      `the /trust timeline must show exactly three steps above <details class="tl-more"> (found ${shown === -1 ? "no <details>" : shown}). ` +
+        "Move the fourth-newest step inside it in docs/brief/checker-brief.template.html.",
+    );
+  }
   const newest = minors.length ? Math.max(...minors) : 0;
   const behind = Number(versions) - newest;
   if (behind > 5) {
