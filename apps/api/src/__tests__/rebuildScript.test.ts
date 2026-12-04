@@ -265,7 +265,7 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
         'echo "pm2 $*" >> "$HARNESS/calls.log"',
         'case "$1" in',
         '  restart|start) git -C "$HARNESS/live" rev-parse HEAD > "$HARNESS/running-sha" ;;',
-        '  jlist) echo \'[{"name":"file-audit-api"},{"name":"file-audit-web"}]\' ;;',
+        '  jlist) echo \'[{"name":"file-audit-api"},{"name":"file-audit-web"},{"name":"pm2-logrotate","pm2_env":{"pmx_module":true}}]\' ;;',
         // save: writes the dump, unless the rehearsal says the disk is full.
         '  save) [ -f "$HARNESS/pm2-save-fails" ] || { mkdir -p "$HOME/.pm2" && echo "[]" > "$HOME/.pm2/dump.pm2"; } ;;',
         '  --version) echo "0.0.0-rehearsal" ;;',
@@ -436,6 +436,8 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
     expect(existsSync(join(box, "home/.pm2/dump.pm2"))).toBe(true);
     expect(out.match(/✓ PM2 settings saved: .*dump\.pm2 written/g)).toHaveLength(2);
     expect(out).toContain("(file-audit-api file-audit-web)");
+    // PM2's own modules are saved too, but are not named as applications.
+    expect(out).not.toContain("pm2-logrotate");
     expect(out.lastIndexOf("PM2 settings saved")).toBeGreaterThan(out.indexOf("✓ Deployed"));
   }, 60_000);
 

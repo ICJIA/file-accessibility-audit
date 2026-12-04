@@ -1298,7 +1298,16 @@ _pm2_save_out=$(pm2 save 2>&1) || true
 if [ -f "$_pm2_dump" ] && [ -n "$(find "$_pm2_dump" -mmin -2 2>/dev/null)" ]; then
   _pm2_save_ok=1
   _pm2_saved_at=$(date -r "$_pm2_dump" '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || date '+%Y-%m-%d %H:%M:%S %Z')
-  _pm2_saved_names=$(pm2 jlist 2>/dev/null | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | sort -u | tr '\n' ' ' | sed 's/ *$//' || true)
+  # The apps only. PM2 also lists its own modules (pm2-logrotate); they are
+  # saved too, but naming them here reads as a fourth application.
+  _pm2_saved_names=$(pm2 jlist 2>/dev/null | node -e '
+    let s = "";
+    process.stdin.on("data", (d) => (s += d)).on("end", () => {
+      try {
+        const apps = JSON.parse(s).filter((p) => !(p.pm2_env && p.pm2_env.pmx_module));
+        console.log([...new Set(apps.map((p) => p.name))].sort().join(" "));
+      } catch {}
+    });' 2>/dev/null || true)
   _pm2_save_line="✓ PM2 settings saved: ${_pm2_dump} written ${_pm2_saved_at}${_pm2_saved_names:+ (${_pm2_saved_names})}"
   echo "  $_pm2_save_line"
 else
