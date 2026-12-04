@@ -547,7 +547,8 @@ interface Sample {
   truth: string;
   build: () => Buffer;
   /** Assert the designed truth; return null on pass, a message on failure.
-   *  "OBSERVE:" prefix records behavior without failing the run. */
+   *  There is no "observe only" result (removed 2026-12-04): a check that
+   *  cannot fail proves nothing, and nine of them had been counted as traps. */
   check: (r: AnalysisResult) => string | null;
 }
 
@@ -580,6 +581,11 @@ const unheaderedTableParity = (
     return `an otherwise-clean file graded ${r.overallScore}/${r.grade}, not the Moderate ceiling 79/C`;
   return null;
 };
+
+/** Does `category` carry a finding with this code? Codes, not wording: a copy
+ *  edit must never be what makes a trap pass or fail (2026-12-04). */
+const hasCode = (r: AnalysisResult, category: string, code: string): boolean =>
+  (cat(category)(r)?.findingDetails ?? []).some((d) => d.code === code);
 
 const SAMPLES: Sample[] = [
   {
@@ -884,7 +890,19 @@ const SAMPLES: Sample[] = [
         "<< /Title (Empty Table Shell) >>",
       );
     },
-    check: () => null, // completing without a thrown analysis IS the truth
+    // Completing is not enough to assert (2026-12-04: a check that returns
+    // null cannot fail). The designed truth has a second half: a table with
+    // no rows is not a data table, so it is named and never scored.
+    check: (r) => {
+      const t = cat("table_markup")(r);
+      if (!t) return "table_markup is missing from the report";
+      if (t.score !== null) return `an empty table shell was scored ${t.score}`;
+      if (!hasCode(r, "table_markup", "pdf.table_markup.overview_item"))
+        return "the empty table was not listed at all";
+      if (!hasCode(r, "table_markup", "pdf.table_markup.only_layout_tables"))
+        return "the empty table was not reported as a structure that is not a data table";
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
   },
   {
     file: "synthetic-10-orphan-decoy.pdf",
@@ -988,8 +1006,22 @@ const SAMPLES: Sample[] = [
     },
     check: (r) => {
       const text = allFindings(r);
-      if (!/<script>alert\(1\)<\/script>/.test(text) && !/alert\(1\)/.test(text))
-        return "OBSERVE: hostile heading text did not surface in findings (may be fine)";
+      // The hostile strings must come through as the plain text they are —
+      // quoted in the heading outline and the alt-text list, not dropped and
+      // not rewritten (a hard assertion since 2026-12-04).
+      const outline = cat("heading_structure")(r)?.findings ?? [];
+      if (!hasCode(r, "heading_structure", "pdf.heading_structure.outline_item"))
+        return "the heading outline is missing";
+      if (!outline.some((f) => f.includes("<script>alert(1)</script> advisory committe")))
+        return "the hostile heading text was not quoted as plain text in the outline";
+      if (!hasCode(r, "alt_text", "pdf.alt_text.alt_details_item"))
+        return "the alt-text list is missing";
+      if (
+        !(cat("alt_text")(r)?.findings ?? []).some((f) =>
+          f.includes("<img src=x onerror=alert(2)>"),
+        )
+      )
+        return "the hostile alt text was not quoted as plain text";
       // any quoted heading sample must have had its double quotes sanitized
       const sampleLine = text.match(/cut off mid-word: (.*)$/m);
       if (
@@ -1211,9 +1243,9 @@ const SAMPLES: Sample[] = [
       );
     },
     check: (r) => {
-      const text = allFindings(r);
-      if (/shaped like lines of writing|Lettering May Not Be Real Text/i.test(text)) return null;
-      return "OBSERVE: line-shaped image did not trigger the lettering warning (thresholds may require more signals)";
+      return hasCode(r, "alt_text", "pdf.alt_text.text_like_images")
+        ? null
+        : "an image shaped like a line of writing did not get the lettering warning";
     },
   },
   // -------------------------------------------------------------------------
@@ -1469,10 +1501,16 @@ const SAMPLES: Sample[] = [
         "<< /Title (Fake Bullet List) >>",
       );
     },
-    check: (r) =>
-      /list/i.test(allFindings(r))
-        ? null
-        : "OBSERVE: dash-bullets in plain paragraphs pass silently — a documented automation limit (no tag structure to inspect)",
+    // A documented limit of automation: typed dashes in plain paragraphs
+    // cannot be told from prose, so nothing may be scored. What CAN be
+    // asserted (2026-12-04; `/list/` matched a line every report carries):
+    // the report says no list is tagged, and reading order is not accused.
+    check: (r) => {
+      if (!hasCode(r, "reading_order", "pdf.reading_order.lists_none_tagged"))
+        return "the report does not say that no list is tagged";
+      const ro = cat("reading_order")(r);
+      return ro?.score === 100 ? null : `reading_order ${ro?.score}, not 100`;
+    },
   },
   {
     file: "synthetic-26-nested-table.pdf",
@@ -1558,22 +1596,27 @@ const SAMPLES: Sample[] = [
     truth:
       "Link text that is just the raw web address — a screen reader spells the whole thing out.",
     build: () => linkDoc("https://example.com/very/long/path/document.pdf"),
-    check: (r) => {
-      const text = allFindings(r);
-      return /URL|address|link text/i.test(text) || cat("link_quality")(r)!.score !== 100
+    check: (r) =>
+      hasCode(r, "link_quality", "pdf.link_quality.raw_urls") &&
+      hasCode(r, "link_quality", "pdf.link_quality.raw_urls_item")
         ? null
-        : "OBSERVE: bare-URL link text not scored down";
-    },
+        : "a link whose text is its bare web address was not reported",
   },
   {
     file: "synthetic-29-link-click-here.pdf",
     truth: "'click here' tells a reader jumping link-to-link nothing about the destination.",
     build: () => linkDoc("click here"),
-    check: (r) =>
-      cat("link_quality")(r)!.score !== 100 ||
-      /click here|generic|descriptive/i.test(allFindings(r))
-        ? null
-        : "OBSERVE: 'click here' passed link quality silently",
+    // Hard since 2026-12-04: with "click here" classified as descriptive this
+    // trap still passed, because its check could only observe.
+    check: (r) => {
+      if (!hasCode(r, "link_quality", "pdf.link_quality.vague_text"))
+        return "'click here' was not reported as link text that says nothing";
+      const items = (cat("link_quality")(r)?.findings ?? []).filter(
+        (_, k) =>
+          cat("link_quality")(r)!.findingDetails?.[k]?.code === "pdf.link_quality.vague_list_item",
+      );
+      return items.some((f) => /click here/i.test(f)) ? null : "'click here' was not listed";
+    },
   },
   {
     file: "synthetic-30-untagged-link.pdf",
@@ -1687,9 +1730,9 @@ const SAMPLES: Sample[] = [
       );
     },
     check: (r) =>
-      /layer|20-001|configuration/i.test(allFindings(r))
+      hasCode(r, "reading_order", "pdf.reading_order.behaviors_layers_unnamed")
         ? null
-        : "OBSERVE: unnamed layer config not mentioned",
+        : "the unnamed layer configuration was not mentioned",
   },
   {
     file: "synthetic-34-rolemap-circular.pdf",
@@ -1712,9 +1755,9 @@ const SAMPLES: Sample[] = [
       );
     },
     check: (r) =>
-      /circular|02-003/i.test(allFindings(r))
+      hasCode(r, "reading_order", "pdf.reading_order.rolemap_circular")
         ? null
-        : "OBSERVE: circular RoleMap chain not named (analysis completed, which is the hard truth)",
+        : "the circular RoleMap chain was not named",
   },
   {
     file: "synthetic-35-rolemap-remaps-standard.pdf",
@@ -1763,9 +1806,9 @@ const SAMPLES: Sample[] = [
       );
     },
     check: (r) =>
-      /JavaScript/i.test(allFindings(r))
+      hasCode(r, "reading_order", "pdf.reading_order.behaviors_javascript")
         ? null
-        : "OBSERVE: JavaScript action not surfaced in findings",
+        : "the JavaScript action was not reported",
   },
   {
     file: "synthetic-37-no-tab-order.pdf",
@@ -6160,12 +6203,30 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
 ];
 
 // ---------------------------------------------------------------------------
+/** `--only=260,261` builds and checks only the traps whose file name contains
+ *  one of the parts — for writing a trap without waiting for the other 260. */
+const ONLY =
+  process.argv
+    .find((a) => a.startsWith("--only="))
+    ?.slice("--only=".length)
+    .split(",")
+    .filter(Boolean) ?? null;
+
+/** `--shard=2/6` runs every sixth trap starting at the third, so six
+ *  processes can cover the battery side by side while a rule is written. */
+const SHARD = (() => {
+  const m = /^--shard=(\d+)\/(\d+)$/.exec(process.argv.find((a) => a.startsWith("--shard=")) ?? "");
+  return m ? { k: Number(m[1]), of: Number(m[2]) } : null;
+})();
+
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const resultsByFile = new Map<string, AnalysisResult>();
   let hardFailures = 0;
   const rows: string[] = [];
-  for (const s of SAMPLES) {
+  for (const [index, s] of SAMPLES.entries()) {
+    if (ONLY && !ONLY.some((part) => s.file.includes(part))) continue;
+    if (SHARD && index % SHARD.of !== SHARD.k) continue;
     const buf = s.build();
     fs.writeFileSync(path.join(OUT_DIR, s.file), buf);
     let verdict: string;
@@ -6174,8 +6235,6 @@ async function main() {
       resultsByFile.set(s.file, r);
       const problem = s.check(r);
       if (problem === null) verdict = `PASS    ${String(r.overallScore).padStart(3)}/${r.grade}`;
-      else if (problem.startsWith("OBSERVE:"))
-        verdict = `OBSERVE ${String(r.overallScore).padStart(3)}/${r.grade}  ${problem}`;
       else {
         verdict = `FAIL    ${String(r.overallScore).padStart(3)}/${r.grade}  ${problem}`;
         hardFailures++;
@@ -6189,6 +6248,13 @@ async function main() {
   }
   console.log(`\nSynthetic adversarial controls — ${SAMPLES.length} documents in ${OUT_DIR}\n`);
   for (const row of rows) console.log(row);
+  if (ONLY || SHARD) {
+    // A development aid, never the gate: twin orderings, the battery-wide
+    // invariant and the manifest need every document, so a partial run
+    // always exits non-zero and says why.
+    console.log(`\nPARTIAL RUN: ${hardFailures} failure(s). Not a gate result.`);
+    process.exit(hardFailures === 0 ? 3 : 1);
+  }
   // Twin orderings — needs the results of the per-file pass above.
   for (const t of TWIN_ORDERINGS) {
     const bad = resultsByFile.get(t.bad);
