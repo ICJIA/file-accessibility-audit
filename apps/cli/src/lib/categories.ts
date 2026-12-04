@@ -31,6 +31,12 @@ export const CATEGORY_IDS = [
   "supplementary",
   "slide_titles",
   "sheet_names",
+  // Word (weight 0.09) and PowerPoint (0.07). Missing until 2026-12-04: the
+  // same omission RB3-1 above describes, one category later, so the CSV, the
+  // HTML report and the cache dropped a scored category for every .docx and
+  // .pptx. categoriesMatchEngine.test.ts now fails when the engine returns a
+  // category this list does not carry.
+  "list_structure",
 ] as const;
 
 export const CATEGORY_LABELS: Record<string, string> = {
@@ -48,4 +54,5 @@ export const CATEGORY_LABELS: Record<string, string> = {
   supplementary: "Supplementary",
   slide_titles: "Slide Titles",
   sheet_names: "Sheet Names",
+  list_structure: "List Structure",
 };

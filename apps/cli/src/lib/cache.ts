@@ -56,6 +56,9 @@ export interface CachedRow {
   sheet_names_score: number | null;
   sheet_names_grade: string | null;
   sheet_names_severity: string | null;
+  list_structure_score: number | null;
+  list_structure_grade: string | null;
+  list_structure_severity: string | null;
   critical_findings: string | null;
   page_count: number | null;
   summary: string | null;
@@ -117,6 +120,9 @@ CREATE TABLE IF NOT EXISTS publist_cache (
   sheet_names_score INTEGER,
   sheet_names_grade TEXT,
   sheet_names_severity TEXT,
+  list_structure_score INTEGER,
+  list_structure_grade TEXT,
+  list_structure_severity TEXT,
   critical_findings TEXT,
   page_count INTEGER,
   summary TEXT,
@@ -185,6 +191,27 @@ export function initCache(cacheDir?: string): Database.Database {
   try {
     db.exec("ALTER TABLE publist_cache ADD COLUMN sheet_names_severity TEXT");
   } catch {}
+  // EVERY category in CATEGORY_IDS gets its three columns (2026-12-04), so a
+  // category added to the list can no longer be missing from an existing
+  // cache: upsertResult writes `${id}_score` for each id, and a missing
+  // column makes that INSERT throw. This is what adds list_structure_* to a
+  // cache made before it was listed. Identifiers come from a constant in this
+  // repository, never from input.
+  const present = new Set(
+    (db.prepare("PRAGMA table_info(publist_cache)").all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    ),
+  );
+  for (const id of CATEGORY_IDS) {
+    for (const [suffix, type] of [
+      ["score", "INTEGER"],
+      ["grade", "TEXT"],
+      ["severity", "TEXT"],
+    ] as const) {
+      const column = `${id}_${suffix}`;
+      if (!present.has(column)) db.exec(`ALTER TABLE publist_cache ADD COLUMN ${column} ${type}`);
+    }
+  }
   // engine_version (2026-11-12): which release of the scoring engine wrote
   // the row. Rows written before this column existed keep NULL, which never
   // equals a real version — so they are re-audited once, as they should be.
