@@ -19,7 +19,7 @@ const db = (await import("../db/sqlite.js")).default as unknown as {
   exec: (sql: string) => void;
 };
 const { STATUS } = await import("#config");
-const { recordAudit, recordAuditFailure, recordRejectedUpload } =
+const { recordAudit, recordAuditFailure, recordRejectedUpload, _resetPendingAudits } =
   await import("../services/auditLog.js");
 
 interface Row {
@@ -156,16 +156,38 @@ describe("recordAuditFailure", () => {
 
   it("never throws when the insert fails — the HTTP response must not change", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    db.exec("DROP TABLE audit_log");
-    expect(() =>
-      recordAuditFailure({
-        eventType: "analyze",
-        privileged: false,
-        filename: "x.pdf",
-        reason: "internal",
-      }),
-    ).not.toThrow();
-    expect(spy).toHaveBeenCalled();
-    spy.mockRestore();
+    // The table is taken away for this test only and put back afterwards. It
+    // used to be dropped for good, which failed every test that ran after
+    // this one (the order is not guaranteed).
+    db.exec("ALTER TABLE audit_log RENAME TO audit_log_away");
+    try {
+      expect(() =>
+        recordAuditFailure({
+          eventType: "analyze",
+          privileged: false,
+          filename: "x.pdf",
+          reason: "internal",
+        }),
+      ).not.toThrow();
+      expect(spy).toHaveBeenCalled();
+      // The insert really was refused: nothing was written anywhere.
+      expect(
+        db.prepare("SELECT COUNT(*) AS n FROM audit_log_away WHERE filename = 'x.pdf'").get(),
+      ).toEqual({ n: 0 });
+    } finally {
+      db.exec("ALTER TABLE audit_log_away RENAME TO audit_log");
+      // Drop the kept record and the "database is refusing" state, so the
+      // next test writes straight to the table again.
+      _resetPendingAudits();
+      spy.mockRestore();
+    }
+    // …and the table works again for whichever test runs next.
+    recordAuditFailure({
+      eventType: "analyze",
+      privileged: false,
+      filename: "after-restore.pdf",
+      reason: "internal",
+    });
+    expect(rowFor("after-restore.pdf").event_type).toBe("analyze-failed");
   });
 });

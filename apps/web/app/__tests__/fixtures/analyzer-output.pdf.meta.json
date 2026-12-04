@@ -1,0 +1,17 @@
+{
+  "fixture": "analyzer-output.pdf.json",
+  "capturedAtVersion": "1.56.0",
+  "capturedOn": "2026-08-07",
+  "sha256": "2f132a1156bc2744c52228a531aa9128921b112bbd131e99c2bd0d8b811ccd10",
+  "history": [
+    "2026-08-07 (e7e709d9): captured from analyzeDocument() at v1.56.0.",
+    "2026-08-31 (e4ca71b8): six WCAG chip labels edited by hand to the corrected criterion names; nothing else changed. Not a regeneration."
+  ],
+  "knownStale": {
+    "acknowledgedOn": "2026-12-04",
+    "capturedAtVersion": "1.56.0",
+    "lapsesAtVersion": "1.200.0",
+    "missing": ["engineVersion", "schemaVersion", "findingDetails"],
+    "mustDo": "Regenerate the fixture by the route in analyzerContract.test.ts's header once the engine changes in flight on 2026-12-04 have landed, then set capturedAtVersion, capturedOn and sha256 here and delete this knownStale block."
+  }
+}

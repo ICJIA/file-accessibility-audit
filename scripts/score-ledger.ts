@@ -2,7 +2,16 @@
  * scripts/score-ledger.ts — the golden score ledger.
  *
  *   pnpm score-ledger            verify every control against the ledger
- *   pnpm score-ledger --bless    re-record the ledger from current behavior
+ *   pnpm score-ledger --bless --reason "<why the scores moved>"
+ *                                re-record the ledger from current behavior,
+ *                                and record why (scripts/score-ledger-log.json)
+ *
+ * --bless REFUSES to run without --reason (2026-12-04). The ledger was
+ * re-blessed in 52 commits with nothing but a person's memory between "a
+ * deliberate decision" and "bless until green". Each bless now appends the
+ * date, the reason, the rows and grades that changed and the new ledger's
+ * hash to the log, and both this gate and scoreLedgerLog.test.ts fail when
+ * the ledger is not the one the newest entry recorded. See lib/ledgerLog.ts.
  *
  * WHY (2026-08-29): the invariant suite proves a grade can never disagree
  * with its score; the trap battery proves 100 designed answers. Neither
@@ -31,10 +40,24 @@ import fs from "node:fs";
 import path from "node:path";
 import { analyzeDocument } from "../apps/api/src/services/analyzer.js";
 import { diffRow } from "./gateLogic.mjs";
+import {
+  appendLedgerLog,
+  LEDGER_LOG_PATH,
+  ledgerLogProblem,
+  parseReason,
+  readLedgerLog,
+  sha256,
+  summarizeBless,
+} from "./lib/ledgerLog.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const CONTROLS = path.join(ROOT, "controls");
-const LEDGER_PATH = path.join(import.meta.dirname, "score-ledger.json");
+// Overridable ONLY so the gate can be tested end to end on a throwaway corpus
+// (scoreLedgerLog.test.ts blesses and verifies in a temp folder): a test of
+// --bless must never be able to rewrite the real ledger.
+const CONTROLS = process.env.SCORE_LEDGER_CONTROLS ?? path.join(ROOT, "controls");
+const LEDGER_PATH =
+  process.env.SCORE_LEDGER_PATH ?? path.join(import.meta.dirname, "score-ledger.json");
+const LOG_PATH = process.env.SCORE_LEDGER_LOG_PATH ?? LEDGER_LOG_PATH;
 const BLESS = process.argv.includes("--bless");
 
 interface LedgerRow {
@@ -98,6 +121,16 @@ async function main() {
   const files = listDir(CONTROLS).sort();
 
   if (BLESS) {
+    // The reason is checked BEFORE the corpus is analysed: a bless takes
+    // minutes, and nobody should wait for them to learn it was refused.
+    const parsed = parseReason(process.argv.slice(2));
+    if ("error" in parsed) {
+      console.error(parsed.error);
+      process.exit(2);
+    }
+    const before: Record<string, LedgerRow> = fs.existsSync(LEDGER_PATH)
+      ? ((JSON.parse(fs.readFileSync(LEDGER_PATH, "utf8")) as Ledger).entries ?? {})
+      : {};
     const entries: Record<string, LedgerRow> = {};
     for (const f of files) {
       entries[f] = await summarize(f);
@@ -105,15 +138,42 @@ async function main() {
     }
     const ledger: Ledger = {
       blessed: new Date().toISOString().slice(0, 10),
-      note: "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless",
+      note: 'Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless --reason "<why the scores moved>"',
       entries,
     };
-    fs.writeFileSync(LEDGER_PATH, JSON.stringify(ledger, null, 2) + "\n");
+    const text = JSON.stringify(ledger, null, 2) + "\n";
+    fs.writeFileSync(LEDGER_PATH, text);
+    const summary = summarizeBless(before, entries);
+    appendLedgerLog(
+      {
+        date: ledger.blessed,
+        reason: parsed.reason,
+        ...summary,
+        ledgerSha256: sha256(text),
+      },
+      LOG_PATH,
+    );
     console.log(`\nledger blessed: ${files.length} entries -> scripts/score-ledger.json`);
+    console.log(
+      `recorded in scripts/score-ledger-log.json: ${summary.rowsChanged} row(s) changed, ${summary.rowsAdded} added, ${summary.rowsRemoved} removed, ${summary.gradesChanged} grade(s) moved`,
+    );
+    for (const m of summary.gradeMoves) console.log(`    ${m.from} -> ${m.to}  ${m.file}`);
+    if (summary.gradesChanged > summary.gradeMoves.length) {
+      console.log(`    ... and ${summary.gradesChanged - summary.gradeMoves.length} more`);
+    }
+    console.log("Commit both files together, with the scoring change that moved them.");
     return;
   }
 
-  const ledger: Ledger = JSON.parse(fs.readFileSync(LEDGER_PATH, "utf8"));
+  const ledgerText = fs.readFileSync(LEDGER_PATH, "utf8");
+  const ledger: Ledger = JSON.parse(ledgerText);
+  // The ledger must be the one its newest log entry recorded. Checked first
+  // and reported with the rest, so a hand-edited ledger cannot verify clean.
+  const unrecorded = ledgerLogProblem(ledgerText, readLedgerLog(LOG_PATH));
+  if (unrecorded) {
+    console.error(`\nUNRECORDED LEDGER CHANGE — ${unrecorded}\n`);
+    process.exitCode = 1;
+  }
   const problems: string[] = [];
   let verified = 0;
   let compared = 0;
@@ -123,7 +183,7 @@ async function main() {
     const want = ledger.entries[f];
     if (!want) {
       problems.push(
-        `  ${f}: present in controls/ but not in the ledger — bless it (pnpm score-ledger --bless)`,
+        `  ${f}: present in controls/ but not in the ledger — bless it (pnpm score-ledger --bless --reason "...")`,
       );
       continue;
     }
@@ -158,7 +218,7 @@ async function main() {
       `\nSCORE DRIFT — ${problems.length} difference(s) from the blessed ledger:\n${problems.join("\n")}`,
     );
     console.error(
-      "\nIf this movement is intended, re-bless in the SAME commit: pnpm score-ledger --bless",
+      '\nIf this movement is intended, re-bless in the SAME commit: pnpm score-ledger --bless --reason "<why the scores moved>"',
     );
     process.exit(1);
   }

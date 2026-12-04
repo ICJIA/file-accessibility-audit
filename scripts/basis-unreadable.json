@@ -1,0 +1,9 @@
+{
+  "//": "Control documents the engine is EXPECTED to refuse, by base name. `pnpm legal-basis` and `pnpm best-practice-basis` fail when a document throws that is not listed here, and when a listed document analyses after all (see scripts/lib/corpus.ts). A listed file that is not present in a given checkout is ignored. Add an entry only for a file that is meant to be unreadable, and say why.",
+  "files": [
+    {
+      "file": "CLEPDSFY_2022_Important_Information-IS-ACTUALLY-HTML.pptx",
+      "reason": "A web page saved with a .pptx name, kept in the corpus to prove the content check refuses it (UNSUPPORTED_FILE_TYPE). It is not a document, so there is nothing to score."
+    }
+  ]
+}

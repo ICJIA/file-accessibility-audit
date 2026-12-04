@@ -112,6 +112,57 @@ describe("uploadFileFilter: rejection", () => {
   });
 });
 
+// The extension is the END of the name. `name.includes(".pdf")` in place of
+// `name.endsWith(".pdf")` passed every test: nothing tried a name that merely
+// CONTAINS an accepted extension. The content check in the route would still
+// refuse such a file, but only after the whole upload had been received.
+describe("uploadFileFilter: an accepted extension must be the LAST one", () => {
+  const OCTET = "application/octet-stream";
+
+  it.each([
+    "x.pdf.exe",
+    "report.pdf.zip",
+    "report.pdf.",
+    "report.pdf ",
+    "report.pdf.html",
+    ".pdf.bak",
+    "x.pdfx",
+    "my.pdf.files/archive.tar",
+    "x.docx.exe",
+    "notes.docx.zip",
+    "x.docxm",
+    "x.pptx.exe",
+    "slides.pptx.js",
+    "x.xlsx.exe",
+    "book.xlsx.bat",
+    "x.xlsxm",
+    "X.PDF.EXE",
+    "X.DOCX.SCR",
+  ])("refuses %s", (originalname) => {
+    const r = runFilter({ mimetype: OCTET, originalname });
+    expect(r.error).toBeInstanceOf(Error);
+    expect((r.error as Error & { status?: number }).status).toBe(400);
+    expect(r.accept).toBeUndefined();
+  });
+
+  it.each(["x.exe.pdf", "archive.zip.docx", "a.b.c.pptx", "x.pdf.xlsx", "..pdf"])(
+    "accepts %s, whose LAST extension is an accepted one",
+    (originalname) => {
+      const r = runFilter({ mimetype: OCTET, originalname });
+      expect(r.error).toBeNull();
+      expect(r.accept).toBe(true);
+    },
+  );
+
+  it("an extension with no dot before it is not an extension", () => {
+    for (const originalname of ["xpdf", "reportdocx", "pptx", "xlsx"]) {
+      expect(runFilter({ mimetype: OCTET, originalname }).error, originalname).toBeInstanceOf(
+        Error,
+      );
+    }
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Recognized-but-unauditable formats get specific copy at the API boundary too
 // ---------------------------------------------------------------------------

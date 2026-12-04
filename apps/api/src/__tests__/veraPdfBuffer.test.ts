@@ -43,6 +43,9 @@ import { runVeraPdfOnBuffer, runVeraPdfChecksOnBuffer } from "../services/veraPd
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // clearAllMocks keeps implementations: the "profile is missing" test sets
+  // this to false, and every WCAG test that ran after it saw no profile.
+  existsSync.mockReturnValue(true);
   cfg.REMEDIATION.VERAPDF_PATH = "/usr/bin/verapdf";
 });
 

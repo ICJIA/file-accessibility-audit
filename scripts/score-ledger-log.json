@@ -1,0 +1,16 @@
+{
+  "//": "One entry per re-blessing of scripts/score-ledger.json, newest LAST. Written by `pnpm score-ledger --bless --reason \"<why the scores moved>\"`; scoreLedgerLog.test.ts and `pnpm score-ledger` fail when the ledger's content is not the one the newest entry recorded. See scripts/lib/ledgerLog.ts.",
+  "entries": [
+    {
+      "date": "2026-12-04",
+      "reason": "Baseline. The ledger exactly as it was blessed on 2026-12-03, recorded on the day the log was introduced. No score moved. Earlier re-blessings are in git history only, without a stated reason.",
+      "rows": 379,
+      "rowsAdded": 0,
+      "rowsRemoved": 0,
+      "rowsChanged": 0,
+      "gradesChanged": 0,
+      "gradeMoves": [],
+      "ledgerSha256": "5d32fddde9dc2e6330fc7e1fcd7e4562a6192fd736c64ce5a23de7d0a9b2259f"
+    }
+  ]
+}

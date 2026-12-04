@@ -2,37 +2,15 @@ import { describe, it, expect } from "vitest";
 import { isAllowedUrl } from "../services/urlPolicy.js";
 
 // ---------------------------------------------------------------------------
-// Unit tests for the analyze-url route logic
+// Unit tests for the URL policy the URL routes share
 // ---------------------------------------------------------------------------
 // URL-policy assertions run against the REAL implementation in
 // services/urlPolicy.ts. (They used to be re-implemented inline here because
 // importing the route dragged in the router/auth/db chain; the urlPolicy
 // extraction fixed that, so a drifting copy can no longer pass while the
-// production allowlist regresses.) The remaining describes simulate
-// route-handler behavior without spinning up Express; the full HTTP surface
-// is covered once a test-DB convention is decided (see TODO in
-// bulk-from-inventory.test.ts).
+// production allowlist regresses.) The route itself is exercised over HTTP in
+// urlRoutesReal.test.ts.
 // ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Helpers: minimal mock req/res
-// ---------------------------------------------------------------------------
-
-function makeRes() {
-  const res: any = {
-    _status: 200,
-    _json: null as any,
-    status(code: number) {
-      res._status = code;
-      return res;
-    },
-    json(body: any) {
-      res._json = body;
-      return res;
-    },
-  };
-  return res;
-}
 
 // ---------------------------------------------------------------------------
 // Tests: URL validation (isAllowedUrl)
@@ -160,116 +138,13 @@ describe("isAllowedUrl: allowlist enforcement", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Tests: Request-body validation (simulated at the route-handler level)
+// What used to follow (removed 2026-12-04)
 // ---------------------------------------------------------------------------
-
-describe("analyze-url route: input validation", () => {
-  it("returns 400 when url field is missing", () => {
-    const url: unknown = undefined;
-    const missing = typeof url !== "string" || (url as string).length === 0;
-    expect(missing).toBe(true);
-  });
-
-  it("returns 400 when url field is empty string", () => {
-    const url = "";
-    const missing = typeof url !== "string" || url.length === 0;
-    expect(missing).toBe(true);
-  });
-});
-
+// Eleven tests that "simulated" the route: a boolean computed from a local
+// `undefined`, a slice of a local buffer, res.status(502) followed by
+// expect(502), a file-name expression retyped in the test. Several described
+// behaviour the route no longer has (a 100 MB cap, "not a valid PDF"). The
+// real route is exercised over HTTP in urlRoutesReal.test.ts: a missing url,
+// a remote 404, an oversized document, a non-document, and the file name
+// taken from the final address.
 // ---------------------------------------------------------------------------
-// Tests: PDF magic-bytes check
-// ---------------------------------------------------------------------------
-
-describe("analyze-url route: PDF validation", () => {
-  it("detects non-PDF content by header bytes", () => {
-    const buf = Buffer.from("PK\x03\x04foo"); // ZIP/docx signature
-    const header = buf.subarray(0, 5).toString("ascii");
-    expect(header).not.toBe("%PDF-");
-  });
-
-  it("accepts a valid PDF header", () => {
-    const buf = Buffer.from("%PDF-1.7 rest of pdf...");
-    const header = buf.subarray(0, 5).toString("ascii");
-    expect(header).toBe("%PDF-");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Tests: fetch error handling (simulated res state)
-// ---------------------------------------------------------------------------
-
-describe("analyze-url route: fetch error handling", () => {
-  it("sets 502 status on a non-OK HTTP response from the remote host", () => {
-    // Simulate what the route does on fetchResp.ok === false
-    const res = makeRes();
-    const fetchResp = { ok: false, status: 404, statusText: "Not Found" };
-    if (!fetchResp.ok) {
-      res.status(502).json({
-        error: `fetch returned ${fetchResp.status} ${fetchResp.statusText}`,
-      });
-    }
-    expect(res._status).toBe(502);
-    expect(res._json.error).toContain("404");
-  });
-
-  it("sets 502 status on a fetch AbortError (timeout)", () => {
-    const res = makeRes();
-    const FETCH_TIMEOUT_MS = 30_000;
-    const err = Object.assign(new Error("signal aborted"), { name: "AbortError" });
-    const msg =
-      err.name === "AbortError"
-        ? `fetch timed out after ${FETCH_TIMEOUT_MS}ms`
-        : `fetch failed: ${err.message}`;
-    res.status(502).json({ error: msg });
-    expect(res._status).toBe(502);
-    expect(res._json.error).toMatch(/timed out/);
-  });
-
-  it("sets 413 status when the fetched PDF exceeds the size cap", () => {
-    const MAX_PDF_BYTES = 100 * 1024 * 1024;
-    const res = makeRes();
-    const fakeSize = MAX_PDF_BYTES + 1;
-    res.status(413).json({ error: `PDF too large (${fakeSize} bytes > ${MAX_PDF_BYTES} cap)` });
-    expect(res._status).toBe(413);
-    expect(res._json.error).toMatch(/too large/);
-  });
-
-  it("sets 422 status when the fetched content is not a PDF", () => {
-    const res = makeRes();
-    const header = "<htm";
-    res.status(422).json({
-      error: "Fetched content is not a valid PDF.",
-      details: `The first 5 bytes were '${header}', expected '%PDF-'.`,
-    });
-    expect(res._status).toBe(422);
-    expect(res._json.error).toMatch(/not a valid PDF/);
-    expect(res._json.details).toContain("<htm");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Tests: filename derivation from URL path
-// ---------------------------------------------------------------------------
-
-describe("analyze-url route: filename derivation", () => {
-  it("extracts the last path segment as filename", () => {
-    const parsed = new URL("https://icjia.illinois.gov/docs/2024/annual-report.pdf");
-    const raw = parsed.pathname.split("/").pop() ?? "remote.pdf";
-    const filename = raw.slice(0, 200) || "remote.pdf";
-    expect(filename).toBe("annual-report.pdf");
-  });
-
-  it("falls back to remote.pdf for a root-path URL", () => {
-    const parsed = new URL("https://icjia.illinois.gov/");
-    const raw = parsed.pathname.split("/").pop() ?? "remote.pdf";
-    const filename = raw.slice(0, 200) || "remote.pdf";
-    expect(filename).toBe("remote.pdf");
-  });
-
-  it("truncates filenames longer than 200 characters", () => {
-    const long = "a".repeat(250) + ".pdf";
-    const filename = long.slice(0, 200) || "remote.pdf";
-    expect(filename.length).toBe(200);
-  });
-});

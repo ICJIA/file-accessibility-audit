@@ -41,106 +41,163 @@ function contrastRatio(fg: string, bg: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-// Dark mode CSS variable values (from main.css :root)
-const darkBg = {
-  primary: "#0a0a0a",
-  card: "#111111",
-  cardAlt: "#0d0d0d",
-};
+// ---------------------------------------------------------------------------
+// The colour tokens, read from the stylesheet that ships.
+//
+// Until 2026-12-04 the ten contrast tests below computed ratios on hex values
+// typed into this file. Two had already drifted from main.css (the dark
+// card-alt surface and the light one), and changing --text-muted in main.css
+// to #555555 (2.6:1) passed the whole suite. They now parse main.css: the
+// `:root` block that defines the dark defaults and the `html.light` block
+// that overrides them.
+// ---------------------------------------------------------------------------
+const MAIN_CSS = readFileSync(resolve(__dirname, "..", "assets/css/main.css"), "utf-8");
 
-// Light mode CSS variable values (from main.css html.light)
-const lightBg = {
-  primary: "#f9fafb",
-  card: "#ffffff",
-  cardAlt: "#f9fafb",
-};
+/** The custom properties declared in the FIRST rule whose selector is exactly
+ *  `selector` (the token block; a later `:root` only sets --ui-radius). */
+function tokenBlock(css: string, selector: string): Record<string, string> {
+  const escaped = selector.replace(/[.:]/g, "\\$&");
+  const open = new RegExp(`(^|\\n)${escaped}\\s*\\{`).exec(css);
+  if (!open) throw new Error(`main.css has no "${selector} {" rule`);
+  let i = open.index + open[0].length;
+  const start = i;
+  for (let depth = 1; depth > 0; i++) {
+    if (i >= css.length) throw new Error(`"${selector}" rule is never closed`);
+    if (css[i] === "{") depth++;
+    if (css[i] === "}") depth--;
+  }
+  const body = css.slice(start, i - 1).replace(/\/\*[\s\S]*?\*\//g, "");
+  const out: Record<string, string> = {};
+  for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) out[m[1]!] = m[2]!.trim();
+  return out;
+}
 
-// Dark mode text colors
-const darkText = {
-  secondary: "#d4d4d4",
-  muted: "#a3a3a3",
-};
+const DARK = tokenBlock(MAIN_CSS, ":root");
+// html.light overrides; anything it does not name keeps its dark value, which
+// is what the cascade does.
+const LIGHT = { ...DARK, ...tokenBlock(MAIN_CSS, "html.light") };
+const THEMES = [
+  ["dark", DARK],
+  ["light", LIGHT],
+] as const;
 
-// Light mode text colors
-const lightText = {
-  secondary: "#374151",
-  muted: "#4b5563",
-};
+/** A token's value, which must be a six-digit hex colour. A missing or
+ *  renamed token fails here by name instead of passing by absence. */
+function hex(tokens: Record<string, string>, name: string): string {
+  const value = tokens[name];
+  if (!value || !/^#[0-9a-f]{6}$/i.test(value)) {
+    throw new Error(`${name} is ${JSON.stringify(value)} in main.css, expected a #rrggbb colour`);
+  }
+  return value;
+}
+
+/** Every failing pair, each as one line:
+ *  "light --text-muted #555555 on --surface-card #ffffff = 7.46". */
+function failures(
+  tokens: Record<string, string>,
+  theme: string,
+  foregrounds: readonly string[],
+  backgrounds: readonly string[],
+  floor: number,
+): string[] {
+  const bad: string[] = [];
+  for (const fg of foregrounds) {
+    for (const bg of backgrounds) {
+      const ratio = contrastRatio(hex(tokens, fg), hex(tokens, bg));
+      if (ratio < floor) {
+        bad.push(
+          `${theme} ${fg} ${hex(tokens, fg)} on ${bg} ${hex(tokens, bg)} = ${ratio.toFixed(2)}`,
+        );
+      }
+    }
+  }
+  return bad;
+}
+
+// What text is drawn on: the page, a card, and the alternate card.
+const PAGE_SURFACES = ["--surface-body", "--surface-card", "--surface-card-alt"] as const;
+// The lifted surface (announcement banner, view chooser, alert boxes).
+// ...and the deep one (code blocks, inset panels).
+const WITH_RAISED = [...PAGE_SURFACES, "--surface-raised", "--surface-deep"] as const;
+
+const BODY_TEXT = ["--text-heading", "--text-primary", "--text-secondary", "--text-muted"] as const;
+const LINKS = ["--link", "--link-hover"] as const;
+const STATUS_TEXT = [
+  "--status-error",
+  "--status-warning-orange",
+  "--status-warning-yellow",
+  "--status-success",
+] as const;
+const SEVERITY_TEXT = ["--sev-pass", "--sev-minor", "--sev-moderate", "--sev-critical"] as const;
+const GRADE_TEXT = ["--grade-a", "--grade-b", "--grade-c", "--grade-d", "--grade-f"] as const;
+const ACCENT_TEXT = ["--accent-green", "--accent-orange", "--report-hover-text"] as const;
+const ICONS = ["--icon-pass", "--icon-fail", "--icon-na", "--icon-info"] as const;
+
+describe("main.css token parsing", () => {
+  it("reads the dark defaults and the light overrides as different palettes", () => {
+    expect(hex(DARK, "--surface-body")).not.toBe(hex(LIGHT, "--surface-body"));
+    expect(hex(DARK, "--text-muted")).not.toBe(hex(LIGHT, "--text-muted"));
+    // By luminance, not a typed-in hex: the dark page is dark, the light one light.
+    expect(contrastRatio(hex(DARK, "--surface-body"), "#000000")).toBeLessThan(1.5);
+    expect(contrastRatio(hex(LIGHT, "--surface-body"), "#ffffff")).toBeLessThan(1.5);
+  });
+
+  it("the contrast formula gives the two known anchors", () => {
+    expect(contrastRatio("#ffffff", "#000000")).toBeCloseTo(21, 5);
+    // #767676 on white is the textbook 4.54:1 boundary grey.
+    expect(contrastRatio("#767676", "#ffffff")).toBeCloseTo(4.54, 2);
+  });
+
+  it("a low-contrast pair is reported, by token name and ratio", () => {
+    const bad = failures({ "--fg": "#555555", "--bg": "#0a0a0a" }, "dark", ["--fg"], ["--bg"], 4.5);
+    expect(bad).toHaveLength(1);
+    expect(bad[0]).toMatch(/^dark --fg #555555 on --bg #0a0a0a = 2\.\d\d$/);
+  });
+
+  it("a token that is missing or not a hex colour is an error, not a pass", () => {
+    expect(() => hex(DARK, "--no-such-token")).toThrow(/--no-such-token/);
+    expect(() => hex(DARK, "--surface-card-50")).toThrow(/#rrggbb/);
+  });
+});
 
 // ---------------------------------------------------------------------------
 // WCAG 2.1 Color Contrast Tests (SC 1.4.3 — Level AA: 4.5:1 for normal text)
 // ---------------------------------------------------------------------------
-describe("WCAG 2.1 Color Contrast — Dark Mode", () => {
-  it("dark textSecondary meets 4.5:1 contrast on all dark backgrounds", () => {
-    const fg = darkText.secondary;
-    for (const [name, bg] of Object.entries(darkBg)) {
-      const ratio = contrastRatio(fg, bg);
-      expect(ratio, `textSecondary on ${name} (${bg})`).toBeGreaterThanOrEqual(4.5);
-    }
+describe.each(THEMES)("WCAG 2.1 colour contrast of the real tokens — %s mode", (theme, tokens) => {
+  it("body text (heading, primary, secondary, muted) is 4.5:1 on the page, cards, raised and deep surfaces", () => {
+    expect(failures(tokens, theme, BODY_TEXT, WITH_RAISED, 4.5)).toEqual([]);
   });
 
-  it("dark textMuted meets 4.5:1 contrast on all dark backgrounds", () => {
-    const fg = darkText.muted;
-    for (const [name, bg] of Object.entries(darkBg)) {
-      const ratio = contrastRatio(fg, bg);
-      expect(ratio, `textMuted on ${name} (${bg})`).toBeGreaterThanOrEqual(4.5);
-    }
+  it("links, at rest and on hover, are 4.5:1 on the page, cards, raised and deep surfaces", () => {
+    expect(failures(tokens, theme, LINKS, WITH_RAISED, 4.5)).toEqual([]);
   });
 
-  it("white text meets 4.5:1 on all dark backgrounds", () => {
-    for (const [name, bg] of Object.entries(darkBg)) {
-      const ratio = contrastRatio("#ffffff", bg);
-      expect(ratio, `white on ${name} (${bg})`).toBeGreaterThanOrEqual(4.5);
-    }
+  it("status text (error, warnings, success) is 4.5:1 on the page, cards, raised and deep surfaces", () => {
+    expect(failures(tokens, theme, STATUS_TEXT, WITH_RAISED, 4.5)).toEqual([]);
   });
 
-  it("grade colors meet 3:1 contrast for large text (SC 1.4.3)", () => {
-    const gradeColors = ["#22c55e", "#14b8a6", "#eab308", "#f97316", "#ef4444"];
-    for (const color of gradeColors) {
-      const ratio = contrastRatio(color, darkBg.card);
-      expect(ratio, `grade color ${color} on card bg`).toBeGreaterThanOrEqual(3);
-    }
+  it("severity colours are 4.5:1 as text on the page and cards", () => {
+    expect(failures(tokens, theme, SEVERITY_TEXT, PAGE_SURFACES, 4.5)).toEqual([]);
   });
 
-  it("dark link color (blue-400) meets 4.5:1 on dark backgrounds", () => {
-    const blue400 = "#60a5fa";
-    for (const [name, bg] of Object.entries(darkBg)) {
-      const ratio = contrastRatio(blue400, bg);
-      expect(ratio, `blue-400 on ${name}`).toBeGreaterThanOrEqual(4.5);
-    }
+  it("grade colours are 4.5:1 as text on the page and cards", () => {
+    expect(failures(tokens, theme, GRADE_TEXT, PAGE_SURFACES, 4.5)).toEqual([]);
   });
 
-  it("the brand CTA button meets 4.5:1 with white text, at rest and on hover", () => {
-    // --brand (cobalt-500) and its hover shade cobalt-600, from main.css.
-    for (const bg of ["#3559e0", "#2a49c4"]) {
-      expect(contrastRatio("#ffffff", bg), `white on ${bg}`).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-});
-
-describe("WCAG 2.1 Color Contrast — Light Mode", () => {
-  it("light textSecondary meets 4.5:1 contrast on all light backgrounds", () => {
-    const fg = lightText.secondary;
-    for (const [name, bg] of Object.entries(lightBg)) {
-      const ratio = contrastRatio(fg, bg);
-      expect(ratio, `textSecondary on ${name} (${bg})`).toBeGreaterThanOrEqual(4.5);
-    }
+  it("accent text (green, orange, the report-action hover) is 4.5:1 on the page and cards", () => {
+    expect(failures(tokens, theme, ACCENT_TEXT, PAGE_SURFACES, 4.5)).toEqual([]);
   });
 
-  it("light textMuted meets 4.5:1 contrast on all light backgrounds", () => {
-    const fg = lightText.muted;
-    for (const [name, bg] of Object.entries(lightBg)) {
-      const ratio = contrastRatio(fg, bg);
-      expect(ratio, `textMuted on ${name} (${bg})`).toBeGreaterThanOrEqual(4.5);
-    }
+  it("finding icons are 3:1 (SC 1.4.11, non-text) on the page and cards", () => {
+    expect(failures(tokens, theme, ICONS, PAGE_SURFACES, 3)).toEqual([]);
   });
 
-  it("light link color (blue-600) meets 4.5:1 on light backgrounds", () => {
-    const blue600 = "#2563eb";
-    for (const [name, bg] of Object.entries(lightBg)) {
-      const ratio = contrastRatio(blue600, bg);
-      expect(ratio, `blue-600 on ${name}`).toBeGreaterThanOrEqual(4.5);
-    }
+  it("the brand block: its ink is 4.5:1 on --brand and on the button's hover shade", () => {
+    const ink = hex(tokens, "--brand-ink");
+    expect(contrastRatio(ink, hex(tokens, "--brand"))).toBeGreaterThanOrEqual(4.5);
+    // .pk-btn-brand:hover paints cobalt-600.
+    const cobalt = tokenBlock(MAIN_CSS, "@theme static");
+    expect(contrastRatio(ink, hex(cobalt, "--color-cobalt-600"))).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -161,18 +218,20 @@ describe("Contrast Regression (no low-contrast classes in source)", () => {
   for (const file of sourceFiles) {
     it(`${file} does not use text-neutral-500`, () => {
       const content = readFileSync(resolve(__dirname, "..", file), "utf-8");
-      const templateMatch = content.match(/<template>([\s\S]*?)<\/template>/);
-      if (templateMatch) {
-        expect(templateMatch[1]).not.toContain("text-neutral-500");
-      }
+      // Greedy: the OUTER template. A file with no template is an error here,
+      // not a pass (the check used to be skipped when nothing matched).
+      const templateMatch = content.match(/<template>([\s\S]*)<\/template>/);
+      expect(templateMatch, `${file} has a <template>`).not.toBeNull();
+      expect(templateMatch![1]).not.toContain("text-neutral-500");
     });
 
     it(`${file} does not use text-neutral-600`, () => {
       const content = readFileSync(resolve(__dirname, "..", file), "utf-8");
-      const templateMatch = content.match(/<template>([\s\S]*?)<\/template>/);
-      if (templateMatch) {
-        expect(templateMatch[1]).not.toContain("text-neutral-600");
-      }
+      // Greedy: the OUTER template. A file with no template is an error here,
+      // not a pass (the check used to be skipped when nothing matched).
+      const templateMatch = content.match(/<template>([\s\S]*)<\/template>/);
+      expect(templateMatch, `${file} has a <template>`).not.toBeNull();
+      expect(templateMatch![1]).not.toContain("text-neutral-600");
     });
   }
 });
@@ -186,54 +245,10 @@ describe("Semantic HTML & Landmarks", () => {
     expect(content).toContain("<main");
   });
 
-  it("default layout has a <main> element", () => {
-    const content = readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-    expect(content).toContain("<main");
-  });
-
-  it("default layout has a <header> element", () => {
-    const content = readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-    expect(content).toContain("<header");
-  });
-
-  it("default layout has a <footer> element", () => {
-    const content = readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-    expect(content).toContain("<footer");
-  });
-
-  it("default layout has a <nav> element", () => {
-    const content = readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-    expect(content).toContain("<nav");
-  });
-
-  // WCAG 2.1.1 Keyboard. The header title is the ONLY way to reset the app
-  // and start a new audit — the redundant "Analyze" nav links were removed in
-  // v1.41.0. It must therefore be operable without a mouse.
-  //
-  // A bare `@click` on the <h1> (which is what this was) gives no focus, no
-  // Enter activation, and no role: a keyboard or screen-reader user simply
-  // cannot reach it. Shipping that on an accessibility auditing tool would be
-  // a bad look as well as a real barrier.
-  describe("header title reset control", () => {
-    const layout = () => readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-
-    it("is a real link, not a click handler bolted onto the heading", () => {
-      const content = layout();
-      // The <h1> itself must carry no click handler...
-      expect(content).not.toMatch(/<h1[^>]*@click/);
-      // ...and must wrap an anchor that goes home and resets.
-      expect(content).toMatch(/<h1[\s\S]{0,200}?<a\s[\s\S]{0,200}?href="\/"/);
-      expect(content).toMatch(/@click\.prevent="goAnalyze"/);
-    });
-
-    it("no longer duplicates the reset as an 'Analyze' nav link", () => {
-      // Two controls doing the same thing is the redundancy this replaced;
-      // if one comes back, this heading is no longer the single obvious way
-      // to start over.
-      const content = layout();
-      expect(content).not.toMatch(/>\s*Analyze\s*</);
-    });
-  });
+  // The default layout's landmarks, its skip link and the header title that
+  // starts a new audit are tested on the MOUNTED layout in
+  // layoutBehaviour.test.ts (2026-12-04). The six tests that stood here read
+  // layouts/default.vue as text.
 });
 
 // ---------------------------------------------------------------------------
@@ -242,25 +257,15 @@ describe("Semantic HTML & Landmarks", () => {
 describe("Link Accessibility", () => {
   it('external links in report page include rel="noopener noreferrer"', () => {
     const content = readFileSync(resolve(__dirname, "..", "pages/report/[id].vue"), "utf-8");
-    const extLinks = content.match(/target="_blank"/g);
-    const relAttrs = content.match(/rel="noopener noreferrer"/g);
-    if (extLinks) {
-      expect(relAttrs?.length).toBe(extLinks.length);
-    }
+    const extLinks = content.match(/target="_blank"/g) ?? [];
+    const relAttrs = content.match(/rel="noopener noreferrer"/g) ?? [];
+    // Equal counts, including zero: a new-tab link added without the rel
+    // fails, and so does a rel that outlives its link.
+    expect(relAttrs.length).toBe(extLinks.length);
   });
 
-  it('external (cross-origin) links in default layout include rel="noopener noreferrer"', () => {
-    const content = readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-    // Count only anchors that target external origins. Same-origin
-    // navigations like /data-retention or /technical-details open in
-    // a new tab but use `rel="noopener"` only — `noreferrer` would
-    // unnecessarily strip referrer for our own pages.
-    const externalAnchors =
-      content.match(/<a[^>]*href="https?:[^"]*"[^>]*target="_blank"[^>]*>/g) ?? [];
-    for (const a of externalAnchors) {
-      expect(a).toMatch(/rel="noopener noreferrer"/);
-    }
-  });
+  // The default layout's external links are checked on the mounted layout
+  // in layoutBehaviour.test.ts.
 });
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -136,11 +136,29 @@ describe("remediationCleanup.runCleanup", () => {
     expect(again.stuckJobs).toBe(0);
   });
 
-  it("start/stopCleanupInterval are safe to call regardless of the feature flag", () => {
-    // With REMEDIATION.ENABLED false (the default when REMEDIATION_ENABLED
-    // is unset), startCleanupInterval is a documented no-op; either way the
-    // pair must not throw or leave a live timer behind.
-    cleanup.startCleanupInterval();
-    cleanup.stopCleanupInterval();
+  it("startCleanupInterval starts two timers once, and stopCleanupInterval leaves none", () => {
+    // This block used to call the pair and assert nothing. What matters is
+    // observable: the sweep and the output-expiry check are two timers; a
+    // second start must not add two more (they would never be cleared); and
+    // stop must clear BOTH, or the expiry check outlives a shutdown.
+    vi.useFakeTimers();
+    try {
+      expect(vi.getTimerCount()).toBe(0);
+      cleanup.startCleanupInterval();
+      expect(vi.getTimerCount()).toBe(2);
+      cleanup.startCleanupInterval();
+      expect(vi.getTimerCount()).toBe(2);
+      cleanup.stopCleanupInterval();
+      expect(vi.getTimerCount()).toBe(0);
+      // Stopping twice, or before starting, is harmless.
+      cleanup.stopCleanupInterval();
+      expect(vi.getTimerCount()).toBe(0);
+      // And it can be started again afterwards.
+      cleanup.startCleanupInterval();
+      expect(vi.getTimerCount()).toBe(2);
+    } finally {
+      cleanup.stopCleanupInterval();
+      vi.useRealTimers();
+    }
   });
 });

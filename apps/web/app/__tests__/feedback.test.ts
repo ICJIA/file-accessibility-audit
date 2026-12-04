@@ -29,6 +29,25 @@ const FeedbackForm = (await import("../components/FeedbackForm.vue")).default;
 const UpdateCheck = (await import("../components/UpdateCheck.vue")).default;
 const AboutMenu = (await import("../components/AboutMenu.vue")).default;
 
+// State every test in this file shares: the useState stub keeps one ref per
+// key for the whole file, the route object is one object, and both storages
+// belong to the one test window. Each test starts from the same values, in
+// whatever order the tests run. Before 2026-12-04 a test that set "an audit is
+// in progress" left it set, and "declining keeps the page" failed whenever it
+// ran after that one (shuffle seed 1796395973364).
+const originalConfirm = window.confirm;
+function resetSharedState() {
+  g.useState("live-version").value = "";
+  g.useState("feedback-from", () => "").value = "";
+  g.useAuditInProgress().value = false;
+  route.fullPath = "/";
+  localStorage.clear();
+  sessionStorage.clear();
+  window.confirm = originalConfirm;
+}
+beforeEach(resetSharedState);
+afterEach(resetSharedState);
+
 describe("the shared rules", () => {
   it("the page and the server agree on every limit", () => {
     expect(FEEDBACK_MAX).toEqual(FEEDBACK.MAX);

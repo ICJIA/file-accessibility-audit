@@ -122,8 +122,16 @@ describe("which cell", () => {
     locateUnscopedHeaders([...rows, ...Array(5_000).fill(rows[0])], null, counting);
     expect(Date.now() - t0).toBeLessThan(1_500);
     expect(leaves).toBeLessThan(20_000);
+    // 90,000 separate cells, each with 5,000 entries of content. The entries
+    // are ONE array that every cell points to: a separate array per cell is
+    // 450 million elements (several gigabytes), which took 3 s to build on a
+    // quiet machine and passed vitest's 30 s limit on a busy one — all of it
+    // spent building the fixture, none in the code under test. Measured
+    // 2026-12-04: the reader is asked exactly the same questions either way
+    // (400,008 resolve, 2,100 tag, 4,200 span), so the work tested is the same.
+    const noContent = Array(5_000).fill("no");
     const empty = Array.from({ length: 300 }, () => ({
-      "/K": Array.from({ length: 300 }, () => ({ "/S": "/TD", "/K": Array(5_000).fill("no") })),
+      "/K": Array.from({ length: 300 }, () => ({ "/S": "/TD", "/K": noContent })),
     }));
     const t1 = Date.now();
     locateUnscopedHeaders(empty, null, counting);

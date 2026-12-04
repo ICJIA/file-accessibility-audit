@@ -18,7 +18,7 @@
 //      test asserts the sweep still runs on schedule — the old
 //      startCleanupInterval early-returned when the flag was off, which
 //      silently stopped the audit_log purge too (assessment finding #3).
-import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -72,6 +72,12 @@ function has(id: string): boolean {
 }
 
 describe("shared_reports purge (sweep step 8)", () => {
+  // Every test inserts its own rows into an empty table: none reads what
+  // another left behind.
+  beforeEach(() => {
+    db.prepare("DELETE FROM shared_reports").run();
+  });
+
   it("deletes only rows past expiry + grace; expired-in-grace rows keep their 410", async () => {
     const now = Date.now();
     insertReport("active-row", now + 10 * DAY);
@@ -89,6 +95,12 @@ describe("shared_reports purge (sweep step 8)", () => {
   });
 
   it("is idempotent — the next sweep purges nothing new", async () => {
+    const now = Date.now();
+    insertReport("active-row", now + 10 * DAY);
+    insertReport("expired-in-grace", now - 10 * DAY);
+    insertReport("expired-past-grace", now - (SHARED_REPORTS.PURGE_GRACE_DAYS + 10) * DAY);
+    expect((await cleanup.runCleanup()).purgedSharedReports).toBe(1);
+
     const result = await cleanup.runCleanup();
     expect(result.purgedSharedReports).toBe(0);
     expect(has("active-row")).toBe(true);

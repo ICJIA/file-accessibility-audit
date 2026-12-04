@@ -9,7 +9,7 @@
  * run the real QPDF → pdf.js → scorer pipeline (qpdf required, as for
  * integration.test.ts).
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { analyzePDF } from "../services/pdfAnalyzer.js";
@@ -36,10 +36,14 @@ function textCategory(result: AnalysisResult) {
 describe("integration: partially tagged PDF (Matterhorn 01)", () => {
   let result: AnalysisResult;
 
-  it("analyzes without errors", async () => {
+  // In a beforeAll, not an it(): no test may depend on another having run.
+  beforeAll(async () => {
     result = await analyzePDF(loadFixture("partial-tagging.pdf"), "partial-tagging.pdf");
+  }, 60_000);
+
+  it("analyzes without errors", () => {
     expect(result.warnings).toHaveLength(0);
-  }, 30_000);
+  });
 
   it("is tagged — the content-free-tree check must NOT fire (there IS tagged content)", () => {
     expect(
@@ -71,10 +75,14 @@ describe("integration: partially tagged PDF (Matterhorn 01)", () => {
 describe("integration: unmapped-glyph PDF (Matterhorn 10)", () => {
   let result: AnalysisResult;
 
-  it("analyzes without errors", async () => {
+  // In a beforeAll, not an it(): no test may depend on another having run.
+  beforeAll(async () => {
     result = await analyzePDF(loadFixture("unmapped-glyphs.pdf"), "unmapped-glyphs.pdf");
+  }, 60_000);
+
+  it("analyzes without errors", () => {
     expect(result.warnings).toHaveLength(0);
-  }, 30_000);
+  });
 
   it("caps Text Extractability at 50 with the character-mapping finding", () => {
     const cat = textCategory(result);

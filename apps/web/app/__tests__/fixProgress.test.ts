@@ -55,6 +55,17 @@ describe("fixProgress", () => {
     expect(p.barPercent).toBe(50);
   });
 
+  it("the meter width is rounded to the nearest whole percent, up or down", () => {
+    // 2 of 3 is 66.67: nearest is 67 (floor would give 66).
+    expect(fixProgress([scored(100), scored(100), scored(10)]).barPercent).toBe(67);
+    // 1 of 3 is 33.33: nearest is 33 (ceil would give 34).
+    expect(fixProgress([scored(100), scored(10), scored(10)]).barPercent).toBe(33);
+    // 1 of 8 is exactly 12.5: a half rounds up.
+    expect(fixProgress([scored(100), ...Array(7).fill(scored(10))]).barPercent).toBe(13);
+    expect(fixProgress([scored(100), scored(100)]).barPercent).toBe(100);
+    expect(fixProgress([scored(99), scored(0)]).barPercent).toBe(0);
+  });
+
   it("a document where nothing could be scored does not read as a failure or a pass count", () => {
     const p = fixProgress([na, na]);
     expect(p.headline).toBe("No checks were scored");

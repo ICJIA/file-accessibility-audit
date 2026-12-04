@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { analyzePDF } from "../services/pdfAnalyzer.js";
@@ -34,15 +34,20 @@ function findCategory(result: AnalysisResult, id: string) {
 // descriptive links. It should score A (90+).
 // ---------------------------------------------------------------------------
 
+// Each describe analyses its document in a beforeAll, never inside an it():
+// a test must not depend on another test having run first (the suite is
+// shuffled in review, and a single test run with `-t` has to stand alone).
 describe("integration: accessible PDF", () => {
   let result: AnalysisResult;
 
-  it("analyzes without errors", async () => {
-    const buffer = loadFixture("accessible.pdf");
-    result = await analyzePDF(buffer, "accessible.pdf");
-    expect(result).toBeDefined();
+  beforeAll(async () => {
+    result = await analyzePDF(loadFixture("accessible.pdf"), "accessible.pdf");
+  }, 60_000);
+
+  it("analyzes without errors", () => {
     expect(result.warnings).toHaveLength(0);
-  }, 30_000);
+    expect(result.categories.length).toBeGreaterThan(0);
+  });
 
   it("is not detected as scanned", () => {
     expect(result.isScanned).toBe(false);
@@ -158,11 +163,14 @@ describe("integration: accessible PDF", () => {
 describe("integration: inaccessible PDF", () => {
   let result: AnalysisResult;
 
-  it("analyzes without errors", async () => {
-    const buffer = loadFixture("inaccessible.pdf");
-    result = await analyzePDF(buffer, "inaccessible.pdf");
-    expect(result).toBeDefined();
-  }, 30_000);
+  beforeAll(async () => {
+    result = await analyzePDF(loadFixture("inaccessible.pdf"), "inaccessible.pdf");
+  }, 60_000);
+
+  it("analyzes to a full set of categories", () => {
+    expect(result.filename).toBe("inaccessible.pdf");
+    expect(result.categories.length).toBeGreaterThan(0);
+  });
 
   it("is not detected as scanned (it has text, just no tags)", () => {
     expect(result.isScanned).toBe(false);
@@ -218,12 +226,12 @@ describe("integration: comparative scoring", () => {
   let accessible: AnalysisResult;
   let inaccessible: AnalysisResult;
 
-  it("loads both PDFs", async () => {
+  beforeAll(async () => {
     [accessible, inaccessible] = await Promise.all([
       analyzePDF(loadFixture("accessible.pdf"), "accessible.pdf"),
       analyzePDF(loadFixture("inaccessible.pdf"), "inaccessible.pdf"),
     ]);
-  }, 30_000);
+  }, 60_000);
 
   it("accessible PDF scores significantly higher", () => {
     expect(accessible.overallScore).toBeGreaterThan(inaccessible.overallScore + 30);

@@ -90,8 +90,22 @@ jobs:
       - name: Install qpdf
         run: sudo apt-get update -q && sudo apt-get install -y -q qpdf && qpdf --version
 
+      # The page-audit tests drive a real Chromium (the build puppeteer
+      # downloads). `pnpm install` fetches it as a side effect, which a cached
+      # store can skip; this makes it a named step with its own error.
+      - name: Install Chromium for puppeteer
+        run: pnpm --filter api exec puppeteer browsers install chrome
+
       # Runs all three suites (api, web, cli) via scripts/test.ts.
+      #
+      # REQUIRE_TEST_TOOLS (2026-12-04): the tests that need Chromium or qpdf
+      # skip themselves on a machine without the tool. Here both are installed
+      # above, so a skip means this runner lost one — and the variable turns
+      # that skip into a failure instead of a green run with fewer tests
+      # (apps/api/src/__tests__/helpers/requiredTools.ts).
       - name: Test
+        env:
+          REQUIRE_TEST_TOOLS: chromium,qpdf
         run: pnpm test
 
       # The adversarial trap battery: 100 synthetic documents with designed

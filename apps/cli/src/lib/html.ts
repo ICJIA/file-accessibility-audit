@@ -18,7 +18,12 @@ const GRADE_BG: Record<string, string> = {
   F: "#fef2f2",
 };
 
-function esc(value: string | number | null | undefined): string {
+/**
+ * Escape a value for HTML text AND for a double-quoted attribute value.
+ * `&` first, or the entities written by the later replacements would be
+ * escaped again. Exported for tests.
+ */
+export function esc(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return "";
   return String(value)
     .replace(/&/g, "&amp;")
