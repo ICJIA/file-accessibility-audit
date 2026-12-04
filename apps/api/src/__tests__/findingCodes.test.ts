@@ -59,6 +59,7 @@ import { buildPptx, bodyShape, para, picture, pptTable } from "./helpers/minimal
 import { buildXlsx } from "./helpers/minimalXlsx.js";
 import { makePdfjs, makeQpdf, taggedBaseline } from "./helpers/mockResults.js";
 import { FROZEN_FINDING_CODES } from "./findingCodes.snapshot.js";
+import { readUnreadableLedger } from "../../../../scripts/lib/corpus.ts";
 
 const HERE = import.meta.dirname;
 const REPO = path.resolve(HERE, "../../../..");
@@ -423,8 +424,16 @@ describe("finding codes: what was covered", () => {
         "no trap documents: run pnpm synthetic-controls and pnpm synthetic-office-controls first",
       ).toBeGreaterThan(0);
       expect(traps.missing).toEqual([]);
-      expect(traps.refused).toEqual([]);
-      expect(traps.docs).toHaveLength(TRAP_FILES.length);
+      // Some traps are MEANT to be refused (2026-12-04: a document with
+      // nothing in it is refused, not graded). Exactly those may throw, and
+      // each must: the recorded list is scripts/basis-unreadable.json, the
+      // one the legal-basis and best-practice-basis gates read.
+      const meantToBeRefused = readUnreadableLedger()
+        .map((e) => e.file)
+        .filter((f) => TRAP_FILES.includes(f))
+        .sort();
+      expect(traps.refused.map((r) => r.file).sort()).toEqual(meantToBeRefused);
+      expect(traps.docs).toHaveLength(TRAP_FILES.length - meantToBeRefused.length);
       for (const f of FORMATS) expect(traps.docs.some((d) => d.fileType === f)).toBe(true);
     },
   );
