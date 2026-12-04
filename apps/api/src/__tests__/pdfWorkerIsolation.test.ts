@@ -104,12 +104,29 @@ describe("a PDF that never yields is killed, and the service stays up", () => {
         (p) => (pid = p),
       ).then(
         () => "finished" as const,
-        (err: { code?: string; killed?: boolean }) => err,
+        (err: { code?: string; killed?: boolean; message?: string }) => err,
       ),
     );
     const took = Date.now() - started;
 
-    expect(outcome).toMatchObject({ killed: true, code: "ETIMEDOUT" });
+    // Stopped for TIME. Two limits can do that, and which one fires first
+    // depends on how busy the machine is:
+    //   - the usual one: pdf.js is still on the page tree when the parent's
+    //     limit for that pass runs out, and the parent kills the process
+    //     (`code: "ETIMEDOUT"`);
+    //   - on a machine busy enough that qpdf alone needs more than
+    //     ANALYSIS.QPDF_TIMEOUT_MS for 200,000 pages, qpdf's own limit stops
+    //     the run before pdf.js starts ("QPDF timeout", `killed: true`, no
+    //     code — qpdfService.ts).
+    // Both reach the caller as the same 504 (analyzeCore.ts: `code ===
+    // "ETIMEDOUT" || killed`). Nothing else is accepted: not a finished
+    // analysis, not the memory limit (PDF_RESOURCE_LIMIT), not a parse error.
+    expect(outcome).toMatchObject({ killed: true });
+    const { code, message } = outcome as { code?: string; message?: string };
+    expect(
+      code === "ETIMEDOUT" || (code === undefined && message === "QPDF timeout"),
+      `stopped by neither time limit: code=${String(code)} message=${String(message)}`,
+    ).toBe(true);
     // Stopped soon after the limit — not minutes later. About 6 s here and 26 s
     // on a slow CI runner; with the limit off it ran past 400 s (2026-12-01).
     expect(took).toBeLessThan(60_000);
