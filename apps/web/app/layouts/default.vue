@@ -289,7 +289,9 @@
             </svg>
             GitHub
           </a>
-          <span v-if="config.public.githubUrl" class="text-[var(--border)]">|</span>
+          <span v-if="config.public.githubUrl" aria-hidden="true" class="text-[var(--border)]"
+            >|</span
+          >
           <a
             v-if="config.public.githubUrl"
             :href="`${config.public.githubUrl}/blob/main/CHANGELOG.md`"
@@ -313,7 +315,9 @@
             </svg>
             Changelog
           </a>
-          <span v-if="config.public.githubUrl" class="text-[var(--border)]">|</span>
+          <span v-if="config.public.githubUrl" aria-hidden="true" class="text-[var(--border)]"
+            >|</span
+          >
           <UModal
             title="Scoring Rubric"
             description="How accessibility scores are calculated for PDF, Word, PowerPoint, and Excel documents"
@@ -544,7 +548,7 @@
               </div>
             </template>
           </UModal>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <!-- Plain-language counterpart to the technical Changelog above.
                This is the ONLY route to past announcements once the home-page
                banner is dismissed — dismissal is permanent per id, and the
@@ -572,7 +576,7 @@
             </svg>
             What's New
           </a>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <!-- /trust is a Vue route (v1.119.0); a plain <a> still routes fine
                and matches its footer neighbors. -->
           <a
@@ -596,7 +600,7 @@
             </svg>
             Can I trust this?
           </a>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <!-- Every security review, findings beside fixes (v1.181.0). A Vue
                route; a plain <a> routes fine and matches its neighbours. -->
           <a
@@ -619,7 +623,7 @@
             </svg>
             Security
           </a>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <a
             href="/data-retention"
             target="_blank"
@@ -657,7 +661,7 @@
               />
             </svg>
           </a>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <a
             href="/technical-details"
             target="_blank"
@@ -694,14 +698,14 @@
               />
             </svg>
           </a>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <!-- Reachable without script, unlike the header's About menu. -->
           <a
             href="/about"
             class="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors whitespace-nowrap"
             >About</a
           >
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <span class="text-xs text-[var(--text-muted)]">v{{ config.public.appVersion }}</span>
         </div>
       </div>

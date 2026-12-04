@@ -736,6 +736,15 @@ html.light .text-emerald-100,
 html.light .hover\:text-emerald-100:hover {
   color: #065f46;
 }
+/* The same on the amber cards: "Not ready to publish" was #fef3c6 on #fef3c7,
+   1.00:1, which is to say not there. */
+html.light .text-amber-100 {
+  color: #78350f;
+}
+/* The drop zone's "drop it here" line while a file is dragged over it. */
+html.light .text-green-400 {
+  color: #166534;
+}
 
 /* Every OPACITY variant of the legend shades (text-emerald-300/80,
    text-blue-300/90 …). The rules above name the plain class, and a class with

@@ -276,6 +276,19 @@ describe("the repair page and the web-page report, same scan", () => {
     expect(contrast("#d0fae5", "#ecfdf5")).toBeLessThan(1.2);
   });
 
+  it("the palest amber has one too ('Not ready to publish' was 1.00:1)", () => {
+    expect(css).toMatch(/html\.light \.text-amber-100 \{\s*color: #78350f;/);
+    expect(contrast("#78350f", "#fef3c7")).toBeGreaterThanOrEqual(4.5);
+    expect(contrast("#fef3c6", "#fef3c7")).toBeLessThan(1.05);
+  });
+
+  it("the footer's separators are decoration, hidden from assistive technology", () => {
+    const layout = read("layouts/default.vue");
+    const pipes = layout.match(/<span[^>]*>\s*\|\s*<\/span/g) ?? [];
+    expect(pipes.length).toBeGreaterThanOrEqual(9);
+    for (const p of pipes) expect(p).toContain('aria-hidden="true"');
+  });
+
   it("the PDF/UA badge link is named by its visible words (WCAG 2.5.3)", () => {
     const link = repair.slice(repair.indexOf('href="#verapdf-detail"'));
     const tag = link.slice(0, link.indexOf(">"));
