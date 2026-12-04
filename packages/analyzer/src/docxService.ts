@@ -45,6 +45,7 @@ import {
   resolveRelTarget,
   TEXTLESS_SHAPE_NEEDS_ALT,
   hasPictureFill,
+  xsdBoolean,
 } from "./ooxml.js";
 import { placeholderAltOf } from "./placeholderAlt.js";
 
@@ -87,6 +88,10 @@ export interface DocxAnalysis {
   }>;
   tables: Array<{
     hasHeaderRow: boolean;
+    /** The only marked header row is a one-cell title laid across the table;
+     *  the row of column headings under it is not marked (2026-12-04).
+     *  `hasHeaderRow` is false when this is set. */
+    headerRowIsTitle?: boolean;
     rowCount: number;
     colCount: number;
     hasNestedTable: boolean;
@@ -104,7 +109,13 @@ export interface DocxAnalysis {
   }>;
   /** Hyperlinks with display text and resolved target (null if unresolved). */
   /** `section`: the heading the link sits under (2026-12-03). */
-  links: Array<{ text: string; url: string | null; section?: string }>;
+  links: Array<{
+    text: string;
+    url: string | null;
+    section?: string;
+    /** In a page header, a footer or a note rather than the body (2026-12-04). */
+    location?: "header" | "footer" | "note";
+  }>;
   lists: {
     /** Paragraphs that are real list items (`<w:numPr>`). */
     realListItems: number;
@@ -196,6 +207,13 @@ interface StyleInfo {
    *  through the basedOn chain: bold and size in half-points, null when the
    *  chain never sets them. */
   styleRun: Map<string, { bold: boolean | null; sizeHalfPt: number | null }>;
+  /** The same for CHARACTER styles (a run's w:rStyle), through their own
+   *  basedOn chain (2026-12-04). */
+  charStyleRun: Map<string, { bold: boolean | null; sizeHalfPt: number | null }>;
+  /** The id of the default paragraph style (w:default="1", usually
+   *  "Normal") — the style every unstyled paragraph already has, so never
+   *  evidence that a line was made to look like a heading. */
+  defaultParagraphStyleId: string | null;
   /** docDefaults rPrDefault size in half-points, if declared (Word's own
    *  default is 22 = 11 pt when absent). */
   defaultSizeHalfPt: number | null;
@@ -215,9 +233,19 @@ function buildStyleInfo(stylesRoot: PONode | undefined): StyleInfo {
   const numberedStyles = new Set<string>();
   const structuralStyles = new Set<string>();
   const styleRun = new Map<string, { bold: boolean | null; sizeHalfPt: number | null }>();
+  const charStyleRun = new Map<string, { bold: boolean | null; sizeHalfPt: number | null }>();
+  let defaultParagraphStyleId: string | null = null;
   let defaultSizeHalfPt: number | null = null;
   if (!stylesRoot)
-    return { headingLevels, numberedStyles, structuralStyles, styleRun, defaultSizeHalfPt };
+    return {
+      headingLevels,
+      numberedStyles,
+      structuralStyles,
+      styleRun,
+      charStyleRun,
+      defaultParagraphStyleId,
+      defaultSizeHalfPt,
+    };
   {
     const rPrDefault = descendants(stylesRoot, "rPrDefault")[0];
     const rPr = rPrDefault ? firstChild(rPrDefault, "rPr") : undefined;
@@ -227,10 +255,40 @@ function buildStyleInfo(stylesRoot: PONode | undefined): StyleInfo {
   }
 
   const styleNodes = new Map<string, PONode>();
+  const charStyleNodes = new Map<string, PONode>();
   for (const style of descendants(stylesRoot, "style")) {
-    if (attrOf(style, "type") !== "paragraph") continue;
     const styleId = attrOf(style, "styleId");
-    if (styleId) styleNodes.set(styleId, style);
+    if (!styleId) continue;
+    if (attrOf(style, "type") === "character") charStyleNodes.set(styleId, style);
+    if (attrOf(style, "type") !== "paragraph") continue;
+    styleNodes.set(styleId, style);
+    if (defaultParagraphStyleId === null && xsdBoolean(attrOf(style, "default")) === true)
+      defaultParagraphStyleId = styleId;
+  }
+  // Character styles: bold and size through their own basedOn chain.
+  for (const [styleId, style] of charStyleNodes) {
+    let bold: boolean | null = null;
+    let sizeHalfPt: number | null = null;
+    let cursor: PONode | undefined = style;
+    const seen = new Set<string>([styleId]);
+    for (let hop = 0; cursor && hop < 8; hop++) {
+      const rPr = firstChild(cursor, "rPr");
+      if (rPr) {
+        const b = firstChild(rPr, "b");
+        if (bold === null && b) bold = onOffEnabled(b);
+        if (sizeHalfPt === null) {
+          const sz = firstChild(rPr, "sz");
+          const val = sz ? Number(attrOf(sz, "val")) : NaN;
+          if (Number.isFinite(val)) sizeHalfPt = val;
+        }
+      }
+      const basedOn = firstChild(cursor, "basedOn");
+      const parentId: string | undefined = basedOn ? attrOf(basedOn, "val") : undefined;
+      if (!parentId || seen.has(parentId)) break;
+      seen.add(parentId);
+      cursor = charStyleNodes.get(parentId);
+    }
+    charStyleRun.set(styleId, { bold, sizeHalfPt });
   }
 
   const ownOutlineLevel = (style: PONode): number | null => {
@@ -298,7 +356,15 @@ function buildStyleInfo(stylesRoot: PONode | undefined): StyleInfo {
     if (numbered) numberedStyles.add(styleId);
     styleRun.set(styleId, { bold: runBold, sizeHalfPt: runSize });
   }
-  return { headingLevels, numberedStyles, structuralStyles, styleRun, defaultSizeHalfPt };
+  return {
+    headingLevels,
+    numberedStyles,
+    structuralStyles,
+    styleRun,
+    charStyleRun,
+    defaultParagraphStyleId,
+    defaultSizeHalfPt,
+  };
 }
 
 /** The document's default language, read from where Word declares it
@@ -403,6 +469,50 @@ function wordTextLanguageTally(
 }
 
 // ---------------------------------------------------------------------------
+// Tracked deletions (2026-12-04)
+// ---------------------------------------------------------------------------
+
+/**
+ * Take tracked DELETIONS that have not been accepted out of a parsed Word
+ * part, before anything reads it: `w:del` (deleted runs, with their text in
+ * w:delText and any pictures they hold) and `w:moveFrom` (the old place of
+ * moved text). They are struck through on screen and gone the moment the
+ * changes are accepted — not the document. Read as live, a deleted picture
+ * was an image missing alt text, and its words would be counted twice once
+ * moved.
+ *
+ * Returns the paragraphs that lost content, so a heading whose words were all
+ * a pending deletion is not then reported as "a heading style on a blank
+ * line": it is a heading somebody is in the middle of removing.
+ */
+function dropTrackedDeletions(root: PONode): Set<PONode> {
+  const touched = new Set<PONode>();
+  const visit = (node: PONode, paragraph: PONode | null): void => {
+    const tag = tagOf(node);
+    if (!tag || tag === "#text") return;
+    const kids = node[tag];
+    if (!Array.isArray(kids)) return;
+    const here = tag === "p" ? node : paragraph;
+    const kept: PONode[] = [];
+    for (const child of kids as PONode[]) {
+      const childTag = tagOf(child);
+      if (childTag === "del" || childTag === "moveFrom") {
+        // Only a deletion that HOLDS something is content taken out; the
+        // empty w:del inside w:rPr or w:trPr is a mark on a paragraph or row.
+        const held = child[childTag];
+        if (Array.isArray(held) && held.length > 0 && here) touched.add(here);
+        continue;
+      }
+      kept.push(child);
+      visit(child, here);
+    }
+    if (kept.length !== kids.length) node[tag] = kept;
+  };
+  visit(root, null);
+  return touched;
+}
+
+// ---------------------------------------------------------------------------
 // Run properties (for fake-heading + contrast heuristics)
 // ---------------------------------------------------------------------------
 
@@ -411,17 +521,42 @@ interface RunProps {
   sizeHalfPt: number | null;
 }
 
-function runProps(run: PONode): RunProps {
+/** What a run looks like once the styles are followed (2026-12-04): its own
+ *  formatting first, then its character style (w:rStyle) and what that is
+ *  based on, then the paragraph's style and what THAT is based on — Word's
+ *  own order, the nearest setting winning. Only formatting written on the
+ *  run itself was read until then, so a document that put the bold-and-large
+ *  look of its section titles into a style had no look-alike headings at all.
+ *
+ *  The DEFAULT paragraph style and the document defaults are deliberately
+ *  not consulted: every plain paragraph has them, so they are how the body
+ *  looks, never how a line was made to stand out. */
+function runProps(run: PONode, paragraphStyleId?: string, styles?: StyleInfo): RunProps {
   const rPr = firstChild(run, "rPr");
-  if (!rPr) return { bold: false, sizeHalfPt: null };
   // The element's VALUE, not its presence: python-docx writes run.bold =
   // False as <w:b w:val="0"/>, which read as bold made every short 14-pt
   // plain line a typed heading (2026-10-06, the Office encoding gate).
-  const bNode = firstChild(rPr, "b");
-  const bold = !!bNode && onOffEnabled(bNode);
-  const szNode = firstChild(rPr, "sz");
+  const bNode = rPr ? firstChild(rPr, "b") : undefined;
+  let bold: boolean | null = bNode ? onOffEnabled(bNode) : null;
+  const szNode = rPr ? firstChild(rPr, "sz") : undefined;
   const szVal = szNode ? attrOf(szNode, "val") : undefined;
-  return { bold, sizeHalfPt: szVal ? Number(szVal) : null };
+  let sizeHalfPt: number | null = szVal ? Number(szVal) : null;
+  if (styles && (bold === null || sizeHalfPt === null)) {
+    const rStyle = rPr ? firstChild(rPr, "rStyle") : undefined;
+    const charStyleId = rStyle ? attrOf(rStyle, "val") : undefined;
+    const inherited = [
+      charStyleId ? styles.charStyleRun.get(charStyleId) : undefined,
+      paragraphStyleId && paragraphStyleId !== styles.defaultParagraphStyleId
+        ? styles.styleRun.get(paragraphStyleId)
+        : undefined,
+    ];
+    for (const from of inherited) {
+      if (!from) continue;
+      if (bold === null && from.bold !== null) bold = from.bold;
+      if (sizeHalfPt === null && from.sizeHalfPt !== null) sizeHalfPt = from.sizeHalfPt;
+    }
+  }
+  return { bold: bold === true, sizeHalfPt };
 }
 
 /** A paragraph's style id, if any (`<w:pPr><w:pStyle w:val>`). */
@@ -478,6 +613,7 @@ function isFakeHeading(
   p: PONode,
   headingStyles: Map<string, number>,
   structuralStyles: Set<string> = new Set(),
+  styles?: StyleInfo,
 ): boolean {
   const styleId = paragraphStyleId(p);
   if (styleId && (headingStyles.has(styleId) || structuralStyles.has(styleId))) return false;
@@ -489,7 +625,7 @@ function isFakeHeading(
   return (
     textRuns.length > 0 &&
     textRuns.every((r) => {
-      const { bold, sizeHalfPt } = runProps(r);
+      const { bold, sizeHalfPt } = runProps(r, styleId, styles);
       return bold && sizeHalfPt !== null && sizeHalfPt >= FAKE_HEADING_MIN_HALF_PT;
     })
   );
@@ -506,14 +642,23 @@ function isFakeHeading(
  *  carry alt text or the decorative mark covers ITS members. Text boxes are
  *  text; drawings hosted inside a member's text are separate w:drawing
  *  elements and are judged by extractImages' own loop. */
+/** A group member's own name (the one Word's Selection Pane shows under the
+ *  group). Without it every member was placed by the GROUP's name, so two
+ *  undescribed pictures in one group were two identical lines (2026-12-04). */
+function memberName(cNvPr: PONode | undefined): { name?: string } {
+  const t = ((cNvPr ? attrOf(cNvPr, "name") : undefined) ?? "").replace(/\s+/g, " ").trim();
+  return t ? { name: [...t].slice(0, 40).join("") } : {};
+}
+
 function groupMemberImages(group: PONode, out: DocxAnalysis["images"]): void {
   for (const member of childrenOf(group)) {
     const tag = tagOf(member);
     if (tag === "pic" || tag === "graphicFrame") {
       const cNvPr = descendants(member, "cNvPr")[0];
-      out.push(
-        cNvPr ? drawingAltText(cNvPr) : { altText: null, decorative: false, titleOnly: false },
-      );
+      out.push({
+        ...(cNvPr ? drawingAltText(cNvPr) : { altText: null, decorative: false, titleOnly: false }),
+        ...memberName(cNvPr),
+      });
     } else if (tag === "wsp") {
       if (descendants(member, "txbxContent").some((tb) => textOf(tb).trim() !== "")) continue;
       const plain = !hasPictureFill(firstChild(member, "spPr"));
@@ -522,6 +667,7 @@ function groupMemberImages(group: PONode, out: DocxAnalysis["images"]): void {
       out.push({
         ...(cNvPr ? drawingAltText(cNvPr) : { altText: null, decorative: false, titleOnly: false }),
         ...(plain ? { drawnShape: true } : {}),
+        ...memberName(cNvPr),
       });
     } else if (tag === "grpSp") {
       const cNvPr = firstChild(member, "cNvPr");
@@ -577,7 +723,10 @@ function extractImages(body: PONode, sections?: SectionMap): DocxAnalysis["image
   const placed = (start: number, name: string | undefined, section: string | undefined) => {
     for (let i = start; i < images.length; i++) {
       const img = images[i]!;
-      if (name && img.name === undefined) img.name = name;
+      // A member of a group keeps its own name and gains the group's.
+      if (name && img.name !== undefined && img.name !== name)
+        img.name = [...`${img.name} in ${name}`].slice(0, MAX_PLACE_NAME).join("");
+      else if (name && img.name === undefined) img.name = name;
       if (section && img.section === undefined) img.section = section;
     }
   };
@@ -593,6 +742,25 @@ function extractImages(body: PONode, sections?: SectionMap): DocxAnalysis["image
   }
   legacyImages(body, images, sections);
   return images;
+}
+
+/** The pictures that belong to a drawing ITSELF — not the ones inside the
+ *  text it holds. A picture typed into a text box is a w:drawing of its own
+ *  inside the box's w:txbxContent, and extractImages judges it in its own
+ *  right; counting it as the BOX's picture too made a box of words with a
+ *  described picture an undescribed image (2026-12-04). */
+function ownPictures(drawing: PONode): PONode[] {
+  const out: PONode[] = [];
+  const visit = (n: PONode): void => {
+    for (const c of childrenOf(n)) {
+      const t = tagOf(c);
+      if (t === "txbxContent") continue;
+      if (t === "pic") out.push(c);
+      visit(c);
+    }
+  };
+  visit(drawing);
+  return out;
 }
 
 function drawingImages(drawing: PONode, images: DocxAnalysis["images"]): void {
@@ -633,13 +801,17 @@ function drawingImages(drawing: PONode, images: DocxAnalysis["images"]): void {
       }
       // No readable group payload: the drawing as a whole, as before.
       const hasText = descendants(drawing, "txbxContent").some((tb) => textOf(tb).trim() !== "");
-      if (hasText && descendants(drawing, "pic").length === 0) return;
+      if (hasText && ownPictures(drawing).length === 0) return;
       images.push(own);
       return;
     }
     if (uri.endsWith("/wordprocessingShape")) {
-      const hasText = descendants(drawing, "txbxContent").some((tb) => textOf(tb).trim() !== "");
-      const hasPicture = descendants(drawing, "pic").length > 0;
+      // A box that holds anything to read — words, or a picture typed into
+      // it, which is counted as itself — is not an image.
+      const hasText = descendants(drawing, "txbxContent").some(
+        (tb) => textOf(tb).trim() !== "" || descendants(tb, "drawing").length > 0,
+      );
+      const hasPicture = ownPictures(drawing).length > 0;
       if (hasText && !hasPicture) return;
       const wsp = graphicData ? firstChild(graphicData, "wsp") : undefined;
       const plain =
@@ -817,6 +989,7 @@ function extractTables(
     const rows = childrenOf(tbl).filter((c) => tagOf(c) === "tr");
     let cellCols = 0;
     let hasHeaderRow = false;
+    let secondRowIsHeader = false;
     let anyTblHeaderMark = false;
     let hasNestedTable = false;
     let mergedCellCount = 0;
@@ -843,6 +1016,7 @@ function extractTables(
         // means the user explicitly UNCHECKED it — both previously counted
         // as "has header row".
         if (rowIdx === 0 && onOffEnabled(tblHeader)) hasHeaderRow = true;
+        if (rowIdx === 1 && onOffEnabled(tblHeader)) secondRowIsHeader = true;
       }
       if (cells.some((tc) => descendants(tc, "tbl").length > 0)) hasNestedTable = true;
     }
@@ -885,6 +1059,24 @@ function extractTables(
     const grid = firstChild(tbl, "tblGrid");
     const gridCols = grid ? childrenOf(grid).filter((c) => tagOf(c) === "gridCol").length : 0;
     const firstRowCells = rows[0] ? childrenOf(rows[0]).filter((c) => tagOf(c) === "tc") : [];
+    // A TITLE ROW IS NOT A HEADER ROW (2026-12-04). When the marked first
+    // row is ONE cell laid across a table of two or more columns — a title —
+    // the column headings are in the row under it, and that row is a header
+    // row only if it is marked too (Repeat Header Rows on both). The Header
+    // Row box reaches only the first row. With the title alone marked, Word
+    // hands a screen reader the title as the heading of every column, and
+    // tags the real headings as data when it saves a PDF.
+    let headerRowIsTitle = false;
+    if (
+      hasHeaderRow &&
+      firstRowCells.length === 1 &&
+      cellCols >= 2 &&
+      rows.length >= 3 &&
+      !secondRowIsHeader
+    ) {
+      hasHeaderRow = false;
+      headerRowIsTitle = true;
+    }
     const emptyHeaderRow =
       hasHeaderRow &&
       firstRowCells.length > 0 &&
@@ -896,6 +1088,7 @@ function extractTables(
       hasNestedTable,
       looksLikeLayout,
       ...(emptyHeaderRow ? { emptyHeaderRow } : {}),
+      ...(headerRowIsTitle ? { headerRowIsTitle } : {}),
       mergedCellCount,
       ...(sections?.get(tbl) ? { section: sections.get(tbl) } : {}),
     };
@@ -1520,6 +1713,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   );
 
   const docRoot = rootElement(parseMainXml(documentXml, ["document"]), "document");
+  const paragraphsWithDeletions = docRoot ? dropTrackedDeletions(docRoot) : new Set<PONode>();
   const body = docRoot ? firstChild(docRoot, "body") : undefined;
   // A BODY THAT CANNOT BE READ IS REFUSED (2026-11-12) — PDF's rule that both
   // analyzers failing never reaches scoring. Scoring it produced a grade from
@@ -1647,10 +1841,10 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
       if (text || pictureHeadingText) headingOf.set(p, text || pictureHeadingText!);
       if (text) headings.push({ level, text });
       else if (pictureHeadingText) headings.push({ level, text: pictureHeadingText });
-      else if (!carriesNonTextContent) emptyHeadingCount++;
+      else if (!carriesNonTextContent && !paragraphsWithDeletions.has(p)) emptyHeadingCount++;
     } else if (
       !hostedParagraphs.has(p) &&
-      isFakeHeading(p, headingStyles, styleInfo.structuralStyles)
+      isFakeHeading(p, headingStyles, styleInfo.structuralStyles, styleInfo)
     ) {
       fakeHeadings.push({ text: textOf(p).trim() });
     }
@@ -1749,6 +1943,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
       rootElement(roots, "footnotes") ??
       rootElement(roots, "endnotes");
     if (!partRoot) continue;
+    dropTrackedDeletions(partRoot);
     const partRels = parseRelationships(
       await read(partName.replace(/^word\/([^/]+)$/, "word/_rels/$1.rels")),
     );
@@ -1758,7 +1953,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
         ? "footer"
         : "note";
     images.push(...extractImages(partRoot).map((img) => ({ ...img, location }) as const));
-    links.push(...extractLinks(partRoot, partRels));
+    links.push(...extractLinks(partRoot, partRels).map((l) => ({ ...l, location }) as const));
     const partContrast = extractContrast(
       partRoot,
       documentBg,

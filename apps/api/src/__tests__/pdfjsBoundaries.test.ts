@@ -17,7 +17,12 @@
  *     (20 text items to judge, >2 ids to average, half must carry text).
  */
 import { describe, it, expect } from "vitest";
-import { analyzeWithPdfjs, markedContentAttributionReliable } from "../services/pdfjsService.js";
+import {
+  analyzeWithPdfjs,
+  markedContentAttributionReliable,
+  drawnAsPicture,
+  DRAWN_PICTURE_MIN_PT,
+} from "../services/pdfjsService.js";
 import { buildPdf } from "./helpers/minimalPdf.js";
 
 function imageDoc(px: number, painted = 300): Buffer {
@@ -32,6 +37,45 @@ function imageDoc(px: number, painted = 300): Buffer {
     `<< /Type /XObject /Subtype /Image /Width ${px} /Height ${px} /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${bytes} >>\nstream\n${"x".repeat(bytes)}\nendstream`,
   ]);
 }
+
+describe("drawnAsPicture — small in pixels one way, but drawn long (2026-12-04)", () => {
+  const letter = { width: 612, height: 792 };
+  // [left, top, right, bottom] as fractions of the page.
+  const boxOf = (wPt: number, hPt: number): [number, number, number, number] => [
+    0,
+    0,
+    wPt / letter.width,
+    hPt / letter.height,
+  ];
+
+  it("counts a 600x45 banner drawn 468pt wide, and a 48px logo drawn an inch wide", () => {
+    expect(drawnAsPicture({ w: 600, h: 45 }, boxOf(468, 35), letter)).toBe(true);
+    expect(drawnAsPicture({ w: 48, h: 48 }, boxOf(72, 72), letter)).toBe(true);
+  });
+
+  it("draws the line at 50 points in either direction", () => {
+    expect(DRAWN_PICTURE_MIN_PT).toBe(50);
+    expect(drawnAsPicture({ w: 48, h: 48 }, boxOf(50, 50), letter)).toBe(true);
+    expect(drawnAsPicture({ w: 48, h: 48 }, boxOf(49, 49), letter)).toBe(false);
+    expect(drawnAsPicture({ w: 48, h: 48 }, boxOf(49, 51), letter)).toBe(true);
+  });
+
+  it("never counts a hairline or a stretched pixel, however large it is drawn", () => {
+    expect(drawnAsPicture({ w: 600, h: 4 }, boxOf(468, 3), letter)).toBe(false);
+    expect(drawnAsPicture({ w: 1, h: 1 }, boxOf(300, 200), letter)).toBe(false);
+    expect(drawnAsPicture({ w: 7, h: 400 }, boxOf(10, 600), letter)).toBe(false);
+  });
+
+  it("says no when the place or the page size is unknown", () => {
+    expect(drawnAsPicture({ w: 48, h: 48 }, undefined, letter)).toBe(false);
+    expect(drawnAsPicture({ w: 48, h: 48 }, boxOf(72, 72), null)).toBe(false);
+  });
+
+  it("end to end: a 48px image drawn 72pt is counted; drawn 40pt it is not", async () => {
+    expect((await analyzeWithPdfjs(imageDoc(48, 72))).imageCount).toBe(1);
+    expect((await analyzeWithPdfjs(imageDoc(48, 40))).imageCount).toBe(0);
+  });
+});
 
 describe("MIN_IMAGE_DIM boundary — small in pixels and drawn small is decoration", () => {
   it("skips a 49px image drawn small (40pt) as tiny decoration", async () => {

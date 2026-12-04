@@ -1,6 +1,6 @@
 {
-  "count": 145,
-  "generated": "2026-12-03",
+  "count": 184,
+  "generated": "2026-12-04",
   "items": [
     {
       "file": "synthetic-01-well-built.pdf",
@@ -732,6 +732,201 @@
     {
       "file": "synthetic-254-many-unscoped-cells.pdf",
       "label": "Thirty-six header cells without a direction — 25 named, 11 counted by page",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-260-tag-tree-the-catalog-does-not-use.pdf",
+      "label": "A full set of tags left in the file that the document no longer points to",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-261-tags-removed-by-a-later-save.pdf",
+      "label": "A tagged document saved again without its tags — the old tags are still in the bytes",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-262-body-text-marked-as-decoration.pdf",
+      "label": "The whole body marked as decoration, so a screen reader skips it",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-263-running-header-and-page-number-twin.pdf",
+      "label": "A running header and a page number marked as decoration — what the mark is for",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-264-same-image-reused-outside-the-tags.pdf",
+      "label": "One stored photograph drawn three times — once described, twice outside the tags",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-265-same-image-in-three-described-figures-twin.pdf",
+      "label": "The same photograph drawn three times, each in its own described figure",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-266-line-drawing-stored-as-a-stencil.pdf",
+      "label": "A large line drawing stored as a stencil (an image mask), outside the tags",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-267-picture-written-inline-in-the-page.pdf",
+      "label": "A picture written straight into the page instead of stored as an object",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-268-wide-banner-under-fifty-pixels-tall.pdf",
+      "label": "A letterhead banner 600 pixels wide and 45 tall — not a spacer",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-269-small-logo-drawn-an-inch-wide.pdf",
+      "label": "A logo saved at 48 pixels and drawn an inch wide — not a spacer",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-270-bullet-rule-and-colour-block-twin.pdf",
+      "label": "A bullet, a ruled line and a block of colour stored as images — not pictures",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-271-same-image-in-four-figures-two-undescribed.pdf",
+      "label": "Two undescribed photographs the report used to call drawn shapes",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-272-undescribed-small-logo-in-a-figure.pdf",
+      "label": "An undescribed small logo the report used to call a drawn shape",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-273-undescribed-tiny-icon-in-a-figure.pdf",
+      "label": "An undescribed bullet-sized icon inside a figure tag — a picture, not a drawn shape",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-274-scanned-pages-wrapped-in-described-figures.pdf",
+      "label": "Five scanned pages, each wrapped in a figure described “Scanned page 1”",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-275-cover-and-back-cover-pictures-twin.pdf",
+      "label": "Full-page pictures on the front and back cover of a report of real text",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-279-one-header-cell-at-the-end-of-a-table.pdf",
+      "label": "A table whose only header cell is its last cell",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-280-totals-row-tagged-as-headers.pdf",
+      "label": "A table whose totals row, at the bottom, is tagged as its headers",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-281-title-row-then-header-row-twin.pdf",
+      "label": "A title row across the top, then the header row — the headers are not misplaced",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-282-top-row-headings-marked-as-row-headers.pdf",
+      "label": "Column headings every one of which is marked as a row heading",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-283-two-columns-of-row-labels-twin.pdf",
+      "label": "Two columns of row labels, correctly marked — not the wrong way round",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-285-described-figure-around-an-inner-figure.pdf",
+      "label": "A described figure with a second figure tag inside it — one picture, described",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-286-inner-figure-under-a-placeholder-description.pdf",
+      "label": "The same nested figures under a placeholder description — still undescribed",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-290-no-pages.pdf",
+      "label": "A PDF with no pages — refused, not graded",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-291-three-blank-tagged-pages.pdf",
+      "label": "Three blank pages in a tagged, titled file — refused, not graded",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-292-one-drawing-and-no-words-twin.pdf",
+      "label": "A page with a drawing on it and no words — content, so it is checked",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf",
+      "label": "A tagged page that is one undescribed drawing — the verdict must name what the grade counts",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf",
+      "label": "The same drawing inside a described figure — nothing to report",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-299-alt-text-that-describes-nothing.pdf",
+      "label": "Seven pictures “described” as a full stop, TODO, a camera file name, Word’s automatic guess …",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-300-short-descriptions-that-are-descriptions-twin.pdf",
+      "label": "Fourteen short but real descriptions, some using the same words — none a placeholder",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-301-form-tooltips-that-label-nothing.pdf",
+      "label": "Form fields whose tooltips are “Text1” and “undefined”",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-302-form-tooltips-that-are-labels-twin.pdf",
+      "label": "Tooltips that begin with the same words and are real labels",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-303-title-left-as-the-word-title.pdf",
+      "label": "A document whose title is the word “Title”",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-305-language-code-that-is-no-language.pdf",
+      "label": "A document whose language is declared as “zz”",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-306-language-declared-as-undetermined.pdf",
+      "label": "A document whose language is declared as “und” — undetermined",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-307-three-letter-language-code-twin.pdf",
+      "label": "English declared by its three-letter code, “eng” — valid",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf",
+      "label": "Nine tenths of the text painted outside the tags — not a moderate problem",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf",
+      "label": "Four lines of twenty outside the tags — still a moderate one",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-311-language-declared-on-the-document-tag.pdf",
+      "label": "The language declared on the top tag, not in the document settings — still declared",
       "chip": "held"
     }
   ]

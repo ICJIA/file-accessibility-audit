@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ANALYSIS } from "#config";
 import { buildChildSpawnEnv } from "./childSpawnEnv.js";
-import { placeholderAltOf } from "./placeholderAlt.js";
+import { placeholderAltOf, isPlaceholderFieldLabel } from "./placeholderAlt.js";
 import { auditTempDir } from "./tempDir.js";
 import { limitedCommand } from "./limitedCommand.js";
 // Pure struct-tree walkers (reference normalization/resolution, the RoleMap
@@ -22,6 +22,7 @@ import {
   collectLiveStructRefs,
   collectHeadingsInOrder,
   findStructTreeRoot,
+  findCatalog,
   analyzeTable,
   STANDARD_STRUCT_TYPES,
   type TableAnalysis,
@@ -72,7 +73,18 @@ export interface QpdfResult {
   outlineCount: number;
   outlineTitles: string[];
   hasAcroForm: boolean;
-  formFields: Array<{ ref?: string; hasTU: boolean; name?: string }>;
+  /** The document's language was found on the top element(s) of the tag
+   *  tree, not in the catalog (2026-12-04). */
+  langFromStructure?: boolean;
+  formFields: Array<{
+    ref?: string;
+    hasTU: boolean;
+    name?: string;
+    /** The tooltip (/TU) the field carries when it is not a label — blank, a
+     *  note left for later, or the form tool's own name for the field
+     *  ("Text1", "undefined"). `hasTU` is false then (2026-12-04). */
+    placeholderLabel?: string;
+  }>;
   images: Array<{
     ref: string;
     hasAlt: boolean;
@@ -854,42 +866,94 @@ function parseQpdfJson(json: any): QpdfResult {
     // Matterhorn 28) test membership against. Collected in the SAME pre-pass
     // as struct-kid reachability.
     const structReferencedAnnotRefs = new Set<string>();
-    let docHasStructTree = false;
+    // The document's structure tree is the one its catalog names, and no
+    // other (2026-12-04 — see findStructTreeRoot). When the catalog is known
+    // and names none, the file is not tagged, and every structure element
+    // left in its bytes belongs to no document: none is collected below.
+    const structTreeRoot = findStructTreeRoot(objects);
+    const docHasStructTree = structTreeRoot !== null;
+    const { catalog: docCatalog, known: catalogKnown } = findCatalog(objects);
+    const tagsBelongToNoDocument = !docHasStructTree && catalogKnown;
     for (const obj of Object.values(objects)) {
       const o = obj as any;
       if (!o || typeof o !== "object") continue;
       if (o["/K"] !== undefined)
         collectStructKidRefs(o["/K"], referencedStructRefs, structReferencedAnnotRefs, objects);
-      // Orphan-pruning is only meaningful when a structure tree exists to be
-      // reachable from. Without a StructTreeRoot there is no "live tree", so
-      // nothing is pruned (this is also why the parser's unit fixtures, which
-      // omit the root, are unaffected).
-      if (o["/Type"] === "/StructTreeRoot" || o["/StructTreeRoot"] !== undefined) {
-        docHasStructTree = true;
-      }
     }
+    // Orphan-pruning is only meaningful when a structure tree exists to be
+    // reachable from. An object map with no catalog and no root (the
+    // parser's unit fixtures) has no "live tree", so nothing is pruned.
+    // A catalog that names a root which cannot be resolved still DECLARES a
+    // tree (as it always has); the content-free-tree rule scores what is in it.
+    result.hasStructTree = docHasStructTree || docCatalog?.["/StructTreeRoot"] !== undefined;
 
     // The elements the live tree actually reaches, walked from the root. A
     // back-pointer is not reachability: an element inside a DETACHED subtree
     // carries a /P and is named by its orphaned parent's /K, and both of the
     // weaker tests above accept it. See collectLiveStructRefs.
     const liveStructRefs = docHasStructTree
-      ? collectLiveStructRefs(findStructTreeRoot(objects), objects)
+      ? collectLiveStructRefs(structTreeRoot, objects)
       : new Set<string>();
+
+    /** A field's tooltip (/TU) as a label (2026-12-04). Present was enough
+     *  until then, so a tooltip of one space, of "undefined", or of the form
+     *  tool's own field name ("Text1") counted as the field's accessible
+     *  name. `placeholder` is what it says when it is one of those. A value
+     *  that is not a string (an unresolved reference) counts as before. */
+    const tooltipOf = (raw: unknown): { usable: boolean; placeholder?: string } => {
+      if (raw === undefined || raw === null) return { usable: false };
+      if (typeof raw !== "string") return { usable: true };
+      const text = decodeQpdfString(raw).trim();
+      if (text === "") return { usable: false, placeholder: "" };
+      return isPlaceholderFieldLabel(text)
+        ? { usable: false, placeholder: text }
+        : { usable: true };
+    };
+    const fieldLabel = (...tooltips: unknown[]): { hasTU: boolean; placeholderLabel?: string } => {
+      let placeholder: string | undefined;
+      for (const raw of tooltips) {
+        const t = tooltipOf(raw);
+        if (t.usable) return { hasTU: true };
+        if (placeholder === undefined && t.placeholder !== undefined) placeholder = t.placeholder;
+      }
+      return placeholder ? { hasTU: false, placeholderLabel: placeholder } : { hasTU: false };
+    };
+
+    /** Is this element inside a <Figure> that carries a real text
+     *  alternative — /Alt or /ActualText that is not empty and not a
+     *  placeholder? Follows /P upward; bounded, and cycle-guarded. */
+    const insideDescribedFigure = (elem: any): boolean => {
+      const seen = new Set<any>([elem]);
+      let cursor: any = elem;
+      for (let hop = 0; hop < 60; hop++) {
+        const parentRef = cursor?.["/P"];
+        const parent =
+          typeof parentRef === "string"
+            ? resolveRef(parentRef, objects)
+            : parentRef && typeof parentRef === "object"
+              ? parentRef
+              : null;
+        if (!parent || typeof parent !== "object" || seen.has(parent)) return false;
+        seen.add(parent);
+        if (mapToStandardTag(parent["/S"], roleMap) === "/Figure") {
+          for (const key of ["/Alt", "/ActualText"]) {
+            const raw = parent[key];
+            const text = typeof raw === "string" ? decodeQpdfString(raw) : "";
+            if (text.trim() !== "" && !placeholderAltOf(text)) return true;
+          }
+        }
+        cursor = parent;
+      }
+      return false;
+    };
 
     // Walk all objects looking for key structures
     for (const [ref, obj] of Object.entries(objects)) {
       if (!obj || typeof obj !== "object") continue;
       const o = obj as any;
 
-      // Check for StructTreeRoot
-      if (o["/Type"] === "/StructTreeRoot" || o["/StructTreeRoot"]) {
-        result.hasStructTree = true;
-      }
-
       // Check catalog for StructTreeRoot, Lang, Outlines, MarkInfo, RoleMap
       if (o["/Type"] === "/Catalog") {
-        if (o["/StructTreeRoot"]) result.hasStructTree = true;
         if (o["/Lang"]) {
           result.hasLang = true;
           // Resolve indirect refs, then strip QPDF's "u:" Unicode prefix.
@@ -1140,7 +1204,7 @@ function parseQpdfJson(json: any): QpdfResult {
       }
 
       // Structure elements (headings, tables, lists, figures with alt).
-      if (o["/S"]) {
+      if (o["/S"] && !tagsBelongToNoDocument) {
         const tag = mapToStandardTag(o["/S"], roleMap);
         // Container tags (<Figure>, <L>, <Table>) are collected only if the
         // element is reachable in the live tree — it carries a /P parent, or
@@ -1210,7 +1274,12 @@ function parseQpdfJson(json: any): QpdfResult {
         // ISO 32000 also allows /ActualText as replacement text (Matterhorn
         // 13-004 fails only when NEITHER is present) — LaTeX and remediation
         // tools emit ActualText-only figures for formulas and logos.
-        if (tag === "/Figure" && structReachable) {
+        // A figure inside a figure that HAS a description is covered by it
+        // (2026-12-04): a screen reader reads the outer figure's alternative
+        // and treats what is inside as that one picture. Counting the inner
+        // tag as a second image reported "1 of 2 have alt text" against one
+        // described picture. A placeholder on the outer figure covers nothing.
+        if (tag === "/Figure" && structReachable && !insideDescribedFigure(o)) {
           const rawAlt = o["/Alt"];
           const rawActual = o["/ActualText"];
           // TRIMMED emptiness, matching the formula branch below (v1.92.0) —
@@ -1331,7 +1400,7 @@ function parseQpdfJson(json: any): QpdfResult {
             seenWidgetFieldRefs.add(normRef(ref));
             result.formFields.push({
               ref: normRef(ref),
-              hasTU: !!o["/TU"],
+              ...fieldLabel(o["/TU"]),
               name: o["/T"].replace(/^u:/, ""),
             });
           }
@@ -1340,12 +1409,12 @@ function parseQpdfJson(json: any): QpdfResult {
           // /T) and credit that field once across all of its widgets.
           let fieldRef: string | null = null;
           let fieldDict: any = null;
-          let hasTU = !!o["/TU"];
+          const tooltips: unknown[] = [o["/TU"]];
           let cursor = o["/Parent"] as string;
           for (let hop = 0; hop < 5 && typeof cursor === "string"; hop++) {
             const parent = resolveRef(cursor, objects);
             if (!parent) break;
-            if (!hasTU && parent["/TU"]) hasTU = true;
+            tooltips.push(parent["/TU"]);
             if (typeof parent["/T"] === "string") {
               fieldRef = normRef(cursor);
               fieldDict = parent;
@@ -1358,7 +1427,7 @@ function parseQpdfJson(json: any): QpdfResult {
               seenWidgetFieldRefs.add(fieldRef);
               result.formFields.push({
                 ref: fieldRef,
-                hasTU,
+                ...fieldLabel(...tooltips),
                 name: fieldDict["/T"].replace(/^u:/, ""),
               });
             }
@@ -1366,7 +1435,7 @@ function parseQpdfJson(json: any): QpdfResult {
             // Parent chain unresolvable — fall back to counting the widget.
             result.formFields.push({
               ref: normRef(ref),
-              hasTU: !!o["/TU"],
+              ...fieldLabel(o["/TU"]),
               name: undefined,
             });
           }
@@ -1375,7 +1444,7 @@ function parseQpdfJson(json: any): QpdfResult {
           // screen reader user will land on; count it.
           result.formFields.push({
             ref: normRef(ref),
-            hasTU: !!o["/TU"],
+            ...fieldLabel(o["/TU"]),
             name: undefined,
           });
         }
@@ -1511,7 +1580,7 @@ function parseQpdfJson(json: any): QpdfResult {
                   typeof field["/T"] === "string" ? field["/T"].replace(/^u:/, "") : undefined;
                 result.formFields.push({
                   ref: fieldKey,
-                  hasTU: !!field["/TU"],
+                  ...fieldLabel(field["/TU"]),
                   name,
                 });
                 knownRefs.add(fieldKey);
@@ -1519,6 +1588,30 @@ function parseQpdfJson(json: any): QpdfResult {
             }
           }
         }
+      }
+    }
+
+    // The language declared on the tags' top element (2026-12-04). The
+    // catalog's /Lang is where a document's language usually is, but ISO
+    // 32000 (14.9.2) lets a structure element declare it for everything it
+    // holds, and some tools put it only on <Document>. When the catalog says
+    // nothing and EVERY top-level element of the tree declares a language,
+    // all the tagged content has one a screen reader can find: that is a
+    // declared language (WCAG 3.1.1), and was reported as none. One
+    // language is taken — the first — as the document's.
+    if (!result.hasLang && structTreeRoot) {
+      const rootKids = structTreeRoot["/K"];
+      const top = (Array.isArray(rootKids) ? rootKids : rootKids ? [rootKids] : [])
+        .map((k: unknown) => (typeof k === "string" ? resolveRef(k, objects) : k))
+        .filter((k: any) => k && typeof k === "object" && k["/S"] !== undefined);
+      const langs = top.map((k: any) => {
+        const v = resolveScalar(k["/Lang"]);
+        return typeof v === "string" ? v.replace(/^u:/, "").trim() : "";
+      });
+      if (langs.length > 0 && langs.every((l: string) => l !== "")) {
+        result.hasLang = true;
+        result.lang = langs[0]!;
+        result.langFromStructure = true;
       }
     }
 

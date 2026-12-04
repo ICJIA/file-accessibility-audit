@@ -137,11 +137,31 @@ export interface PdfjsResult {
    *  otherwise text-based document. Evidence for a finding only; never read
    *  by a score (2026-11-12). Absent on results that predate it. */
   imageOnlyPages?: number[];
+  /** How many pages are a picture of a page: one content image of at least
+   *  page size in pixels covers almost the whole page
+   *  (PAGE_PICTURE_MIN_COVER) and the page carries almost no real text
+   *  (PAGE_PICTURE_MAX_CHARS) — whether or not the image sits inside a
+   *  described <Figure>, and whether or not a footer line was typed under it
+   *  (2026-12-04). `pagePicturePages` lists the first 12. Absent on stored
+   *  payloads. */
+  pagePictureCount?: number;
+  pagePicturePages?: number[];
+  /** Did any page put anything on paper — text, an image of any kind, a
+   *  filled or stroked path, a shading? False only when every page's drawing
+   *  instructions paint nothing at all: blank pages (emptyDocument.ts,
+   *  2026-12-04). Absent on stored payloads and when pdf.js failed. */
+  paintedSomething?: boolean;
   // PDF/UA-1 identifier from the XMP metadata (pdfuaid:part). pdfjs parses the
   // XMP stream; `qpdf --json` (no stream-data flag) cannot expose it, so this
   // is the authoritative source for the PDF/UA conformance claim.
   hasPdfUaIdentifier?: boolean;
   pdfUaPart?: string | null;
+  /** Images left out of the count as too small to be pictures (bullets,
+   *  spacers) that are nevertheless painted inside tagged content: the page
+   *  and the marked-content ids around each. Never counted or scored — it
+   *  only lets the report say "a picture", not "a drawn shape", about a
+   *  <Figure> that holds one (2026-12-04). Capped; absent on stored payloads. */
+  smallImageRuns?: Array<{ page: number; mcids: number[] }>;
   // Count of /Artifact marked-content runs across page content streams
   // (headers, footers, page numbers, watermarks). Real artifacts live in the
   // content stream, not the structure tree, so this is the authoritative
@@ -209,6 +229,15 @@ export interface PdfjsResult {
   /** 1-indexed pages with untagged visible text, ascending, capped at 12 —
    *  so the finding can NAME pages to open instead of only counting. */
   untaggedTextPages?: number[];
+  /** Visible characters painted INSIDE an /Artifact run — text the file
+   *  tells assistive technology to skip. Headers, footers and page numbers
+   *  belong there; a document's body does not (2026-12-04). Absent on
+   *  stored payloads. */
+  artifactVisibleChars?: number;
+  /** 1-indexed pages where most of the visible text is inside /Artifact
+   *  runs and it is more than a line or two (ARTIFACT_PAGE_MIN_CHARS),
+   *  ascending, capped at 12 — the pages to open. */
+  artifactTextPages?: number[];
   error: string | null;
 }
 
@@ -218,6 +247,8 @@ export interface PdfjsResult {
 const MAX_HEADING_OUTLINE_ENTRIES = 300;
 // Same idea for the text-bearing figure census: the scorer lists ten.
 const MAX_TEXT_BEARING_FIGURES = 200;
+/** Cap on PdfjsResult.smallImageRuns. */
+const MAX_SMALL_IMAGE_RUNS = 500;
 
 /** Largest image pdf.js may decode, in pixels (width × height). Text and
  *  structure extraction never needs the pixels; the census only counts the
@@ -228,6 +259,14 @@ const PDFJS_MAX_IMAGE_PIXELS = 40_000_000;
  *  page-sized in `imageOnlyPages`. A scanned letter page at a poor 72 dpi is
  *  612 x 792; logos, icons and signatures are well under this. */
 const PAGE_SIZED_IMAGE_MIN_PX = 600;
+/** A page is "a picture of a page" when one such image covers at least this
+ *  share of it … */
+export const PAGE_PICTURE_MIN_COVER = 0.9;
+/** … and the page has at most this many visible characters of real text: a
+ *  page number, a running footer, a stamp. Measured on the real test set
+ *  (2026-12-04): every page that meets both is either a scanned page or the
+ *  full-page cover or back-cover art of a report. */
+export const PAGE_PICTURE_MAX_CHARS = 100;
 
 /** pdf.js reads every page twice: its text first, then what each page paints. */
 export type PdfjsPass = 1 | 2;
@@ -272,6 +311,7 @@ export async function analyzeWithPdfjs(
     imageCount: 0,
     nonArtifactImageCount: 0,
     nonArtifactImageRuns: [],
+    smallImageRuns: [],
     emptyPages: [],
     hasPdfUaIdentifier: false,
     pdfUaPart: null,
@@ -285,6 +325,8 @@ export async function analyzeWithPdfjs(
     taggedVisibleChars: 0,
     untaggedVisibleChars: 0,
     untaggedTextPages: [],
+    artifactVisibleChars: 0,
+    artifactTextPages: [],
     metadata: {
       creator: null,
       producer: null,
@@ -446,6 +488,8 @@ export async function analyzeWithPdfjs(
       unreliablePages: new Set(),
     };
     const tableCellText: Record<string, string> = {};
+    // Visible characters on each page, artifact text included (index = page - 1).
+    const pageVisibleChars: number[] = [];
     const pendingTablePages = new Map<number, { tree: unknown; boxes: Map<string, number[]> }>();
     for (let i = 1; i <= doc.numPages; i++) {
       throwIfAborted();
@@ -481,6 +525,17 @@ export async function analyzeWithPdfjs(
       result.untaggedVisibleChars! += census.untaggedVisibleChars;
       if (census.untaggedVisibleChars > 0 && result.untaggedTextPages!.length < 12) {
         result.untaggedTextPages!.push(i);
+      }
+      result.artifactVisibleChars! += census.artifactVisibleChars;
+      pageVisibleChars.push(
+        census.taggedVisibleChars + census.untaggedVisibleChars + census.artifactVisibleChars,
+      );
+      if (
+        census.artifactVisibleChars >= ARTIFACT_PAGE_MIN_CHARS &&
+        census.artifactVisibleChars > census.taggedVisibleChars + census.untaggedVisibleChars &&
+        result.artifactTextPages!.length < 12
+      ) {
+        result.artifactTextPages!.push(i);
       }
 
       // This page's struct tree, fetched once and shared by the link-text
@@ -641,9 +696,9 @@ export async function analyzeWithPdfjs(
     }
 
     // Count meaningful images via operator list (fallback when QPDF can't detect them)
-    // Filters out tiny/decorative images (< 50px in either dimension) and deduplicates
-    // by image name within each page. This is an approximate count — it includes
-    // decorative graphics that may not need alt text.
+    // Filters out tiny/decorative images and counts each place an image is
+    // drawn once. This is an approximate count — it includes decorative
+    // graphics that may not need alt text.
     const OPS = pdfjsLib.OPS as Record<string, number>;
     const imageOps = new Set(
       [OPS.paintImageXObject, OPS.paintJpegXObject, OPS.paintImageXObjectRepeat].filter(
@@ -657,6 +712,9 @@ export async function analyzeWithPdfjs(
     let nonArtifactImageCount = 0;
     // …and, for each of those, the runs it is painted inside (see PdfjsResult).
     const nonArtifactImageRuns: NonNullable<PdfjsResult["nonArtifactImageRuns"]> = [];
+    // Images skipped as too small to be pictures that are painted inside
+    // tagged content (see PdfjsResult.smallImageRuns).
+    const smallImageRuns: NonNullable<PdfjsResult["smallImageRuns"]> = [];
     // Count top-level /Artifact marked-content runs (a run nested inside
     // another artifact is not counted twice). This is the real artifact signal
     // — artifacts live in the content stream, not the structure tree.
@@ -693,6 +751,36 @@ export async function analyzeWithPdfjs(
     let fontResolutionFailed = false;
     const emptyPageSet = new Set(result.emptyPages);
     const imageOnlyPages: number[] = [];
+    // Every operation that leaves a mark on the page (see paintedSomething).
+    const markingOps = new Set(
+      [
+        OPS.stroke,
+        OPS.closeStroke,
+        OPS.fill,
+        OPS.eoFill,
+        OPS.fillStroke,
+        OPS.eoFillStroke,
+        OPS.closeFillStroke,
+        OPS.closeEOFillStroke,
+        OPS.shadingFill,
+        OPS.showText,
+        OPS.showSpacedText,
+        OPS.nextLineShowText,
+        OPS.nextLineSetSpacingShowText,
+        OPS.paintImageXObject,
+        OPS.paintJpegXObject,
+        OPS.paintImageXObjectRepeat,
+        OPS.paintImageMaskXObject,
+        OPS.paintImageMaskXObjectGroup,
+        OPS.paintImageMaskXObjectRepeat,
+        OPS.paintInlineImageXObject,
+        OPS.paintInlineImageXObjectGroup,
+        OPS.paintSolidColorImageMask,
+      ].filter((v) => v !== undefined),
+    );
+    let paintedSomething = false;
+    let pagePictureCount = 0;
+    const pagePicturePages: number[] = [];
     for (let i = 1; i <= doc.numPages; i++) {
       throwIfAborted();
       pageStarted(2, i, doc.numPages);
@@ -701,6 +789,8 @@ export async function analyzeWithPdfjs(
       resolveBoldFonts(page, fontIdsByPage.get(i), boldByFontId);
       seenPerPage.clear();
       let paintsPageSizedContentImage = false;
+      // The largest share of this page one page-sized content image covers.
+      let pageImageCover = 0;
       const tablePage = pendingTablePages.get(i);
       if (tablePage && tableRegions.length < MAX_TABLE_REGIONS) {
         try {
@@ -730,6 +820,7 @@ export async function analyzeWithPdfjs(
       } catch {}
       for (let j = 0; j < ops.fnArray.length; j++) {
         const fn = ops.fnArray[j];
+        if (!paintedSomething && markingOps.has(fn)) paintedSomething = true;
         // Marked-content tracking. BMC and BDC push onto the stack, EMC pops.
         // pdfjs-dist normalizes the tag (args[0]) as either a plain string
         // ("P", "Artifact") or a {name: string} object depending on how the
@@ -820,11 +911,29 @@ export async function analyzeWithPdfjs(
           }
         }
 
-        if (!imageOps.has(fn)) continue;
-        const imgName = ops.argsArray[j]?.[0];
+        // Two more ways a picture is put on a page (2026-12-04), which the
+        // count never looked at: an IMAGE MASK — a one-bit stencil painted in
+        // the current colour, how line art and black-and-white scans are
+        // often stored — and an INLINE image, whose pixels sit in the page's
+        // own drawing instructions. pdf.js describes each by an object
+        // holding its pixel size; one with no usable size is not guessed at.
+        // (A run of many small stencils or inline images reaches us merged
+        // into a "group" or "repeat" operation: glyph-like fragments, left
+        // out as they always were.)
+        const stencilOrInline =
+          fn === OPS.paintImageMaskXObject || fn === OPS.paintInlineImageXObject;
+        if (!imageOps.has(fn) && !stencilOrInline) continue;
+        const paintArg = ops.argsArray[j]?.[0];
+        let imgName: unknown = paintArg;
+        let ownDims: { w: number; h: number } | null = null;
+        if (stencilOrInline) {
+          const described = paintArg as { data?: unknown; width?: unknown; height?: unknown };
+          if (!described || typeof described !== "object") continue;
+          ownDims = imagePixelSize([null, described.width, described.height]);
+          if (!ownDims) continue;
+          imgName = typeof described.data === "string" ? described.data : `inline_${j}`;
+        }
         if (typeof imgName !== "string") continue;
-        if (seenPerPage.has(imgName)) continue; // same image painted twice on same page
-        seenPerPage.add(imgName);
         let pageSized = false;
         // The image's size in pixels. pdf.js writes it into the paint itself
         // ([objId, width, height]) — read there, the answer is the same on
@@ -834,7 +943,8 @@ export async function analyzeWithPdfjs(
         // spacers and bullets counted as content images, while small test
         // files always were. The decoded image is still asked when the paint
         // does not say (a repeated image carries scales, not pixels).
-        let dims = fn === OPS.paintImageXObject ? imagePixelSize(ops.argsArray[j]) : null;
+        let dims =
+          ownDims ?? (fn === OPS.paintImageXObject ? imagePixelSize(ops.argsArray[j]) : null);
         if (!dims) {
           try {
             const imgData = page.objs.has(imgName)
@@ -860,12 +970,35 @@ export async function analyzeWithPdfjs(
           viewport && fn !== OPS.paintImageXObjectRepeat
             ? imageBoxOnPage(ctm, viewport)
             : undefined;
+        // One picture per PLACE it is drawn (2026-12-04). This used to keep
+        // one per stored image per page, so a photograph drawn once inside a
+        // described figure and twice more outside the tags was one described
+        // picture, and three figures sharing an image were one picture and
+        // two "drawn shapes". The same image drawn again in the same place
+        // and the same run (an overprint) is still one.
+        const inArtifact = artifactStack.some((f) => f);
+        const paintKey = `${imgName}|${inArtifact ? "a" : ""}|${mcidStack.filter((m) => m !== null).join(",")}|${box ? box.join(",") : ""}`;
+        if (seenPerPage.has(paintKey)) continue;
+        seenPerPage.add(paintKey);
         if (dims) {
           // Small in pixels is a spacer or a bullet — unless it is drawn large
           // (red/blue 2026-12-03): a 40-pixel icon shown two inches wide is a
           // picture a reader sees. An image a few pixels across can show only
           // a colour or a band, whatever its size, so it stays skipped.
-          if ((dims.w < MIN_IMAGE_DIM || dims.h < MIN_IMAGE_DIM) && !shownLarge(dims, box)) {
+          //
+          // And it is a spacer only when it is small BOTH ways as drawn
+          // (2026-12-04). "Under 50 pixels in either direction" also threw
+          // out a 600-by-45 letterhead banner and a 48-pixel logo drawn an
+          // inch wide.
+          if (
+            (dims.w < MIN_IMAGE_DIM || dims.h < MIN_IMAGE_DIM) &&
+            !shownLarge(dims, box) &&
+            !drawnAsPicture(dims, box, viewport)
+          ) {
+            if (!inArtifact && smallImageRuns.length < MAX_SMALL_IMAGE_RUNS) {
+              const mcids = mcidStack.filter((m): m is number => m !== null);
+              if (mcids.length > 0) smallImageRuns.push({ page: i, mcids });
+            }
             continue; // skip tiny images
           }
           pageSized = dims.w >= PAGE_SIZED_IMAGE_MIN_PX && dims.h >= PAGE_SIZED_IMAGE_MIN_PX;
@@ -875,6 +1008,8 @@ export async function analyzeWithPdfjs(
         // an /Artifact. Artifacted images are decorative and need no alt text.
         if (!artifactStack.some((f) => f)) {
           if (pageSized) paintsPageSizedContentImage = true;
+          if (pageSized && box)
+            pageImageCover = Math.max(pageImageCover, (box[2] - box[0]) * (box[3] - box[1]));
           nonArtifactImageCount++;
           const formMcids = mcidStack.filter(
             (m, k): m is number => m !== null && mcidInForm[k] === true,
@@ -891,16 +1026,27 @@ export async function analyzeWithPdfjs(
         result.contentStreamMcidsByPage[i] = pageMcids;
       }
       if (paintsPageSizedContentImage && emptyPageSet.has(i)) imageOnlyPages.push(i);
+      if (
+        pageImageCover >= PAGE_PICTURE_MIN_COVER &&
+        (pageVisibleChars[i - 1] ?? 0) <= PAGE_PICTURE_MAX_CHARS
+      ) {
+        pagePictureCount++;
+        if (pagePicturePages.length < 12) pagePicturePages.push(i);
+      }
       // Everything this page contributes has been copied out by now (bold
       // fonts are resolved above, straight after getOperatorList).
       releasePage(page);
     }
     result.imageOnlyPages = imageOnlyPages;
+    result.pagePictureCount = pagePictureCount;
+    result.paintedSomething = paintedSomething;
+    result.pagePicturePages = pagePicturePages;
     result.imageCount = imageCount;
     result.tableRegions = tableRegions;
     if (Object.keys(tableCellText).length > 0) result.tableCellText = tableCellText;
     result.nonArtifactImageCount = nonArtifactImageCount;
     result.nonArtifactImageRuns = nonArtifactImageRuns;
+    result.smallImageRuns = smallImageRuns;
     result.artifactRunCount = artifactRunCount;
     // Left ABSENT (never an empty array) when any visible run's font could not
     // be resolved — an incomplete usage census must not drive exemptions.
@@ -1089,7 +1235,13 @@ export interface TextCensus {
   taggedVisibleChars: number;
   /** Visible non-artifact chars outside every MCID-bearing run. */
   untaggedVisibleChars: number;
+  /** Visible chars inside an /Artifact run, whatever else encloses them. */
+  artifactVisibleChars: number;
 }
+
+/** A page is named as "mostly marked as decoration" only when its artifact
+ *  text is more than a running header and a page number could be. */
+export const ARTIFACT_PAGE_MIN_CHARS = 200;
 
 /**
  * Census one page's text items. Marked-content marker items nest: a text
@@ -1099,7 +1251,12 @@ export interface TextCensus {
  * the reading order — headers, footers, page numbers). Exported for tests.
  */
 export function censusTextItems(items: unknown[]): TextCensus {
-  const census: TextCensus = { unmappedChars: 0, taggedVisibleChars: 0, untaggedVisibleChars: 0 };
+  const census: TextCensus = {
+    unmappedChars: 0,
+    taggedVisibleChars: 0,
+    untaggedVisibleChars: 0,
+    artifactVisibleChars: 0,
+  };
   const stack: Array<{ hasId: boolean; artifact: boolean }> = [];
   for (const raw of items) {
     const item = raw as any;
@@ -1116,7 +1273,10 @@ export function censusTextItems(items: unknown[]): TextCensus {
       continue;
     }
     if (typeof item?.str !== "string" || item.str.length === 0) continue;
-    if (stack.some((f) => f.artifact)) continue;
+    if (stack.some((f) => f.artifact)) {
+      for (const ch of item.str) if (ch.trim() !== "") census.artifactVisibleChars++;
+      continue;
+    }
     const tagged = stack.some((f) => f.hasId);
     for (const ch of item.str) {
       const code = ch.codePointAt(0)!;
@@ -1344,6 +1504,27 @@ export function shownLarge(
 ): boolean {
   if (!box || dims.w < SMALL_PICTURE_MIN_PX || dims.h < SMALL_PICTURE_MIN_PX) return false;
   return (box[2] - box[0]) * (box[3] - box[1]) >= SHOWN_LARGE_PAGE_SHARE;
+}
+
+/** An image under 50 pixels one way is still a picture when it is drawn at
+ *  least this long in EITHER direction, in points, and is at least
+ *  SMALL_PICTURE_MIN_PX each way (2026-12-04): a banner, a logo, a signature
+ *  strip. The same 50 as the pixel rule — at 72 dots to the inch the two
+ *  agree — so an image is a spacer only when it is small both in what it
+ *  holds and in how it is shown. Bullets and list icons are drawn smaller
+ *  than this both ways; a hairline or a stretched pixel fails the pixel
+ *  floor. Exported for tests. */
+export const DRAWN_PICTURE_MIN_PT = 50;
+export function drawnAsPicture(
+  dims: { w: number; h: number },
+  box: [number, number, number, number] | undefined,
+  viewport: { width: number; height: number } | null,
+): boolean {
+  if (!box || !viewport) return false;
+  if (dims.w < SMALL_PICTURE_MIN_PX || dims.h < SMALL_PICTURE_MIN_PX) return false;
+  const drawnWidth = (box[2] - box[0]) * viewport.width;
+  const drawnHeight = (box[3] - box[1]) * viewport.height;
+  return Math.max(drawnWidth, drawnHeight) >= DRAWN_PICTURE_MIN_PT;
 }
 
 /** The part of pdf.js's PageViewport this file uses. */

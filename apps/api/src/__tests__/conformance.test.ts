@@ -25,6 +25,19 @@ async function loadGate() {
   return (await import("../services/scoring/conformance.js")).evaluateConformance;
 }
 
+/** Every success criterion that exists in WCAG 2.2 and not in WCAG 2.1. */
+const WCAG_22_ONLY_CRITERIA = [
+  "2.4.11",
+  "2.4.12",
+  "2.4.13",
+  "2.5.7",
+  "2.5.8",
+  "3.2.6",
+  "3.3.7",
+  "3.3.8",
+  "3.3.9",
+];
+
 describe("conformance gate — WCAG 2.2", () => {
   const orig = process.env.WCAG_VERSION;
   afterEach(() => {
@@ -60,17 +73,24 @@ describe("conformance gate — WCAG 2.2", () => {
         makePdfjs(),
         cleanCategories,
       );
-      const scs = v.notAssessed.map((n: any) => n.sc);
-      expect(scs, version).toEqual(expect.arrayContaining(["2.5.8", "3.3.7"]));
+      // In a list of their own since 2026-12-04: `notAssessed` is counted and
+      // exported as WCAG 2.1 criteria, and these are not in WCAG 2.1.
+      const scs = (v.notAssessedBeyond21 ?? []).map((n: any) => n.sc);
+      expect(scs, version).toEqual(["2.5.8", "3.3.7"]);
       expect(scs, version).not.toContain("2.5.7"); // not form-relevant
       expect(scs, version).not.toContain("3.3.8"); // authentication, not forms (2026-09-02)
+      for (const sc of WCAG_22_ONLY_CRITERIA)
+        expect(
+          v.notAssessed.map((n: any) => n.sc),
+          `${version}: ${sc} is counted as a WCAG 2.1 criterion`,
+        ).not.toContain(sc);
       // Never a failure, and never counted.
       expect(
         v.failures.map((f: any) => f.sc),
         version,
       ).not.toContain("2.5.8");
       for (const sc of ["2.5.8", "3.3.7"]) {
-        const entry = v.notAssessed.find((n: any) => n.sc === sc)!;
+        const entry = v.notAssessedBeyond21!.find((n: any) => n.sc === sc)!;
         expect(entry.reason, `${version} ${sc}`).toMatch(
           /[Bb]eyond the standard your grade measures/,
         );
@@ -87,6 +107,7 @@ describe("conformance gate — WCAG 2.2", () => {
     expect(scs).not.toContain("2.5.8");
     expect(scs).not.toContain("3.3.7");
     expect(scs).not.toContain("3.3.8");
+    expect(v.notAssessedBeyond21).toBeUndefined();
   });
 
   it("uses 2.1 URLs and headline when WCAG_VERSION=2.1, keeping the aspirational notes", async () => {
@@ -102,9 +123,9 @@ describe("conformance gate — WCAG 2.2", () => {
     // The 2.2 form notes are NOT version-gated any more (2026-08-31): they are
     // aspirational either way, and each says so in its own reason. What the
     // version controls is which standard the verdict NAMES and links.
-    const scs = v.notAssessed.map((n: any) => n.sc);
+    const scs = v.notAssessedBeyond21!.map((n: any) => n.sc);
     expect(scs).toContain("3.3.7");
-    expect(v.notAssessed.find((n: any) => n.sc === "3.3.7")!.reason).toMatch(
+    expect(v.notAssessedBeyond21!.find((n: any) => n.sc === "3.3.7")!.reason).toMatch(
       /beyond the standard your grade measures/i,
     );
   });
@@ -268,9 +289,12 @@ describe("conformance gate — universally-unassessed criteria are disclosed", (
       makePdfjs(),
       cleanCategories,
     );
-    const scs = v.notAssessed.map((n: any) => n.sc);
-    expect(scs).toEqual(expect.arrayContaining(["2.5.8", "3.3.7"]));
+    const scs = v.notAssessedBeyond21!.map((n: any) => n.sc);
+    expect(scs).toEqual(["2.5.8", "3.3.7"]);
     expect(scs).not.toContain("3.3.8");
+    // …and none of them is in the list that is counted as WCAG 2.1.
+    const counted = v.notAssessed.map((n: any) => n.sc);
+    for (const sc of WCAG_22_ONLY_CRITERIA) expect(counted).not.toContain(sc);
   });
 
   it("PDF: sound-only annotations are disclosed under 1.2.1 (audio-only), anything with video under 1.2.2 (captions)", async () => {

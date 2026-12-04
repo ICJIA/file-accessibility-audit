@@ -1,6 +1,6 @@
 {
-  "count": 114,
-  "generated": "2026-12-01",
+  "count": 129,
+  "generated": "2026-12-04",
   "items": [
     {
       "file": "synthetic-101-docx-bold-fake-headings.docx",
@@ -573,6 +573,81 @@
       "file": "synthetic-249-pptx-a-tinted-colour-is-not-guessed.pptx",
       "label": "PowerPoint: a tinted colour the checker does not compute",
       "chip": "held"
+    },
+    {
+      "file": "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx",
+      "label": "Word: section titles made bold and large by a home-made paragraph style, not a Heading style",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-277-docx-headings-faked-with-a-character-style.docx",
+      "label": "Word: section titles made bold and large by a character style",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-278-docx-styled-headings-and-emphasis-twin.docx",
+      "label": "Word: a real custom heading style, a bold note and a pull quote — none a fake heading",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-284-docx-title-row-marked-as-the-header-row.docx",
+      "label": "Word: the header-row mark is on a title row, not on the row of column headings",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx",
+      "label": "Word: a text box holding a sentence and a described picture — nothing undescribed",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-288-docx-text-box-with-words-and-an-undescribed-picture.docx",
+      "label": "Word: the same text box with the picture undescribed — reported once, not twice",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-289-docx-deleted-picture-and-deleted-heading-text.docx",
+      "label": "Word: a deleted picture and a deleted heading in tracked changes — not the document",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-293-pptx-no-slides.pptx",
+      "label": "PowerPoint: a deck with no slides — refused, not graded",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-294-xlsx-empty-workbook.xlsx",
+      "label": "Excel: a workbook with nothing typed into it — refused, not graded 100",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-295-docx-nothing-in-the-body.docx",
+      "label": "Word: a document with nothing in its body — refused, not graded",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-296-xlsx-one-cell-twin.xlsx",
+      "label": "Excel: one word in one cell — small is not empty, so it is checked",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-304-docx-descriptions-the-program-wrote.docx",
+      "label": "Word: pictures still carrying the description Word guessed for them",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-308-docx-language-code-that-is-no-language.docx",
+      "label": "Word: a document whose language is declared as “xx-XX”",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-312-docx-two-undescribed-pictures-in-one-group.docx",
+      "label": "Word: two undescribed pictures in one group — each named, not both called the group",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-313-docx-link-with-no-text-in-the-page-header.docx",
+      "label": "Word: a link with no text in the page header — placed in the header",
+      "chip": "caught"
     }
   ]
 }

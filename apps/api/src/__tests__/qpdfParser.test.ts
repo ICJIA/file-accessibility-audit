@@ -60,15 +60,45 @@ describe("Catalog with StructTreeRoot, Lang, Outlines, AcroForm", () => {
     expect(result.hasStructTree).toBe(true);
   });
 
-  it("detects StructTreeRoot from /Type /StructTreeRoot object", () => {
+  // 2026-12-04: this used to assert `true`. A tree the catalog does not name
+  // is not the document's — the file is not tagged, whatever objects it holds
+  // (traps synthetic-260 and synthetic-261 are the end-to-end form).
+  it("does not accept a /Type /StructTreeRoot object the Catalog does not name", () => {
     const result = parseJson({
       qpdf: [
         null,
         {
           "1 0 R": { "/Type": "/Catalog" },
-          "2 0 R": { "/Type": "/StructTreeRoot" },
+          "2 0 R": { "/Type": "/StructTreeRoot", "/K": ["3 0 R"] },
+          "3 0 R": { "/Type": "/StructElem", "/S": "/H1", "/P": "2 0 R", "/K": 0 },
+          trailer: { value: { "/Root": "1 0 R" } },
         },
       ],
+    });
+    expect(result.hasStructTree).toBe(false);
+    expect(result.headings).toEqual([]);
+  });
+
+  it("reads the tree of the catalog the trailer names, not of an earlier catalog", () => {
+    const result = parseJson({
+      qpdf: [
+        null,
+        {
+          "1 0 R": { "/Type": "/Catalog", "/StructTreeRoot": "2 0 R" },
+          "2 0 R": { "/Type": "/StructTreeRoot", "/K": ["3 0 R"] },
+          "3 0 R": { "/Type": "/StructElem", "/S": "/H1", "/P": "2 0 R", "/K": 0 },
+          "4 0 R": { "/Type": "/Catalog" },
+          trailer: { value: { "/Root": "4 0 R" } },
+        },
+      ],
+    });
+    expect(result.hasStructTree).toBe(false);
+    expect(result.headings).toEqual([]);
+  });
+
+  it("still finds a root object when the object map has no catalog at all", () => {
+    const result = parseJson({
+      qpdf: [null, { "2 0 R": { "/Type": "/StructTreeRoot" } }],
     });
     expect(result.hasStructTree).toBe(true);
   });

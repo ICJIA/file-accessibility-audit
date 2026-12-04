@@ -224,6 +224,10 @@ export const PDF_SUPPLEMENTARY_FINDING_CODES = defineFindingCodes({
     "signal",
     "Elements are marked as artifacts while the tags hold no content, which hides content from screen readers.",
   ],
+  "pdf.text_extractability.artifacts_hold_body_text": [
+    "signal",
+    "Artifact marks hold most of the document's text, hiding it from screen readers.",
+  ],
   "pdf.text_extractability.artifacts_tagged": [
     "signal",
     "Decorative elements are tagged as artifacts.",

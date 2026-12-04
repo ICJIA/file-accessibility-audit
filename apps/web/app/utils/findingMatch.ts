@@ -277,6 +277,13 @@ export const FINDING = {
     ["pdf.text_extractability.untagged_content_review"],
     text("Review the named pages in Acrobat's Tags panel"),
   ),
+  // Most of the text marked as decoration (2026-12-04). No report stored
+  // before the code existed can carry the line, so the wording is the code's
+  // own sentence.
+  planTextMarkedAsArtifact: rule(
+    ["pdf.text_extractability.text_marked_as_artifact"],
+    text('are marked as decoration (an "artifact")'),
+  ),
   planUnmappedTextEffect: rule(
     ["pdf.text_extractability.unmapped_chars_significant"],
     text("cannot be read aloud or searched"),

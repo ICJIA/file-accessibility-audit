@@ -38,6 +38,9 @@ export const API_ERROR_CODES = [
   "FORMAT_DISABLED",
   "FILE_ENCRYPTED",
   "FILE_UNREADABLE",
+  // The document has nothing in it to check: no pages, blank pages, no
+  // slides, an empty workbook (2026-12-04). 422, like the two above.
+  "FILE_EMPTY",
   "RATE_LIMITED",
   "CLIENT_CLOSED",
   "INTERNAL",

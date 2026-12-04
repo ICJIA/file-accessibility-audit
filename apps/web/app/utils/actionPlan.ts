@@ -489,6 +489,30 @@ const TEXT_EXTRACTABILITY_VARIANTS: Array<{
     },
   },
   {
+    // 2026-12-04: most of the text sits inside /Artifact runs — a tagged
+    // document whose body is marked as decoration. OCR and "add tags" would
+    // both be the wrong story; the marks have to come off the body text.
+    // Before the untagged-text variant: a file with both needs this first.
+    matches: (f) => f.has(FINDING.planTextMarkedAsArtifact),
+    entry: {
+      title: "Tag the body text that is marked as decoration",
+      why: "Most of this document's text is marked as decoration (an \"artifact\"), the mark meant for page numbers and running headers. A screen reader skips everything marked that way, so it never reads the document's own words.",
+      source: {
+        pdf: [
+          'Open the original file and export the PDF again with accessibility tags turned on (in Word: File → Save As → PDF → Options → check "Document structure tags for accessibility") — a fresh export tags the body text and marks only real page furniture as decoration',
+        ],
+      },
+      sourceInDesign: [
+        'In InDesign, add the text frames to the Articles panel (or anchor them in the main story) so they are exported as content, then export again with "Create Tagged PDF" checked',
+      ],
+      acrobat: [
+        "Open the Content panel (☰ Menu on Windows or View menu on Mac → Show/Hide → Side panels → Content) and find the Artifact containers that hold the body text on the pages named in the finding",
+        "Select that text on the page, then in the Tags panel choose Create Tag from Selection and give it the right type (P for a paragraph, H1, H2 for headings)",
+        "Leave page numbers and running headers and footers marked as decoration",
+      ],
+    },
+  },
+  {
     // v1.94.0 (RB-review F5): visible text painted OUTSIDE the tag
     // structure — a tagged document, so the "picture of text → OCR" default
     // is the wrong story. Keyed on the SCORED-branch sentences only; the

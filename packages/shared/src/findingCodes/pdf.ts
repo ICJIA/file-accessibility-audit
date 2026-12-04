@@ -150,6 +150,45 @@ export const PDF_FINDING_CODES = defineFindingCodes({
     "signal",
     "The untagged text is a small amount, often export residue; not scored.",
   ],
+  "pdf.text_extractability.no_text_described_drawings": [
+    "info",
+    "No text and no stored pictures: the pages are drawings, each described by its figure; not scored.",
+  ],
+  "pdf.text_extractability.no_text_drawings_only": [
+    "failure",
+    "No text and no stored pictures: the pages are drawings that nothing in the tags describes.",
+    ["1.1.1"],
+  ],
+  "pdf.text_extractability.no_text_drawings_only_fix": [
+    "howto",
+    "How to tag a drawn chart or diagram as a Figure and describe it.",
+  ],
+  "pdf.text_extractability.pages_are_images": [
+    "failure",
+    "Most pages are a picture of a page: one image covers the page and there is almost no real text.",
+    ["1.1.1"],
+  ],
+  "pdf.text_extractability.pages_are_images_alt_note": [
+    "info",
+    "A description on a picture of a page does not make its words readable.",
+  ],
+  "pdf.text_extractability.pages_are_images_fix": [
+    "howto",
+    "How to turn pictures of pages into real, tagged text (OCR, or export again from the source).",
+  ],
+  "pdf.text_extractability.text_marked_as_artifact_heading": [
+    "divider",
+    "Heading of the text-marked-as-decoration section.",
+  ],
+  "pdf.text_extractability.text_marked_as_artifact": [
+    "failure",
+    "Most of the document's text is marked as decoration (artifact), so a screen reader skips it.",
+    ["1.3.1"],
+  ],
+  "pdf.text_extractability.text_marked_as_artifact_fix": [
+    "howto",
+    "How to tag body text that was marked as decoration.",
+  ],
 
   // Title & language
   "pdf.title_language.title_present": ["info", "The document's title."],
@@ -653,6 +692,28 @@ export const PDF_FINDING_CODES = defineFindingCodes({
   ],
   "pdf.table_markup.no_headers": ["failure", "No data table has header cells.", ["1.3.1"]],
   "pdf.table_markup.no_headers_item": ["signal", "One table with no header cells.", ["1.3.1"]],
+  "pdf.table_markup.headers_misplaced": [
+    "failure",
+    "Tables have TH cells, but none in the first row or at the start of a row of data, so nothing labels a column or a row.",
+    ["1.3.1"],
+  ],
+  "pdf.table_markup.headers_misplaced_item": [
+    "signal",
+    "One table whose TH cells are not where a header is.",
+  ],
+  "pdf.table_markup.headers_misplaced_fix": [
+    "howto",
+    "How to tag the real heading cells TH and the others TD.",
+  ],
+  "pdf.table_markup.scope_wrong_direction": [
+    "failure",
+    "A table's header cells all carry the Scope of the other edge (top-row headings marked Row, or side labels marked Column).",
+    ["1.3.1"],
+  ],
+  "pdf.table_markup.scope_wrong_direction_fix": [
+    "howto",
+    "How to set Scope to match where the header cells are.",
+  ],
   "pdf.table_markup.no_headers_fix": [
     "howto",
     "How to change data cells to header cells in Acrobat.",
@@ -889,6 +950,10 @@ export const PDF_FINDING_CODES = defineFindingCodes({
   "pdf.form_accessibility.unlabeled_list_heading": [
     "divider",
     "Heading of the list of unlabeled form fields.",
+  ],
+  "pdf.form_accessibility.placeholder_label_item": [
+    "signal",
+    "One field whose tooltip is a placeholder or the form tool's own field name, not a label.",
   ],
   "pdf.form_accessibility.unlabeled_item": [
     "signal",

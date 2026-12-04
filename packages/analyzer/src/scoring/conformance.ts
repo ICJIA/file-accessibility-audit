@@ -43,6 +43,10 @@ import {
 import {
   imagesInTextElements,
   structTreeIsContentFree,
+  textMarkedAsArtifact,
+  documentIsPicturesOfPages,
+  hasHeaderStructure,
+  drawingsOnlyDocument,
   untaggedContentImageCount,
 } from "./common.js";
 import { WCAG_UNDERSTANDING_SLUGS } from "@file-audit/shared";
@@ -87,6 +91,15 @@ export interface ConformanceVerdict {
    * never mistaken for a clean bill of health.
    */
   notAssessed: NotAssessedCriterion[];
+  /**
+   * Criteria that exist only in WCAG 2.2, noted for a PDF with form fields
+   * as worth a look by hand. NEVER part of `notAssessed` (2026-12-04): that
+   * list is counted and exported as "N WCAG 2.1 criteria were not
+   * machine-checked", and these are not WCAG 2.1 criteria — two of them were
+   * being counted as if they were. Absent when there are none, and on stored
+   * reports (which carry them inside `notAssessed`, as written at the time).
+   */
+  notAssessedBeyond21?: NotAssessedCriterion[];
   /** One-line plain-language verdict. */
   headline: string;
 }
@@ -253,6 +266,42 @@ export function evaluateConformance(
       "A",
       "text_extractability",
       "The document's security settings deny assistive-technology access (the accessibility permission flag is off — PDF/UA 7.16 / Matterhorn 26-002). Screen readers in conforming viewers cannot read any of its content, regardless of tagging: to assistive technology the entire document is non-text content with no text alternative — the same barrier as a scanned image, which is why no WCAG criterion names the flag itself and it is asserted under 1.1.1. Re-save the PDF without restrictive security, or enable text access for screen readers in the security settings.",
+    );
+  }
+
+  // 0b. Most pages are pictures of pages (2026-12-04) — a scan, whatever
+  //     tags, alt text or footer lines it was given. The same criterion and
+  //     category the untagged scan is asserted under (check 2 below).
+  //     "Likely": the shape is measured, but that the pictures are pictures
+  //     of TEXT is judged from how the document looks (decision 2026-11-18).
+  {
+    const pictures = documentIsPicturesOfPages(pdfjs);
+    // (Not when there is no text at all: check 2 asserts that scan itself.)
+    if (pictures && pdfjs.textLength !== 0) {
+      add(
+        "1.1.1",
+        "Non-text Content",
+        "A",
+        "text_extractability",
+        `${pictures.count} of ${pictures.total} page(s) are pictures of pages — one image covers the whole page and there is almost no real text on it — so the document appears to be scanned images of text, which a screen reader cannot read whatever description the pictures carry.`,
+        true,
+      );
+    }
+  }
+
+  // 0c. A tagged document with no text and no stored picture, whose drawn
+  //     content nothing describes (2026-12-04). The scorer marks Text
+  //     Extractability Critical for it; the verdict has to name why, or the
+  //     report says "serious problem" and "nothing found" at once. Likely,
+  //     not confirmed: whether the drawing carries meaning needs a person.
+  if (drawingsOnlyDocument(qpdf, pdfjs) === "undescribed") {
+    add(
+      "1.1.1",
+      "Non-text Content",
+      "A",
+      "text_extractability",
+      "No text was found and there are no stored pictures: what is on the pages is drawn with lines, shapes and fills, and nothing in the tags describes it, so a screen reader has nothing to read. If the drawing carries meaning it has no text alternative.",
+      true,
     );
   }
 
@@ -457,16 +506,28 @@ export function evaluateConformance(
   //    the identical construct. The scoring category still reviews them.
   //    A header-less table that draws nothing is a layout grid (2026-10-06):
   //    isPdfDataTable — scoreTableMarkup's own predicate.
+  //    A table whose <TH> cells are not where a header is counts with them
+  //    (2026-12-04 — hasHeaderStructure, the scorer's own predicate).
   const tablesNoHeaders = qpdf.tables.filter(
-    (t) => !t.hasHeaders && isPdfDataTable(t, pdfjs.tableRegions),
-  ).length;
-  if (tablesNoHeaders > 0) {
+    (t) => !hasHeaderStructure(t) && isPdfDataTable(t, pdfjs.tableRegions),
+  );
+  if (tablesNoHeaders.length > 0) {
+    const misplaced = tablesNoHeaders.filter((t) => t.hasHeaders).length;
+    const none = tablesNoHeaders.length - misplaced;
+    const parts = [
+      ...(none > 0 ? [`${none} table(s) have no header cells (<TH>)`] : []),
+      ...(misplaced > 0
+        ? [
+            `${misplaced} table(s) have <TH> cells only in the middle or at the end of the table — none in the first row, and none at the start of a row of data`,
+          ]
+        : []),
+    ];
     add(
       "1.3.1",
       "Info and Relationships",
       "A",
       "table_markup",
-      `${tablesNoHeaders} table(s) have no header cells (<TH>), so screen readers cannot associate data cells with their headers.`,
+      `${parts.join("; ")}, so screen readers cannot associate data cells with their headers.`,
     );
   }
 
@@ -684,7 +745,16 @@ export function evaluateConformance(
     const noRows = scoredTables.filter((t) => !t.hasRowStructure).length;
     const irregular = scoredTables.filter((t) => t.hasConsistentColumns === false).length;
     const complexUnassociated = scoredTables.filter(
-      (t) => t.hasHeaders && !t.hasScope && !t.hasHeaderAssociation && !t.simpleHeaderLayout,
+      (t) =>
+        hasHeaderStructure(t) &&
+        t.scopeWrongDirection !== true &&
+        !t.hasScope &&
+        !t.hasHeaderAssociation &&
+        !t.simpleHeaderLayout,
+    ).length;
+    // Scope that says the opposite of where the headers are (2026-12-04).
+    const wrongDirection = scoredTables.filter(
+      (t) => hasHeaderStructure(t) && t.scopeWrongDirection === true,
     ).length;
     const parts: string[] = [];
     if (noRows > 0)
@@ -696,6 +766,10 @@ export function evaluateConformance(
     if (complexUnassociated > 0)
       parts.push(
         `${complexUnassociated} table(s) have headers along more than one edge (or spanned cells) with neither /Scope nor /Headers, so which header governs which cell cannot be determined`,
+      );
+    if (wrongDirection > 0)
+      parts.push(
+        `${wrongDirection} table(s) have every header cell marked with the Scope of the other edge (headings across the top marked "Row", or labels down the side marked "Column"), so a screen reader is told the wrong cells for each heading`,
       );
     if (parts.length > 0) {
       add(
@@ -728,6 +802,21 @@ export function evaluateConformance(
         "A",
         "text_extractability",
         `${untaggedChars.toLocaleString()} visible character(s) are painted outside the tagged content — neither in the reading order nor marked as decorative artifacts — so a screen reader following the tags never encounters them.`,
+      );
+    }
+  }
+
+  // 7d-2. Most of the text is inside /Artifact runs (2026-12-04). Mirrors
+  //     scoreTextExtractability exactly — the one predicate decides both.
+  {
+    const hidden = textMarkedAsArtifact(qpdf, pdfjs);
+    if (hidden) {
+      add(
+        "1.3.1",
+        "Info and Relationships",
+        "A",
+        "text_extractability",
+        `${hidden.artifactChars.toLocaleString()} of ${hidden.totalChars.toLocaleString()} visible character(s) — ${Math.round(hidden.share * 100)}% of the text — are marked as decoration (artifacts), which a screen reader skips, so most of the document's text is hidden from assistive technology.`,
       );
     }
   }
@@ -897,10 +986,16 @@ export function evaluateConformance(
   // disclosure that no longer happened. They are restored as ASPIRATIONAL:
   // the reason says plainly that they sit beyond the standard being measured,
   // so no reader can mistake one for something the law asks of them.
+  //
+  // IN A LIST OF THEIR OWN (2026-12-04). They were pushed onto `notAssessed`,
+  // which every surface counts and labels as WCAG 2.1 ("9 WCAG 2.1 criteria
+  // were not machine-checked") — so a form PDF's report counted two criteria
+  // that are not in WCAG 2.1 as WCAG 2.1 criteria.
+  const notAssessedBeyond21: NotAssessedCriterion[] = [];
   if (qpdf.hasAcroForm) {
     for (const c of WCAG_22_NEW_AA) {
       if (!c.pdfFormRelevant) continue;
-      notAssessed.push({
+      notAssessedBeyond21.push({
         sc: c.sc,
         name: c.name,
         level: c.level as "A" | "AA",
@@ -992,7 +1087,13 @@ export function evaluateConformance(
         `This document does not meet WCAG 2.1 Level AA — ${failBreakdown} confirmed by automated checks. WCAG 2.1 Level AA is the standard required by the Illinois IITAA and the ADA Title II rule, and it requires every Level A and Level AA success criterion to pass.`
       : `No automated WCAG failures were detected. This is not a determination of conformance — WCAG ${WCAG.VERSION} Level AA also requires color contrast (not evaluated here) and the correctness of alt text, headings, reading order, and tags, all of which require manual review.`;
 
-  return { status, failures, notAssessed, headline };
+  return {
+    status,
+    failures,
+    notAssessed,
+    ...(notAssessedBeyond21.length > 0 ? { notAssessedBeyond21 } : {}),
+    headline,
+  };
 }
 
 /**

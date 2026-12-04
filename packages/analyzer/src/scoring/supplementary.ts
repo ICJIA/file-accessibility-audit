@@ -1,7 +1,7 @@
 import type { QpdfResult } from "../qpdfService.js";
 import type { PdfjsResult } from "../pdfjsService.js";
 import type { CategoryResult } from "../scorer.js";
-import { structTreeIsContentFree, fd, fdEach } from "./common.js";
+import { structTreeIsContentFree, textMarkedAsArtifact, fd, fdEach } from "./common.js";
 
 // ---------------------------------------------------------------------------
 // Tags that are one capital letter away from a standard structure type.
@@ -742,6 +742,14 @@ export function appendSupplementaryFindings(
         fd("pdf.text_extractability.artifacts_hide_content", {
           count: artifactCount,
         })`  ${artifactCount} element(s) are marked as artifacts, but the tags contain no content — so this hides content from screen readers rather than separating decoration from it`,
+      );
+    } else if (artifactCount > 0 && textMarkedAsArtifact(qpdf, pdfjs)) {
+      // Nor when the marks hold most of the text (2026-12-04): the scored
+      // finding above says so; this line must not contradict it.
+      textCat.findings.push(
+        fd("pdf.text_extractability.artifacts_hold_body_text", {
+          count: artifactCount,
+        })`  ${artifactCount} element(s) are marked as artifacts, and most of the document's text is inside them — so the marks hide content from screen readers rather than separating decoration from it`,
       );
     } else if (artifactCount > 0) {
       textCat.findings.push(

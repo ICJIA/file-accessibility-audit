@@ -26,7 +26,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { analyzeDocument } from "../apps/api/src/services/analyzer.js";
 import type { AnalysisResult } from "../apps/api/src/services/pdfAnalyzer.js";
-import { twinViolations } from "./gateLogic.mjs";
+import { diffRow, twinViolations } from "./gateLogic.mjs";
 import { TYPED_LIST_FLOOR, UNHEADERED_DATA_TABLE_SCORE } from "@file-audit/shared";
 
 // jszip lives in the analyzer package's dependency tree, not the root's.
@@ -760,9 +760,32 @@ interface Sample {
   truth: string;
   build: () => Promise<Buffer>;
   check: (r: AnalysisResult) => string | null;
+  /** For a document the checker must REFUSE rather than grade (2026-12-04):
+   *  given what it threw, null on pass or a message. When present, an
+   *  analysis that completes is the failure, and `check` is never called. */
+  refused?: (e: { code?: string; message: string }) => string | null;
 }
 
+/** The refusal an empty document must get (see the PDF battery). */
+const refusedAsEmpty =
+  (says: RegExp) =>
+  (e: { code?: string; message: string }): string | null => {
+    if (e.code !== "DOCUMENT_EMPTY") return `refused with code ${e.code}: ${e.message}`;
+    return says.test(e.message) ? null : `the refusal does not say why: ${e.message}`;
+  };
+/** `check` for a trap that must be refused: never reached on a pass. */
+const neverGraded = (r: AnalysisResult): string =>
+  `graded ${r.overallScore}/${r.grade} — a document with nothing in it was given a grade`;
+
 const cat = (id: string) => (r: AnalysisResult) => r.categories.find((c) => c.id === id);
+/** Does `category` carry a finding with this code? (2026-12-04) */
+const hasCode = (r: AnalysisResult, category: string, code: string): boolean =>
+  (cat(category)(r)?.findingDetails ?? []).some((d) => d.code === code);
+/** The text of every finding in `category` that carries `code`. */
+const linesOf = (r: AnalysisResult, category: string, code: string): string[] => {
+  const c = cat(category)(r);
+  return (c?.findings ?? []).filter((_, k) => c?.findingDetails?.[k]?.code === code);
+};
 /** One run with its size, weight and (optionally) colour set on the run
  *  itself — what PowerPoint writes when an author formats text by hand. */
 const SLIDE_RUN = (text: string, sz: number, bold = false, colorHex?: string) =>
@@ -931,6 +954,40 @@ const OUTLINE_SECTIONS = [
   "Training Programs",
   "Financial Summary",
 ];
+
+/** A paragraph in the named paragraph style, with nothing set on its run. */
+const STYLED_P = (styleId: string, text: string) =>
+  `<w:p><w:pPr><w:pStyle w:val="${styleId}"/></w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`;
+/** A paragraph whose one run carries the named character style and no
+ *  formatting of its own. */
+const CHAR_STYLED_P = (styleId: string, text: string) =>
+  `<w:p><w:r><w:rPr><w:rStyle w:val="${styleId}"/></w:rPr><w:t>${text}</w:t></w:r></w:p>`;
+/** Styles for the styled-heading traps (2026-12-04):
+ *   SectionHead — a paragraph style, 18 pt, based on BoldBase, which is bold:
+ *                 bold and large only once the chain is followed;
+ *   TitleText   — a character style, 16 pt, based on StrongBase, which is bold;
+ *   ChapterHead — bold and large AND an outline level: a real heading style;
+ *   NoteLine    — bold at body size (11 pt). */
+const SECTION_HEAD_STYLES =
+  `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:sz w:val="22"/></w:rPr></w:style>` +
+  `<w:style w:type="paragraph" w:styleId="BoldBase"><w:name w:val="Bold Base"/><w:basedOn w:val="Normal"/><w:rPr><w:b/></w:rPr></w:style>` +
+  `<w:style w:type="paragraph" w:styleId="SectionHead"><w:name w:val="Section Head"/><w:basedOn w:val="BoldBase"/><w:rPr><w:sz w:val="36"/></w:rPr></w:style>` +
+  `<w:style w:type="character" w:styleId="StrongBase"><w:name w:val="Strong Base"/><w:rPr><w:b/></w:rPr></w:style>` +
+  `<w:style w:type="character" w:styleId="TitleText"><w:name w:val="Title Text"/><w:basedOn w:val="StrongBase"/><w:rPr><w:sz w:val="32"/></w:rPr></w:style>` +
+  `<w:style w:type="paragraph" w:styleId="ChapterHead"><w:name w:val="Chapter Head"/><w:basedOn w:val="Normal"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="36"/></w:rPr></w:style>` +
+  `<w:style w:type="paragraph" w:styleId="NoteLine"><w:name w:val="Note Line"/><w:basedOn w:val="Normal"/><w:rPr><w:b/><w:sz w:val="22"/></w:rPr></w:style>`;
+
+/** A picture as Word writes one: an inline drawing whose payload is a
+ *  pic:pic (the DRAWING helper above writes only the outer wp:docPr). */
+const PICTURE_DRAWING = (id: number, descr?: string) =>
+  `<w:drawing><wp:inline><wp:extent cx="900000" cy="600000"/><wp:docPr id="${id}" name="Picture ${id}"${descr === undefined ? "" : ` descr="${descr}"`}/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Picture ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill/><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+/** A text box (a drawn shape holding paragraphs) — `inner` is the body XML
+ *  inside it, which may itself hold a picture. */
+const TEXT_BOX = (id: number, inner: string) =>
+  `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="2000000" cy="900000"/><wp:docPr id="${id}" name="Text Box ${id}"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:cNvSpPr txBox="1"/><wps:spPr/><wps:txbx><w:txbxContent>${inner}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+/** Run content marked as a tracked deletion that has not been accepted. */
+const TRACKED_DELETION = (runs: string) =>
+  `<w:del w:id="901" w:author="Reviewer" w:date="2026-11-30T09:00:00Z">${runs}</w:del>`;
 
 const SAMPLES: Sample[] = [
   {
@@ -1222,10 +1279,16 @@ const SAMPLES: Sample[] = [
     check: (r) => {
       const c = cat("heading_structure")(r);
       if (!c || c.score === null) return "heading_structure unscored";
-      if (c.score >= 100) return `empty headings did not move the score (got ${c.score})`;
-      // Not a proof of the 30-point cap: three empty headings cost exactly 30
-      // with or without it. The cap is covered at n=3/8/40 in docxScorer.test.
-      if (c.score < 70) return `three empty headings cost more than 30 points (got ${c.score})`;
+      // EXACT since 2026-12-04. "Lost points, and not more than 30" let the
+      // deduction be halved without this trap noticing — the ledger row for
+      // this very file moved and the battery stayed green. Three empty
+      // headings cost 10 points each. (Not a proof of the 30-point cap: three
+      // cost exactly 30 with or without it. The cap is covered at n=3/8/40 in
+      // docxScorer.test.)
+      if (c.score !== 70)
+        return `three empty headings must cost 30 points and leave 70 (got ${c.score})`;
+      if (r.overallScore !== 89 || r.grade !== "B")
+        return `graded ${r.overallScore}/${r.grade}, not 89/B`;
       if (!/contain no text/i.test(allFindings(r))) return "the empty headings are not named";
       // Only a named criterion may move a score (the legal-basis rule).
       const failing = (
@@ -1872,7 +1935,11 @@ const SAMPLES: Sample[] = [
       if (!c) return "heading_structure is missing from the report";
       if (c.score === null)
         return "heading_structure came back NOT ASSESSED — the scorer's early return fired on a document whose only headings are blank, which is what let a 1.3.1 failure sit beside grade A";
-      if (c.score >= 100) return `blank-only headings did not move the score (got ${c.score})`;
+      // EXACT since 2026-12-04 (see synthetic-128): the same deduction, pinned.
+      if (c.score !== 70)
+        return `blank-only headings must leave heading_structure at 70 (got ${c.score})`;
+      if (r.overallScore !== 89 || r.grade !== "B")
+        return `graded ${r.overallScore}/${r.grade}, not 89/B`;
       if (!/contain no text/i.test(allFindings(r))) return "the empty headings are not named";
       const failing = (
         r as unknown as { conformance?: { failures?: Array<Record<string, unknown>> } }
@@ -2597,14 +2664,14 @@ const SAMPLES: Sample[] = [
   {
     file: "synthetic-199-pptx-alt-text-only-line-breaks.pptx",
     truth:
-      'Two pictures on one slide. The first is described the way PowerPoint writes a description that contains line breaks — "A bar chart of awards by program&#xA;&#xA;Description automatically generated", each break as the character reference &#xA;. The second picture\'s description is NOTHING but two line breaks. XML requires character references decoded; the parser kept them as literal text, so every such description carried "&#xA;", and a description made only of line breaks counted as a description (found by the Office encoding-invariance gate, 2026-10-06). One of the two pictures is described: alt_text 50, and 1.1.1 is named.',
+      'Two pictures on one slide. The first is described the way PowerPoint writes a description that contains line breaks — "A bar chart of awards by program&#xA;&#xA;Job Training received the most.", each break as the character reference &#xA;. (Until 2026-12-04 this description ended with PowerPoint\'s own "Description automatically generated" line, as a harmless example of a line break; that line now marks a description the program wrote, which is trap 304\'s subject, so the example was changed.) The second picture\'s description is NOTHING but two line breaks. XML requires character references decoded; the parser kept them as literal text, so every such description carried "&#xA;", and a description made only of line breaks counted as a description (found by the Office encoding-invariance gate, 2026-10-06). One of the two pictures is described: alt_text 50, and 1.1.1 is named.',
     build: () =>
       pptx(
         [
           SLIDE_TITLE("Program Photos") +
             SLIDE_PIC(
               4,
-              "A bar chart of awards by program&#xA;&#xA;Description automatically generated",
+              "A bar chart of awards by program&#xA;&#xA;Job Training received the most.",
             ) +
             SLIDE_PIC(5, "&#xA;&#xA;"),
         ],
@@ -3732,10 +3799,356 @@ const SAMPLES: Sample[] = [
         : null;
     },
   },
+  // ---- 2026-12-04 (accuracy review): headings faked with a style ----
+  {
+    file: "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx",
+    truth:
+      'Section titles in a paragraph style the author made — "Section Head", bold and 18 point, with the bold coming from the style it is based on — and never a Heading style. To a sighted reader they are headings; to a screen reader they are ordinary paragraphs. The check for headings typed by hand read only formatting written on the run itself, so a document that put the same bold-and-large look in a style graded 100/A (accuracy review, 2026-12-04). Bold and size are now read through the paragraph style and the styles it is based on: the three titles are named as look-alike headings, heading structure is scored as in synthetic-101, and 1.3.1 is asserted.',
+    build: () =>
+      docx(
+        [
+          STYLED_P("SectionHead", "Introduction"),
+          P(BODY_TEXT),
+          STYLED_P("SectionHead", "Findings"),
+          P(BODY_TEXT),
+          STYLED_P("SectionHead", "Recommendations"),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", stylesExtra: SECTION_HEAD_STYLES },
+      ),
+    check: (r) => {
+      const c = cat("heading_structure")(r);
+      const named = linesOf(r, "heading_structure", "docx.heading_structure.lookalike_list_item");
+      if (named.length !== 3)
+        return `${named.length} look-alike heading(s) named, not 3 — the style's bold and size were not read`;
+      if (
+        !["Introduction", "Findings", "Recommendations"].every((t) =>
+          named.some((l) => l.includes(t)),
+        )
+      )
+        return `named: ${JSON.stringify(named)}`;
+      if (c?.score !== 30) return `heading_structure ${c?.score}, not the 30 synthetic-101 scores`;
+      if (!names(r, "1.3.1", "heading_structure")) return "1.3.1 was not named";
+      return r.overallScore === 69 && r.grade === "D"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 69/D`;
+    },
+  },
+  {
+    file: "synthetic-277-docx-headings-faked-with-a-character-style.docx",
+    truth:
+      'The same three section titles, made bold and 16 point by a character style applied to their text ("Title Text", based on a bold style) — again no Heading style, and again nothing written on the run itself. Read through the character style and what it is based on, each is a look-alike heading: three named, heading structure 30, 1.3.1 asserted.',
+    build: () =>
+      docx(
+        [
+          CHAR_STYLED_P("TitleText", "Introduction"),
+          P(BODY_TEXT),
+          CHAR_STYLED_P("TitleText", "Findings"),
+          P(BODY_TEXT),
+          CHAR_STYLED_P("TitleText", "Recommendations"),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", stylesExtra: SECTION_HEAD_STYLES },
+      ),
+    check: (r) => {
+      const c = cat("heading_structure")(r);
+      const named = linesOf(r, "heading_structure", "docx.heading_structure.lookalike_list_item");
+      if (named.length !== 3) return `${named.length} look-alike heading(s) named, not 3`;
+      if (c?.score !== 30) return `heading_structure ${c?.score}, not 30`;
+      return names(r, "1.3.1", "heading_structure") ? null : "1.3.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-278-docx-styled-headings-and-emphasis-twin.docx",
+    truth:
+      'The other side of synthetics 276 and 277. The section titles use a custom style that IS a heading (it sets an outline level), so they are real headings however they look. Around them are the things a style-reading rule could wrongly catch: a short line in a bold style at body size ("Note Line", 11 point — bold, not large), a short line whose style is large but whose run turns bold off, and a long paragraph in the bold-and-large style (a pull quote, far too long to be a title). None is a look-alike heading: heading structure 100, nothing named, nothing asserted.',
+    build: () =>
+      docx(
+        [
+          STYLED_P("ChapterHead", "Introduction"),
+          P(BODY_TEXT),
+          STYLED_P("NoteLine", "Bring gloves and a trowel."),
+          STYLED_P("ChapterHead", "Findings"),
+          `<w:p><w:pPr><w:pStyle w:val="SectionHead"/></w:pPr><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>Planting day is the second Saturday.</w:t></w:r></w:p>`,
+          STYLED_P("SectionHead", BODY_TEXT),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", stylesExtra: SECTION_HEAD_STYLES },
+      ),
+    check: (r) => {
+      const c = cat("heading_structure")(r);
+      if (hasCode(r, "heading_structure", "docx.heading_structure.lookalike_headings"))
+        return `a real heading, an emphasis line or a pull quote was called a look-alike heading: ${JSON.stringify(linesOf(r, "heading_structure", "docx.heading_structure.lookalike_list_item"))}`;
+      if (c?.score !== 100) return `heading_structure ${c?.score}, not 100`;
+      if (accused(r, "heading_structure")) return "1.3.1 asserted";
+      return noAccusation(r);
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): a title row marked as the header row ----
+  {
+    file: "synthetic-284-docx-title-row-marked-as-the-header-row.docx",
+    truth:
+      'A bordered Word table whose first row is a title — "Enrollment by county", one cell merged across both columns — with the Header Row mark on it, and the row of column headings ("County", "Enrolled") under it left unmarked. The table has a header row as far as its settings go, so it scored 100. But the Header Row mark reaches only the first row: a screen reader is given the title as the heading of every column, and a PDF saved from this file tags the real headings as data. A one-cell title row is not a header row: the table scores as a table with no header row, 1.3.1 is named, and the finding says to mark both rows or move the title to a caption. (The same table with BOTH rows marked is the table in synthetic-126, which must stay clean.)',
+    build: () =>
+      tableMemo(
+        docxMergedHeaderTable().replace(
+          "<w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc><w:p><w:r><w:t>County",
+          "<w:tr><w:tc><w:p><w:r><w:t>County",
+        ),
+      ),
+    check: (r) => {
+      if (!hasCode(r, "table_markup", "docx.table_markup.header_row_is_title"))
+        return "a title row marked as the header row was accepted as the table's header row";
+      return unheaderedTableParity(r, { wholeDocument: true });
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): reported, and not true (Word) ----
+  {
+    file: "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx",
+    truth:
+      'A text box holding a sentence and, under it, a picture with a description. Two things to read, both readable. The image count judged the text box by looking for any picture anywhere inside it, found the described one, and counted the BOX as a second, undescribed image: "1 of 2 meaningful image(s) have alt text", a 1.1.1 failure, with the report sending the author to add alt text to a box of words (accuracy review, 2026-12-04). A picture inside a text box is counted once, as itself: 1 of 1 described, alt_text 100, nothing placed.',
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Orchard Committee Report"),
+          P(BODY_TEXT),
+          TEXT_BOX(
+            7,
+            P("Key fact: the north orchard packed 412 crates.") +
+              `<w:p><w:r>${PICTURE_DRAWING(8, "Bar chart of crates packed by orchard; the north orchard is highest at 412.")}</w:r></w:p>`,
+          ),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", styles: true },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 100)
+        return `alt_text ${c?.score}, not 100 — the text box was counted as an undescribed image`;
+      if (hasCode(r, "alt_text", "docx.alt_text.images_missing_alt"))
+        return "an image was reported as missing alt text";
+      if (hasCode(r, "alt_text", "docx.alt_text.where_image")) return "an image was placed";
+      if (accused(r, "alt_text")) return "1.1.1 asserted";
+      return noAccusation(r);
+    },
+  },
+  {
+    file: "synthetic-288-docx-text-box-with-words-and-an-undescribed-picture.docx",
+    truth:
+      "The other side of synthetic-287: the same text box, the picture inside it with no description. It must be reported — once. The picture is the image; the box of words is not a second one: 0 of 1 described, alt_text 0, the picture placed by its own name, 1.1.1 named.",
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Orchard Committee Report"),
+          P(BODY_TEXT),
+          TEXT_BOX(
+            7,
+            P("Key fact: the north orchard packed 412 crates.") +
+              `<w:p><w:r>${PICTURE_DRAWING(8)}</w:r></w:p>`,
+          ),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", styles: true },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      const d = (c.findingDetails ?? []).find((x) => x.code === "docx.alt_text.images_with_alt");
+      if (d?.count !== 0 || d?.total !== 1)
+        return `counted ${d?.count} of ${d?.total} described, not 0 of 1`;
+      const where = linesOf(r, "alt_text", "docx.alt_text.where_image");
+      if (where.length !== 1 || !where[0]!.includes("Picture 8"))
+        return `placed: ${JSON.stringify(where)}`;
+      return names(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-289-docx-deleted-picture-and-deleted-heading-text.docx",
+    truth:
+      'A report with one described picture and a real outline — and two tracked changes nobody has accepted yet: an undescribed picture that was DELETED, and a Heading 2 whose words were deleted. Deleted content is struck through on screen and gone the moment the changes are accepted; it is not the document. The checker read it as live: the deleted picture was an image missing alt text (1.1.1), and the heading whose text was a pending deletion was "a heading style applied to a blank line". Tracked deletions are left out: 1 of 1 pictures described, no empty heading reported, 100/A.',
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Orchard Committee Report"),
+          P(BODY_TEXT),
+          `<w:p><w:r>${PICTURE_DRAWING(21, "Rows of pear trees in blossom beside the packing shed.")}</w:r></w:p>`,
+          `<w:p>${TRACKED_DELETION(`<w:r>${PICTURE_DRAWING(22)}</w:r>`)}</w:p>`,
+          HEADING(2, "Packing"),
+          P(BODY_TEXT),
+          `<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr>${TRACKED_DELETION("<w:r><w:delText>Storage over winter</w:delText></w:r>")}</w:p>`,
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", styles: true },
+      ),
+    check: (r) => {
+      const alt = cat("alt_text")(r);
+      if (!alt || alt.score !== 100)
+        return `alt_text ${alt?.score}, not 100 — a deleted picture was counted`;
+      const d = (alt.findingDetails ?? []).find(
+        (x) => x.code === "docx.alt_text.all_images_have_alt",
+      );
+      if (d && (d.count !== 1 || d.total !== 1))
+        return `counted ${d.count} of ${d.total}, not 1 of 1`;
+      if (hasCode(r, "heading_structure", "docx.heading_structure.empty_headings"))
+        return "a heading whose text is a pending deletion was reported as a blank heading";
+      const h = cat("heading_structure")(r);
+      if (h?.score !== 100) return `heading_structure ${h?.score}, not 100`;
+      if (linesOf(r, "heading_structure", "docx.heading_structure.outline_item").length !== 2)
+        return "the outline does not hold exactly the two live headings";
+      return noAccusation(r);
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): nothing in it is not a grade ----
+  {
+    file: "synthetic-293-pptx-no-slides.pptx",
+    truth:
+      "A presentation file with no slides in it. It graded 79/C for its missing title — a judgement on a deck that has nothing to judge (accuracy review, 2026-12-04). A document with nothing in it is refused, with a message that says it has no slides.",
+    build: () => pptx([], { title: null }),
+    check: neverGraded,
+    refused: refusedAsEmpty(/no slides/i),
+  },
+  {
+    file: "synthetic-294-xlsx-empty-workbook.xlsx",
+    truth:
+      'A new workbook saved without anything typed into it: one sheet, no cells, no pictures. It graded 100/A — "cleared every automated WCAG check" — because there was nothing in it to fail. That is not a pass. It is refused, with a message that says the workbook is empty.',
+    build: () => xlsx([{ name: "Sheet1", rows: [] }], { title: "Orchard Counts" }),
+    check: neverGraded,
+    refused: refusedAsEmpty(/empty|nothing in/i),
+  },
+  {
+    file: "synthetic-295-docx-nothing-in-the-body.docx",
+    truth:
+      "A Word document with a title in its properties and nothing in its body: no words, no picture, no table. It graded as a document. It is refused, with a message that says there is nothing in it.",
+    build: () => docx("<w:p/>", { title: "Orchard Committee Report" }),
+    check: neverGraded,
+    refused: refusedAsEmpty(/nothing in|no text/i),
+  },
+  {
+    file: "synthetic-296-xlsx-one-cell-twin.xlsx",
+    truth:
+      "The other side of synthetic-294: a workbook with a single word in a single cell. Small is not empty — anything in it is content, and it is analysed and graded like any workbook.",
+    build: () => xlsx([{ name: "Counts", rows: [["Pears"]] }], { title: "Orchard Counts" }),
+    check: (r) =>
+      r.categories.length > 0 && typeof r.overallScore === "number"
+        ? null
+        : "a workbook with one cell in it was not analysed",
+  },
+  // ---- 2026-12-04 (accuracy review): descriptions the program wrote ----
+  {
+    file: "synthetic-304-docx-descriptions-the-program-wrote.docx",
+    truth:
+      'Three pictures in a Word report. One has a description a person wrote. The other two carry what Word wrote when the picture was pasted in and nobody looked: "A picture containing text" and "A calendar on a wall", each followed by the line Word adds to say so — "Description automatically generated", or in newer versions "AI-generated content may be incorrect." A machine\'s unreviewed guess is not the author\'s description, and the text says of itself that it is one (the real test set has 63, among them "A bed in a room" on a report about prisons). All three counted as described: alt text 100. The two are counted as missing — 1 of 3, alt_text 33, 1.1.1 named — and quoted so the author can find them.',
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Orchard Committee Report"),
+          P(BODY_TEXT),
+          DRAWING(1, "Rows of pear trees in blossom beside the packing shed."),
+          DRAWING(2, "A picture containing text&#xA;&#xA;Description automatically generated"),
+          DRAWING(3, "A calendar on a wall&#xA;&#xA;AI-generated content may be incorrect."),
+        ].join(""),
+        { title: "Orchard Committee Report", styles: true },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 33)
+        return `alt_text ${c?.score}, not 33 — a description the program wrote counted as the author's`;
+      const all = c.findings.join("\n");
+      if (!all.includes("Description automatically generated"))
+        return "the machine-written description was not quoted";
+      if (!all.includes("AI-generated content may be incorrect"))
+        return "the newer machine-written description was not quoted";
+      return names(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): a language code that is no language ----
+  {
+    file: "synthetic-308-docx-language-code-that-is-no-language.docx",
+    truth:
+      'A Word document with a real outline and a title, whose language is declared as "xx-XX". There is no language "xx": a screen reader cannot choose a voice from it. Two letters were enough for the check, so the declaration earned full credit and the document graded 100/A. As in PDF (synthetic-305), a code that is no language is an unusable declaration: partial credit for title and language (75), 3.1.1 named.',
+    build: () =>
+      docx([HEADING(1, "Orchard Committee Report"), P(BODY_TEXT), P(BODY_TEXT)].join(""), {
+        title: "Orchard Committee Report",
+        styles: true,
+        language: "xx-XX",
+      }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (c?.score !== 75)
+        return `title_language ${c?.score}, not 75 — "xx-XX" was accepted as a language`;
+      if (!names(r, "3.1.1", "title_language")) return "3.1.1 was not named";
+      return r.overallScore === 89 && r.grade === "B"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 89/B`;
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): saying exactly where ----
+  {
+    file: "synthetic-312-docx-two-undescribed-pictures-in-one-group.docx",
+    truth:
+      'Two pictures grouped together, neither described, the group itself not described either. The report sends the author to each undescribed picture by the name Word shows in its Selection Pane — and it named both of these "Group 50", the group\'s name: two identical lines, and no way to tell which picture each meant (accuracy review, 2026-12-04). Each member of a group is named by its own name, with the group it is in: "Picture 51 in Group 50" and "Picture 52 in Group 50".',
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Orchard Committee Report"),
+          P(BODY_TEXT),
+          `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="1800000" cy="600000"/><wp:docPr id="50" name="Group 50"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"><wpg:wgp xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"><wpg:cNvGrpSpPr/><wpg:grpSpPr/>${[
+            51, 52,
+          ]
+            .map(
+              (id) =>
+                `<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Picture ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill/><pic:spPr/></pic:pic>`,
+            )
+            .join("")}</wpg:wgp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`,
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", styles: true },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      const where = linesOf(r, "alt_text", "docx.alt_text.where_image");
+      if (where.length !== 2) return `${where.length} pictures placed, not 2`;
+      if (where[0] === where[1]) return `both pictures are placed by the same words: ${where[0]}`;
+      return where[0]!.includes("Picture 51 in Group 50") &&
+        where[1]!.includes("Picture 52 in Group 50")
+        ? null
+        : `placed: ${JSON.stringify(where)}`;
+    },
+  },
+  {
+    file: "synthetic-313-docx-link-with-no-text-in-the-page-header.docx",
+    truth:
+      'A report whose page header holds a link with no text. An undescribed picture in a header is placed "In the header"; a link there was placed nowhere — "the link to …" and nothing else — so the author searched the body for a link that is not in it. A link in a header, footer or note is placed there, like a picture.',
+    build: () =>
+      docx([HEADING(1, "Orchard Committee Report"), P(BODY_TEXT), P(BODY_TEXT)].join(""), {
+        title: "Orchard Committee Report",
+        styles: true,
+        headerXml:
+          '<w:p><w:r><w:t>Orchard Committee </w:t></w:r><w:hyperlink r:id="rIdNone"><w:r><w:t></w:t></w:r></w:hyperlink></w:p>',
+      }),
+    check: (r) => {
+      const where = linesOf(r, "link_quality", "docx.link_quality.where_link");
+      if (where.length !== 1) return `${where.length} links placed, not 1`;
+      return where[0]!.startsWith("Where: In the header")
+        ? null
+        : `the link in the header is placed as: ${where[0]}`;
+    },
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-288-docx-text-box-with-words-and-an-undescribed-picture.docx",
+    good: "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx",
+    category: "alt_text",
+  },
+  {
+    bad: "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx",
+    good: "synthetic-278-docx-styled-headings-and-emphasis-twin.docx",
+    category: "heading_structure",
+  },
   {
     bad: "synthetic-247-pptx-red-text-on-a-darker-shade.pptx",
     good: "synthetic-248-pptx-white-text-on-a-darker-shade-twin.pptx",
@@ -3888,6 +4301,67 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
  *  docs/brief/checker-brief.template.html (build-brief fails otherwise). */
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-312-docx-two-undescribed-pictures-in-one-group.docx": {
+    label: "Word: two undescribed pictures in one group — each named, not both called the group",
+    chip: "caught",
+  },
+  "synthetic-313-docx-link-with-no-text-in-the-page-header.docx": {
+    label: "Word: a link with no text in the page header — placed in the header",
+    chip: "caught",
+  },
+  "synthetic-308-docx-language-code-that-is-no-language.docx": {
+    label: "Word: a document whose language is declared as \u201cxx-XX\u201d",
+    chip: "caught",
+  },
+  "synthetic-304-docx-descriptions-the-program-wrote.docx": {
+    label: "Word: pictures still carrying the description Word guessed for them",
+    chip: "caught",
+  },
+  "synthetic-293-pptx-no-slides.pptx": {
+    label: "PowerPoint: a deck with no slides — refused, not graded",
+    chip: "caught",
+  },
+  "synthetic-294-xlsx-empty-workbook.xlsx": {
+    label: "Excel: a workbook with nothing typed into it — refused, not graded 100",
+    chip: "caught",
+  },
+  "synthetic-295-docx-nothing-in-the-body.docx": {
+    label: "Word: a document with nothing in its body — refused, not graded",
+    chip: "caught",
+  },
+  "synthetic-296-xlsx-one-cell-twin.xlsx": {
+    label: "Excel: one word in one cell — small is not empty, so it is checked",
+    chip: "held",
+  },
+  "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx": {
+    label: "Word: a text box holding a sentence and a described picture — nothing undescribed",
+    chip: "held",
+  },
+  "synthetic-288-docx-text-box-with-words-and-an-undescribed-picture.docx": {
+    label: "Word: the same text box with the picture undescribed — reported once, not twice",
+    chip: "caught",
+  },
+  "synthetic-289-docx-deleted-picture-and-deleted-heading-text.docx": {
+    label: "Word: a deleted picture and a deleted heading in tracked changes — not the document",
+    chip: "held",
+  },
+  "synthetic-284-docx-title-row-marked-as-the-header-row.docx": {
+    label: "Word: the header-row mark is on a title row, not on the row of column headings",
+    chip: "caught",
+  },
+  "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx": {
+    label:
+      "Word: section titles made bold and large by a home-made paragraph style, not a Heading style",
+    chip: "caught",
+  },
+  "synthetic-277-docx-headings-faked-with-a-character-style.docx": {
+    label: "Word: section titles made bold and large by a character style",
+    chip: "caught",
+  },
+  "synthetic-278-docx-styled-headings-and-emphasis-twin.docx": {
+    label: "Word: a real custom heading style, a bold note and a pull quote — none a fake heading",
+    chip: "held",
+  },
   "synthetic-225-docx-undescribed-drawn-shape.docx": {
     label: "Word: a drawn arrow with no text, no description and no decorative mark",
     chip: "caught",
@@ -4352,27 +4826,63 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 };
 
 // ---------------------------------------------------------------------------
+/** `--only=276,277` builds and checks only the traps whose file name contains
+ *  one of the parts. A partial run always exits non-zero. */
+const ONLY =
+  process.argv
+    .find((a) => a.startsWith("--only="))
+    ?.slice("--only=".length)
+    .split(",")
+    .filter(Boolean) ?? null;
+
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const resultsByFile = new Map<string, AnalysisResult>();
+  // Each trap's result in the score ledger's own form (scripts/score-ledger.ts).
+  const ledgerRows = new Map<
+    string,
+    { score?: number; grade?: string; categories?: Record<string, string>; error?: string }
+  >();
   let hardFailures = 0;
   const rows: string[] = [];
   for (const s of SAMPLES) {
+    if (ONLY && !ONLY.some((part) => s.file.includes(part))) continue;
     const buf = await s.build();
     fs.writeFileSync(path.join(OUT_DIR, s.file), buf);
     let verdict: string;
     try {
       const r = await analyzeDocument(buf, s.file);
       resultsByFile.set(s.file, r);
-      const problem = s.check(r);
+      ledgerRows.set(s.file, {
+        score: r.overallScore,
+        grade: r.grade,
+        categories: Object.fromEntries(
+          r.categories.map((c) => [
+            c.id,
+            `${c.score === null ? "null" : c.score}|${c.severity ?? "none"}`,
+          ]),
+        ),
+      });
+      const problem = s.refused ? neverGraded(r) : s.check(r);
       if (problem === null) verdict = `PASS    ${String(r.overallScore).padStart(3)}/${r.grade}`;
       else {
         verdict = `FAIL    ${String(r.overallScore).padStart(3)}/${r.grade}  ${problem}`;
         hardFailures++;
       }
     } catch (e: any) {
-      verdict = `THREW   ${e?.message ?? e}`;
-      hardFailures++;
+      ledgerRows.set(s.file, {
+        error: String(e?.message ?? e)
+          .split("\n")[0]!
+          .slice(0, 160),
+      });
+      const problem = s.refused
+        ? s.refused({ code: e?.code, message: String(e?.message ?? e) })
+        : `THREW   ${e?.message ?? e}`;
+      if (problem === null) verdict = "PASS    refused";
+      else {
+        verdict = s.refused ? `FAIL    refused  ${problem}` : problem;
+        hardFailures++;
+      }
     }
     rows.push(`${verdict.padEnd(72)} ${s.file}`);
     rows.push(`        truth: ${s.truth}`);
@@ -4381,6 +4891,11 @@ async function main() {
     `\nSynthetic OFFICE adversarial controls — ${SAMPLES.length} documents in ${OUT_DIR}\n`,
   );
   for (const row of rows) console.log(row);
+  if (ONLY) {
+    // A development aid, never the gate (see scripts/synthetic-controls.ts).
+    console.log(`\nPARTIAL RUN: ${hardFailures} failure(s). Not a gate result.`);
+    process.exit(hardFailures === 0 ? 3 : 1);
+  }
 
   for (const t of TWIN_ORDERINGS) {
     const bad = resultsByFile.get(t.bad);
@@ -4433,6 +4948,69 @@ async function main() {
     }
     console.log(
       `advisory labels: every 100 that reported something says so (${overstated} overstatement(s))`,
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // BATTERY-WIDE INVARIANT (2026-12-04): a report may not carry a Critical
+  // or Moderate category beside a verdict of "no automated failures".
+  //
+  // The grade is capped by its worst category, and the verdict panel lists
+  // what failed. When a category is marked Critical and the verdict lists
+  // nothing, the report says "there is a serious problem" and "nothing was
+  // found" on one page — a blank tagged page did exactly that (69/D, Text
+  // Extractability Critical, no failure named). A deduction the verdict
+  // cannot attribute may not move the grade.
+  // ------------------------------------------------------------------
+  {
+    let unattributed = 0;
+    for (const [file, r] of resultsByFile) {
+      if (r.conformance?.status !== "no-automated-failures") continue;
+      const bad = (r.categories ?? []).filter(
+        (c) => c.severity === "Critical" || c.severity === "Moderate",
+      );
+      if (bad.length === 0) continue;
+      console.error(
+        `UNATTRIBUTED  ${file}: ${bad.map((c) => `${c.id} ${c.score}/${c.severity}`).join(", ")} beside a verdict of no automated failures`,
+      );
+      unattributed++;
+      hardFailures++;
+    }
+    console.log(
+      `verdict and grade agree: no Critical or Moderate category without a named failure (${unattributed} disagreement(s))`,
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // AS TIGHT AS THE LEDGER (2026-12-04). A trap's own check asserts its
+  // designed truth, and many are deliberately loose about the number ("lost
+  // points", "not 100"). The score ledger pins every trap's exact score,
+  // grade and per-category verdict — so a change that halved a deduction
+  // passed this battery and was caught only by the ledger gate, and "N of N
+  // traps hold" said less than it seemed to. Every trap is now also held to
+  // its ledger row here. A trap not yet in the ledger is counted, not failed:
+  // the ledger gate itself fails on it until it is blessed.
+  // ------------------------------------------------------------------
+  {
+    const ledger = JSON.parse(
+      fs.readFileSync(path.join(import.meta.dirname, "score-ledger.json"), "utf8"),
+    ).entries as Record<string, Parameters<typeof diffRow>[1]>;
+    let moved = 0;
+    let unblessed = 0;
+    for (const [file, got] of ledgerRows) {
+      const want = ledger[file];
+      if (!want) {
+        unblessed++;
+        continue;
+      }
+      const drift = diffRow(file, want, got);
+      if (drift.length === 0) continue;
+      console.error(`LEDGER ROW MOVED\n${drift.join("\n")}`);
+      moved++;
+      hardFailures++;
+    }
+    console.log(
+      `ledger rows: every trap scores exactly what the ledger records (${moved} moved${unblessed > 0 ? `; ${unblessed} not in the ledger yet — pnpm score-ledger --bless` : ""})`,
     );
   }
 

@@ -26,7 +26,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { analyzePDF } from "../apps/api/src/services/pdfAnalyzer.js";
-import { twinViolations } from "./gateLogic.mjs";
+import { diffRow, twinViolations } from "./gateLogic.mjs";
 import { UNHEADERED_DATA_TABLE_SCORE } from "@file-audit/shared";
 import type { AnalysisResult } from "../apps/api/src/services/pdfAnalyzer.js";
 // The report's plain-language to-do list. Two traps (2026-11-16) assert it
@@ -547,9 +547,26 @@ interface Sample {
   truth: string;
   build: () => Buffer;
   /** Assert the designed truth; return null on pass, a message on failure.
-   *  "OBSERVE:" prefix records behavior without failing the run. */
+   *  There is no "observe only" result (removed 2026-12-04): a check that
+   *  cannot fail proves nothing, and nine of them had been counted as traps. */
   check: (r: AnalysisResult) => string | null;
+  /** For a document the checker must REFUSE rather than grade (2026-12-04):
+   *  given what it threw, null on pass or a message. When present, an
+   *  analysis that completes is the failure, and `check` is never called. */
+  refused?: (e: { code?: string; message: string }) => string | null;
 }
+
+/** The refusal an empty document must get: the DOCUMENT_EMPTY code, and a
+ *  message that says what is missing in the document's own terms. */
+const refusedAsEmpty =
+  (says: RegExp) =>
+  (e: { code?: string; message: string }): string | null => {
+    if (e.code !== "DOCUMENT_EMPTY") return `refused with code ${e.code}: ${e.message}`;
+    return says.test(e.message) ? null : `the refusal does not say why: ${e.message}`;
+  };
+/** `check` for a trap that must be refused: never reached on a pass. */
+const neverGraded = (r: AnalysisResult): string =>
+  `graded ${r.overallScore}/${r.grade} — a document with nothing in it was given a grade`;
 
 const cat = (id: string) => (r: AnalysisResult) => r.categories.find((c) => c.id === id);
 const allFindings = (r: AnalysisResult) => r.categories.flatMap((c) => c.findings).join("\n");
@@ -580,6 +597,376 @@ const unheaderedTableParity = (
     return `an otherwise-clean file graded ${r.overallScore}/${r.grade}, not the Moderate ceiling 79/C`;
   return null;
 };
+
+/** Does `category` carry a finding with this code? Codes, not wording: a copy
+ *  edit must never be what makes a trap pass or fail (2026-12-04). */
+const hasCode = (r: AnalysisResult, category: string, code: string): boolean =>
+  (cat(category)(r)?.findingDetails ?? []).some((d) => d.code === code);
+
+/** What the well-built page of synthetic-01 must score once it has no tags a
+ *  reader can reach: exactly what the same page scores with the tag objects
+ *  deleted (qpdf drops them on any rewrite — resave-invariance holds the two
+ *  to the same answer). */
+const notTaggedVerdict = (r: AnalysisResult): string | null => {
+  const t = cat("text_extractability")(r);
+  const ro = cat("reading_order")(r);
+  const alt = cat("alt_text")(r);
+  if (t?.score !== 50) return `text_extractability ${t?.score}, not 50`;
+  if (ro?.score !== 0) return `reading_order ${ro?.score}, not 0`;
+  if (alt?.score === 100) return "a figure tag no reader can reach was credited with its alt text";
+  if (hasCode(r, "heading_structure", "pdf.heading_structure.headings_found"))
+    return "a heading tag no reader can reach was counted";
+  return r.overallScore === 65 && r.grade === "D"
+    ? null
+    : `graded ${r.overallScore}/${r.grade}, not 65/D`;
+};
+
+/** The well-built document of synthetic-01 (a heading, a paragraph, a
+ *  described figure). `catalogNamesTree: false` leaves the whole tag tree in
+ *  the file and takes only the catalog's pointer to it away. */
+function wellBuiltDoc(opts: {
+  catalogNamesTree: boolean;
+  title?: string;
+  lang?: string;
+  /** Leave /Lang off the catalog and declare it on <Document> instead. */
+  documentElementLang?: string;
+}): Buffer {
+  const content =
+    `/H1 << /MCID 0 >> BDC\nBT /F1 18 Tf 72 720 Td (Introduction) Tj ET\nEMC\n` +
+    `/P << /MCID 1 >> BDC\nBT /F1 11 Tf 72 690 Td (${LONG("This report")}) Tj ET\nEMC\n` +
+    `/Figure << /MCID 2 >> BDC\nq 80 0 0 80 72 560 cm /Im1 Do Q\nEMC\n`;
+  return buildPdf(
+    [
+      `<< /Type /Catalog /Pages 2 0 R${opts.catalogNamesTree ? " /StructTreeRoot 5 0 R" : ""} /MarkInfo << /Marked true >>${opts.documentElementLang ? "" : ` /Lang (${opts.lang ?? "en-US"})`} /ViewerPreferences << /DisplayDocTitle true >> >>`,
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> /XObject << /Im1 11 0 R >> >> /Contents 4 0 R /StructParents 0 /Tabs /S >>",
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >>",
+      `<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R 8 0 R 12 0 R]${opts.documentElementLang ? ` /Lang (${opts.documentElementLang})` : ""} >>`,
+      "<< /Type /StructElem /S /H1 /P 6 0 R /Pg 3 0 R /K 0 >>",
+      `<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 1 >>`,
+      "<< /Nums [0 [7 0 R 8 0 R 12 0 R]] >>",
+      FONT,
+      GRAY_IMG(11),
+      "<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K 2 /Alt (A gray square used for testing.) >>",
+    ],
+    `<< /Title (${opts.title ?? "A Well-Built Test Document"}) >>`,
+  );
+}
+
+/** Save a document again the way an editing tool does: the first file stays
+ *  byte for byte, and the replaced objects, a second cross-reference section
+ *  and a second trailer (with /Prev) are appended after it. */
+function incrementalUpdate(base: Buffer, replaced: Record<number, string>): Buffer {
+  const text = base.toString("latin1");
+  const prev = Number(/startxref\n(\d+)\n%%EOF\n$/.exec(text)![1]);
+  const trailer = /trailer\n<< (.*) >>\nstartxref/.exec(text)![1]!;
+  let out = text;
+  const sections: string[] = [];
+  for (const [num, body] of Object.entries(replaced)) {
+    const offset = Buffer.byteLength(out, "latin1");
+    out += `${num} 0 obj\n${body}\nendobj\n`;
+    sections.push(`${num} 1\n${String(offset).padStart(10, "0")} 00000 n \n`);
+  }
+  const xrefPos = Buffer.byteLength(out, "latin1");
+  out += `xref\n${sections.join("")}trailer\n<< ${trailer} /Prev ${prev} >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
+/** A one-page report: a tagged heading over ten lines of body text.
+ *  `bodyIsArtifact` wraps the body in one /Artifact run (hidden from a screen
+ *  reader); otherwise the body is a tagged paragraph and only a running
+ *  header and a page number are artifacts. */
+function artifactBodyDoc(opts: { bodyIsArtifact: boolean }): Buffer {
+  const lines = Array.from(
+    { length: 10 },
+    (_, i) =>
+      `Line ${i + 1} of the orchard report says how many crates of pears were packed that week.`,
+  );
+  const body = `BT /F1 11 Tf 72 690 Td 14 TL\n${lines.map((l) => `(${l}) Tj T*`).join("\n")}\nET\n`;
+  const furniture =
+    `/Artifact BMC\nBT /F1 9 Tf 72 760 Td (Orchard Report for the Spring Season, Packing Shed Notes and Weekly Crate Counts) Tj ET\nEMC\n` +
+    `/Artifact BMC\nBT /F1 9 Tf 290 30 Td (Page 1 of 1, printed for the packing shed notice board) Tj ET\nEMC\n`;
+  const content =
+    `/H1 << /MCID 0 >> BDC\nBT /F1 18 Tf 72 720 Td (Pears Packed This Season) Tj ET\nEMC\n` +
+    (opts.bodyIsArtifact
+      ? `/Artifact BMC\n${body}EMC\n`
+      : `/P << /MCID 1 >> BDC\n${body}EMC\n${furniture}`);
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> >> /Contents 4 0 R /StructParents 0 /Tabs /S >>",
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >>",
+      `<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R${opts.bodyIsArtifact ? "" : " 8 0 R"}] >>`,
+      "<< /Type /StructElem /S /H1 /P 6 0 R /Pg 3 0 R /K 0 >>",
+      opts.bodyIsArtifact
+        ? "<< /Comment (not used) >>"
+        : "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 1 >>",
+      `<< /Nums [0 [7 0 R${opts.bodyIsArtifact ? "" : " 8 0 R"}]] >>`,
+      FONT,
+    ],
+    "<< /Title (Pears Packed This Season) >>",
+  );
+}
+
+/** One picture on a `pictureDoc` page: which stored image it paints (or an
+ *  inline image written straight into the page), where and how large it is
+ *  drawn, and how it is marked — inside a <Figure> (with or without a
+ *  description), as decoration, or not marked at all. */
+interface PaintedPicture {
+  image:
+    "photo" | "shadow" | "banner" | "logo48" | "icon40" | "rule" | "pixel" | "stencil" | "inline";
+  /** Drawn width, height, then the lower-left corner, in points. */
+  at: [number, number, number, number];
+  mark: "figure" | "artifact" | "none";
+  alt?: string;
+}
+const PICTURE_IMAGES: Record<Exclude<PaintedPicture["image"], "inline">, string> = {
+  photo: GRAY_IMG(0),
+  shadow: SHADOW_IMG,
+  // 600 x 45: a letterhead banner — wide, and under 50 pixels tall.
+  banner: `<< /Type /XObject /Subtype /Image /Width 600 /Height 45 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 27000 >>\nstream\n${"b".repeat(27000)}\nendstream`,
+  // 48 x 48: a logo saved small.
+  logo48: `<< /Type /XObject /Subtype /Image /Width 48 /Height 48 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 2304 >>\nstream\n${"l".repeat(2304)}\nendstream`,
+  icon40: SMALL_ICON_IMG,
+  // 600 x 4: a ruled line saved as an image.
+  rule: `<< /Type /XObject /Subtype /Image /Width 600 /Height 4 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 2400 >>\nstream\n${"r".repeat(2400)}\nendstream`,
+  // 1 x 1: a single pixel, stretched to fill a panel with one colour.
+  pixel: `<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\np\nendstream`,
+  // 800 x 600, one bit per pixel, painted in the current colour (an image
+  // mask): how line art and scanned drawings are often stored.
+  stencil: `<< /Type /XObject /Subtype /Image /Width 800 /Height 600 /ImageMask true /BitsPerComponent 1 /Length 60000 >>\nstream\n${"U".repeat(60000)}\nendstream`,
+};
+
+/** A one-page tagged document: a paragraph, then the given pictures. */
+function pictureDoc(pictures: PaintedPicture[], title: string): Buffer {
+  const names = [...new Set(pictures.map((p) => p.image))].filter(
+    (n): n is Exclude<PaintedPicture["image"], "inline"> => n !== "inline",
+  );
+  const FIRST_IMAGE = 10;
+  const imageObj = (n: string) => FIRST_IMAGE + names.indexOf(n as (typeof names)[number]);
+  const firstFigure = FIRST_IMAGE + names.length;
+  let content = `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 720 Td (${LONG("Body text")}) Tj ET\nEMC\n`;
+  const figures: string[] = [];
+  let mcid = 1;
+  for (const p of pictures) {
+    const [w, h, x, y] = p.at;
+    const paint =
+      p.image === "inline"
+        ? `q ${w} 0 0 ${h} ${x} ${y} cm\nBI /W 100 /H 80 /CS /G /BPC 8 ID ${"i".repeat(8000)}\nEI Q\n`
+        : `q ${w} 0 0 ${h} ${x} ${y} cm /${p.image} Do Q\n`;
+    if (p.mark === "figure") {
+      content += `/Figure << /MCID ${mcid} >> BDC\n${paint}EMC\n`;
+      figures.push(
+        `<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K ${mcid}${p.alt ? ` /Alt (${p.alt})` : ""} >>`,
+      );
+      mcid++;
+    } else if (p.mark === "artifact") {
+      content += `/Artifact BMC\n${paint}EMC\n`;
+    } else {
+      content += paint;
+    }
+  }
+  const figureRefs = figures.map((_, i) => `${firstFigure + i} 0 R`);
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 9 0 R >> /XObject << ${names.map((n) => `/${n} ${imageObj(n)} 0 R`).join(" ")} >> >> /Contents 4 0 R /StructParents 0 >>`,
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 8 0 R >>",
+      `<< /Type /StructElem /S /Document /P 5 0 R /K [${["7 0 R", ...figureRefs].join(" ")}] >>`,
+      "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+      `<< /Nums [0 [${["7 0 R", ...figureRefs].join(" ")}]] >>`,
+      FONT,
+      ...names.map((n) => PICTURE_IMAGES[n]),
+      ...figures,
+    ],
+    `<< /Title (${title}) >>`,
+  );
+}
+const DESCRIBED_PHOTO: PaintedPicture = {
+  image: "photo",
+  at: [120, 120, 72, 520],
+  mark: "figure",
+  alt: "A gray square on a white page.",
+};
+/** The alt-text truth for a page of pictures: the score, how many pictures
+ *  outside the tags are placed, and (when any is) that 1.1.1 is named. */
+const pictureCensus =
+  (want: { score: number; untagged: number }) =>
+  (r: AnalysisResult): string | null => {
+    const c = cat("alt_text")(r);
+    if (!c || c.score !== want.score) return `alt_text ${c?.score}, not ${want.score}`;
+    const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+    const untagged = where.filter((d) => d.image?.kind === "untagged").length;
+    if (untagged !== want.untagged)
+      return `${untagged} picture(s) outside the tags placed, not ${want.untagged}: ${JSON.stringify(where.map((d) => d.image))}`;
+    if (want.untagged > 0 && !namesCriterion(r, "1.1.1", "alt_text")) return "1.1.1 was not named";
+    return null;
+  };
+
+/** A page-sized picture (612 x 792 pixels), one object shared by every page
+ *  that paints it. */
+const PAGE_IMAGE = `<< /Type /XObject /Subtype /Image /Width 612 /Height 792 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${612 * 792} >>\nstream\n${"s".repeat(612 * 792)}\nendstream`;
+
+/** A tagged document, one entry per page: "picture" is a page wholly covered
+ *  by one image inside a described <Figure>, with a short real footer line
+ *  under it; "text" is a page of two real paragraphs. */
+function pageImagesDoc(pages: Array<"picture" | "text">, altFor: (page: number) => string): Buffer {
+  const pageObj = (k: number) => 8 + 4 * k;
+  const first = (k: number) => 10 + 4 * k;
+  const objs: string[] = [
+    "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+    `<< /Type /Pages /Kids [${pages.map((_, k) => `${pageObj(k)} 0 R`).join(" ")}] /Count ${pages.length} >>`,
+    FONT,
+    PAGE_IMAGE,
+    "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 7 0 R >>",
+    `<< /Type /StructElem /S /Document /P 5 0 R /K [${pages.map((_, k) => `${first(k)} 0 R ${first(k) + 1} 0 R`).join(" ")}] >>`,
+    `<< /Nums [${pages.map((_, k) => `${k} [${first(k)} 0 R ${first(k) + 1} 0 R]`).join(" ")}] >>`,
+  ];
+  pages.forEach((kind, k) => {
+    const content =
+      kind === "picture"
+        ? `/Figure << /MCID 0 >> BDC\nq 612 0 0 792 0 0 cm /Im1 Do Q\nEMC\n` +
+          `/P << /MCID 1 >> BDC\nBT /F1 9 Tf 280 24 Td (Page ${k + 1}) Tj ET\nEMC\n`
+        : `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 720 Td (${LONG(`Page ${k + 1} opens`)}) Tj ET\nEMC\n` +
+          `/P << /MCID 1 >> BDC\nBT /F1 11 Tf 72 690 Td (${LONG(`Page ${k + 1} goes on`)}) Tj ET\nEMC\n`;
+    objs.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents ${pageObj(k) + 1} 0 R /StructParents ${k} >>`,
+      stream(content),
+      kind === "picture"
+        ? `<< /Type /StructElem /S /Figure /P 6 0 R /Pg ${pageObj(k)} 0 R /K 0 /Alt (${altFor(k + 1)}) >>`
+        : `<< /Type /StructElem /S /P /P 6 0 R /Pg ${pageObj(k)} 0 R /K 0 >>`,
+      `<< /Type /StructElem /S /P /P 6 0 R /Pg ${pageObj(k)} 0 R /K 1 >>`,
+    );
+  });
+  return buildPdf(objs, "<< /Title (Minutes of the Allotment Society) >>");
+}
+
+/** A page with one photograph tagged as a <Figure> INSIDE another <Figure>
+ *  (how some exporters write a picture with its frame, or a grouped
+ *  illustration). `outerAlt` is the description on the OUTER figure; the
+ *  inner one never has its own. */
+function nestedFigureDoc(outerAlt: string | undefined): Buffer {
+  const content =
+    `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 720 Td (${LONG("Body text")}) Tj ET\nEMC\n` +
+    `/Figure << /MCID 1 >> BDC\nq 120 0 0 120 72 520 cm /Im1 Do Q\nEMC\n`;
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> /XObject << /Im1 11 0 R >> >> /Contents 4 0 R /StructParents 0 >>",
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >>",
+      "<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R 8 0 R] >>",
+      "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+      `<< /Type /StructElem /S /Figure /P 6 0 R /K 12 0 R${outerAlt ? ` /Alt (${outerAlt})` : ""} >>`,
+      "<< /Nums [0 [7 0 R 12 0 R]] >>",
+      FONT,
+      GRAY_IMG(11),
+      "<< /Type /StructElem /S /Figure /P 8 0 R /Pg 3 0 R /K 1 >>",
+    ],
+    "<< /Title (Garden Report) >>",
+  );
+}
+
+/** A tagged, titled one-page document whose only content is a bar chart
+ *  drawn with four filled rectangles — no text and no stored image.
+ *  `described` puts the drawing inside a <Figure> with a description. */
+function drawingOnlyDoc(opts: { described: boolean }): Buffer {
+  const bars =
+    "0.2 0.4 0.7 rg\n100 300 60 120 re f\n180 300 60 200 re f\n260 300 60 80 re f\n340 300 60 260 re f\n";
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents 4 0 R /StructParents 0 >>",
+      stream(opts.described ? `/Figure << /MCID 0 >> BDC\n${bars}EMC\n` : bars),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 7 0 R >>",
+      `<< /Type /StructElem /S /Document /P 5 0 R /K [${opts.described ? "8 0 R" : ""}] >>`,
+      `<< /Nums [0 [${opts.described ? "8 0 R" : ""}]] >>`,
+      opts.described
+        ? "<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K 0 /Alt (Bar chart of crates packed by four orchards; the fourth orchard packed the most.) >>"
+        : "<< /Comment (not used) >>",
+    ],
+    "<< /Title (Crates Packed by Orchard) >>",
+  );
+}
+
+/** A tagged form whose two fields are both claimed by the tags (as in
+ *  synthetic-17), with the given tooltips (/TU) — undefined leaves one out. */
+function labelledFormDoc(tooltips: [string | undefined, string | undefined]): Buffer {
+  const content = `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 740 Td (${LONG("Booking form")}) Tj ET\nEMC\n`;
+  const tu = (t: string | undefined) => (t === undefined ? "" : ` /TU (${t})`);
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /AcroForm << /Fields [8 0 R 9 0 R] >> /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 13 0 R >> >> /Contents 4 0 R /StructParents 0 /Annots [8 0 R 9 0 R] /Tabs /S >>",
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 7 0 R >>",
+      "<< /Type /StructElem /S /Document /P 5 0 R /K [12 0 R 10 0 R 11 0 R] >>",
+      "<< /Nums [0 [12 0 R] 1 10 0 R 2 11 0 R] >>",
+      `<< /Type /Annot /Subtype /Widget /FT /Tx /T (Text1)${tu(tooltips[0])} /Rect [72 600 300 620] /F 4 /P 3 0 R /StructParent 1 >>`,
+      `<< /Type /Annot /Subtype /Widget /FT /Tx /T (Text2)${tu(tooltips[1])} /Rect [72 560 300 580] /F 4 /P 3 0 R /StructParent 2 >>`,
+      "<< /Type /StructElem /S /Form /P 6 0 R /Pg 3 0 R /K << /Type /OBJR /Obj 8 0 R >> >>",
+      "<< /Type /StructElem /S /Form /P 6 0 R /Pg 3 0 R /K << /Type /OBJR /Obj 9 0 R >> >>",
+      "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+      FONT,
+    ],
+    "<< /Title (Allotment Booking Form) >>",
+  );
+}
+/** One small described-or-not photograph per alt text, down the page. */
+const altTextDoc = (alts: string[], title: string): Buffer =>
+  pictureDoc(
+    alts.map((alt, k) => ({
+      image: "photo" as const,
+      at: [60, 60, 72 + (k % 6) * 80, 600 - Math.floor(k / 6) * 90] as [
+        number,
+        number,
+        number,
+        number,
+      ],
+      mark: "figure" as const,
+      alt,
+    })),
+    title,
+  );
+
+/** A tagged one-page document of `tagged + untagged` lines of text, each 80
+ *  characters: the first `tagged` lines inside one tagged paragraph, the rest
+ *  painted outside every tag and not marked as decoration. */
+function partlyTaggedDoc(tagged: number, untagged: number): Buffer {
+  const line = (k: number) =>
+    `Line ${String(k + 1).padStart(2, "0")} of the allotment minutes records one more item of ordinary business.`.slice(
+      0,
+      80,
+    );
+  const at = (k: number) => 740 - k * 14;
+  let content = `/P << /MCID 0 >> BDC\n`;
+  for (let k = 0; k < tagged; k++) content += `BT /F1 10 Tf 72 ${at(k)} Td (${line(k)}) Tj ET\n`;
+  content += `EMC\n`;
+  for (let k = tagged; k < tagged + untagged; k++)
+    content += `BT /F1 10 Tf 72 ${at(k)} Td (${line(k)}) Tj ET\n`;
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 9 0 R >> >> /Contents 4 0 R /StructParents 0 >>",
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 8 0 R >>",
+      "<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R] >>",
+      "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+      "<< /Nums [0 [7 0 R]] >>",
+      FONT,
+    ],
+    "<< /Title (Minutes of the Allotment Society) >>",
+  );
+}
 
 const SAMPLES: Sample[] = [
   {
@@ -884,7 +1271,19 @@ const SAMPLES: Sample[] = [
         "<< /Title (Empty Table Shell) >>",
       );
     },
-    check: () => null, // completing without a thrown analysis IS the truth
+    // Completing is not enough to assert (2026-12-04: a check that returns
+    // null cannot fail). The designed truth has a second half: a table with
+    // no rows is not a data table, so it is named and never scored.
+    check: (r) => {
+      const t = cat("table_markup")(r);
+      if (!t) return "table_markup is missing from the report";
+      if (t.score !== null) return `an empty table shell was scored ${t.score}`;
+      if (!hasCode(r, "table_markup", "pdf.table_markup.overview_item"))
+        return "the empty table was not listed at all";
+      if (!hasCode(r, "table_markup", "pdf.table_markup.only_layout_tables"))
+        return "the empty table was not reported as a structure that is not a data table";
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
   },
   {
     file: "synthetic-10-orphan-decoy.pdf",
@@ -988,8 +1387,22 @@ const SAMPLES: Sample[] = [
     },
     check: (r) => {
       const text = allFindings(r);
-      if (!/<script>alert\(1\)<\/script>/.test(text) && !/alert\(1\)/.test(text))
-        return "OBSERVE: hostile heading text did not surface in findings (may be fine)";
+      // The hostile strings must come through as the plain text they are —
+      // quoted in the heading outline and the alt-text list, not dropped and
+      // not rewritten (a hard assertion since 2026-12-04).
+      const outline = cat("heading_structure")(r)?.findings ?? [];
+      if (!hasCode(r, "heading_structure", "pdf.heading_structure.outline_item"))
+        return "the heading outline is missing";
+      if (!outline.some((f) => f.includes("<script>alert(1)</script> advisory committe")))
+        return "the hostile heading text was not quoted as plain text in the outline";
+      if (!hasCode(r, "alt_text", "pdf.alt_text.alt_details_item"))
+        return "the alt-text list is missing";
+      if (
+        !(cat("alt_text")(r)?.findings ?? []).some((f) =>
+          f.includes("<img src=x onerror=alert(2)>"),
+        )
+      )
+        return "the hostile alt text was not quoted as plain text";
       // any quoted heading sample must have had its double quotes sanitized
       const sampleLine = text.match(/cut off mid-word: (.*)$/m);
       if (
@@ -1116,7 +1529,19 @@ const SAMPLES: Sample[] = [
         return "headings on an unattributable page were reported as empty";
       if (c.score !== null && c.score < 100)
         return `heading score ${c.score} docked on a page the reader provably could not attribute`;
-      return null;
+      // The page's OTHER truth, pinned exactly since 2026-12-04 (raising the
+      // untagged-text threshold used to pass this trap): all of its text is
+      // painted outside the tags, which is reported, named under 1.3.1 and
+      // scored at the ceiling for "none of the text is in the tags".
+      const t = cat("text_extractability")(r);
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.untagged_content"))
+        return "text painted outside every tag was not reported";
+      if (t?.score !== 0)
+        return `text_extractability ${t?.score}, not 0 (all of the text is untagged)`;
+      if (!namesCriterion(r, "1.3.1", "text_extractability")) return "1.3.1 was not named";
+      return r.overallScore === 69 && r.grade === "D"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 69/D`;
     },
   },
   {
@@ -1181,7 +1606,29 @@ const SAMPLES: Sample[] = [
       const reading = cat("reading_order")(r);
       if (reading && typeof reading.score === "number" && reading.score < 100)
         return `reading order SCORED (${reading.score}) on a form — v1.107 says report, don't score`;
-      return null;
+      // A form's two WCAG 2.2-only notes (Target Size, Redundant Entry) are in
+      // a list of their own, never in the list every surface counts as "WCAG
+      // 2.1 criteria not machine-checked" (2026-12-04: they were counted in).
+      const only22 = [
+        "2.4.11",
+        "2.4.12",
+        "2.4.13",
+        "2.5.7",
+        "2.5.8",
+        "3.2.6",
+        "3.3.7",
+        "3.3.8",
+        "3.3.9",
+      ];
+      const counted = r.conformance.notAssessed
+        .map((n) => n.sc)
+        .filter((sc) => only22.includes(sc));
+      if (counted.length > 0)
+        return `WCAG 2.2-only criteria counted as WCAG 2.1: ${counted.join(", ")}`;
+      const beyond = (r.conformance.notAssessedBeyond21 ?? []).map((n) => n.sc);
+      return beyond.join(",") === "2.5.8,3.3.7"
+        ? null
+        : `the form's WCAG 2.2 notes are ${JSON.stringify(beyond)}, not 2.5.8 and 3.3.7 in their own list`;
     },
   },
   {
@@ -1211,9 +1658,9 @@ const SAMPLES: Sample[] = [
       );
     },
     check: (r) => {
-      const text = allFindings(r);
-      if (/shaped like lines of writing|Lettering May Not Be Real Text/i.test(text)) return null;
-      return "OBSERVE: line-shaped image did not trigger the lettering warning (thresholds may require more signals)";
+      return hasCode(r, "alt_text", "pdf.alt_text.text_like_images")
+        ? null
+        : "an image shaped like a line of writing did not get the lettering warning";
     },
   },
   // -------------------------------------------------------------------------
@@ -1469,10 +1916,16 @@ const SAMPLES: Sample[] = [
         "<< /Title (Fake Bullet List) >>",
       );
     },
-    check: (r) =>
-      /list/i.test(allFindings(r))
-        ? null
-        : "OBSERVE: dash-bullets in plain paragraphs pass silently — a documented automation limit (no tag structure to inspect)",
+    // A documented limit of automation: typed dashes in plain paragraphs
+    // cannot be told from prose, so nothing may be scored. What CAN be
+    // asserted (2026-12-04; `/list/` matched a line every report carries):
+    // the report says no list is tagged, and reading order is not accused.
+    check: (r) => {
+      if (!hasCode(r, "reading_order", "pdf.reading_order.lists_none_tagged"))
+        return "the report does not say that no list is tagged";
+      const ro = cat("reading_order")(r);
+      return ro?.score === 100 ? null : `reading_order ${ro?.score}, not 100`;
+    },
   },
   {
     file: "synthetic-26-nested-table.pdf",
@@ -1558,22 +2011,27 @@ const SAMPLES: Sample[] = [
     truth:
       "Link text that is just the raw web address — a screen reader spells the whole thing out.",
     build: () => linkDoc("https://example.com/very/long/path/document.pdf"),
-    check: (r) => {
-      const text = allFindings(r);
-      return /URL|address|link text/i.test(text) || cat("link_quality")(r)!.score !== 100
+    check: (r) =>
+      hasCode(r, "link_quality", "pdf.link_quality.raw_urls") &&
+      hasCode(r, "link_quality", "pdf.link_quality.raw_urls_item")
         ? null
-        : "OBSERVE: bare-URL link text not scored down";
-    },
+        : "a link whose text is its bare web address was not reported",
   },
   {
     file: "synthetic-29-link-click-here.pdf",
     truth: "'click here' tells a reader jumping link-to-link nothing about the destination.",
     build: () => linkDoc("click here"),
-    check: (r) =>
-      cat("link_quality")(r)!.score !== 100 ||
-      /click here|generic|descriptive/i.test(allFindings(r))
-        ? null
-        : "OBSERVE: 'click here' passed link quality silently",
+    // Hard since 2026-12-04: with "click here" classified as descriptive this
+    // trap still passed, because its check could only observe.
+    check: (r) => {
+      if (!hasCode(r, "link_quality", "pdf.link_quality.vague_text"))
+        return "'click here' was not reported as link text that says nothing";
+      const items = (cat("link_quality")(r)?.findings ?? []).filter(
+        (_, k) =>
+          cat("link_quality")(r)!.findingDetails?.[k]?.code === "pdf.link_quality.vague_list_item",
+      );
+      return items.some((f) => /click here/i.test(f)) ? null : "'click here' was not listed";
+    },
   },
   {
     file: "synthetic-30-untagged-link.pdf",
@@ -1687,9 +2145,9 @@ const SAMPLES: Sample[] = [
       );
     },
     check: (r) =>
-      /layer|20-001|configuration/i.test(allFindings(r))
+      hasCode(r, "reading_order", "pdf.reading_order.behaviors_layers_unnamed")
         ? null
-        : "OBSERVE: unnamed layer config not mentioned",
+        : "the unnamed layer configuration was not mentioned",
   },
   {
     file: "synthetic-34-rolemap-circular.pdf",
@@ -1712,9 +2170,9 @@ const SAMPLES: Sample[] = [
       );
     },
     check: (r) =>
-      /circular|02-003/i.test(allFindings(r))
+      hasCode(r, "reading_order", "pdf.reading_order.rolemap_circular")
         ? null
-        : "OBSERVE: circular RoleMap chain not named (analysis completed, which is the hard truth)",
+        : "the circular RoleMap chain was not named",
   },
   {
     file: "synthetic-35-rolemap-remaps-standard.pdf",
@@ -1763,9 +2221,9 @@ const SAMPLES: Sample[] = [
       );
     },
     check: (r) =>
-      /JavaScript/i.test(allFindings(r))
+      hasCode(r, "reading_order", "pdf.reading_order.behaviors_javascript")
         ? null
-        : "OBSERVE: JavaScript action not surfaced in findings",
+        : "the JavaScript action was not reported",
   },
   {
     file: "synthetic-37-no-tab-order.pdf",
@@ -5534,6 +5992,767 @@ const SAMPLES: Sample[] = [
         : "the count reported is not 25 + 11";
     },
   },
+  // ---- 2026-12-04 (accuracy review): tags the document does not use ----
+  {
+    file: "synthetic-260-tag-tree-the-catalog-does-not-use.pdf",
+    truth:
+      "A complete tag tree sits in the file — headings, a paragraph, a described figure — but the document catalog does not point to it, so no screen reader, and no viewer, ever finds it. The file is NOT tagged. The checker used to accept any object that called itself a StructTreeRoot and graded this 100/A (found by the accuracy review of 2026-12-04). Only the tree the catalog names counts: the document is reported as not tagged — text 50, reading order 0, its figure and heading no longer credited, 65/D, the grade the same page gets with no tags in it at all.",
+    build: () => wellBuiltDoc({ catalogNamesTree: false }),
+    check: (r) => {
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.not_tagged"))
+        return "a tag tree the catalog does not name was accepted as the document's tags";
+      return notTaggedVerdict(r);
+    },
+  },
+  {
+    file: "synthetic-261-tags-removed-by-a-later-save.pdf",
+    truth:
+      "The well-built document of synthetic-01, then saved again the way an editing tool does (an incremental save): a new catalog, written after the first, that no longer names the tag tree. The old tree is still in the bytes; the document no longer has one. Graded 100/A before 2026-12-04. It must be reported as not tagged — the same answer the checker gives once any tool rewrites the file.",
+    build: () =>
+      incrementalUpdate(wellBuiltDoc({ catalogNamesTree: true }), {
+        1: "<< /Type /Catalog /Pages 2 0 R /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      }),
+    check: (r) => {
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.not_tagged"))
+        return "tags a later save removed were still read as the document's tags";
+      return notTaggedVerdict(r);
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): the body marked as decoration ----
+  {
+    file: "synthetic-262-body-text-marked-as-decoration.pdf",
+    truth:
+      'A tagged heading, and under it ten lines of body text wrapped in one /Artifact run — the mark for page numbers and running headers, which tells a screen reader to skip what is inside. The reader hears the heading and nothing else. The checker counted artifact text as "handled" and graded this 100/A (accuracy review, 2026-12-04; five real one-page reports in the test set are built this way). When most of a document\'s text is marked as decoration it is content hidden from assistive technology: text extractability is Critical, 1.3.1 is named, and the report says which pages.',
+    build: () => artifactBodyDoc({ bodyIsArtifact: true }),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.text_marked_as_artifact"))
+        return "body text marked as decoration was not reported";
+      if (t?.severity !== "Critical")
+        return `text_extractability ${t?.score}/${t?.severity}, not Critical`;
+      const d = (t.findingDetails ?? []).find(
+        (x) => x.code === "pdf.text_extractability.text_marked_as_artifact",
+      );
+      if (!d?.pages?.includes(1)) return `page 1 was not named: ${JSON.stringify(d?.pages)}`;
+      if (hasCode(r, "text_extractability", "pdf.text_extractability.artifacts_tagged"))
+        return "the report still praises the artifact marks for separating decoration from content";
+      if (!namesCriterion(r, "1.3.1", "text_extractability")) return "1.3.1 was not named";
+      return r.overallScore === 69 && r.grade === "D"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 69/D`;
+    },
+  },
+  {
+    file: "synthetic-263-running-header-and-page-number-twin.pdf",
+    truth:
+      "The corrected twin of synthetic-262: the same ten lines of body text, now tagged as a paragraph, with a running header and a page number marked as decoration — which is exactly what the mark is for. A fifth of the page's text is decoration here; nothing is hidden. Text extractability 100, nothing reported against the artifact marks.",
+    build: () => artifactBodyDoc({ bodyIsArtifact: false }),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (hasCode(r, "text_extractability", "pdf.text_extractability.text_marked_as_artifact"))
+        return "a running header and a page number were reported as hidden content";
+      if (t?.score !== 100) return `text_extractability ${t?.score}, not 100`;
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.artifacts_tagged"))
+        return "the artifact marks were not reported as decoration set apart from content";
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): pictures the image count missed ----
+  {
+    file: "synthetic-264-same-image-reused-outside-the-tags.pdf",
+    truth:
+      "One stored photograph, drawn three times on the page: once inside a described <Figure>, and twice more elsewhere on the page outside every tag. A reader sees three pictures and a screen reader is told about one. The count kept one picture per stored image per page, so the two untagged ones vanished and alt text read 100 (accuracy review, 2026-12-04). Each place a picture is drawn is a picture: alt_text 33 (1 of 3), both placed as pictures outside the tags, 1.1.1 named.",
+    build: () =>
+      pictureDoc(
+        [
+          DESCRIBED_PHOTO,
+          { image: "photo", at: [120, 120, 300, 520], mark: "none" },
+          { image: "photo", at: [120, 120, 72, 300], mark: "none" },
+        ],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 33, untagged: 2 }),
+  },
+  {
+    file: "synthetic-265-same-image-in-three-described-figures-twin.pdf",
+    truth:
+      "The corrected twin of synthetic-264: the same stored photograph drawn three times, each time inside its own described <Figure>. Three pictures, three descriptions: alt_text 100, nothing placed.",
+    build: () =>
+      pictureDoc(
+        [
+          DESCRIBED_PHOTO,
+          {
+            image: "photo",
+            at: [120, 120, 300, 520],
+            mark: "figure",
+            alt: "The same gray square, second copy.",
+          },
+          {
+            image: "photo",
+            at: [120, 120, 72, 300],
+            mark: "figure",
+            alt: "The same gray square, third copy.",
+          },
+        ],
+        "Garden Report",
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!hasCode(r, "alt_text", "pdf.alt_text.all_images_have_alt"))
+        return "three described figures were not reported as all described";
+      return pictureCensus({ score: 100, untagged: 0 })(r) ?? (c ? null : "no alt_text category");
+    },
+  },
+  {
+    file: "synthetic-266-line-drawing-stored-as-a-stencil.pdf",
+    truth:
+      "A described <Figure>, and a large line drawing outside every tag, stored the way scanners and drawing programs often store black-and-white art: an 800-by-600 image mask (a stencil painted in the current colour). The count looked only at ordinary images, so the drawing was never seen and alt text read 100. A stencil a reader sees is a picture: alt_text 50 (1 of 2), placed as a picture outside the tags, 1.1.1 named.",
+    build: () =>
+      pictureDoc(
+        [DESCRIBED_PHOTO, { image: "stencil", at: [400, 300, 72, 150], mark: "none" }],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 50, untagged: 1 }),
+  },
+  {
+    file: "synthetic-267-picture-written-inline-in-the-page.pdf",
+    truth:
+      "A described <Figure>, and a second picture outside every tag whose pixels are written straight into the page's drawing instructions (an inline image) instead of being stored as an object. The count looked only at stored images, so it was never seen and alt text read 100. alt_text 50 (1 of 2), placed as a picture outside the tags, 1.1.1 named.",
+    build: () =>
+      pictureDoc(
+        [DESCRIBED_PHOTO, { image: "inline", at: [300, 240, 72, 220], mark: "none" }],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 50, untagged: 1 }),
+  },
+  {
+    file: "synthetic-268-wide-banner-under-fifty-pixels-tall.pdf",
+    truth:
+      "A described <Figure>, and a letterhead banner outside every tag: 600 pixels wide, 45 tall, drawn six and a half inches across the page. The rule that skips spacers and bullets skipped anything under 50 pixels in EITHER direction, so the banner vanished and alt text read 100. An image is a spacer only when it is small both ways as drawn: alt_text 50 (1 of 2), placed as a picture outside the tags, 1.1.1 named.",
+    build: () =>
+      pictureDoc(
+        [DESCRIBED_PHOTO, { image: "banner", at: [468, 35, 72, 440], mark: "none" }],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 50, untagged: 1 }),
+  },
+  {
+    file: "synthetic-269-small-logo-drawn-an-inch-wide.pdf",
+    truth:
+      "A described <Figure>, and a logo outside every tag saved at 48 by 48 pixels and drawn one inch square. Two pixels short of the 50-pixel rule, it was skipped as a spacer and alt text read 100. A logo an inch across is a picture a reader sees: alt_text 50 (1 of 2), placed as a picture outside the tags, 1.1.1 named.",
+    build: () =>
+      pictureDoc(
+        [DESCRIBED_PHOTO, { image: "logo48", at: [72, 72, 300, 540], mark: "none" }],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 50, untagged: 1 }),
+  },
+  {
+    file: "synthetic-270-bullet-rule-and-colour-block-twin.pdf",
+    truth:
+      "The other side of synthetics 268 and 269, and the reason the spacer rule exists: a described <Figure>, and three untagged images that are NOT pictures — a 40-pixel bullet drawn a quarter of an inch wide, a ruled line saved as a 600-by-4 image, and a single pixel stretched over a third of the page as a block of colour. None of them can show anything to describe. They must stay out of the count: alt_text 100, nothing placed.",
+    build: () =>
+      pictureDoc(
+        [
+          DESCRIBED_PHOTO,
+          { image: "icon40", at: [18, 18, 300, 600], mark: "none" },
+          { image: "rule", at: [468, 3, 72, 480], mark: "none" },
+          { image: "pixel", at: [300, 200, 72, 200], mark: "none" },
+        ],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 100, untagged: 0 }),
+  },
+  {
+    file: "synthetic-271-same-image-in-four-figures-two-undescribed.pdf",
+    truth:
+      'One stored photograph drawn in four <Figure> tags; the second and third have no description. The report must send the author to two PICTURES. Because the count kept one picture per stored image, only the first figure was known to hold one, and the report called the other two "a drawn shape, not a picture" and advised marking them as decoration (accuracy review, 2026-12-04). alt_text 50 (2 of 4); both undescribed figures listed as pictures and placed on the page; no drawn shape anywhere in the report.',
+    build: () =>
+      pictureDoc(
+        [
+          DESCRIBED_PHOTO,
+          { image: "photo", at: [120, 120, 300, 520], mark: "figure" },
+          { image: "photo", at: [120, 120, 72, 300], mark: "figure" },
+          {
+            image: "photo",
+            at: [120, 120, 300, 300],
+            mark: "figure",
+            alt: "The same gray square, fourth copy.",
+          },
+        ],
+        "Garden Report",
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 50) return `alt_text ${c?.score}, not 50`;
+      if (hasCode(r, "alt_text", "pdf.alt_text.drawn_shapes"))
+        return "an undescribed photograph was called a drawn shape";
+      const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+      const kinds = where.map((d) => d.image?.kind);
+      if (where.length !== 2 || kinds.some((k) => k !== "picture"))
+        return `placed: ${JSON.stringify(where.map((d) => d.image))}`;
+      if (where.some((d) => d.image?.box === undefined))
+        return "an undescribed photograph was not placed on the page";
+      const listed = c.findings.filter(
+        (_, k) => c.findingDetails?.[k]?.code === "pdf.alt_text.missing_list_item",
+      );
+      return listed.length === 2 && listed.every((l) => l.includes("(a picture)"))
+        ? null
+        : `listed: ${JSON.stringify(listed)}`;
+    },
+  },
+  {
+    file: "synthetic-272-undescribed-small-logo-in-a-figure.pdf",
+    truth:
+      'A <Figure> with no description holding a logo saved at 48 by 48 pixels and drawn about three quarters of an inch square. The figure was counted, but because the small image was skipped as a spacer the report called it "a drawn shape, not a picture". It is a picture: alt_text 0 (0 of 1), listed and placed as a picture, no drawn shape in the report.',
+    build: () =>
+      pictureDoc([{ image: "logo48", at: [50, 50, 72, 600], mark: "figure" }], "Garden Report"),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      if (hasCode(r, "alt_text", "pdf.alt_text.drawn_shapes"))
+        return "an undescribed logo was called a drawn shape";
+      const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+      return where.length === 1 && where[0]!.image?.kind === "picture"
+        ? null
+        : `placed: ${JSON.stringify(where.map((d) => d.image))}`;
+    },
+  },
+  {
+    file: "synthetic-273-undescribed-tiny-icon-in-a-figure.pdf",
+    truth:
+      'A <Figure> with no description holding a 40-pixel icon drawn a quarter of an inch wide. An icon that small is left out of the count of pictures OUTSIDE the tags (it is the size of a bullet) — but this one is inside a figure tag, so a screen reader stops on it and has nothing to say. The report must not call it "a drawn shape, not a picture": the file holds an image there. alt_text 0 (0 of 1), listed as a picture, no drawn shape in the report.',
+    build: () =>
+      pictureDoc([{ image: "icon40", at: [18, 18, 72, 640], mark: "figure" }], "Garden Report"),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      if (hasCode(r, "alt_text", "pdf.alt_text.drawn_shapes"))
+        return "an undescribed icon was called a drawn shape";
+      const listed = c.findings.filter(
+        (_, k) => c.findingDetails?.[k]?.code === "pdf.alt_text.missing_list_item",
+      );
+      if (listed.length !== 1 || !listed[0]!.includes("(a picture)"))
+        return `listed: ${JSON.stringify(listed)}`;
+      const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+      return where.length === 1 && where[0]!.image?.kind === "picture"
+        ? null
+        : `placed: ${JSON.stringify(where.map((d) => d.image))}`;
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): a scan dressed up as tagged figures ----
+  {
+    file: "synthetic-274-scanned-pages-wrapped-in-described-figures.pdf",
+    truth:
+      'Five pages, each one page-sized image inside a <Figure> described "Scanned page 1" … "Scanned page 5", each with a real footer line ("Page 1"). Every check a machine can run passed: tagged, every picture described, a title, a language — 100/A for a document a screen reader cannot read a word of (accuracy review, 2026-12-04). A page almost wholly covered by one image, with almost no real text, is a picture of a page; when most pages are, the document is an image of text whatever the figures say. It is scored as a scanned document: 0/F, the pages named, 1.1.1 in the verdict (the criterion a scan is reported under), the fix is OCR.',
+    build: () =>
+      pageImagesDoc(
+        ["picture", "picture", "picture", "picture", "picture"],
+        (n) => `Scanned page ${n}`,
+      ),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.pages_are_images"))
+        return "pages that are pictures of pages were not reported";
+      if (t?.score !== 0) return `text_extractability ${t?.score}, not 0`;
+      const d = (t.findingDetails ?? []).find(
+        (x) => x.code === "pdf.text_extractability.pages_are_images",
+      );
+      if (d?.count !== 5 || d?.total !== 5 || d?.pages?.join(",") !== "1,2,3,4,5")
+        return `named: ${JSON.stringify({ count: d?.count, total: d?.total, pages: d?.pages })}`;
+      if (!r.isScanned) return "not reported as a scanned document";
+      if (!namesCriterion(r, "1.1.1", "text_extractability")) return "1.1.1 was not named";
+      return r.overallScore === 0 && r.grade === "F"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 0/F`;
+    },
+  },
+  {
+    file: "synthetic-275-cover-and-back-cover-pictures-twin.pdf",
+    truth:
+      "The other side of synthetic-274: a four-page report whose front and back covers are full-page pictures in described figures, around two pages of real text. Half the pages are pictures — not most — and the text is all there to read. Full-page cover art is not a scan (a real four-page report in the test set has exactly this shape): not reported as scanned, text extractability 100, 100/A.",
+    build: () =>
+      pageImagesDoc(["picture", "text", "text", "picture"], (n) =>
+        n === 1
+          ? "Cover: rows of bean poles in the society's allotment in early summer."
+          : "Back cover: the allotment gate with the society's notice board beside it.",
+      ),
+    check: (r) => {
+      if (hasCode(r, "text_extractability", "pdf.text_extractability.pages_are_images"))
+        return "cover art was reported as scanned pages";
+      if (r.isScanned) return "a report with real text was reported as a scanned document";
+      const t = cat("text_extractability")(r);
+      if (t?.score !== 100) return `text_extractability ${t?.score}, not 100`;
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): header cells that head nothing ----
+  {
+    file: "synthetic-279-one-header-cell-at-the-end-of-a-table.pdf",
+    truth:
+      "A ruled four-row table of seed orders with no header row: every cell is a data cell except the very last one, bottom right, which is tagged <TH>. The table rule asked only whether a <TH> existed anywhere, so one stray header cell bought the full header credit and the table scored 100 (accuracy review, 2026-12-04). A header cell labels something only from the first row or the start of a row. This table has no header structure: it scores exactly what a table with no <TH> scores, 1.3.1 is named, and the report says where its one header cell is not.",
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: D("Seed", "Packets", "Cost") },
+              { page: 1, cells: D("Runner bean", "12", "18.00") },
+              { page: 1, cells: D("Beetroot", "8", "9.60") },
+              { page: 1, cells: [...D("All seed", "20"), H("27.60")] },
+            ],
+          },
+        ],
+        "Seed Order",
+      ),
+    check: (r) => {
+      if (!hasCode(r, "table_markup", "pdf.table_markup.headers_misplaced"))
+        return "a lone header cell at the end of the table was accepted as the table's headers";
+      if (!hasCode(r, "table_markup", "pdf.table_markup.headers_misplaced_item"))
+        return "the table was not listed with where its header cell is";
+      return unheaderedTableParity(r, { wholeDocument: true });
+    },
+  },
+  {
+    file: "synthetic-280-totals-row-tagged-as-headers.pdf",
+    truth:
+      "The same table with its TOTALS row — the last row — tagged as three header cells with Scope Column, and nothing tagged in the first row. Three <TH> cells, all scoped: every count the old rule made came out perfect, 100. But a header row at the bottom heads nothing, and the first cell of that row is followed only by more header cells, so it is not a row label either. No header structure: the unheadered-table score, 1.3.1 named.",
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: D("Seed", "Packets", "Cost") },
+              { page: 1, cells: D("Runner bean", "12", "18.00") },
+              { page: 1, cells: D("Beetroot", "8", "9.60") },
+              {
+                page: 1,
+                cells: [H("All seed", "Column"), H("20", "Column"), H("27.60", "Column")],
+              },
+            ],
+          },
+        ],
+        "Seed Order",
+      ),
+    check: (r) => {
+      if (!hasCode(r, "table_markup", "pdf.table_markup.headers_misplaced"))
+        return "a totals row tagged as headers was accepted as the table's headers";
+      return unheaderedTableParity(r, { wholeDocument: true });
+    },
+  },
+  {
+    file: "synthetic-281-title-row-then-header-row-twin.pdf",
+    truth:
+      "The other side of synthetics 279 and 280: the same table built the way many real ones are — a one-cell title row laid across the top (a data cell, spanning three columns), THEN the row of column headings, the data, and a totals row whose first cell is a row label. The headings are not in the table's literal first row, and they must not be treated as misplaced: a one-cell row is a title, and the first row of the grid is the header row. table_markup 100, nothing accused.",
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: [{ text: "Seed order for the spring", colSpan: 3 }] },
+              {
+                page: 1,
+                cells: [H("Seed", "Column"), H("Packets", "Column"), H("Cost", "Column")],
+              },
+              { page: 1, cells: D("Runner bean", "12", "18.00") },
+              { page: 1, cells: D("Beetroot", "8", "9.60") },
+              { page: 1, cells: [H("All seed", "Row"), ...D("20", "27.60")] },
+            ],
+          },
+        ],
+        "Seed Order",
+      ),
+    check: (r) => {
+      const t = cat("table_markup")(r);
+      if (hasCode(r, "table_markup", "pdf.table_markup.headers_misplaced"))
+        return "a header row under a title row was called misplaced";
+      if (t?.score !== 100) return `table_markup ${t?.score}, not 100`;
+      return namesCriterion(r, "1.3.1", "table_markup") ? "1.3.1 asserted" : null;
+    },
+  },
+  {
+    file: "synthetic-282-top-row-headings-marked-as-row-headers.pdf",
+    truth:
+      'A table with a proper header row — three <TH> cells across the top — and every one of them marked Scope "Row". Scope is how the file tells a screen reader which cells a heading labels: marked "Row", each heading claims the cells beside it in the first row, and no column has a heading. Every header had a Scope, so the rule saw complete association: 100. When all of a table\'s headers sit on one edge and all carry the Scope of the other edge, the association is wrong, not present: table_markup loses its association points (85), 1.3.1 is named, the fix says which Scope to set.',
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: [H("Seed", "Row"), H("Packets", "Row"), H("Cost", "Row")] },
+              { page: 1, cells: D("Runner bean", "12", "18.00") },
+              { page: 1, cells: D("Beetroot", "8", "9.60") },
+              { page: 1, cells: D("Chard", "5", "6.25") },
+            ],
+          },
+        ],
+        "Seed Order",
+      ),
+    check: (r) => {
+      const t = cat("table_markup")(r);
+      if (!hasCode(r, "table_markup", "pdf.table_markup.scope_wrong_direction"))
+        return 'top-row headings marked Scope "Row" were accepted as associated';
+      if (t?.score !== 85) return `table_markup ${t?.score}, not 85`;
+      if (!namesCriterion(r, "1.3.1", "table_markup")) return "1.3.1 was not named";
+      return r.overallScore === 89 && r.grade === "B"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 89/B`;
+    },
+  },
+  {
+    file: "synthetic-283-two-columns-of-row-labels-twin.pdf",
+    truth:
+      'The other side of synthetic-282: a table with no header row at all, whose every row begins with TWO row labels (a bed and a crop), each correctly marked Scope "Row". The second label of the first row is a header cell in the top row, not in the first column, marked "Row" — exactly the cell synthetic-282 is about — and here it is right. Headers that label their rows are in every row, so nothing is the wrong way round: table_markup 100, nothing accused.',
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: [H("Bed 1", "Row"), H("Runner bean", "Row"), ...D("12")] },
+              { page: 1, cells: [H("Bed 2", "Row"), H("Beetroot", "Row"), ...D("8")] },
+              { page: 1, cells: [H("Bed 3", "Row"), H("Chard", "Row"), ...D("5")] },
+            ],
+          },
+        ],
+        "Planting Plan",
+      ),
+    check: (r) => {
+      const t = cat("table_markup")(r);
+      if (hasCode(r, "table_markup", "pdf.table_markup.scope_wrong_direction"))
+        return "two columns of row labels were called the wrong way round";
+      if (hasCode(r, "table_markup", "pdf.table_markup.headers_misplaced"))
+        return "row labels were called misplaced";
+      if (t?.score !== 100) return `table_markup ${t?.score}, not 100`;
+      return namesCriterion(r, "1.3.1", "table_markup") ? "1.3.1 asserted" : null;
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): reported, and not true ----
+  {
+    file: "synthetic-285-described-figure-around-an-inner-figure.pdf",
+    truth:
+      'One photograph, tagged as a <Figure> inside another <Figure>, with the description on the OUTER one — a shape some exporters write for a framed picture or a grouped illustration. A screen reader reads the outer figure\'s description and treats what is inside as that one picture. The count took the two tags as two images and reported "1 of 2 image(s) have alternative text", a 1.1.1 failure against a described picture (accuracy review, 2026-12-04). A figure inside a figure that has a description is covered by it: one image, described — alt_text 100, nothing listed as missing, nothing placed.',
+    build: () => nestedFigureDoc("A gray square on a white page."),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 100)
+        return `alt_text ${c?.score}, not 100 — the inner figure was counted as an undescribed image`;
+      if (hasCode(r, "alt_text", "pdf.alt_text.missing_list_item"))
+        return "an image was listed as missing its description";
+      if (!hasCode(r, "alt_text", "pdf.alt_text.all_images_have_alt"))
+        return "the one described picture was not reported as described";
+      const d = (c.findingDetails ?? []).find((x) => x.code === "pdf.alt_text.all_images_have_alt");
+      if (d?.count !== 1 || d?.total !== 1) return `counted ${d?.count} of ${d?.total}, not 1 of 1`;
+      return namesCriterion(r, "1.1.1", "alt_text") ? "1.1.1 asserted" : null;
+    },
+  },
+  {
+    file: "synthetic-286-inner-figure-under-a-placeholder-description.pdf",
+    truth:
+      'The other side of synthetic-285: the same nested figures, but the outer one is "described" only as "image 1" — a placeholder, which counts as no description. A placeholder covers nothing, so the picture inside is still undescribed and must still be reported: alt_text 0, 1.1.1 named.',
+    build: () => nestedFigureDoc("image 1"),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      if (!hasCode(r, "alt_text", "pdf.alt_text.missing_list_item"))
+        return "the undescribed picture was not listed";
+      return namesCriterion(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): nothing in it is not a grade ----
+  {
+    file: "synthetic-290-no-pages.pdf",
+    truth:
+      "A valid PDF with no pages in it at all. There is nothing to read, so there is nothing to grade — but the checker graded it 55/F and listed four WCAG criteria failed by a document that does not exist (accuracy review, 2026-12-04). It is refused, the way a file that cannot be read is refused, with a message that says it has no pages.",
+    build: () =>
+      buildPdf(
+        ["<< /Type /Catalog /Pages 2 0 R /Lang (en-US) >>", "<< /Type /Pages /Kids [] /Count 0 >>"],
+        "<< /Title (Nothing Yet) >>",
+      ),
+    check: neverGraded,
+    refused: refusedAsEmpty(/no pages/i),
+  },
+  {
+    file: "synthetic-291-three-blank-tagged-pages.pdf",
+    truth:
+      'Three pages with nothing on them — no text, no picture, nothing drawn — in a file that is otherwise in order: tagged, titled, a language declared. It graded 69/D, "critical accessibility issues: Text Extractability", in a report whose verdict panel said no automated WCAG failures were detected: a judgement, and two that disagreed, about blank paper. A document with nothing in it is refused with a message that says so.',
+    build: () => {
+      const objs = [
+        "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 3 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+        "<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R] /Count 3 >>",
+        "<< /Type /StructTreeRoot /K 4 0 R >>",
+        "<< /Type /StructElem /S /Document /P 3 0 R /K [] >>",
+      ];
+      for (let k = 0; k < 3; k++)
+        objs.push(
+          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents ${6 + 2 * k} 0 R >>`,
+          stream("\n"),
+        );
+      return buildPdf(objs, "<< /Title (Minutes of the Allotment Society) >>");
+    },
+    check: neverGraded,
+    refused: refusedAsEmpty(/blank|nothing on/i),
+  },
+  {
+    file: "synthetic-292-one-drawing-and-no-words-twin.pdf",
+    truth:
+      "The other side of synthetic-291: one page with no text and no picture on it, but something IS drawn — a bar chart made of four filled rectangles. That is content (and content with no text alternative, which is the finding). A page that has anything on it is never refused as blank: it is analysed and graded.",
+    build: () =>
+      buildPdf(
+        [
+          "<< /Type /Catalog /Pages 2 0 R /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+          "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents 4 0 R >>",
+          stream(
+            "0.2 0.4 0.7 rg\n100 300 60 120 re f\n180 300 60 200 re f\n260 300 60 80 re f\n340 300 60 260 re f\n",
+          ),
+        ],
+        "<< /Title (Crates Packed by Orchard) >>",
+      ),
+    check: (r) =>
+      r.categories.length > 0 && typeof r.overallScore === "number"
+        ? null
+        : "a page with a drawing on it was not analysed",
+  },
+  {
+    file: "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf",
+    truth:
+      'A tagged, titled one-page PDF whose whole content is a bar chart drawn with filled rectangles: no text, no stored picture, and no figure tag describing the drawing. The report marked Text Extractability Critical (which caps the grade at D) while its verdict panel said no automated WCAG failures were detected — a serious problem and no problem, on one page. A deduction the verdict cannot name may not move the grade, so the verdict names it: drawn content with no text and no description is a likely 1.1.1 failure, shown as "likely — please verify". Text Extractability stays Critical, and the verdict and the grade agree.',
+    build: () => drawingOnlyDoc({ described: false }),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (t?.severity !== "Critical") return `text_extractability ${t?.score}/${t?.severity}`;
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.no_text_drawings_only"))
+        return "the report does not say that the page is drawings with no words";
+      if (r.conformance.status !== "fail")
+        return `a Critical category beside a verdict of ${r.conformance.status}`;
+      const f = r.conformance.failures.find(
+        (x) => x.sc === "1.1.1" && x.category === "text_extractability",
+      );
+      if (!f) return "1.1.1 was not named against text extractability";
+      return f.likely === true ? null : "the failure is not marked likely — please verify";
+    },
+  },
+  {
+    file: "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf",
+    truth:
+      "The corrected twin of synthetic-297: the same drawn bar chart, now inside a <Figure> with a description. There is still no text on the page — and nothing wrong with that: the one thing on the page has a text alternative. Text Extractability is not scored (there is no text layer to judge), alt text is 100, nothing is named in the verdict, 100/A.",
+    build: () => drawingOnlyDoc({ described: true }),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (!t || t.score !== null)
+        return `text_extractability was scored ${t?.score} for a described drawing`;
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.no_text_described_drawings"))
+        return "the report does not say why the text layer was not scored";
+      const alt = cat("alt_text")(r);
+      if (alt?.score !== 100) return `alt_text ${alt?.score}, not 100`;
+      if (r.conformance.failures.length > 0)
+        return `named: ${r.conformance.failures.map((f) => f.sc).join(", ")}`;
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): descriptions and labels that say nothing ----
+  {
+    file: "synthetic-299-alt-text-that-describes-nothing.pdf",
+    truth:
+      'Seven figures, every one with something in its description box and none of it a description: ".", "x", "TODO", "alt text", a camera\'s own file name ("DSC00123"), a screenshot\'s default name, and Word\'s machine-written guess ("A picture containing text" followed by "Description automatically generated" — it says so itself). A screen reader announces each of those and the listener learns nothing about the picture; WCAG calls this a failure of 1.1.1 (F30, text alternatives that are not alternatives). All seven counted as described and the document graded 100/A (accuracy review, 2026-12-04). Each is counted as missing: 0 of 7, alt_text 0, 1.1.1 named, each one quoted so the author can find it.',
+    build: () =>
+      altTextDoc(
+        [
+          ".",
+          "x",
+          "TODO",
+          "alt text",
+          "DSC00123",
+          "Screenshot 2026-05-01 at 10.14.22",
+          "A picture containing text Description automatically generated",
+        ],
+        "Garden Report",
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      const d = (c.findingDetails ?? []).find((x) => x.code === "pdf.alt_text.images_with_alt");
+      if (d?.count !== 0 || d?.total !== 7) return `counted ${d?.count} of ${d?.total}, not 0 of 7`;
+      const listed = c.findings.filter(
+        (_, k) => c.findingDetails?.[k]?.code === "pdf.alt_text.missing_list_item_placeholder",
+      );
+      if (listed.length !== 7) return `${listed.length} of 7 listed as placeholders`;
+      for (const quoted of ["TODO", "DSC00123", "Screenshot", "automatically generated"])
+        if (!listed.some((l) => l.includes(quoted)))
+          return `"${quoted}" was not quoted in the list`;
+      return namesCriterion(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-300-short-descriptions-that-are-descriptions-twin.pdf",
+    truth:
+      'The other side of synthetic-299, and the reason every addition is an exact match: fourteen figures whose descriptions are short, or contain the very words 299 rejects, and are all real answers to "what is this picture?" — one-word names like the real test set\'s "Man" and "Bank", the bare words "Logo" and "Chart" (too short to be good, and still a person\'s call), "Logo of the Allotment Society", "Chart of crates packed by orchard", "X marks the old well on the plan", "Screenshot of the booking page", "A to-do list pinned to the shed door", "Description of plot 12 on the notice board", "Text of the bylaw on the gate". Whether a short description is good enough is a person\'s call; none of these is a placeholder. 14 of 14, alt_text 100, nothing named.',
+    build: () =>
+      altTextDoc(
+        [
+          "Man",
+          "Bank",
+          "Money",
+          "Logo",
+          "Chart",
+          "Logo of the Allotment Society",
+          "Chart of crates packed by orchard",
+          "X marks the old well on the plan",
+          "Screenshot of the booking page",
+          "A to-do list pinned to the shed door",
+          "Description of plot 12 on the notice board",
+          "Text of the bylaw on the gate",
+          "Test bed 3 after the first frost",
+          "Img is the code printed on each seed tray",
+        ],
+        "Garden Report",
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 100) {
+        const listed = (c?.findings ?? []).filter(
+          (_, k) => c?.findingDetails?.[k]?.code === "pdf.alt_text.missing_list_item",
+        );
+        return `alt_text ${c?.score}, not 100 — real descriptions were called placeholders: ${JSON.stringify(listed)}`;
+      }
+      return namesCriterion(r, "1.1.1", "alt_text") ? "1.1.1 asserted" : null;
+    },
+  },
+  {
+    file: "synthetic-301-form-tooltips-that-label-nothing.pdf",
+    truth:
+      'A form with two fields, both properly tagged, both with a tooltip — the text a screen reader announces as the field\'s name. One tooltip is "Text1", the name the form tool gave the field; the other is "undefined". "Text1, edit" tells the person filling in the form nothing. Any tooltip at all counted as a label, so the form scored 100. A tooltip that is blank, a note left for later, or the tool\'s own field name is not a label: 0 of 2 labelled, form accessibility 0, each tooltip quoted.',
+    build: () => labelledFormDoc(["Text1", "undefined"]),
+    check: (r) => {
+      const c = cat("form_accessibility")(r);
+      if (!c || c.score !== 0) return `form_accessibility ${c?.score}, not 0`;
+      const quoted = c.findings.filter(
+        (_, k) => c.findingDetails?.[k]?.code === "pdf.form_accessibility.placeholder_label_item",
+      );
+      if (quoted.length !== 2) return `${quoted.length} placeholder tooltip(s) quoted, not 2`;
+      return quoted.some((l) => l.includes('"undefined"')) &&
+        quoted.some((l) => l.includes('"Text1"'))
+        ? null
+        : `quoted: ${JSON.stringify(quoted)}`;
+    },
+  },
+  {
+    file: "synthetic-302-form-tooltips-that-are-labels-twin.pdf",
+    truth:
+      'The corrected twin of synthetic-301: the same form, the tooltips now "Text of your message" and "Field or plot number" — labels that happen to begin with the very words the tools use for their default names. Only a tooltip that is NOTHING BUT a default name is rejected: 2 of 2 labelled, form accessibility 100.',
+    build: () => labelledFormDoc(["Text of your message", "Field or plot number"]),
+    check: (r) => {
+      const c = cat("form_accessibility")(r);
+      if (!c || c.score !== 100) return `form_accessibility ${c?.score}, not 100`;
+      return hasCode(r, "form_accessibility", "pdf.form_accessibility.placeholder_label_item")
+        ? "a real label was called a placeholder"
+        : null;
+    },
+  },
+  {
+    file: "synthetic-303-title-left-as-the-word-title.pdf",
+    truth:
+      'A well-built document whose title, in its properties, is the word "Title" — the placeholder a template shows where the title goes. A screen reader announces it as the document\'s name. A title was present and shown, so it earned full credit. A placeholder identifies nothing (WCAG 2.4.2, failure F25): it gets the partial credit a file name gets, 2.4.2 is named, and the finding says to replace it.',
+    build: () => wellBuiltDoc({ catalogNamesTree: true, title: "Title" }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (!hasCode(r, "title_language", "pdf.title_language.title_tool_generated"))
+        return 'the placeholder title "Title" was accepted as a title';
+      if (c?.score !== 75) return `title_language ${c?.score}, not 75`;
+      return namesCriterion(r, "2.4.2", "title_language") ? null : "2.4.2 was not named";
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): language codes that are no language ----
+  {
+    file: "synthetic-305-language-code-that-is-no-language.pdf",
+    truth:
+      'A well-built document that declares its language as "zz". That is no language: no screen reader has a voice for it, so the declaration tells assistive technology nothing — the same as declaring none. The check asked only for two or three letters, so "zz" earned full language credit and the document graded 100/A (accuracy review, 2026-12-04). A two-letter code must be one of the 184 real ones: the declaration earns the partial credit an unusable value gets (title and language 75), and 3.1.1 is named.',
+    build: () => wellBuiltDoc({ catalogNamesTree: true, lang: "zz" }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (c?.score !== 75)
+        return `title_language ${c?.score}, not 75 — "zz" was accepted as a language`;
+      if (!namesCriterion(r, "3.1.1", "title_language")) return "3.1.1 was not named";
+      return r.overallScore === 89 && r.grade === "B"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 89/B`;
+    },
+  },
+  {
+    file: "synthetic-306-language-declared-as-undetermined.pdf",
+    truth:
+      'The same document declaring its language as "und" — the standard\'s own code for "undetermined", which some tools write when nobody chose a language. It is well formed and it is, by definition, not a language. Same answer as synthetic-305: title and language 75, 3.1.1 named.',
+    build: () => wellBuiltDoc({ catalogNamesTree: true, lang: "und" }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (c?.score !== 75)
+        return `title_language ${c?.score}, not 75 — "und" was accepted as a language`;
+      return namesCriterion(r, "3.1.1", "title_language") ? null : "3.1.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-307-three-letter-language-code-twin.pdf",
+    truth:
+      'The other side of synthetics 305 and 306: the same document declaring "eng-US" — English by its three-letter code, which is valid and which screen readers understand. Rejecting codes that are no language must not reject real ones written the long way: title and language 100, nothing named, 100/A.',
+    build: () => wellBuiltDoc({ catalogNamesTree: true, lang: "eng-US" }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (c?.score !== 100) return `title_language ${c?.score}, not 100 — "eng-US" was rejected`;
+      if (namesCriterion(r, "3.1.1", "title_language"))
+        return "3.1.1 asserted against a valid code";
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): how much of the text is outside the tags ----
+  {
+    file: "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf",
+    truth:
+      "Twenty lines of text; two are inside a tagged paragraph and eighteen are painted outside every tag, so a screen reader following the tags is given a tenth of the page. From one tenth untagged to all of it, the deduction was one flat ceiling of 50 — Moderate, a C at worst — so this document scored the same as one with a stray paragraph outside the tags (accuracy review, 2026-12-04). The ceiling now falls as the share rises: 50 at a tenth, 40 at half, 0 at all of it. Nine tenths untagged leaves 8: Critical, a D at best, 1.3.1 named.",
+    build: () => partlyTaggedDoc(2, 18),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.untagged_content"))
+        return "the untagged text was not reported";
+      if (t?.score !== 8)
+        return `text_extractability ${t?.score}, not 8 (the ceiling at 90% untagged)`;
+      if (t.severity !== "Critical") return `severity ${t.severity}, not Critical`;
+      if (!namesCriterion(r, "1.3.1", "text_extractability")) return "1.3.1 was not named";
+      return r.overallScore === 69 && r.grade === "D"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 69/D`;
+    },
+  },
+  {
+    file: "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf",
+    truth:
+      "The same twenty lines with sixteen tagged and four left outside the tags: a fifth of the text. A real defect and a smaller one, and it must stay where it was — Moderate, not Critical. The ceiling at a fifth is 48: a C at best, 1.3.1 named.",
+    build: () => partlyTaggedDoc(16, 4),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (t?.score !== 48)
+        return `text_extractability ${t?.score}, not 48 (the ceiling at 20% untagged)`;
+      if (t.severity !== "Moderate") return `severity ${t.severity}, not Moderate`;
+      if (!namesCriterion(r, "1.3.1", "text_extractability")) return "1.3.1 was not named";
+      return r.overallScore === 79 && r.grade === "C"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 79/C`;
+    },
+  },
+  // ---- 2026-12-04 (accuracy review): the language declared on the tags ----
+  {
+    file: "synthetic-311-language-declared-on-the-document-tag.pdf",
+    truth:
+      'A well-built document whose language (en-US) is declared on the <Document> tag — the top of the tag tree — and not in the document catalog, where it usually is. The PDF format lets a tag declare the language of everything inside it, and a screen reader following the tags finds it there. The checker looked only in the catalog and reported "No language declaration found": a 3.1.1 failure and a C for a document whose every word has a declared language (accuracy review, 2026-12-04). A language on the top element of the tags is a declared language: title and language 100, nothing named, 100/A.',
+    build: () => wellBuiltDoc({ catalogNamesTree: true, documentElementLang: "en-US" }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (hasCode(r, "title_language", "pdf.title_language.language_missing"))
+        return "a language declared on the Document tag was reported as no language";
+      if (c?.score !== 100) return `title_language ${c?.score}, not 100`;
+      if (namesCriterion(r, "3.1.1", "title_language")) return "3.1.1 asserted";
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -5547,6 +6766,170 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-311-language-declared-on-the-document-tag.pdf": {
+    label: "The language declared on the top tag, not in the document settings — still declared",
+    chip: "held",
+  },
+  "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf": {
+    label: "Nine tenths of the text painted outside the tags — not a moderate problem",
+    chip: "caught",
+  },
+  "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf": {
+    label: "Four lines of twenty outside the tags — still a moderate one",
+    chip: "caught",
+  },
+  "synthetic-305-language-code-that-is-no-language.pdf": {
+    label: "A document whose language is declared as “zz”",
+    chip: "caught",
+  },
+  "synthetic-306-language-declared-as-undetermined.pdf": {
+    label: "A document whose language is declared as “und” — undetermined",
+    chip: "caught",
+  },
+  "synthetic-307-three-letter-language-code-twin.pdf": {
+    label: "English declared by its three-letter code, “eng” — valid",
+    chip: "held",
+  },
+  "synthetic-299-alt-text-that-describes-nothing.pdf": {
+    label:
+      "Seven pictures “described” as a full stop, TODO, a camera file name, Word’s automatic guess …",
+    chip: "caught",
+  },
+  "synthetic-300-short-descriptions-that-are-descriptions-twin.pdf": {
+    label: "Fourteen short but real descriptions, some using the same words — none a placeholder",
+    chip: "held",
+  },
+  "synthetic-301-form-tooltips-that-label-nothing.pdf": {
+    label: "Form fields whose tooltips are “Text1” and “undefined”",
+    chip: "caught",
+  },
+  "synthetic-302-form-tooltips-that-are-labels-twin.pdf": {
+    label: "Tooltips that begin with the same words and are real labels",
+    chip: "held",
+  },
+  "synthetic-303-title-left-as-the-word-title.pdf": {
+    label: "A document whose title is the word “Title”",
+    chip: "caught",
+  },
+  "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf": {
+    label:
+      "A tagged page that is one undescribed drawing — the verdict must name what the grade counts",
+    chip: "caught",
+  },
+  "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf": {
+    label: "The same drawing inside a described figure — nothing to report",
+    chip: "held",
+  },
+  "synthetic-290-no-pages.pdf": {
+    label: "A PDF with no pages — refused, not graded",
+    chip: "caught",
+  },
+  "synthetic-291-three-blank-tagged-pages.pdf": {
+    label: "Three blank pages in a tagged, titled file — refused, not graded",
+    chip: "caught",
+  },
+  "synthetic-292-one-drawing-and-no-words-twin.pdf": {
+    label: "A page with a drawing on it and no words — content, so it is checked",
+    chip: "held",
+  },
+  "synthetic-285-described-figure-around-an-inner-figure.pdf": {
+    label: "A described figure with a second figure tag inside it — one picture, described",
+    chip: "held",
+  },
+  "synthetic-286-inner-figure-under-a-placeholder-description.pdf": {
+    label: "The same nested figures under a placeholder description — still undescribed",
+    chip: "caught",
+  },
+  "synthetic-279-one-header-cell-at-the-end-of-a-table.pdf": {
+    label: "A table whose only header cell is its last cell",
+    chip: "caught",
+  },
+  "synthetic-280-totals-row-tagged-as-headers.pdf": {
+    label: "A table whose totals row, at the bottom, is tagged as its headers",
+    chip: "caught",
+  },
+  "synthetic-281-title-row-then-header-row-twin.pdf": {
+    label: "A title row across the top, then the header row — the headers are not misplaced",
+    chip: "held",
+  },
+  "synthetic-282-top-row-headings-marked-as-row-headers.pdf": {
+    label: "Column headings every one of which is marked as a row heading",
+    chip: "caught",
+  },
+  "synthetic-283-two-columns-of-row-labels-twin.pdf": {
+    label: "Two columns of row labels, correctly marked — not the wrong way round",
+    chip: "held",
+  },
+  // The traps of the 2026-12-04 accuracy review (260 onward) carry "caught"
+  // even where the trap failed first and forced a fix in the checker. A "bug"
+  // chip needs its own written row on the trust page (trustPage.test.ts and
+  // build-brief hold the two counts equal), and those rows are written by
+  // hand at release. Which of these found a real bug is recorded in each
+  // trap's `truth` and in the commit that added it.
+  "synthetic-274-scanned-pages-wrapped-in-described-figures.pdf": {
+    label: "Five scanned pages, each wrapped in a figure described “Scanned page 1”",
+    chip: "caught",
+  },
+  "synthetic-275-cover-and-back-cover-pictures-twin.pdf": {
+    label: "Full-page pictures on the front and back cover of a report of real text",
+    chip: "held",
+  },
+  "synthetic-273-undescribed-tiny-icon-in-a-figure.pdf": {
+    label: "An undescribed bullet-sized icon inside a figure tag — a picture, not a drawn shape",
+    chip: "caught",
+  },
+  "synthetic-264-same-image-reused-outside-the-tags.pdf": {
+    label: "One stored photograph drawn three times — once described, twice outside the tags",
+    chip: "caught",
+  },
+  "synthetic-265-same-image-in-three-described-figures-twin.pdf": {
+    label: "The same photograph drawn three times, each in its own described figure",
+    chip: "held",
+  },
+  "synthetic-266-line-drawing-stored-as-a-stencil.pdf": {
+    label: "A large line drawing stored as a stencil (an image mask), outside the tags",
+    chip: "caught",
+  },
+  "synthetic-267-picture-written-inline-in-the-page.pdf": {
+    label: "A picture written straight into the page instead of stored as an object",
+    chip: "caught",
+  },
+  "synthetic-268-wide-banner-under-fifty-pixels-tall.pdf": {
+    label: "A letterhead banner 600 pixels wide and 45 tall — not a spacer",
+    chip: "caught",
+  },
+  "synthetic-269-small-logo-drawn-an-inch-wide.pdf": {
+    label: "A logo saved at 48 pixels and drawn an inch wide — not a spacer",
+    chip: "caught",
+  },
+  "synthetic-270-bullet-rule-and-colour-block-twin.pdf": {
+    label: "A bullet, a ruled line and a block of colour stored as images — not pictures",
+    chip: "held",
+  },
+  "synthetic-271-same-image-in-four-figures-two-undescribed.pdf": {
+    label: "Two undescribed photographs the report used to call drawn shapes",
+    chip: "caught",
+  },
+  "synthetic-272-undescribed-small-logo-in-a-figure.pdf": {
+    label: "An undescribed small logo the report used to call a drawn shape",
+    chip: "caught",
+  },
+  "synthetic-262-body-text-marked-as-decoration.pdf": {
+    label: "The whole body marked as decoration, so a screen reader skips it",
+    chip: "caught",
+  },
+  "synthetic-263-running-header-and-page-number-twin.pdf": {
+    label: "A running header and a page number marked as decoration — what the mark is for",
+    chip: "held",
+  },
+  "synthetic-260-tag-tree-the-catalog-does-not-use.pdf": {
+    label: "A full set of tags left in the file that the document no longer points to",
+    chip: "caught",
+  },
+  "synthetic-261-tags-removed-by-a-later-save.pdf": {
+    label: "A tagged document saved again without its tags — the old tags are still in the bytes",
+    chip: "caught",
+  },
   "synthetic-223-logo-picture-and-shadow.pdf": {
     label: "A described logo drawn as two images — the picture and its drop shadow",
     chip: "bug",
@@ -6113,6 +7496,66 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
   {
+    bad: "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf",
+    good: "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf",
+    category: "text_extractability",
+  },
+  {
+    bad: "synthetic-305-language-code-that-is-no-language.pdf",
+    good: "synthetic-307-three-letter-language-code-twin.pdf",
+    category: "title_language",
+  },
+  {
+    bad: "synthetic-301-form-tooltips-that-label-nothing.pdf",
+    good: "synthetic-302-form-tooltips-that-are-labels-twin.pdf",
+    category: "form_accessibility",
+  },
+  {
+    bad: "synthetic-299-alt-text-that-describes-nothing.pdf",
+    good: "synthetic-300-short-descriptions-that-are-descriptions-twin.pdf",
+    category: "alt_text",
+  },
+  {
+    bad: "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf",
+    good: "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf",
+    category: "text_extractability",
+  },
+  {
+    bad: "synthetic-286-inner-figure-under-a-placeholder-description.pdf",
+    good: "synthetic-285-described-figure-around-an-inner-figure.pdf",
+    category: "alt_text",
+  },
+  {
+    bad: "synthetic-282-top-row-headings-marked-as-row-headers.pdf",
+    good: "synthetic-283-two-columns-of-row-labels-twin.pdf",
+    category: "table_markup",
+  },
+  {
+    bad: "synthetic-279-one-header-cell-at-the-end-of-a-table.pdf",
+    good: "synthetic-281-title-row-then-header-row-twin.pdf",
+    category: "table_markup",
+  },
+  {
+    bad: "synthetic-264-same-image-reused-outside-the-tags.pdf",
+    good: "synthetic-265-same-image-in-three-described-figures-twin.pdf",
+    category: "alt_text",
+  },
+  {
+    bad: "synthetic-262-body-text-marked-as-decoration.pdf",
+    good: "synthetic-263-running-header-and-page-number-twin.pdf",
+    category: "text_extractability",
+  },
+  {
+    bad: "synthetic-261-tags-removed-by-a-later-save.pdf",
+    good: "synthetic-01-well-built.pdf",
+    category: "text_extractability",
+  },
+  {
+    bad: "synthetic-260-tag-tree-the-catalog-does-not-use.pdf",
+    good: "synthetic-01-well-built.pdf",
+    category: "text_extractability",
+  },
+  {
     bad: "synthetic-258-small-icon-drawn-large.pdf",
     good: "synthetic-259-small-icon-drawn-large-decorative-twin.pdf",
     category: "alt_text",
@@ -6160,35 +7603,84 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
 ];
 
 // ---------------------------------------------------------------------------
+/** `--only=260,261` builds and checks only the traps whose file name contains
+ *  one of the parts — for writing a trap without waiting for the other 260. */
+const ONLY =
+  process.argv
+    .find((a) => a.startsWith("--only="))
+    ?.slice("--only=".length)
+    .split(",")
+    .filter(Boolean) ?? null;
+
+/** `--shard=2/6` runs every sixth trap starting at the third, so six
+ *  processes can cover the battery side by side while a rule is written. */
+const SHARD = (() => {
+  const m = /^--shard=(\d+)\/(\d+)$/.exec(process.argv.find((a) => a.startsWith("--shard=")) ?? "");
+  return m ? { k: Number(m[1]), of: Number(m[2]) } : null;
+})();
+
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const resultsByFile = new Map<string, AnalysisResult>();
+  // Each trap's result in the score ledger's own form (scripts/score-ledger.ts).
+  const ledgerRows = new Map<
+    string,
+    { score?: number; grade?: string; categories?: Record<string, string>; error?: string }
+  >();
   let hardFailures = 0;
   const rows: string[] = [];
-  for (const s of SAMPLES) {
+  for (const [index, s] of SAMPLES.entries()) {
+    if (ONLY && !ONLY.some((part) => s.file.includes(part))) continue;
+    if (SHARD && index % SHARD.of !== SHARD.k) continue;
     const buf = s.build();
     fs.writeFileSync(path.join(OUT_DIR, s.file), buf);
     let verdict: string;
     try {
       const r = await analyzePDF(buf, s.file);
       resultsByFile.set(s.file, r);
-      const problem = s.check(r);
+      ledgerRows.set(s.file, {
+        score: r.overallScore,
+        grade: r.grade,
+        categories: Object.fromEntries(
+          r.categories.map((c) => [
+            c.id,
+            `${c.score === null ? "null" : c.score}|${c.severity ?? "none"}`,
+          ]),
+        ),
+      });
+      const problem = s.refused ? neverGraded(r) : s.check(r);
       if (problem === null) verdict = `PASS    ${String(r.overallScore).padStart(3)}/${r.grade}`;
-      else if (problem.startsWith("OBSERVE:"))
-        verdict = `OBSERVE ${String(r.overallScore).padStart(3)}/${r.grade}  ${problem}`;
       else {
         verdict = `FAIL    ${String(r.overallScore).padStart(3)}/${r.grade}  ${problem}`;
         hardFailures++;
       }
     } catch (e: any) {
-      verdict = `THREW   ${e?.message ?? e}`;
-      hardFailures++;
+      ledgerRows.set(s.file, {
+        error: String(e?.message ?? e)
+          .split("\n")[0]!
+          .slice(0, 160),
+      });
+      const problem = s.refused
+        ? s.refused({ code: e?.code, message: String(e?.message ?? e) })
+        : `THREW   ${e?.message ?? e}`;
+      if (problem === null) verdict = "PASS    refused";
+      else {
+        verdict = s.refused ? `FAIL    refused  ${problem}` : problem;
+        hardFailures++;
+      }
     }
     rows.push(`${verdict.padEnd(72)} ${s.file}`);
     rows.push(`        truth: ${s.truth}`);
   }
   console.log(`\nSynthetic adversarial controls — ${SAMPLES.length} documents in ${OUT_DIR}\n`);
   for (const row of rows) console.log(row);
+  if (ONLY || SHARD) {
+    // A development aid, never the gate: twin orderings, the battery-wide
+    // invariant and the manifest need every document, so a partial run
+    // always exits non-zero and says why.
+    console.log(`\nPARTIAL RUN: ${hardFailures} failure(s). Not a gate result.`);
+    process.exit(hardFailures === 0 ? 3 : 1);
+  }
   // Twin orderings — needs the results of the per-file pass above.
   for (const t of TWIN_ORDERINGS) {
     const bad = resultsByFile.get(t.bad);
@@ -6241,6 +7733,69 @@ async function main() {
     }
     console.log(
       `advisory labels: every 100 that reported something says so (${overstated} overstatement(s))`,
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // BATTERY-WIDE INVARIANT (2026-12-04): a report may not carry a Critical
+  // or Moderate category beside a verdict of "no automated failures".
+  //
+  // The grade is capped by its worst category, and the verdict panel lists
+  // what failed. When a category is marked Critical and the verdict lists
+  // nothing, the report says "there is a serious problem" and "nothing was
+  // found" on one page — a blank tagged page did exactly that (69/D, Text
+  // Extractability Critical, no failure named). A deduction the verdict
+  // cannot attribute may not move the grade.
+  // ------------------------------------------------------------------
+  {
+    let unattributed = 0;
+    for (const [file, r] of resultsByFile) {
+      if (r.conformance?.status !== "no-automated-failures") continue;
+      const bad = (r.categories ?? []).filter(
+        (c) => c.severity === "Critical" || c.severity === "Moderate",
+      );
+      if (bad.length === 0) continue;
+      console.error(
+        `UNATTRIBUTED  ${file}: ${bad.map((c) => `${c.id} ${c.score}/${c.severity}`).join(", ")} beside a verdict of no automated failures`,
+      );
+      unattributed++;
+      hardFailures++;
+    }
+    console.log(
+      `verdict and grade agree: no Critical or Moderate category without a named failure (${unattributed} disagreement(s))`,
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // AS TIGHT AS THE LEDGER (2026-12-04). A trap's own check asserts its
+  // designed truth, and many are deliberately loose about the number ("lost
+  // points", "not 100"). The score ledger pins every trap's exact score,
+  // grade and per-category verdict — so a change that halved a deduction
+  // passed this battery and was caught only by the ledger gate, and "N of N
+  // traps hold" said less than it seemed to. Every trap is now also held to
+  // its ledger row here. A trap not yet in the ledger is counted, not failed:
+  // the ledger gate itself fails on it until it is blessed.
+  // ------------------------------------------------------------------
+  {
+    const ledger = JSON.parse(
+      fs.readFileSync(path.join(import.meta.dirname, "score-ledger.json"), "utf8"),
+    ).entries as Record<string, Parameters<typeof diffRow>[1]>;
+    let moved = 0;
+    let unblessed = 0;
+    for (const [file, got] of ledgerRows) {
+      const want = ledger[file];
+      if (!want) {
+        unblessed++;
+        continue;
+      }
+      const drift = diffRow(file, want, got);
+      if (drift.length === 0) continue;
+      console.error(`LEDGER ROW MOVED\n${drift.join("\n")}`);
+      moved++;
+      hardFailures++;
+    }
+    console.log(
+      `ledger rows: every trap scores exactly what the ledger records (${moved} moved${unblessed > 0 ? `; ${unblessed} not in the ledger yet — pnpm score-ledger --bless` : ""})`,
     );
   }
 

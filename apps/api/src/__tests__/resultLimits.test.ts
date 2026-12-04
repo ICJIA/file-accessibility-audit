@@ -17,7 +17,9 @@ function infoBombPdf(mb: number): Buffer {
   objs[2] = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
   objs[3] =
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << >> >>";
-  objs[4] = "<< /Length 0 >>\nstream\n\nendstream";
+  // One stroked line: a page with nothing painted on it is refused as blank
+  // (2026-12-04), and this test is about the size of the report.
+  objs[4] = "<< /Length 16 >>\nstream\n0 0 m 9 9 l S\n\nendstream";
   objs[5] = `(${big})`;
   objs[6] =
     "<< /Title 5 0 R /Author 5 0 R /Subject 5 0 R /Keywords 5 0 R /Creator 5 0 R /Producer 5 0 R >>";

@@ -46,6 +46,17 @@ import type { PptxMetadata } from "./pptxService.js";
 import type { XlsxMetadata } from "./xlsxService.js";
 import type { ScoringResult } from "./scorer.js";
 import { startWatchdog, type PdfWorkerLimits } from "./pdfWorker.js";
+import {
+  EmptyDocumentError,
+  docxEmptiness,
+  pptxEmptiness,
+  xlsxEmptiness,
+} from "./emptyDocument.js";
+
+/** A document with nothing in it is refused, not graded (emptyDocument.ts). */
+function refuseIfEmpty(why: string | null): void {
+  if (why) throw new EmptyDocumentError(why);
+}
 
 export type OoxmlType = "docx" | "pptx" | "xlsx";
 
@@ -103,6 +114,7 @@ async function analyzeAndScoreUnclipped(
 ): Promise<OoxmlWorkerSuccess> {
   if (type === "docx") {
     const analysis = await analyzeDocx(buffer);
+    refuseIfEmpty(docxEmptiness(analysis));
     return {
       ok: true,
       pageCount: analysis.metadata.pageCount ?? 0,
@@ -112,6 +124,7 @@ async function analyzeAndScoreUnclipped(
   }
   if (type === "pptx") {
     const analysis = await analyzePptx(buffer);
+    refuseIfEmpty(pptxEmptiness(analysis));
     return {
       ok: true,
       pageCount: analysis.metadata.slideCount,
@@ -120,6 +133,7 @@ async function analyzeAndScoreUnclipped(
     };
   }
   const analysis = await analyzeXlsx(buffer);
+  refuseIfEmpty(xlsxEmptiness(analysis));
   return {
     ok: true,
     pageCount: analysis.metadata.sheetCount,

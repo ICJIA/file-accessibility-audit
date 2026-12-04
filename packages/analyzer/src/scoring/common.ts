@@ -6,6 +6,7 @@
  * v1.34.0 structural split — scorer.ts re-exports ScoringResult/PdfUaSignals
  * from here so no other file's imports need to change.
  */
+import { isRealLanguageSubtag } from "../languageSubtags.js";
 import {
   GRADE_THRESHOLDS,
   SEVERITY_THRESHOLDS,
@@ -191,6 +192,131 @@ export function structTreeIsContentFree(
   if (!byPage || typeof byPage !== "object") return false;
   if (Object.keys(byPage).length > 0) return false;
   return true;
+}
+
+/** More than this share of a document's visible text inside /Artifact runs
+ *  means its body, not its page furniture, is marked as decoration.
+ *
+ *  Measured on the real test set (98 PDFs, 2026-12-04): running headers,
+ *  footers and page numbers put at most 19% of a document's text in artifact
+ *  runs (median 0.06%), and the next document up is at 100% — eight files
+ *  whose entire text is one artifact run per page. Nothing lies between, so
+ *  "most of the text" is the line, with room on both sides. */
+export const ARTIFACT_TEXT_MAJORITY = 0.5;
+/** …and at least this many characters: a three-word page is not a body. */
+export const ARTIFACT_TEXT_MIN_CHARS = 200;
+
+/**
+ * Is most of this tagged document's text marked as decoration?
+ *
+ * An /Artifact run tells assistive technology to skip what is inside it. It
+ * is the right mark for a page number or a running header; around a
+ * document's own words it hides them — the page looks complete and a screen
+ * reader is given a fraction of it (WCAG 1.3.1). Returns the counts, or null
+ * when the rule does not apply (no tags, or pdf.js fields absent on a stored
+ * payload).
+ */
+export function textMarkedAsArtifact(
+  qpdf: { hasStructTree: boolean },
+  pdfjs: {
+    artifactVisibleChars?: number;
+    taggedVisibleChars?: number;
+    untaggedVisibleChars?: number;
+  },
+): { artifactChars: number; totalChars: number; share: number } | null {
+  if (!qpdf.hasStructTree) return null;
+  const artifactChars = pdfjs.artifactVisibleChars;
+  if (typeof artifactChars !== "number" || artifactChars < ARTIFACT_TEXT_MIN_CHARS) return null;
+  const totalChars =
+    artifactChars + (pdfjs.taggedVisibleChars ?? 0) + (pdfjs.untaggedVisibleChars ?? 0);
+  const share = artifactChars / Math.max(1, totalChars);
+  return share > ARTIFACT_TEXT_MAJORITY ? { artifactChars, totalChars, share } : null;
+}
+
+/**
+ * A tagged PDF with no text and no stored picture: whatever is on its pages
+ * is DRAWN — lines, shapes, fills (a blank file never gets here: it is
+ * refused, emptyDocument.ts). "described" when the tags hold at least one
+ * figure and every figure has a text alternative; "undescribed" otherwise;
+ * null when this is not that kind of document.
+ *
+ * Shared by the text-extractability scorer and the conformance gate so the
+ * grade never counts what the verdict does not name (2026-12-04: such a page
+ * was Critical beside "no automated failures").
+ */
+export function drawingsOnlyDocument(
+  qpdf: { hasStructTree: boolean; imageObjectCount: number; images: Array<{ hasAlt: boolean }> },
+  pdfjs: { error?: string | null; textLength: number; imageCount: number },
+): "described" | "undescribed" | null {
+  if (pdfjs.error || !qpdf.hasStructTree) return null;
+  if (pdfjs.textLength !== 0 || pdfjs.imageCount > 0 || qpdf.imageObjectCount > 0) return null;
+  return qpdf.images.length > 0 && qpdf.images.every((f) => f.hasAlt) ? "described" : "undescribed";
+}
+
+/**
+ * Does this table have header cells where a header is?
+ *
+ * `hasHeaders` says only that a <TH> exists somewhere in the table. One in
+ * the last cell, or a totals row tagged <TH>, labels no column and no row
+ * (TableAnalysis.headersMisplaced, 2026-12-04) — such a table is scored, and
+ * named in the verdict, as a table without header cells. The one predicate
+ * the PDF table scorer and the conformance gate share.
+ */
+export function hasHeaderStructure(t: {
+  hasHeaders: boolean;
+  headersMisplaced?: boolean;
+}): boolean {
+  return t.hasHeaders && t.headersMisplaced !== true;
+}
+
+/**
+ * Is this document pictures of pages?
+ *
+ * A page almost wholly covered by one image, with almost no real text on it,
+ * is a picture of a page (pdfjsService: pagePictureCount). When MOST of a
+ * document's pages are, the document is an image of text — whatever alt text
+ * the pictures carry, and whether or not a footer line was typed under each.
+ * A description does not make a page of words readable, searchable or
+ * resizable.
+ *
+ * "Most" is more than half. Measured on the real test set (98 PDFs,
+ * 2026-12-04): reports with full-page cover art have 1 or 2 such pages —
+ * at most 2 of 38 in a long report, and 2 of 4 in the one four-page report
+ * with picture covers front and back, which is exactly half and must not
+ * trigger. Scanned documents have all of them.
+ */
+export function documentIsPicturesOfPages(pdfjs: {
+  error?: string | null;
+  pageCount?: number;
+  pagePictureCount?: number;
+  pagePicturePages?: number[];
+}): { count: number; total: number; pages: number[] } | null {
+  if (pdfjs.error) return null;
+  const count = pdfjs.pagePictureCount;
+  const total = pdfjs.pageCount;
+  if (typeof count !== "number" || typeof total !== "number" || total <= 0) return null;
+  return count > 0 && count * 2 > total
+    ? { count, total, pages: pdfjs.pagePicturePages ?? [] }
+    : null;
+}
+
+/**
+ * The most Text Extractability can score when `share` of the visible text
+ * cannot be reached through the tags (painted outside them, or marked as
+ * decoration).
+ *
+ *   a tenth or less  → 50   (Moderate; the floor of the rule that applies it)
+ *   a tenth to half  → 50 falling to 40   (still Moderate)
+ *   more than half   → 40 falling to 0    (Critical: most of the text)
+ *
+ * Until 2026-12-04 this was one flat 50 from a tenth to all of the text, so a
+ * document a screen reader could read a tenth of sat in the same band as one
+ * with a stray paragraph outside its tags. "Most of the text" is the line
+ * between Moderate and Critical — the same line the artifact rule uses.
+ */
+export function unreachableTextCeiling(share: number): number {
+  const s = Math.min(1, Math.max(0.1, share));
+  return Math.round(s <= 0.5 ? 50 - ((s - 0.1) / 0.4) * 10 : (40 * (1 - s)) / 0.5);
 }
 
 /**
@@ -606,15 +732,21 @@ export type LinkClass = "descriptive" | "rawUrl" | "unnamed" | "vague";
 // credit with a targeted fix. Since v1.136.0 (the legal-only sweep) the gate
 // also asserts it as 3.1.1: the language is not programmatically determined.
 //
-// Deliberately SHAPE-only, no registry lookup: the primary subtag must be
-// the 2–3 letters every real-world language code uses (ISO 639), followed by
-// ordinary hyphenated subtags. This catches the actual field failures
-// ("english", "en_US", "English (US)") while a registry-invalid-but-shaped
-// value like "qq" passes — a shape check that guessed at the registry would
-// false-alarm on legitimate exotic tags, which is worse than under-catching.
+// SHAPE first: the primary subtag must be the 2–3 letters every real-world
+// language code uses (ISO 639), followed by ordinary hyphenated subtags. This
+// catches the actual field failures ("english", "en_US", "English (US)").
+//
+// Then the primary subtag must be a real language (2026-12-04 —
+// languageSubtags.ts). Shape alone accepted "zz", "xx" and "und"
+// ("undetermined"), which tell a screen reader nothing. A two-letter code is
+// checked against the closed ISO 639-1 list; a three-letter code is refused
+// only when it is one of the standard's "not a language" codes, so no
+// legitimate exotic language is ever turned away.
 // ---------------------------------------------------------------------------
 export function isPlausibleLanguageTag(tag: string): boolean {
-  return /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{1,8})*$/.test(tag.trim());
+  const t = tag.trim();
+  if (!/^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{1,8})*$/.test(t)) return false;
+  return isRealLanguageSubtag(t.split("-")[0]!);
 }
 
 // ---------------------------------------------------------------------------
@@ -797,9 +929,11 @@ export function headingOutlineLines(
 export function placeholderAltFinding(images: Array<{ placeholderAlt?: string }>): string | null {
   const named = images.map((i) => i.placeholderAlt).filter((t): t is string => !!t);
   if (named.length === 0) return null;
-  const quoted = [...new Set(named)]
+  // One line each, and long enough to show the line Word and PowerPoint add
+  // to their own guesses ("… Description automatically generated").
+  const quoted = [...new Set(named.map((t) => t.replace(/\s+/g, " ").trim()))]
     .slice(0, 3)
-    .map((t) => `"${t.length > 60 ? `${t.slice(0, 59)}…` : t}"`)
+    .map((t) => `"${t.length > 90 ? `${t.slice(0, 89)}…` : t}"`)
     .join(", ");
-  return `${named.length} of them carry only a file name, a placeholder word or a page label as their description (${quoted}) — that is not a description (WCAG failure F30), so they count as missing. Programs write these when nobody wrote a description: Google Slides and python-pptx use the image's file name, openpyxl writes "Picture", and auto-taggers (including the one behind automated remediation) write labels such as "Table (page 30)". Replace each with what the picture shows.`;
+  return `${named.length} of them carry only a file name, a placeholder, a page label or a program's automatic guess as their description (${quoted}) — that is not a description (WCAG failure F30), so they count as missing. Programs write these when nobody wrote a description: Google Slides and python-pptx use the image's file name, openpyxl writes "Picture", auto-taggers (including the one behind automated remediation) write labels such as "Table (page 30)", and Word and PowerPoint write a guess of their own that ends "Description automatically generated". Replace each with what the picture shows.`;
 }

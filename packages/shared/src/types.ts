@@ -234,6 +234,13 @@ export interface ConformanceVerdict {
    * never mistaken for a clean bill of health.
    */
   notAssessed: NotAssessedCriterion[];
+  /**
+   * Criteria that exist only in WCAG 2.2, noted for a PDF with form fields.
+   * A list of their own (2026-12-04): `notAssessed` is counted and exported
+   * as WCAG 2.1 criteria, and these are not. Absent when there are none, and
+   * on reports stored before then (which carry them inside `notAssessed`).
+   */
+  notAssessedBeyond21?: NotAssessedCriterion[];
   /** One-line plain-language verdict. */
   headline: string;
 }

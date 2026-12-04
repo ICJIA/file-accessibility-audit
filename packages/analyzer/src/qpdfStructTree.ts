@@ -48,6 +48,20 @@ export interface TableAnalysis {
    *  determinable without /Scope or /Headers — and then it is a real 1.3.1
    *  failure and is scored. */
   simpleHeaderLayout: boolean;
+  /** The table has <TH> cells, but none where a header is: none in the first
+   *  row (after any one-cell title rows) and none starting a row of data
+   *  cells (2026-12-04). A lone <TH> in the last cell, or a totals row tagged
+   *  <TH>, labels no column and no row — the table has no header structure,
+   *  and is scored as a table without header cells. False when the table has
+   *  no <TR> rows (position unknown). Absent on stored payloads. */
+  headersMisplaced?: boolean;
+  /** The header cells sit on ONE edge and every one of them carries the Scope
+   *  of the OTHER edge: a top row of headers all marked Scope "Row" (so each
+   *  claims to label the first row, and no column has a header), or a first
+   *  column of headers all marked "Column" (2026-12-04). An explicit Scope
+   *  overrides what the table's shape suggests, so the association a screen
+   *  reader is given is wrong. Absent on stored payloads. */
+  scopeWrongDirection?: boolean;
   hasHeaderAssociation: boolean;
   /** The first marked-content ids of the table's cells, in structure order,
    *  in pdf.js's own form ("p12R_mc3" — page object, then MCID), so the
@@ -88,6 +102,9 @@ export function pdfjsContentId(pageRef: unknown, mcid: unknown): string | null {
 
 const MAX_TABLE_CONTENT_IDS = 24;
 const MAX_CELL_ATTRIBUTES = 32;
+/** Header cells whose Scope is read for scopeWrongDirection. A table with more
+ *  is not judged on it. */
+const MAX_HEADER_SCOPES = 2000;
 
 // Normalize an object-map KEY to the reference-VALUE form: qpdf JSON v2 keys
 // the object map as "obj:N 0 R" while indirect-reference values inside
@@ -160,9 +177,35 @@ export function collectLiveStructRefs(root: any, objects: any): Set<string> {
 const MAX_LIVE_STRUCT_NODES = 500_000;
 
 /**
+ * The document catalog: the object the trailer's /Root names.
+ *
+ * A file can hold more than one object that calls itself a catalog — an
+ * earlier one left behind by an incremental save, or one planted there — and
+ * only the trailer's is the document's. `known` is false when the object map
+ * carries no trailer at all (the parser's unit fixtures, which pass bare
+ * object maps); the first /Type /Catalog object is then returned, as before.
+ */
+export function findCatalog(objects: Record<string, any>): { catalog: any | null; known: boolean } {
+  const trailer = objects["trailer"];
+  const rootRef = trailer && typeof trailer === "object" ? trailer["/Root"] : undefined;
+  if (typeof rootRef === "string") {
+    const resolved = resolveRef(rootRef, objects);
+    if (resolved && typeof resolved === "object") return { catalog: resolved, known: true };
+  } else if (rootRef && typeof rootRef === "object") {
+    return { catalog: rootRef, known: true };
+  }
+  for (const obj of Object.values(objects)) {
+    const o = obj as any;
+    if (o && typeof o === "object" && o["/Type"] === "/Catalog")
+      return { catalog: o, known: false };
+  }
+  return { catalog: null, known: false };
+}
+
+/**
  * Locate the structure tree root.
  *
- * The Catalog's /StructTreeRoot entry is the authoritative pointer, and it may
+ * The Catalog's /StructTreeRoot entry is the ONLY pointer to it, and it may
  * be either an indirect reference OR a DIRECT dictionary written inline in the
  * Catalog. Scanning top-level objects for /Type == /StructTreeRoot — which is
  * what every walker used to do — cannot see the inline form at all, because
@@ -170,20 +213,23 @@ const MAX_LIVE_STRUCT_NODES = 500_000;
  * the object map. The symptom was a real, populated tree reported as depth 0
  * with no headings and no MCIDs.
  *
- * Falls back to the top-level scan so a file whose Catalog is missing or
- * unresolvable still works exactly as before.
+ * A tree the catalog does not name is not the document's (2026-12-04). Until
+ * then any object with /Type /StructTreeRoot was accepted when the catalog
+ * named none, so a file whose tags had been removed by a later save — the old
+ * tree still in its bytes — or a file with a tag tree simply left unattached,
+ * was graded as a fully tagged document: 100/A for a file no screen reader
+ * can find a single tag in. The top-level scan survives only for an object
+ * map with no catalog in it at all, which no real PDF is.
  */
 export function findStructTreeRoot(objects: Record<string, any>): any | null {
-  for (const obj of Object.values(objects)) {
-    const o = obj as any;
-    if (!o || typeof o !== "object" || o["/Type"] !== "/Catalog") continue;
-    const raw = o["/StructTreeRoot"];
+  const { catalog } = findCatalog(objects);
+  if (catalog) {
+    const raw = catalog["/StructTreeRoot"];
     if (typeof raw === "string") {
       const resolved = resolveRef(raw, objects);
-      if (resolved && typeof resolved === "object") return resolved;
-    } else if (raw && typeof raw === "object") {
-      return raw;
+      return resolved && typeof resolved === "object" ? resolved : null;
     }
+    return raw && typeof raw === "object" ? raw : null;
   }
   for (const obj of Object.values(objects)) {
     if ((obj as any)?.["/Type"] === "/StructTreeRoot") return obj;
@@ -493,6 +539,19 @@ export function analyzeTable(
     });
   };
 
+  /** A header cell's Scope, lower-cased ("/row", "/column", "/both"), or
+   *  null when it has none. */
+  const scopeOfNode = (node: any): string | null => {
+    const resolved = resolve(node);
+    if (!resolved) return null;
+    for (const r of attrDictsOf(resolved)) {
+      const scope = derefValue(r["/Scope"]);
+      if (typeof scope === "string" && SCOPE_VALUES.has(scope.toLowerCase()))
+        return scope.toLowerCase();
+    }
+    return null;
+  };
+
   // Check if a TD node has /Headers association
   const hasNodeHeaders = (node: any): boolean => {
     const resolved = resolve(node);
@@ -657,6 +716,10 @@ export function analyzeTable(
   const headerRowIdx = new Set<number>();
   const headerColIdx = new Set<number>();
   let anySpannedCell = false;
+  // Per row, for headersMisplaced and scopeWrongDirection: how many cells,
+  // how many of them headers, and whether the row STARTS with a header.
+  const rowShape: Array<{ cells: number; headers: number; startsWithHeader: boolean }> = [];
+  const headerScopes: Array<string | null> = [];
 
   let rowSpanCarry: Array<{ rowsLeft: number; cols: number }> = [];
   for (const [rowIdx, trNode] of trNodes.entries()) {
@@ -667,6 +730,8 @@ export function analyzeTable(
 
     const trResolved = resolve(trNode);
     const rowKids = trResolved?.["/K"];
+    const shape = { cells: 0, headers: 0, startsWithHeader: false };
+    rowShape.push(shape);
     if (rowKids) {
       const items = Array.isArray(rowKids) ? rowKids : [rowKids];
       for (const item of items) {
@@ -678,7 +743,11 @@ export function analyzeTable(
         if (tag === "/TH") {
           headerRowIdx.add(rowIdx);
           headerColIdx.add(effectiveCols); // column position before this cell
+          if (effectiveCols === 0) shape.startsWithHeader = true;
+          shape.headers++;
+          if (headerScopes.length < MAX_HEADER_SCOPES) headerScopes.push(scopeOfNode(item));
         }
+        shape.cells++;
         effectiveCols += colSpan;
         if (rowSpan > 1) {
           rowSpanCarry.push({ rowsLeft: rowSpan - 1, cols: colSpan });
@@ -706,6 +775,42 @@ export function analyzeTable(
     // needs /Scope to say which is which.
     (headersInFirstRowOnly !== headersInFirstColOnly ||
       (headersInFirstRowOnly && headersInFirstColOnly && (singleRow || singleColumn)));
+
+  // WHERE the header cells are (2026-12-04). "Has a <TH> somewhere" passed a
+  // table whose only header cell was its last cell, and one whose totals row
+  // was tagged <TH>: nothing labelled a column or a row, and both scored 100.
+  // A table has header structure when its first row holds header cells —
+  // the first row after any one-cell rows, which are titles laid across the
+  // table — or when some row of data cells starts with one. Unknown without
+  // <TR> rows, and then nothing changes.
+  if (result.headerCount > 0 && trNodes.length > 0) {
+    const firstGridRow = Math.max(
+      0,
+      rowShape.findIndex((r) => r.cells >= 2),
+    );
+    const columnHeaders = [...headerRowIdx].some((r) => r <= firstGridRow);
+    const rowHeaders = rowShape.some((r) => r.startsWithHeader && r.cells > r.headers);
+    result.headersMisplaced = !columnHeaders && !rowHeaders;
+
+    // …and whether their Scope says the opposite of where they are. Only
+    // the unmistakable cases: EVERY header on one edge, two or more of them,
+    // data beyond that edge, and every one explicitly scoped the other way.
+    const everyScope = (v: string): boolean =>
+      headerScopes.length === result.headerCount && headerScopes.every((s) => s === v);
+    const topRowOnly =
+      headerRowIdx.size === 1 &&
+      headerRowIdx.has(firstGridRow) &&
+      trNodes.length - firstGridRow >= 2 &&
+      result.headerCount >= 2;
+    const firstColumnOnly =
+      headerColIdx.size === 1 &&
+      headerColIdx.has(0) &&
+      result.headerCount >= 2 &&
+      rowShape.every((r) => r.headers === 0 || (r.startsWithHeader && r.cells > r.headers));
+    result.scopeWrongDirection =
+      !result.headersMisplaced &&
+      ((topRowOnly && everyScope("/row")) || (firstColumnOnly && everyScope("/column")));
+  }
 
   if (result.columnCounts.length > 0) {
     const first = result.columnCounts[0];

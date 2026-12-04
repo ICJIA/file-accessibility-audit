@@ -1,12 +1,12 @@
 {
-  "blessed": "2026-12-03",
+  "blessed": "2026-12-04",
   "note": "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless",
   "entries": {
     "10drug_arrests_1999-2008.pdf": {
-      "score": 100,
-      "grade": "A",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -19,10 +19,10 @@
       }
     },
     "15adult_probation_1999-2008.pdf": {
-      "score": 100,
-      "grade": "A",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -51,10 +51,10 @@
       }
     },
     "2003CHRIAudit.pdf": {
-      "score": 89,
-      "grade": "B",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "75|Minor",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -83,13 +83,13 @@
       }
     },
     "2022 SFS Process Evaluation Report-230622T16355531.pdf": {
-      "score": 77,
-      "grade": "C",
+      "score": 69,
+      "grade": "D",
       "categories": {
         "text_extractability": "100|No scored issues",
         "title_language": "50|Moderate",
         "heading_structure": "60|Moderate",
-        "alt_text": "50|Moderate",
+        "alt_text": "0|Critical",
         "bookmarks": "100|No scored issues",
         "table_markup": "75|Minor",
         "color_contrast": "null|none",
@@ -131,13 +131,13 @@
       }
     },
     "2022_DVFR_Annual_Report_Final_a688e16b10_a00d65b63f.pdf": {
-      "score": 89,
-      "grade": "B",
+      "score": 69,
+      "grade": "D",
       "categories": {
         "text_extractability": "100|No scored issues",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
-        "alt_text": "100|No issues found",
+        "alt_text": "0|Critical",
         "bookmarks": "100|No issues found",
         "table_markup": "85|Minor",
         "color_contrast": "null|none",
@@ -153,7 +153,7 @@
         "text_extractability": "100|No scored issues",
         "title_language": "75|Minor",
         "heading_structure": "100|No issues found",
-        "alt_text": "7|Critical",
+        "alt_text": "0|Critical",
         "bookmarks": "100|No issues found",
         "table_markup": "85|Minor",
         "color_contrast": "null|none",
@@ -246,10 +246,10 @@
       }
     },
     "6property_arrests_1999-2008.pdf": {
-      "score": 100,
-      "grade": "A",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -262,10 +262,10 @@
       }
     },
     "7domestic_offenses_1999-2008.pdf": {
-      "score": 100,
-      "grade": "A",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -294,10 +294,10 @@
       }
     },
     "9elder_abuse_2000-2009.pdf": {
-      "score": 100,
-      "grade": "A",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -524,7 +524,7 @@
         "text_extractability": "100|No issues found",
         "title_language": "100|No issues found",
         "slide_titles": "100|No scored issues",
-        "alt_text": "6|Critical",
+        "alt_text": "0|Critical",
         "reading_order": "100|No scored issues",
         "table_markup": "100|No issues found",
         "color_contrast": "85|Minor",
@@ -692,13 +692,13 @@
       }
     },
     "Elderabuse2.pdf": {
-      "score": 41,
+      "score": 35,
       "grade": "F",
       "categories": {
         "text_extractability": "50|Moderate",
         "title_language": "0|Critical",
         "heading_structure": "0|Critical",
-        "alt_text": "null|none",
+        "alt_text": "0|Critical",
         "bookmarks": "null|none",
         "table_markup": "null|none",
         "color_contrast": "null|none",
@@ -900,10 +900,10 @@
       }
     },
     "ILHEALSFallWinter2022FINAL-remediated.pdf": {
-      "score": 45,
+      "score": 35,
       "grade": "F",
       "categories": {
-        "text_extractability": "50|Moderate",
+        "text_extractability": "0|Critical",
         "title_language": "100|No scored issues",
         "heading_structure": "0|Critical",
         "alt_text": "0|Critical",
@@ -1044,12 +1044,12 @@
       }
     },
     "Ocotber  13th USCS Task Force Meeting Agenda.docx": {
-      "score": 100,
-      "grade": "A",
+      "score": 89,
+      "grade": "B",
       "categories": {
         "text_extractability": "100|No issues found",
         "title_language": "100|No issues found",
-        "heading_structure": "100|No issues found",
+        "heading_structure": "85|Minor",
         "alt_text": "100|No issues found",
         "table_markup": "100|No issues found",
         "color_contrast": "100|No issues found",
@@ -1098,7 +1098,7 @@
         "text_extractability": "100|No issues found",
         "title_language": "100|No issues found",
         "slide_titles": "100|No scored issues",
-        "alt_text": "59|Moderate",
+        "alt_text": "51|Moderate",
         "reading_order": "100|No scored issues",
         "table_markup": "null|none",
         "color_contrast": "100|No scored issues",
@@ -1114,7 +1114,7 @@
         "text_extractability": "100|No issues found",
         "title_language": "100|No issues found",
         "slide_titles": "100|No issues found",
-        "alt_text": "100|No issues found",
+        "alt_text": "76|Minor",
         "reading_order": "100|No issues found",
         "table_markup": "null|none",
         "color_contrast": "100|No scored issues",
@@ -1124,13 +1124,13 @@
       }
     },
     "POWERPOINT_PWDOA_Part_3_Trauma_Informed_c2e8071cc7.pptx": {
-      "score": 100,
-      "grade": "A",
+      "score": 79,
+      "grade": "C",
       "categories": {
         "text_extractability": "100|No issues found",
         "title_language": "100|No issues found",
         "slide_titles": "100|No issues found",
-        "alt_text": "100|No issues found",
+        "alt_text": "44|Moderate",
         "reading_order": "100|No issues found",
         "table_markup": "null|none",
         "color_contrast": "100|No scored issues",
@@ -1140,13 +1140,13 @@
       }
     },
     "POWERPOINT_Understanding_Dynamics_PWDOA_1_11_23_Updated_d0cf13099b.pptx": {
-      "score": 100,
-      "grade": "A",
+      "score": 79,
+      "grade": "C",
       "categories": {
         "text_extractability": "100|No issues found",
         "title_language": "100|No issues found",
         "slide_titles": "100|No issues found",
-        "alt_text": "100|No issues found",
+        "alt_text": "41|Moderate",
         "reading_order": "100|No scored issues",
         "table_markup": "null|none",
         "color_contrast": "100|No scored issues",
@@ -1210,7 +1210,7 @@
         "text_extractability": "100|No scored issues",
         "title_language": "50|Moderate",
         "heading_structure": "60|Moderate",
-        "alt_text": "12|Critical",
+        "alt_text": "0|Critical",
         "bookmarks": "100|No issues found",
         "table_markup": "85|Minor",
         "color_contrast": "null|none",
@@ -1527,13 +1527,13 @@
       }
     },
     "i2i Website Annotations.pdf": {
-      "score": 69,
+      "score": 64,
       "grade": "D",
       "categories": {
         "text_extractability": "100|No scored issues",
         "title_language": "50|Moderate",
         "heading_structure": "0|Critical",
-        "alt_text": "64|Moderate",
+        "alt_text": "11|Critical",
         "bookmarks": "100|No scored issues",
         "table_markup": "null|none",
         "color_contrast": "null|none",
@@ -1671,10 +1671,10 @@
       }
     },
     "pdf_test-cases/ILHEALSFallWinter2022FINAL-remediated.pdf": {
-      "score": 45,
+      "score": 35,
       "grade": "F",
       "categories": {
-        "text_extractability": "50|Moderate",
+        "text_extractability": "0|Critical",
         "title_language": "100|No scored issues",
         "heading_structure": "0|Critical",
         "alt_text": "0|Critical",
@@ -1709,7 +1709,7 @@
         "text_extractability": "100|No issues found",
         "title_language": "100|No scored issues",
         "heading_structure": "100|No issues found",
-        "alt_text": "16|Critical",
+        "alt_text": "0|Critical",
         "bookmarks": "100|No issues found",
         "table_markup": "85|Minor",
         "color_contrast": "null|none",
@@ -1725,7 +1725,7 @@
         "text_extractability": "100|No issues found",
         "title_language": "50|Moderate",
         "heading_structure": "100|No issues found",
-        "alt_text": "16|Critical",
+        "alt_text": "0|Critical",
         "bookmarks": "100|No issues found",
         "table_markup": "85|Minor",
         "color_contrast": "null|none",
@@ -1735,13 +1735,13 @@
       }
     },
     "pdf_test-cases/PDF brief-231021T16005363-fixed.pdf": {
-      "score": 69,
-      "grade": "D",
+      "score": 58,
+      "grade": "F",
       "categories": {
-        "text_extractability": "50|Moderate",
+        "text_extractability": "0|Critical",
         "title_language": "100|No scored issues",
         "heading_structure": "100|No issues found",
-        "alt_text": "20|Critical",
+        "alt_text": "17|Critical",
         "bookmarks": "null|none",
         "table_markup": "null|none",
         "color_contrast": "null|none",
@@ -2903,10 +2903,10 @@
       }
     },
     "synthetic-15-canva-empty-pairs.pdf": {
-      "score": 79,
-      "grade": "C",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "50|Moderate",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "null|none",
@@ -4838,6 +4838,166 @@
         "form_accessibility": "null|none"
       }
     },
+    "synthetic-260-tag-tree-the-catalog-does-not-use.pdf": {
+      "score": 65,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "50|Moderate",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "0|Critical",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "0|Critical",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-261-tags-removed-by-a-later-save.pdf": {
+      "score": 65,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "50|Moderate",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "0|Critical",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "0|Critical",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-262-body-text-marked-as-decoration.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "2|Critical",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-263-running-header-and-page-number-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-264-same-image-reused-outside-the-tags.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "33|Critical",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-265-same-image-in-three-described-figures-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-266-line-drawing-stored-as-a-stencil.pdf": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "50|Moderate",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-267-picture-written-inline-in-the-page.pdf": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "50|Moderate",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-268-wide-banner-under-fifty-pixels-tall.pdf": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "50|Moderate",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-269-small-logo-drawn-an-inch-wide.pdf": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "50|Moderate",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
     "synthetic-27-ragged-table.pdf": {
       "score": 69,
       "grade": "D",
@@ -4848,6 +5008,166 @@
         "alt_text": "null|none",
         "bookmarks": "null|none",
         "table_markup": "35|Critical",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-270-bullet-rule-and-colour-block-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-271-same-image-in-four-figures-two-undescribed.pdf": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "50|Moderate",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-272-undescribed-small-logo-in-a-figure.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "0|Critical",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-273-undescribed-tiny-icon-in-a-figure.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "0|Critical",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-274-scanned-pages-wrapped-in-described-figures.pdf": {
+      "score": 0,
+      "grade": "F",
+      "categories": {
+        "text_extractability": "0|Critical",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-275-cover-and-back-cover-pictures-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No scored issues",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "30|Critical",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-277-docx-headings-faked-with-a-character-style.docx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "30|Critical",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-278-docx-styled-headings-and-emphasis-twin.docx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-279-one-header-cell-at-the-end-of-a-table.pdf": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "45|Moderate",
         "color_contrast": "null|none",
         "link_quality": "null|none",
         "reading_order": "100|No issues found",
@@ -4870,6 +5190,166 @@
         "form_accessibility": "null|none"
       }
     },
+    "synthetic-280-totals-row-tagged-as-headers.pdf": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "45|Moderate",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-281-title-row-then-header-row-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "100|No issues found",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-282-top-row-headings-marked-as-row-headers.pdf": {
+      "score": 89,
+      "grade": "B",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "85|Minor",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-283-two-columns-of-row-labels-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "100|No issues found",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-284-docx-title-row-marked-as-the-header-row.docx": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "table_markup": "45|Moderate",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-285-described-figure-around-an-inner-figure.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-286-inner-figure-under-a-placeholder-description.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "0|Critical",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "100|No issues found",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-288-docx-text-box-with-words-and-an-undescribed-picture.docx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "0|Critical",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-289-docx-deleted-picture-and-deleted-heading-text.docx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "100|No issues found",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
     "synthetic-29-link-click-here.pdf": {
       "score": 100,
       "grade": "A",
@@ -4883,6 +5363,99 @@
         "color_contrast": "null|none",
         "link_quality": "100|No scored issues",
         "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-290-no-pages.pdf": {
+      "error": "This PDF has no pages, so there is nothing in it to check."
+    },
+    "synthetic-291-three-blank-tagged-pages.pdf": {
+      "error": "This PDF's 3 pages are blank: there is no text, no picture and nothing drawn on any of them, so there is nothing to check."
+    },
+    "synthetic-292-one-drawing-and-no-words-twin.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "0|Critical",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "0|Critical",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-293-pptx-no-slides.pptx": {
+      "error": "This presentation has no slides, so there is nothing in it to check."
+    },
+    "synthetic-294-xlsx-empty-workbook.xlsx": {
+      "error": "This workbook is empty: its one sheet has nothing in any cell, and there are no pictures or charts, so there is nothing to check."
+    },
+    "synthetic-295-docx-nothing-in-the-body.docx": {
+      "error": "This Word document has nothing in it: no text, no pictures and no tables, so there is nothing to check."
+    },
+    "synthetic-296-xlsx-one-cell-twin.xlsx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "sheet_names": "null|none",
+        "table_markup": "null|none",
+        "alt_text": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "25|Critical",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No scored issues",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "null|none",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-299-alt-text-that-describes-nothing.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "0|Critical",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
         "form_accessibility": "null|none"
       }
     },
@@ -4902,6 +5475,166 @@
         "form_accessibility": "null|none"
       }
     },
+    "synthetic-300-short-descriptions-that-are-descriptions-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-301-form-tooltips-that-label-nothing.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "0|Critical"
+      }
+    },
+    "synthetic-302-form-tooltips-that-are-labels-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "100|No issues found"
+      }
+    },
+    "synthetic-303-title-left-as-the-word-title.pdf": {
+      "score": 89,
+      "grade": "B",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "75|Minor",
+        "heading_structure": "100|No issues found",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-304-docx-descriptions-the-program-wrote.docx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "33|Critical",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-305-language-code-that-is-no-language.pdf": {
+      "score": 89,
+      "grade": "B",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "75|Minor",
+        "heading_structure": "100|No issues found",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-306-language-declared-as-undetermined.pdf": {
+      "score": 89,
+      "grade": "B",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "75|Minor",
+        "heading_structure": "100|No issues found",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-307-three-letter-language-code-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-308-docx-language-code-that-is-no-language.docx": {
+      "score": 89,
+      "grade": "B",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "75|Minor",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "8|Critical",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
     "synthetic-31-empty-headings.pdf": {
       "score": 100,
       "grade": "A",
@@ -4915,6 +5648,86 @@
         "color_contrast": "null|none",
         "link_quality": "null|none",
         "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "48|Moderate",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-310-three-lines-of-twenty-outside-the-tags-twin.pdf": {
+      "score": 89,
+      "grade": "B",
+      "categories": {
+        "text_extractability": "85|Minor",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-311-language-declared-on-the-document-tag.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-312-docx-two-undescribed-pictures-in-one-group.docx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "0|Critical",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-313-docx-link-with-no-text-in-the-page-header.docx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "0|Critical",
+        "reading_order": "null|none",
         "form_accessibility": "null|none"
       }
     },

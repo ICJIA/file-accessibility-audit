@@ -174,6 +174,15 @@ export const DOCX_FINDING_CODES = defineFindingCodes({
   "docx.table_markup.no_tables": ["info", "No tables were found."],
   "docx.table_markup.tables_found": ["info", "How many tables were found."],
   "docx.table_markup.no_header_row": ["failure", "Data tables have no header row.", ["1.3.1"]],
+  "docx.table_markup.header_row_is_title": [
+    "failure",
+    "The marked header row is a one-cell title; the row of column headings under it is not marked.",
+    ["1.3.1"],
+  ],
+  "docx.table_markup.header_row_is_title_fix": [
+    "howto",
+    "How to mark the title row and the column-heading row as header rows, or move the title to a caption.",
+  ],
   "docx.table_markup.bare_grid_layout": [
     "advisory",
     "Bare grids with nothing drawn and no header marks are treated as layout tables.",

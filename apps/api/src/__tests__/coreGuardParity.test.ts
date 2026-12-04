@@ -24,7 +24,11 @@ const build = {
   docx: () =>
     buildDocx({ body: styledParagraph("Heading1", "Quarterly Report"), coreXml: CORRUPT }),
   pptx: () => buildPptx({ slides: [{ title: "Welcome" }], coreXml: CORRUPT }),
-  xlsx: () => buildXlsx({ sheets: [{ name: "FY26 Grants" }], coreXml: CORRUPT }),
+  xlsx: () =>
+    buildXlsx({
+      sheets: [{ name: "FY26 Grants", cells: [{ ref: "A1", value: "1" }] }],
+      coreXml: CORRUPT,
+    }),
 } as const;
 type Format = keyof typeof build;
 const ALL = Object.keys(build) as Format[];
@@ -54,7 +58,11 @@ describe("a readable properties part with no title is still a missing title", ()
     docx: () =>
       buildDocx({ body: styledParagraph("Heading1", "Quarterly Report"), coreXml: NO_TITLE }),
     pptx: () => buildPptx({ slides: [{ title: "Welcome" }], coreXml: NO_TITLE }),
-    xlsx: () => buildXlsx({ sheets: [{ name: "FY26 Grants" }], coreXml: NO_TITLE }),
+    xlsx: () =>
+      buildXlsx({
+        sheets: [{ name: "FY26 Grants", cells: [{ ref: "A1", value: "1" }] }],
+        coreXml: NO_TITLE,
+      }),
   } as const;
 
   it.each(ALL)("%s: 2.4.2 is named — the guard excuses only an unreadable part", async (fmt) => {

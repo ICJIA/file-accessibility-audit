@@ -41,6 +41,11 @@ import {
   fd,
   fdEach,
   withFindingDetails,
+  textMarkedAsArtifact,
+  unreachableTextCeiling,
+  documentIsPicturesOfPages,
+  hasHeaderStructure,
+  drawingsOnlyDocument,
 } from "./common.js";
 import { evaluateConformance } from "./conformance.js";
 import { buildAdobeParityReport } from "./adobeParity.js";
@@ -71,11 +76,16 @@ function scoreDocumentUncoded(qpdf: QpdfResult, pdfjs: PdfjsResult): ScoringResu
   // report framing — it must require truly zero extractable text AND page
   // images. The 50-char `hasText` heuristic alone misclassified short
   // born-digital documents (one-page notices, cover sheets) as scans.
+  //
+  // Or most of its pages are pictures of pages (2026-12-04): a scan whose
+  // page images were wrapped in described figures, or given a typed footer,
+  // is still a scan. See documentIsPicturesOfPages.
   const isScanned =
-    !pdfjs.error &&
-    pdfjs.textLength === 0 &&
-    (pdfjs.imageCount > 0 || qpdf.imageObjectCount > 0) &&
-    !qpdf.hasStructTree;
+    (!pdfjs.error &&
+      pdfjs.textLength === 0 &&
+      (pdfjs.imageCount > 0 || qpdf.imageObjectCount > 0) &&
+      !qpdf.hasStructTree) ||
+    documentIsPicturesOfPages(pdfjs) !== null;
 
   const strictCategories = buildCategories(qpdf, pdfjs, "strict");
 
@@ -238,6 +248,11 @@ const TEXT_EXTRACTABILITY_HELP = [
 function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
   let score: number;
   const findings: string[] = [];
+  // A file with no text and no tags at all is the plain scan, reported in
+  // its own words further down; this is for the scan that was dressed up.
+  const picturesOfPages =
+    pdfjs.textLength === 0 && !qpdf.hasStructTree ? null : documentIsPicturesOfPages(pdfjs);
+  const drawingsOnly = drawingsOnlyDocument(qpdf, pdfjs);
 
   if (qpdf.accessibilityAllowed === false) {
     // The security handler denies assistive-technology access outright —
@@ -258,6 +273,36 @@ function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): Category
         "How to fix: In Adobe Acrobat, open Document properties (under the ☰ Menu on Windows, the File menu on Mac; classic UI: File → Properties) → Security tab and either remove security or enable 'Enable text access for screen reader devices for the visually impaired', then re-save. Modern AES-256 encryption always permits accessibility.",
       ),
     );
+  } else if (picturesOfPages) {
+    // Pictures of pages (2026-12-04) — before every branch that reads the
+    // tags or the little text there is: a figure tag, alt text and a typed
+    // footer do not turn a picture of a page into a page.
+    const { count, total, pages } = picturesOfPages;
+    const shown = pages.join(", ");
+    const more = count > pages.length ? `, and ${count - pages.length} more` : "";
+    return {
+      id: "text_extractability",
+      label: "Text Extractability",
+      weight: SCORING_WEIGHTS.text_extractability,
+      score: 0,
+      grade: getGrade(0),
+      severity: getSeverity(0),
+      findings: [
+        fd("pdf.text_extractability.pages_are_images", {
+          count,
+          total,
+          pages,
+        })`${count} of this document's ${total} page(s) ${count === 1 ? "is a picture of a page" : "are pictures of pages"} (page${count === 1 ? "" : "s"} ${shown}${more}): one image covers the whole page and there is almost no real text on it. This is what a scanned document looks like. A screen reader cannot read the words in a picture, and they cannot be searched, selected or enlarged as text.`,
+        fd("pdf.text_extractability.pages_are_images_alt_note")(
+          "A description on the picture does not change this: a short description cannot stand in for a page of words, and the report cannot tell from the outside whether a long one does. If one of these pages really is a single photograph, map or chart with nothing to read in it, describe it and it is fine — but that is rarely true of most of a document's pages.",
+        ),
+        fd("pdf.text_extractability.pages_are_images_fix")(
+          "How to fix: (1) Turn the pictures into real text. In Adobe Acrobat: All tools → Scan & OCR → Recognize Text → In this file. Better, if the original Word or InDesign file exists, export the PDF again from it instead of scanning a printout. (2) Then add tags: All tools → Prepare for accessibility → Automatically tag PDF, and check the result in the Tags panel.",
+        ),
+      ],
+      explanation: TEXT_EXTRACTABILITY_EXPLANATION,
+      helpLinks: TEXT_EXTRACTABILITY_HELP,
+    };
   } else if (pdfjs.hasText && qpdf.hasStructTree && structTreeIsContentFree(qpdf, pdfjs)) {
     // The root object exists but the tree references nothing — the same
     // barrier as an untagged file, so the same score. Reporting this as
@@ -333,6 +378,37 @@ function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): Category
         explanation: TEXT_EXTRACTABILITY_EXPLANATION,
         helpLinks: TEXT_EXTRACTABILITY_HELP,
       };
+    } else if (drawingsOnly === "described") {
+      // Nothing to read, and nothing wrong with that: what is on the pages
+      // is drawn, and every figure that tags it has a description. There is
+      // no text layer to judge, so the category is not scored (2026-12-04).
+      return {
+        id: "text_extractability",
+        label: "Text Extractability",
+        weight: SCORING_WEIGHTS.text_extractability,
+        score: null,
+        grade: null,
+        severity: null,
+        notAssessed: true,
+        findings: [
+          fd("pdf.text_extractability.no_text_described_drawings")(
+            "No text was found, and no stored pictures: what is on the pages is drawn (lines, shapes and fills), and every figure in the tags has a description. There is no text layer to assess, so this category is not scored. Check that each description says what its drawing shows.",
+          ),
+        ],
+        explanation: TEXT_EXTRACTABILITY_EXPLANATION,
+        helpLinks: TEXT_EXTRACTABILITY_HELP,
+      };
+    } else if (drawingsOnly === "undescribed") {
+      findings.push(
+        fd("pdf.text_extractability.no_text_drawings_only")(
+          "No text was found, and no stored pictures: what is on the pages is drawn — lines, shapes and fills — and nothing in the tags describes it. A screen reader has nothing to read. If the drawing carries meaning (a chart, a diagram, lettering drawn as shapes), it has no text alternative (WCAG 1.1.1).",
+        ),
+      );
+      findings.push(
+        fd("pdf.text_extractability.no_text_drawings_only_fix")(
+          "How to fix: if the drawing is a chart or diagram, tag it as a Figure and describe it — in Adobe Acrobat: All tools → Prepare for accessibility → Fix reading order, draw a box around it, click Figure, then right-click it → Edit Alternate Text. If the page is lettering that was turned into shapes, export the PDF again from the original file with the text kept as text.",
+        ),
+      );
     } else {
       findings.push(
         fd("pdf.text_extractability.no_text_but_tagged")(
@@ -558,7 +634,9 @@ function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): Category
       })`  ${untaggedChars.toLocaleString()} visible character(s) — ${untaggedPct}% of the page text — are painted outside the tagged content${pageList}. They are neither in the reading order nor marked as decorative artifacts, so a screen reader following the tags never encounters them.`,
     );
     if (untaggedShare >= 0.1 && untaggedChars >= 200) {
-      score = Math.min(score, 50);
+      // The ceiling falls as the share rises (2026-12-04): 50 at a tenth, 40
+      // at half, 0 when none of the text is in the tags. It was a flat 50.
+      score = Math.min(score, unreachableTextCeiling(untaggedShare));
       findings.push(
         fd("pdf.text_extractability.untagged_content_major_fix")(
           "  How to fix: In Adobe Acrobat, open All tools → Prepare for accessibility → Automatically tag PDF to bring the untagged content into the structure, then verify the affected pages in the Tags panel — or mark genuinely decorative runs as artifacts.",
@@ -578,6 +656,40 @@ function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): Category
         ),
       );
     }
+  }
+
+  // The body marked as decoration (2026-12-04). Text inside an /Artifact run
+  // was left out of every census above — correctly, for a page number — so a
+  // document whose whole body sat inside one read "100% of the text is
+  // tagged" and scored 100. When MOST of the text is artifact it is content
+  // hidden from assistive technology, and it is scored the way unreachable
+  // text is scored: by how much of the document a screen reader never gets.
+  const hidden = textMarkedAsArtifact(qpdf, pdfjs);
+  if (hidden && qpdf.accessibilityAllowed !== false) {
+    const pct = Math.round(hidden.share * 100);
+    const pages = pdfjs.artifactTextPages ?? [];
+    const pageList =
+      pages.length > 0
+        ? ` (page${pages.length === 1 ? "" : "s"} ${pages.join(", ")}${pages.length >= 12 ? ", …" : ""})`
+        : "";
+    score = Math.min(score, unreachableTextCeiling(hidden.share));
+    findings.push(
+      fd(
+        "pdf.text_extractability.text_marked_as_artifact_heading",
+      )`--- Text Marked as Decoration ---`,
+    );
+    findings.push(
+      fd("pdf.text_extractability.text_marked_as_artifact", {
+        count: hidden.artifactChars,
+        total: hidden.totalChars,
+        pages,
+      })`${hidden.artifactChars.toLocaleString()} of this document's ${hidden.totalChars.toLocaleString()} visible characters — ${pct}% of its text — are marked as decoration (an "artifact")${pageList}. A screen reader skips everything marked as decoration, so it never reads this text: the page looks complete, and most of it is hidden from the people the tags are for (WCAG 1.3.1). The mark is meant for page numbers and running headers and footers, not for the document's own words.`,
+    );
+    findings.push(
+      fd("pdf.text_extractability.text_marked_as_artifact_fix")(
+        "How to fix: In Adobe Acrobat, open the Content panel (☰ Menu on Windows or View menu on Mac → Show/Hide → Side panels → Content), find the Artifact containers that hold the body text, and tag that text instead: select it on the page, then in the Tags panel choose Create Tag from Selection (a paragraph is P, a heading is H1, H2 and so on). If the document was tagged by an automatic tool, tagging it again from the source file is usually quicker: re-export from Word or InDesign with tags turned on.",
+      ),
+    );
   }
 
   return {
@@ -1515,6 +1627,16 @@ function imageWhereFindings(
     const page = content[f.ref]?.[0]?.page;
     if (page === undefined) return;
     const u = unitOf(page, f.ref);
+    if (!u && holdsSmallImage(pdfjs, content[f.ref])) {
+      // A figure around an image too small to be counted on its own (a
+      // bullet-sized icon): a picture all the same, with no place to give
+      // beyond its page (2026-12-04).
+      targets.push({
+        loc: { page, listed: fi + 1, kind: "picture" },
+        sortKey: [page, Number.MAX_SAFE_INTEGER],
+      });
+      return;
+    }
     if (!u) {
       const list = drawnByPage.get(page) ?? drawnByPage.set(page, []).get(page)!;
       list.push(fi + 1);
@@ -1608,6 +1730,20 @@ function imageWhereFindings(
     );
   }
   return out;
+}
+
+/** Does this figure's own content hold an image that was left out of the
+ *  picture count only for being small (PdfjsResult.smallImageRuns)? Then the
+ *  figure holds a picture, and must not be described as a drawn shape. */
+function holdsSmallImage(
+  pdfjs: PdfjsResult,
+  content: ReadonlyArray<{ page: number; mcid: number }> | undefined,
+): boolean {
+  const small = pdfjs.smallImageRuns;
+  if (!Array.isArray(small) || !content) return false;
+  return content.some((c) =>
+    small.some((run) => run.page === c.page && run.mcids.includes(c.mcid)),
+  );
 }
 
 function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
@@ -1934,14 +2070,19 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
       if (!content || content.length === 0) return null;
       return content.some((c) =>
         imageRuns.some((run) => run.page === c.page && run.mcids.includes(c.mcid)),
-      )
+      ) || holdsSmallImage(pdfjs, content)
         ? "picture"
         : "drawn";
     };
     for (let fi = 0; fi < figures.length && missingCount < 15; fi++) {
       if (!figures[fi].hasAlt) {
         missingCount++;
-        const placeholder = figures[fi].placeholderAlt;
+        // Quoted on one line (a program's own guess carries line breaks).
+        const rawPlaceholder = figures[fi].placeholderAlt?.replace(/\s+/g, " ").trim();
+        const placeholder =
+          rawPlaceholder && rawPlaceholder.length > 120
+            ? `${rawPlaceholder.slice(0, 119)}…`
+            : rawPlaceholder;
         const kind = figureKind(figures[fi].ref);
         // "no /Alt attribute" was written for every one of these, including
         // the figure whose /Alt is present and blank — what PowerPoint
@@ -1951,7 +2092,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
           placeholder
             ? fd(
                 "pdf.alt_text.missing_list_item_placeholder",
-              )`  Image ${fi + 1}: its description is only "${placeholder}" — a file name, placeholder word or page label, not a description (WCAG failure F30)`
+              )`  Image ${fi + 1}: its description is only "${placeholder}" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)`
             : fd(
                 "pdf.alt_text.missing_list_item",
               )`  Image ${fi + 1}: ${what}${kind === "drawn" ? " (a drawn shape, not a picture)" : kind === "picture" ? " (a picture)" : ""}`,
@@ -2664,7 +2805,16 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
   let score = 0;
 
   // 1. Header presence (40 points) — most critical for screen reader navigation
-  const withHeaders = dataTables.filter((t) => t.hasHeaders).length;
+  // "Has header cells" means header cells where a header is (2026-12-04 —
+  // hasHeaderStructure): a table whose only <TH> is a lone cell at the end,
+  // or a totals row, is a table without headers, and is listed as one below
+  // with its own line saying where its header cells are.
+  const withHeaders = dataTables.filter(hasHeaderStructure).length;
+  const misplaced = scored.filter(({ t }) => t.hasHeaders && t.headersMisplaced === true);
+  const misplacedItem = (t: TableAnalysis, i: number): string =>
+    fd("pdf.table_markup.headers_misplaced_item", {
+      count: t.headerCount,
+    })`  Table ${i + 1}: ${t.headerCount} <TH> cell(s), but none in the first row and none at the start of a row of data — ${t.dataCellCount} <TD> cells have no header`;
   if (withHeaders === n) {
     score += 40;
     const totalTH = dataTables.reduce((sum, t) => sum + t.headerCount, 0);
@@ -2683,7 +2833,9 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
       })`${withHeaders} of ${n} table(s) have header cells — ${n - withHeaders} table(s) are missing <TH> tags`,
     );
     for (const { t, i } of scored) {
-      if (!t.hasHeaders) {
+      if (t.hasHeaders && t.headersMisplaced === true) {
+        findings.push(misplacedItem(t, i));
+      } else if (!t.hasHeaders) {
         findings.push(
           fd(
             "pdf.table_markup.missing_headers_item",
@@ -2693,7 +2845,7 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
     }
     findings.push(
       ...tableWhereFindings(
-        scored.filter(({ t }) => !t.hasHeaders),
+        scored.filter(({ t }) => !hasHeaderStructure(t)),
         qpdf.tables.length,
         "no-headers",
       ),
@@ -2712,15 +2864,31 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
     );
     for (const { t, i } of scored) {
       findings.push(
-        fd(
-          "pdf.table_markup.no_headers_item",
-        )`  Table ${i + 1}: ${t.dataCellCount} <TD> cells, 0 <TH> cells`,
+        t.hasHeaders
+          ? misplacedItem(t, i)
+          : fd(
+              "pdf.table_markup.no_headers_item",
+            )`  Table ${i + 1}: ${t.dataCellCount} <TD> cells, 0 <TH> cells`,
       );
     }
     findings.push(...tableWhereFindings(scored, qpdf.tables.length, "no-headers"));
     findings.push(
       fd("pdf.table_markup.no_headers_fix")(
         "Fix: In Adobe Acrobat, open the Tags panel → expand each <Table> → find the header row → change the cell tags from <TD> to <TH>",
+      ),
+    );
+  }
+
+  if (misplaced.length > 0) {
+    findings.push(
+      fd("pdf.table_markup.headers_misplaced", {
+        count: misplaced.length,
+        total: n,
+      })`${misplaced.length} of these table(s) ${misplaced.length === 1 ? "has" : "have"} cells tagged as headers (<TH>), but not where a header is: none in the first row, and none at the start of a row of data. A header cell in the middle or at the end of a table — a single cell, or a totals row — labels no column and no row, so a screen reader still cannot say which heading a data cell belongs to (WCAG 1.3.1). ${misplaced.length === 1 ? "It is" : "They are"} counted here as ${misplaced.length === 1 ? "a table" : "tables"} without header cells.`,
+    );
+    findings.push(
+      fd("pdf.table_markup.headers_misplaced_fix")(
+        "Fix: In Adobe Acrobat, open the Tags panel → expand the <Table> → in the row that holds the column headings (usually the first <TR>) change each cell from <TD> to <TH>; if the table has labels down its left side, change the first cell of each row to <TH> as well. Then change the cells that are not headings — a total, or an ordinary value — back from <TH> to <TD>.",
       ),
     );
   }
@@ -2766,7 +2934,12 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
   //    tables) has COMPLETE association; missing Scope there is redundant
   //    and advisory only, matching how the conformance gate (and PAC)
   //    already treat Scope-or-Headers as equivalent.
-  const associated = (t: TableAnalysis): boolean => t.hasScope || t.hasHeaderAssociation;
+  // A Scope that says the opposite of where the header is (2026-12-04 —
+  // TableAnalysis.scopeWrongDirection) is not an association: it tells a
+  // screen reader the wrong thing, and an explicit Scope overrides what the
+  // table's shape would otherwise make plain.
+  const associated = (t: TableAnalysis): boolean =>
+    t.scopeWrongDirection !== true && (t.hasScope || t.hasHeaderAssociation);
   // THE WCAG / PDF/UA LINE (2026-08-29, drawn where the standards draw it).
   //
   // WCAG 1.3.1 asks that the header-to-data relationship be *programmatically
@@ -2782,9 +2955,15 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
   // truthfully "this file meets WCAG and IITAA" while the report still asks
   // for Scope — the grade now reflects only the law, and the PDF/UA work is
   // shown beside it rather than folded into the number.
-  const scoredAsAssociated = (t: TableAnalysis): boolean => associated(t) || t.simpleHeaderLayout;
-  const withAssociation = dataTables.filter((t) => t.hasHeaders && scoredAsAssociated(t)).length;
-  const tablesWithHeaders = dataTables.filter((t) => t.hasHeaders);
+  const scoredAsAssociated = (t: TableAnalysis): boolean =>
+    associated(t) || (t.simpleHeaderLayout && t.scopeWrongDirection !== true);
+  const withAssociation = dataTables.filter(
+    (t) => hasHeaderStructure(t) && scoredAsAssociated(t),
+  ).length;
+  const tablesWithHeaders = dataTables.filter(hasHeaderStructure);
+  const wrongDirection = scored.filter(
+    ({ t }) => hasHeaderStructure(t) && t.scopeWrongDirection === true,
+  );
   // Simple tables that would have been penalised under the old rule — reported,
   // never scored.
   const pdfUaOnlyScope = tablesWithHeaders.filter(
@@ -2835,11 +3014,26 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
       0,
     );
     if (withAssociation > 0) score += 5;
-    findings.push(
-      fd("pdf.table_markup.scope_missing_complex_tables", {
-        count: totalMissing,
-      })`${totalMissing} <TH> cell(s) missing Scope attribute (with no /Headers association either) — and these tables need it: their headers run along more than one edge or contain spanned cells, so which header belongs to which cell cannot be worked out from the table's shape alone. That makes the relationship not programmatically determinable, which is a WCAG 1.3.1 failure, not only a PDF/UA one.`,
-    );
+    for (const { t, i } of wrongDirection) {
+      findings.push(
+        fd("pdf.table_markup.scope_wrong_direction", {
+          count: t.headerCount,
+        })`Table ${i + 1}: its ${t.headerCount} header cells all sit along one edge of the table, and every one is marked with the Scope of the other edge — headings across the top marked Scope "Row", or labels down the side marked Scope "Column". A screen reader follows the Scope it is given, so it announces each heading for the wrong cells and no column (or row) has a heading at all (WCAG 1.3.1).`,
+      );
+    }
+    if (wrongDirection.length > 0) {
+      findings.push(
+        fd("pdf.table_markup.scope_wrong_direction_fix")(
+          'Fix: In Adobe Acrobat, All tools → Prepare for accessibility → Fix reading order → select the table → Table Editor → select the header cells → right-click → Table Cell Properties → set Scope to "Column" for headings across the top of the table, or "Row" for labels down its left side.',
+        ),
+      );
+    }
+    if (totalMissing > 0)
+      findings.push(
+        fd("pdf.table_markup.scope_missing_complex_tables", {
+          count: totalMissing,
+        })`${totalMissing} <TH> cell(s) missing Scope attribute (with no /Headers association either) — and these tables need it: their headers run along more than one edge or contain spanned cells, so which header belongs to which cell cannot be worked out from the table's shape alone. That makes the relationship not programmatically determinable, which is a WCAG 1.3.1 failure, not only a PDF/UA one.`,
+      );
     findings.push(
       ...unscopedCellFindings(
         scored.filter(({ t }) => !scoredAsAssociated(t)),
@@ -2995,8 +3189,12 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
   // relationship is programmatically determinable without /Scope or /Headers —
   // which is precisely what SC 1.3.1 asks for. (PDF/UA still wants /Scope; that
   // is reported above as an unscored PDF/UA item.)
+  // Scope and shape associate headers only where there is header structure,
+  // and only when the Scope does not point the wrong way (2026-12-04).
   const withAssoc = dataTables.filter(
-    (t) => t.hasHeaderAssociation || t.hasScope || t.simpleHeaderLayout,
+    (t) =>
+      t.scopeWrongDirection !== true &&
+      (t.hasHeaderAssociation || (hasHeaderStructure(t) && (t.hasScope || t.simpleHeaderLayout))),
   ).length;
   if (withAssoc > 0) {
     score += 5;
@@ -3006,7 +3204,7 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
           count: withExplicitHeaders,
         })`${withExplicitHeaders} table(s) use explicit header-cell associations (/Headers attribute)`,
       );
-    } else if (dataTables.some((t) => t.hasScope)) {
+    } else if (dataTables.some((t) => hasHeaderStructure(t) && t.hasScope)) {
       findings.push(
         withAssoc === dataTables.length
           ? fd("pdf.table_markup.association_scope")(
@@ -3522,9 +3720,14 @@ function scoreFormAccessibility(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryR
     const unlabeled = qpdf.formFields.filter((f) => !f.hasTU);
     for (const field of unlabeled.slice(0, 20)) {
       findings.push(
-        fd(
-          "pdf.form_accessibility.unlabeled_item",
-        )`  ${field.name ? `"${field.name}"` : "(unnamed)"} — missing /TU tooltip label`,
+        field.placeholderLabel
+          ? // A tooltip that is present and labels nothing (2026-12-04).
+            fd(
+              "pdf.form_accessibility.placeholder_label_item",
+            )`  ${field.name ? `"${field.name}"` : "(unnamed)"} — its tooltip is "${field.placeholderLabel.replace(/"/g, "'")}", which is not a label: a screen reader announces it as the field's name`
+          : fd(
+              "pdf.form_accessibility.unlabeled_item",
+            )`  ${field.name ? `"${field.name}"` : "(unnamed)"} — missing /TU tooltip label`,
       );
     }
     if (unlabeled.length > 20) {
