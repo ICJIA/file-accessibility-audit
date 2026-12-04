@@ -14,10 +14,10 @@
     "subject": null,
     "pageCount": 51
   },
-  "overallScore": 77,
-  "grade": "C",
+  "overallScore": 69,
+  "grade": "D",
   "isScanned": false,
-  "executiveSummary": "This PDF scored 77/100 (grade C). Automated checks confirmed 3 WCAG 2.1 criteria failing in 4 categories — it does not yet meet WCAG 2.1 Level AA, the standard the ADA Title II rule and the Illinois IITAA require. The conformance verdict above lists the exact criteria; correcting those is the priority before the document can be treated as accessible.",
+  "executiveSummary": "This PDF scored 69/100 (grade D). Automated checks confirmed 3 WCAG 2.1 criteria failing in 4 categories — it does not yet meet WCAG 2.1 Level AA, the standard the ADA Title II rule and the Illinois IITAA require. The conformance verdict above lists the exact criteria; correcting those is the priority before the document can be treated as accessible.",
   "categories": [
     {
       "id": "text_extractability",
@@ -707,19 +707,20 @@
       "id": "alt_text",
       "label": "Alt Text on Images",
       "weight": 0.15,
-      "score": 50,
+      "score": 0,
       "grade": "F",
-      "severity": "Moderate",
+      "severity": "Critical",
       "findings": [
-        "2 of 4 image(s) have alternative text",
+        "0 of 4 image(s) have alternative text",
         "--- Images Missing Alt Text ---",
+        "  Image 1: its description is only \"A picture containing calendar Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
         "  Image 2: no description",
         "  Image 3: no description",
-        "--- Images With Alt Text ---",
-        "  Image 1: \"A picture containing calendar\n\nDescription automatically generated\"",
-        "  Image 4: \"A picture containing text\n\nDescription automatically generated\"",
+        "  Image 4: its description is only \"A picture containing text Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
         "How to fix: In Adobe Acrobat, open the Tags panel → find each picture's Figure tag → right-click → Properties → type a description in the \"Alternate Text\" field.",
         "Tip: Good alt text is concise and describes the purpose of the image, not just its appearance. For example, \"Bar chart showing 2024 crime rates by county\" rather than \"chart\".",
+        "Where: page 1, the only picture on the page, covering the whole page. Image 1 in the findings: describe it, or mark it as decoration if it carries no meaning.",
+        "Where: page 51, the only picture on the page, covering the whole page. Image 4 in the findings: describe it, or mark it as decoration if it carries no meaning.",
         "--- Adobe Acrobat: How to Fix ---",
         "Run the checker: All tools → Prepare for accessibility → Check for accessibility (classic UI: Tools → Accessibility → Full Check) → look under \"Alternate Text\" → \"Figures alternate text\"",
         "To fix every image in one pass: All tools → Prepare for accessibility → Add alternate text — Acrobat detects all figures and walks through them (classic UI: Tools → Accessibility → Set Alternate Text)",
@@ -754,8 +755,8 @@
         {
           "code": "pdf.alt_text.images_with_alt",
           "kind": "failure",
-          "text": "2 of 4 image(s) have alternative text",
-          "count": 2,
+          "text": "0 of 4 image(s) have alternative text",
+          "count": 0,
           "total": 4,
           "sc": ["1.1.1"]
         },
@@ -763,6 +764,12 @@
           "code": "pdf.alt_text.missing_list_heading",
           "kind": "divider",
           "text": "--- Images Missing Alt Text ---"
+        },
+        {
+          "code": "pdf.alt_text.missing_list_item_placeholder",
+          "kind": "signal",
+          "text": "  Image 1: its description is only \"A picture containing calendar Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
+          "sc": ["1.1.1"]
         },
         {
           "code": "pdf.alt_text.missing_list_item",
@@ -777,19 +784,10 @@
           "sc": ["1.1.1"]
         },
         {
-          "code": "pdf.alt_text.with_alt_list_heading",
-          "kind": "divider",
-          "text": "--- Images With Alt Text ---"
-        },
-        {
-          "code": "pdf.alt_text.with_alt_list_item",
+          "code": "pdf.alt_text.missing_list_item_placeholder",
           "kind": "signal",
-          "text": "  Image 1: \"A picture containing calendar\n\nDescription automatically generated\""
-        },
-        {
-          "code": "pdf.alt_text.with_alt_list_item",
-          "kind": "signal",
-          "text": "  Image 4: \"A picture containing text\n\nDescription automatically generated\""
+          "text": "  Image 4: its description is only \"A picture containing text Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
+          "sc": ["1.1.1"]
         },
         {
           "code": "pdf.alt_text.images_missing_alt_fix",
@@ -800,6 +798,36 @@
           "code": "pdf.alt_text.good_alt_tip",
           "kind": "howto",
           "text": "Tip: Good alt text is concise and describes the purpose of the image, not just its appearance. For example, \"Bar chart showing 2024 crime rates by county\" rather than \"chart\"."
+        },
+        {
+          "code": "pdf.alt_text.where_image",
+          "kind": "failure",
+          "text": "Where: page 1, the only picture on the page, covering the whole page. Image 1 in the findings: describe it, or mark it as decoration if it carries no meaning.",
+          "pages": [1],
+          "image": {
+            "page": 1,
+            "listed": 1,
+            "kind": "picture",
+            "onPage": 1,
+            "ofOnPage": 1,
+            "box": [0, 0, 1, 1]
+          },
+          "sc": ["1.1.1"]
+        },
+        {
+          "code": "pdf.alt_text.where_image",
+          "kind": "failure",
+          "text": "Where: page 51, the only picture on the page, covering the whole page. Image 4 in the findings: describe it, or mark it as decoration if it carries no meaning.",
+          "pages": [51],
+          "image": {
+            "page": 51,
+            "listed": 4,
+            "kind": "picture",
+            "onPage": 1,
+            "ofOnPage": 1,
+            "box": [0, 0.001, 1, 1]
+          },
+          "sc": ["1.1.1"]
         },
         {
           "code": "pdf.alt_text.acrobat_guide_heading",
@@ -2164,14 +2192,14 @@
       "mode": "strict",
       "label": "Strict semantic score (WCAG + IITAA §E205.4)",
       "description": "WCAG-based scoring methodology. Anchored to WCAG 2.1 Level AA and Illinois IITAA §E205.4 for non-web documents. Nine categories, no PDF/UA category. Requires explicit heading and table semantics rather than visual or bookmark-only cues.",
-      "overallScore": 77,
-      "grade": "C",
-      "executiveSummary": "This PDF scored 77/100 (grade C). Automated checks confirmed 3 WCAG 2.1 criteria failing in 4 categories — it does not yet meet WCAG 2.1 Level AA, the standard the ADA Title II rule and the Illinois IITAA require. The conformance verdict above lists the exact criteria; correcting those is the priority before the document can be treated as accessible.",
+      "overallScore": 69,
+      "grade": "D",
+      "executiveSummary": "This PDF scored 69/100 (grade D). Automated checks confirmed 3 WCAG 2.1 criteria failing in 4 categories — it does not yet meet WCAG 2.1 Level AA, the standard the ADA Title II rule and the Illinois IITAA require. The conformance verdict above lists the exact criteria; correcting those is the priority before the document can be treated as accessible.",
       "categoryScores": {
         "text_extractability": 100,
         "title_language": 50,
         "heading_structure": 60,
-        "alt_text": 50,
+        "alt_text": 0,
         "bookmarks": 100,
         "table_markup": 75,
         "color_contrast": null,
@@ -2868,19 +2896,20 @@
           "id": "alt_text",
           "label": "Alt Text on Images",
           "weight": 0.15,
-          "score": 50,
+          "score": 0,
           "grade": "F",
-          "severity": "Moderate",
+          "severity": "Critical",
           "findings": [
-            "2 of 4 image(s) have alternative text",
+            "0 of 4 image(s) have alternative text",
             "--- Images Missing Alt Text ---",
+            "  Image 1: its description is only \"A picture containing calendar Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
             "  Image 2: no description",
             "  Image 3: no description",
-            "--- Images With Alt Text ---",
-            "  Image 1: \"A picture containing calendar\n\nDescription automatically generated\"",
-            "  Image 4: \"A picture containing text\n\nDescription automatically generated\"",
+            "  Image 4: its description is only \"A picture containing text Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
             "How to fix: In Adobe Acrobat, open the Tags panel → find each picture's Figure tag → right-click → Properties → type a description in the \"Alternate Text\" field.",
             "Tip: Good alt text is concise and describes the purpose of the image, not just its appearance. For example, \"Bar chart showing 2024 crime rates by county\" rather than \"chart\".",
+            "Where: page 1, the only picture on the page, covering the whole page. Image 1 in the findings: describe it, or mark it as decoration if it carries no meaning.",
+            "Where: page 51, the only picture on the page, covering the whole page. Image 4 in the findings: describe it, or mark it as decoration if it carries no meaning.",
             "--- Adobe Acrobat: How to Fix ---",
             "Run the checker: All tools → Prepare for accessibility → Check for accessibility (classic UI: Tools → Accessibility → Full Check) → look under \"Alternate Text\" → \"Figures alternate text\"",
             "To fix every image in one pass: All tools → Prepare for accessibility → Add alternate text — Acrobat detects all figures and walks through them (classic UI: Tools → Accessibility → Set Alternate Text)",
@@ -2915,8 +2944,8 @@
             {
               "code": "pdf.alt_text.images_with_alt",
               "kind": "failure",
-              "text": "2 of 4 image(s) have alternative text",
-              "count": 2,
+              "text": "0 of 4 image(s) have alternative text",
+              "count": 0,
               "total": 4,
               "sc": ["1.1.1"]
             },
@@ -2924,6 +2953,12 @@
               "code": "pdf.alt_text.missing_list_heading",
               "kind": "divider",
               "text": "--- Images Missing Alt Text ---"
+            },
+            {
+              "code": "pdf.alt_text.missing_list_item_placeholder",
+              "kind": "signal",
+              "text": "  Image 1: its description is only \"A picture containing calendar Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
+              "sc": ["1.1.1"]
             },
             {
               "code": "pdf.alt_text.missing_list_item",
@@ -2938,19 +2973,10 @@
               "sc": ["1.1.1"]
             },
             {
-              "code": "pdf.alt_text.with_alt_list_heading",
-              "kind": "divider",
-              "text": "--- Images With Alt Text ---"
-            },
-            {
-              "code": "pdf.alt_text.with_alt_list_item",
+              "code": "pdf.alt_text.missing_list_item_placeholder",
               "kind": "signal",
-              "text": "  Image 1: \"A picture containing calendar\n\nDescription automatically generated\""
-            },
-            {
-              "code": "pdf.alt_text.with_alt_list_item",
-              "kind": "signal",
-              "text": "  Image 4: \"A picture containing text\n\nDescription automatically generated\""
+              "text": "  Image 4: its description is only \"A picture containing text Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
+              "sc": ["1.1.1"]
             },
             {
               "code": "pdf.alt_text.images_missing_alt_fix",
@@ -2961,6 +2987,36 @@
               "code": "pdf.alt_text.good_alt_tip",
               "kind": "howto",
               "text": "Tip: Good alt text is concise and describes the purpose of the image, not just its appearance. For example, \"Bar chart showing 2024 crime rates by county\" rather than \"chart\"."
+            },
+            {
+              "code": "pdf.alt_text.where_image",
+              "kind": "failure",
+              "text": "Where: page 1, the only picture on the page, covering the whole page. Image 1 in the findings: describe it, or mark it as decoration if it carries no meaning.",
+              "pages": [1],
+              "image": {
+                "page": 1,
+                "listed": 1,
+                "kind": "picture",
+                "onPage": 1,
+                "ofOnPage": 1,
+                "box": [0, 0, 1, 1]
+              },
+              "sc": ["1.1.1"]
+            },
+            {
+              "code": "pdf.alt_text.where_image",
+              "kind": "failure",
+              "text": "Where: page 51, the only picture on the page, covering the whole page. Image 4 in the findings: describe it, or mark it as decoration if it carries no meaning.",
+              "pages": [51],
+              "image": {
+                "page": 51,
+                "listed": 4,
+                "kind": "picture",
+                "onPage": 1,
+                "ofOnPage": 1,
+                "box": [0, 0.001, 1, 1]
+              },
+              "sc": ["1.1.1"]
             },
             {
               "code": "pdf.alt_text.acrobat_guide_heading",
@@ -4323,14 +4379,14 @@
       "mode": "strict",
       "label": "Strict semantic score (WCAG + IITAA §E205.4)",
       "description": "WCAG-based scoring methodology. Anchored to WCAG 2.1 Level AA and Illinois IITAA §E205.4 for non-web documents. Nine categories, no PDF/UA category. Requires explicit heading and table semantics rather than visual or bookmark-only cues.",
-      "overallScore": 77,
-      "grade": "C",
-      "executiveSummary": "This PDF scored 77/100 (grade C). Automated checks confirmed 3 WCAG 2.1 criteria failing in 4 categories — it does not yet meet WCAG 2.1 Level AA, the standard the ADA Title II rule and the Illinois IITAA require. The conformance verdict above lists the exact criteria; correcting those is the priority before the document can be treated as accessible.",
+      "overallScore": 69,
+      "grade": "D",
+      "executiveSummary": "This PDF scored 69/100 (grade D). Automated checks confirmed 3 WCAG 2.1 criteria failing in 4 categories — it does not yet meet WCAG 2.1 Level AA, the standard the ADA Title II rule and the Illinois IITAA require. The conformance verdict above lists the exact criteria; correcting those is the priority before the document can be treated as accessible.",
       "categoryScores": {
         "text_extractability": 100,
         "title_language": 50,
         "heading_structure": 60,
-        "alt_text": 50,
+        "alt_text": 0,
         "bookmarks": 100,
         "table_markup": 75,
         "color_contrast": null,
@@ -5027,19 +5083,20 @@
           "id": "alt_text",
           "label": "Alt Text on Images",
           "weight": 0.15,
-          "score": 50,
+          "score": 0,
           "grade": "F",
-          "severity": "Moderate",
+          "severity": "Critical",
           "findings": [
-            "2 of 4 image(s) have alternative text",
+            "0 of 4 image(s) have alternative text",
             "--- Images Missing Alt Text ---",
+            "  Image 1: its description is only \"A picture containing calendar Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
             "  Image 2: no description",
             "  Image 3: no description",
-            "--- Images With Alt Text ---",
-            "  Image 1: \"A picture containing calendar\n\nDescription automatically generated\"",
-            "  Image 4: \"A picture containing text\n\nDescription automatically generated\"",
+            "  Image 4: its description is only \"A picture containing text Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
             "How to fix: In Adobe Acrobat, open the Tags panel → find each picture's Figure tag → right-click → Properties → type a description in the \"Alternate Text\" field.",
             "Tip: Good alt text is concise and describes the purpose of the image, not just its appearance. For example, \"Bar chart showing 2024 crime rates by county\" rather than \"chart\".",
+            "Where: page 1, the only picture on the page, covering the whole page. Image 1 in the findings: describe it, or mark it as decoration if it carries no meaning.",
+            "Where: page 51, the only picture on the page, covering the whole page. Image 4 in the findings: describe it, or mark it as decoration if it carries no meaning.",
             "--- Adobe Acrobat: How to Fix ---",
             "Run the checker: All tools → Prepare for accessibility → Check for accessibility (classic UI: Tools → Accessibility → Full Check) → look under \"Alternate Text\" → \"Figures alternate text\"",
             "To fix every image in one pass: All tools → Prepare for accessibility → Add alternate text — Acrobat detects all figures and walks through them (classic UI: Tools → Accessibility → Set Alternate Text)",
@@ -5074,8 +5131,8 @@
             {
               "code": "pdf.alt_text.images_with_alt",
               "kind": "failure",
-              "text": "2 of 4 image(s) have alternative text",
-              "count": 2,
+              "text": "0 of 4 image(s) have alternative text",
+              "count": 0,
               "total": 4,
               "sc": ["1.1.1"]
             },
@@ -5083,6 +5140,12 @@
               "code": "pdf.alt_text.missing_list_heading",
               "kind": "divider",
               "text": "--- Images Missing Alt Text ---"
+            },
+            {
+              "code": "pdf.alt_text.missing_list_item_placeholder",
+              "kind": "signal",
+              "text": "  Image 1: its description is only \"A picture containing calendar Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
+              "sc": ["1.1.1"]
             },
             {
               "code": "pdf.alt_text.missing_list_item",
@@ -5097,19 +5160,10 @@
               "sc": ["1.1.1"]
             },
             {
-              "code": "pdf.alt_text.with_alt_list_heading",
-              "kind": "divider",
-              "text": "--- Images With Alt Text ---"
-            },
-            {
-              "code": "pdf.alt_text.with_alt_list_item",
+              "code": "pdf.alt_text.missing_list_item_placeholder",
               "kind": "signal",
-              "text": "  Image 1: \"A picture containing calendar\n\nDescription automatically generated\""
-            },
-            {
-              "code": "pdf.alt_text.with_alt_list_item",
-              "kind": "signal",
-              "text": "  Image 4: \"A picture containing text\n\nDescription automatically generated\""
+              "text": "  Image 4: its description is only \"A picture containing text Description automatically generated\" — a file name, a placeholder, a page label or a program's automatic guess, not a description (WCAG failure F30)",
+              "sc": ["1.1.1"]
             },
             {
               "code": "pdf.alt_text.images_missing_alt_fix",
@@ -5120,6 +5174,36 @@
               "code": "pdf.alt_text.good_alt_tip",
               "kind": "howto",
               "text": "Tip: Good alt text is concise and describes the purpose of the image, not just its appearance. For example, \"Bar chart showing 2024 crime rates by county\" rather than \"chart\"."
+            },
+            {
+              "code": "pdf.alt_text.where_image",
+              "kind": "failure",
+              "text": "Where: page 1, the only picture on the page, covering the whole page. Image 1 in the findings: describe it, or mark it as decoration if it carries no meaning.",
+              "pages": [1],
+              "image": {
+                "page": 1,
+                "listed": 1,
+                "kind": "picture",
+                "onPage": 1,
+                "ofOnPage": 1,
+                "box": [0, 0, 1, 1]
+              },
+              "sc": ["1.1.1"]
+            },
+            {
+              "code": "pdf.alt_text.where_image",
+              "kind": "failure",
+              "text": "Where: page 51, the only picture on the page, covering the whole page. Image 4 in the findings: describe it, or mark it as decoration if it carries no meaning.",
+              "pages": [51],
+              "image": {
+                "page": 51,
+                "listed": 4,
+                "kind": "picture",
+                "onPage": 1,
+                "ofOnPage": 1,
+                "box": [0, 0.001, 1, 1]
+              },
+              "sc": ["1.1.1"]
             },
             {
               "code": "pdf.alt_text.acrobat_guide_heading",
@@ -6668,7 +6752,7 @@
         "description": "Figures require alternate text",
         "status": "failed",
         "vacuous": false,
-        "note": "2 of 4 <Figure> tag(s) are missing /Alt text."
+        "note": "4 of 4 <Figure> tag(s) are missing /Alt text."
       },
       {
         "id": "nested_alternate_text",
@@ -6788,7 +6872,7 @@
         "name": "Non-text Content",
         "level": "A",
         "category": "alt_text",
-        "issue": "2 picture(s) have no description a screen reader can read (alternative text).",
+        "issue": "4 picture(s) have no description a screen reader can read (alternative text).",
         "url": "https://www.w3.org/WAI/WCAG21/Understanding/non-text-content.html"
       },
       {
@@ -6885,7 +6969,7 @@
   },
   "matterhornCensusGeneration": 2,
   "schemaVersion": 1,
-  "engineVersion": "1.190.1",
+  "engineVersion": "1.192.0",
   "pdfUaVerdict": {
     "available": true,
     "passed": false,
