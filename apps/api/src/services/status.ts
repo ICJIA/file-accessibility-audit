@@ -401,6 +401,8 @@ export interface StatusDeps {
   privilegedWindow?: () => Promise<PrivilegedWindowStatus> | PrivilegedWindowStatus;
   /** Completed checks not yet written to the database (services/auditLog.ts). */
   pendingWrites?: () => number;
+  /** True when the database is newer than this code (db/sqlite.ts). */
+  schemaAhead?: () => boolean;
   /** Whether the all-time count is at least what was shown before
    *  (services/checkCountMark.ts). */
   countMark?: { ok(total: number): boolean };
@@ -1150,6 +1152,16 @@ export function privilegedTierStatus(env: NodeJS.ProcessEnv = process.env): Priv
   return typeof token === "string" && token.length > 0 ? "on" : "off";
 }
 
+/** Words for the entries countProblems() can name, for the header tooltip. */
+const PROBLEM_LABELS: Record<string, { label: string; state: string }> = {
+  audit_log: { label: "Recording of checks", state: "waiting to be written" },
+  check_count: { label: "Count of documents checked", state: "below an earlier reading" },
+  schema_ahead: {
+    label: "Database version",
+    state: "newer than this version of the software",
+  },
+};
+
 /** Names of everything currently unhealthy, core first. Drives the
  *  `degraded` array (and, for core entries only, the 503 the Nitro tier
  *  selects via isCoreFailure — which never considers the backup).
@@ -1252,6 +1264,8 @@ export function createStatusService(deps: StatusDeps) {
     const out: string[] = [];
     if ((deps.pendingWrites?.() ?? 0) > 0) out.push("audit_log");
     if (!countOk) out.push("check_count");
+    // The database is newer than this code (db/sqlite.ts `schemaAhead`).
+    if (deps.schemaAhead?.()) out.push("schema_ahead");
     return out;
   }
 
@@ -1421,9 +1435,9 @@ export function createStatusService(deps: StatusDeps) {
     for (const id of countProblems()) {
       systems.push({
         id,
-        label: id === "audit_log" ? "Recording of checks" : "Count of documents checked",
+        label: PROBLEM_LABELS[id]?.label ?? id,
         ok: false,
-        state: id === "audit_log" ? "waiting to be written" : "below an earlier reading",
+        state: PROBLEM_LABELS[id]?.state ?? "needs attention",
       });
     }
 

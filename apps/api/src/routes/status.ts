@@ -9,7 +9,7 @@ import express from "express";
 import { pendingAuditWrites } from "../services/auditLog.js";
 import { createCheckCountMark } from "../services/checkCountMark.js";
 import { statusLimiter, privilegedWindowStatus } from "../middleware/rateLimiter.js";
-import db from "../db/sqlite.js";
+import db, { schemaAhead } from "../db/sqlite.js";
 import { REMEDIATION } from "#config";
 import {
   createStatusService,
@@ -44,6 +44,7 @@ export const service = createStatusService({
   diskPath: defaultDataDir(),
   privilegedWindow: () => privilegedWindowStatus(),
   pendingWrites: () => pendingAuditWrites(),
+  schemaAhead: () => schemaAhead,
   // Not in the test suite, whose databases come and go beside one data folder.
   countMark: process.env.VITEST
     ? undefined

@@ -15,6 +15,7 @@ import db from "./db/sqlite.js";
 import { compactOnce } from "./db/secureDelete.js";
 import { ACTIVITY_EXPORT, DEPLOY, REQUEST_BODY, SHUTDOWN } from "#config";
 import { resolveBindHost } from "./bindHost.js";
+import { service as statusService } from "./routes/status.js";
 import { installErrorLogTee } from "./services/errorLog.js";
 import { activityLogDir } from "./services/dataDir.js";
 
@@ -92,6 +93,14 @@ const onListen = () => {
   }
   void runScheduledSweep({ always: true });
   startCleanupInterval();
+
+  // Look at the engines now, not at the first visit to /status (2026-12-04).
+  // Until something asked, every engine read "not yet checked", which does
+  // not count against the health verdict — so a deploy onto a server that
+  // had lost qpdf passed its health gate and kept the broken version. One
+  // probe here, in the background, makes /api/health and /healthz true
+  // within seconds of a start.
+  void statusService.getStatus().catch(() => {});
 };
 // Conditional call rather than passing an undefined host, so the dev path is an
 // unambiguous listen(port, callback) with no reliance on how the overload

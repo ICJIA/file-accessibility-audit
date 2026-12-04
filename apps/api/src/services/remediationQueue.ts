@@ -213,7 +213,9 @@ function startWorker(jobId: string, stderr: number | "ignore"): ChildProcess {
       // worker parses an attacker-controlled PDF, so it must not hold the
       // API's secrets while still getting everything it needs to boot
       // (PATH/HOME/NODE_*/TSX_*) and to run the JVM pipeline (JAVA_*).
-      env: buildChildSpawnEnv(),
+      // FILE_AUDIT_DB_ROLE: the worker must never migrate the database
+      // (db/sqlite.ts); only the API does.
+      env: { ...buildChildSpawnEnv(), FILE_AUDIT_DB_ROLE: "worker" },
     },
   );
 

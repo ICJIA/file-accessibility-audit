@@ -556,6 +556,17 @@ export function runMigrations(db: DB): void {
   runMigrationsWith(db, MIGRATIONS, LEGACY_BASELINE_VERSION, isLegacyFullyProvisioned);
 }
 
+/** The newest schema version this code knows how to produce. */
+export const LATEST_SCHEMA_VERSION: number = MIGRATIONS.reduce(
+  (max, m) => Math.max(max, m.version),
+  LEGACY_BASELINE_VERSION,
+);
+
+/** The database's own version number (`PRAGMA user_version`). */
+export function schemaVersionOf(db: DB): number {
+  return db.pragma("user_version", { simple: true }) as number;
+}
+
 /**
  * Core version-selection algorithm, factored out of runMigrations() so it
  * can be unit-tested directly against a small fake migration list (see
