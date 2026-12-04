@@ -154,6 +154,22 @@
         >. These still require manual review.
       </p>
       <p
+        v-if="beyond21.length"
+        data-testid="beyond-wcag-21"
+        class="text-xs text-[var(--text-muted)] leading-relaxed mt-3"
+      >
+        {{ BEYOND_WCAG_21_LABEL }}:
+        <template v-for="(n, i) in beyond21" :key="n.sc"
+          ><a
+            :href="safeHttpUrl(n.url)"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+            >{{ n.sc }} {{ n.name }}</a
+          ><template v-if="i < beyond21.length - 1">, </template></template
+        >. {{ BEYOND_WCAG_21_NOTE }}
+      </p>
+      <p
         class="text-xs text-[var(--text-muted)] leading-relaxed mt-3 pt-3 border-t"
         :style="{ borderColor: 'var(--border-alt)' }"
       >
@@ -263,6 +279,7 @@ import { GRADE_THRESHOLDS, safeHttpUrl, scoreCapReason } from "@file-audit/share
 import PdfUaSignalsCard from "~/components/PdfUaSignalsCard.vue";
 import { useTokenColors } from "~/composables/useTokenColors";
 import AutomationLimitBand from "~/components/AutomationLimitBand.vue";
+import { BEYOND_WCAG_21_LABEL, BEYOND_WCAG_21_NOTE, beyondWcag21 } from "~/utils/beyondWcag21";
 
 const wcag = useWcag();
 
@@ -520,6 +537,8 @@ const conformance = computed(() => {
 const notAssessedCount = computed(() =>
   conformance.value ? conformance.value.notAssessed.length : null,
 );
+// WCAG 2.2-only notes: a list of their own, never in the count above.
+const beyond21 = computed(() => beyondWcag21(props.result.conformance));
 
 const conformanceTone = computed<"positive" | "warning" | "neutral">(() => {
   const status = conformance.value?.status;

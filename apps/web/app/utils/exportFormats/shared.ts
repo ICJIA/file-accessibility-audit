@@ -95,6 +95,10 @@ export interface ConformanceVerdict {
   status: "fail" | "no-automated-failures" | "incomplete";
   failures: ConformanceFinding[];
   notAssessed: NotAssessedCriterion[];
+  /** WCAG 2.2-only notes, kept out of `notAssessed` (which is counted as
+   *  WCAG 2.1). Absent on reports stored before 2026-12-04 — read it with
+   *  beyondWcag21() (utils/beyondWcag21.ts), never directly. */
+  notAssessedBeyond21?: NotAssessedCriterion[];
   headline: string;
 }
 

@@ -146,6 +146,22 @@
           >. These still require manual review.
         </p>
         <p
+          v-if="beyond21.length"
+          data-testid="beyond-wcag-21"
+          class="text-xs text-[var(--text-muted)] leading-relaxed mt-3"
+        >
+          {{ BEYOND_WCAG_21_LABEL }}:
+          <template v-for="(n, i) in beyond21" :key="n.sc"
+            ><a
+              :href="safeHttpUrl(n.url)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+              >{{ n.sc }} {{ n.name }}</a
+            ><template v-if="i < beyond21.length - 1">, </template></template
+          >. {{ BEYOND_WCAG_21_NOTE }}
+        </p>
+        <p
           class="text-xs text-[var(--text-muted)] leading-relaxed mt-3 pt-3 border-t border-[var(--border-subtle)]"
         >
           {{ standardsBasis(wcagVersion) }}
@@ -197,6 +213,7 @@ import PdfUaSignalsCard from "~/components/PdfUaSignalsCard.vue";
 import PdfUaVerdict from "~/components/PdfUaVerdict.vue";
 import MethodologyCard from "~/components/MethodologyCard.vue";
 import { conformanceHeading, standardsBasis } from "~/utils/exportFormats/shared";
+import { BEYOND_WCAG_21_LABEL, BEYOND_WCAG_21_NOTE, beyondWcag21 } from "~/utils/beyondWcag21";
 
 const props = defineProps<{
   // Deliberately loose (plain `any`, not `Record<string, any>`): the
@@ -230,6 +247,8 @@ const sourceApp = computed<string | null>(() => {
 // array inside a template v-for — its loop index unifies to `string |
 // number`, which breaks the `i < length - 1` comparison used for the comma
 // separator. Give the template an explicitly typed list instead.
+// WCAG 2.2-only notes: a list of their own, outside the WCAG 2.1 list.
+const beyond21 = computed(() => beyondWcag21(props.result?.conformance));
 const notAssessedList = computed(
   () =>
     (props.result?.conformance?.notAssessed ?? []) as {
