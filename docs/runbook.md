@@ -372,12 +372,14 @@ this repository:
 - **A louder alert for "no answer"** (a text message or a push notification),
   if a night-time outage should wake someone. Since § 6.1 nginx restarts
   itself, which removes the cause of this one.
-- **A certificate-expiry alert.** The weekly production check
-  (`.github/workflows/prod-sentinels.yml`) now fails when fewer than 14 days
-  are left, and GitHub emails the repository's owner; UptimeRobot can also
-  watch it. The certificate in use on 2026-12-04 expires **2027-01-06**; Forge
-  should renew it about a month before. Renewal ends by reloading nginx, which
-  fails if ANY site's configuration does not load. To look at it:
+- **The certificate needs nothing from a person.** Forge issues it from Let's
+  Encrypt and renews it automatically, well before it runs out; this is part
+  of Forge's setup for every site on the server, and it already follows Let's
+  Encrypt's shorter lifetimes. As a backstop only, the weekly production check
+  (`.github/workflows/prod-sentinels.yml`) fails if fewer than 14 days are
+  ever left, which would mean a renewal did not happen. A renewal ends by
+  reloading nginx, which fails if ANY site's configuration does not load. To
+  look at the dates:
   `echo | openssl s_client -connect audit.icjia.app:443 -servername audit.icjia.app 2>/dev/null | openssl x509 -noout -dates`
 - **A second, plain monitor on `https://audit.icjia.app/healthz`** (HTTP 200
   expected), so "the page did not answer" does not depend on a keyword.
