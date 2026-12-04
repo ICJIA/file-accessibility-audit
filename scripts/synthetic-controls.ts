@@ -6108,6 +6108,146 @@ const SAMPLES: Sample[] = [
       return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
     },
   },
+  // ---- 2026-12-04 (accuracy review): header cells that head nothing ----
+  {
+    file: "synthetic-279-one-header-cell-at-the-end-of-a-table.pdf",
+    truth:
+      "A ruled four-row table of seed orders with no header row: every cell is a data cell except the very last one, bottom right, which is tagged <TH>. The table rule asked only whether a <TH> existed anywhere, so one stray header cell bought the full header credit and the table scored 100 (accuracy review, 2026-12-04). A header cell labels something only from the first row or the start of a row. This table has no header structure: it scores exactly what a table with no <TH> scores, 1.3.1 is named, and the report says where its one header cell is not.",
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: D("Seed", "Packets", "Cost") },
+              { page: 1, cells: D("Runner bean", "12", "18.00") },
+              { page: 1, cells: D("Beetroot", "8", "9.60") },
+              { page: 1, cells: [...D("All seed", "20"), H("27.60")] },
+            ],
+          },
+        ],
+        "Seed Order",
+      ),
+    check: (r) => {
+      if (!hasCode(r, "table_markup", "pdf.table_markup.headers_misplaced"))
+        return "a lone header cell at the end of the table was accepted as the table's headers";
+      if (!hasCode(r, "table_markup", "pdf.table_markup.headers_misplaced_item"))
+        return "the table was not listed with where its header cell is";
+      return unheaderedTableParity(r, { wholeDocument: true });
+    },
+  },
+  {
+    file: "synthetic-280-totals-row-tagged-as-headers.pdf",
+    truth:
+      "The same table with its TOTALS row — the last row — tagged as three header cells with Scope Column, and nothing tagged in the first row. Three <TH> cells, all scoped: every count the old rule made came out perfect, 100. But a header row at the bottom heads nothing, and the first cell of that row is followed only by more header cells, so it is not a row label either. No header structure: the unheadered-table score, 1.3.1 named.",
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: D("Seed", "Packets", "Cost") },
+              { page: 1, cells: D("Runner bean", "12", "18.00") },
+              { page: 1, cells: D("Beetroot", "8", "9.60") },
+              {
+                page: 1,
+                cells: [H("All seed", "Column"), H("20", "Column"), H("27.60", "Column")],
+              },
+            ],
+          },
+        ],
+        "Seed Order",
+      ),
+    check: (r) => {
+      if (!hasCode(r, "table_markup", "pdf.table_markup.headers_misplaced"))
+        return "a totals row tagged as headers was accepted as the table's headers";
+      return unheaderedTableParity(r, { wholeDocument: true });
+    },
+  },
+  {
+    file: "synthetic-281-title-row-then-header-row-twin.pdf",
+    truth:
+      "The other side of synthetics 279 and 280: the same table built the way many real ones are — a one-cell title row laid across the top (a data cell, spanning three columns), THEN the row of column headings, the data, and a totals row whose first cell is a row label. The headings are not in the table's literal first row, and they must not be treated as misplaced: a one-cell row is a title, and the first row of the grid is the header row. table_markup 100, nothing accused.",
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: [{ text: "Seed order for the spring", colSpan: 3 }] },
+              {
+                page: 1,
+                cells: [H("Seed", "Column"), H("Packets", "Column"), H("Cost", "Column")],
+              },
+              { page: 1, cells: D("Runner bean", "12", "18.00") },
+              { page: 1, cells: D("Beetroot", "8", "9.60") },
+              { page: 1, cells: [H("All seed", "Row"), ...D("20", "27.60")] },
+            ],
+          },
+        ],
+        "Seed Order",
+      ),
+    check: (r) => {
+      const t = cat("table_markup")(r);
+      if (hasCode(r, "table_markup", "pdf.table_markup.headers_misplaced"))
+        return "a header row under a title row was called misplaced";
+      if (t?.score !== 100) return `table_markup ${t?.score}, not 100`;
+      return namesCriterion(r, "1.3.1", "table_markup") ? "1.3.1 asserted" : null;
+    },
+  },
+  {
+    file: "synthetic-282-top-row-headings-marked-as-row-headers.pdf",
+    truth:
+      'A table with a proper header row — three <TH> cells across the top — and every one of them marked Scope "Row". Scope is how the file tells a screen reader which cells a heading labels: marked "Row", each heading claims the cells beside it in the first row, and no column has a heading. Every header had a Scope, so the rule saw complete association: 100. When all of a table\'s headers sit on one edge and all carry the Scope of the other edge, the association is wrong, not present: table_markup loses its association points (85), 1.3.1 is named, the fix says which Scope to set.',
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: [H("Seed", "Row"), H("Packets", "Row"), H("Cost", "Row")] },
+              { page: 1, cells: D("Runner bean", "12", "18.00") },
+              { page: 1, cells: D("Beetroot", "8", "9.60") },
+              { page: 1, cells: D("Chard", "5", "6.25") },
+            ],
+          },
+        ],
+        "Seed Order",
+      ),
+    check: (r) => {
+      const t = cat("table_markup")(r);
+      if (!hasCode(r, "table_markup", "pdf.table_markup.scope_wrong_direction"))
+        return 'top-row headings marked Scope "Row" were accepted as associated';
+      if (t?.score !== 85) return `table_markup ${t?.score}, not 85`;
+      if (!namesCriterion(r, "1.3.1", "table_markup")) return "1.3.1 was not named";
+      return r.overallScore === 89 && r.grade === "B"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 89/B`;
+    },
+  },
+  {
+    file: "synthetic-283-two-columns-of-row-labels-twin.pdf",
+    truth:
+      'The other side of synthetic-282: a table with no header row at all, whose every row begins with TWO row labels (a bed and a crop), each correctly marked Scope "Row". The second label of the first row is a header cell in the top row, not in the first column, marked "Row" — exactly the cell synthetic-282 is about — and here it is right. Headers that label their rows are in every row, so nothing is the wrong way round: table_markup 100, nothing accused.',
+    build: () =>
+      gridDoc(
+        [
+          {
+            rows: [
+              { page: 1, cells: [H("Bed 1", "Row"), H("Runner bean", "Row"), ...D("12")] },
+              { page: 1, cells: [H("Bed 2", "Row"), H("Beetroot", "Row"), ...D("8")] },
+              { page: 1, cells: [H("Bed 3", "Row"), H("Chard", "Row"), ...D("5")] },
+            ],
+          },
+        ],
+        "Planting Plan",
+      ),
+    check: (r) => {
+      const t = cat("table_markup")(r);
+      if (hasCode(r, "table_markup", "pdf.table_markup.scope_wrong_direction"))
+        return "two columns of row labels were called the wrong way round";
+      if (hasCode(r, "table_markup", "pdf.table_markup.headers_misplaced"))
+        return "row labels were called misplaced";
+      if (t?.score !== 100) return `table_markup ${t?.score}, not 100`;
+      return namesCriterion(r, "1.3.1", "table_markup") ? "1.3.1 asserted" : null;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -6121,6 +6261,26 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-279-one-header-cell-at-the-end-of-a-table.pdf": {
+    label: "A table whose only header cell is its last cell",
+    chip: "caught",
+  },
+  "synthetic-280-totals-row-tagged-as-headers.pdf": {
+    label: "A table whose totals row, at the bottom, is tagged as its headers",
+    chip: "caught",
+  },
+  "synthetic-281-title-row-then-header-row-twin.pdf": {
+    label: "A title row across the top, then the header row — the headers are not misplaced",
+    chip: "held",
+  },
+  "synthetic-282-top-row-headings-marked-as-row-headers.pdf": {
+    label: "Column headings every one of which is marked as a row heading",
+    chip: "caught",
+  },
+  "synthetic-283-two-columns-of-row-labels-twin.pdf": {
+    label: "Two columns of row labels, correctly marked — not the wrong way round",
+    chip: "held",
+  },
   // The traps of the 2026-12-04 accuracy review (260 onward) carry "caught"
   // even where the trap failed first and forced a fix in the checker. A "bug"
   // chip needs its own written row on the trust page (trustPage.test.ts and
@@ -6756,6 +6916,16 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-282-top-row-headings-marked-as-row-headers.pdf",
+    good: "synthetic-283-two-columns-of-row-labels-twin.pdf",
+    category: "table_markup",
+  },
+  {
+    bad: "synthetic-279-one-header-cell-at-the-end-of-a-table.pdf",
+    good: "synthetic-281-title-row-then-header-row-twin.pdf",
+    category: "table_markup",
+  },
   {
     bad: "synthetic-264-same-image-reused-outside-the-tags.pdf",
     good: "synthetic-265-same-image-in-three-described-figures-twin.pdf",

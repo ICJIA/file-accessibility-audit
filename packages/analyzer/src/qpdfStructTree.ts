@@ -48,6 +48,20 @@ export interface TableAnalysis {
    *  determinable without /Scope or /Headers — and then it is a real 1.3.1
    *  failure and is scored. */
   simpleHeaderLayout: boolean;
+  /** The table has <TH> cells, but none where a header is: none in the first
+   *  row (after any one-cell title rows) and none starting a row of data
+   *  cells (2026-12-04). A lone <TH> in the last cell, or a totals row tagged
+   *  <TH>, labels no column and no row — the table has no header structure,
+   *  and is scored as a table without header cells. False when the table has
+   *  no <TR> rows (position unknown). Absent on stored payloads. */
+  headersMisplaced?: boolean;
+  /** The header cells sit on ONE edge and every one of them carries the Scope
+   *  of the OTHER edge: a top row of headers all marked Scope "Row" (so each
+   *  claims to label the first row, and no column has a header), or a first
+   *  column of headers all marked "Column" (2026-12-04). An explicit Scope
+   *  overrides what the table's shape suggests, so the association a screen
+   *  reader is given is wrong. Absent on stored payloads. */
+  scopeWrongDirection?: boolean;
   hasHeaderAssociation: boolean;
   /** The first marked-content ids of the table's cells, in structure order,
    *  in pdf.js's own form ("p12R_mc3" — page object, then MCID), so the
@@ -88,6 +102,9 @@ export function pdfjsContentId(pageRef: unknown, mcid: unknown): string | null {
 
 const MAX_TABLE_CONTENT_IDS = 24;
 const MAX_CELL_ATTRIBUTES = 32;
+/** Header cells whose Scope is read for scopeWrongDirection. A table with more
+ *  is not judged on it. */
+const MAX_HEADER_SCOPES = 2000;
 
 // Normalize an object-map KEY to the reference-VALUE form: qpdf JSON v2 keys
 // the object map as "obj:N 0 R" while indirect-reference values inside
@@ -522,6 +539,19 @@ export function analyzeTable(
     });
   };
 
+  /** A header cell's Scope, lower-cased ("/row", "/column", "/both"), or
+   *  null when it has none. */
+  const scopeOfNode = (node: any): string | null => {
+    const resolved = resolve(node);
+    if (!resolved) return null;
+    for (const r of attrDictsOf(resolved)) {
+      const scope = derefValue(r["/Scope"]);
+      if (typeof scope === "string" && SCOPE_VALUES.has(scope.toLowerCase()))
+        return scope.toLowerCase();
+    }
+    return null;
+  };
+
   // Check if a TD node has /Headers association
   const hasNodeHeaders = (node: any): boolean => {
     const resolved = resolve(node);
@@ -686,6 +716,10 @@ export function analyzeTable(
   const headerRowIdx = new Set<number>();
   const headerColIdx = new Set<number>();
   let anySpannedCell = false;
+  // Per row, for headersMisplaced and scopeWrongDirection: how many cells,
+  // how many of them headers, and whether the row STARTS with a header.
+  const rowShape: Array<{ cells: number; headers: number; startsWithHeader: boolean }> = [];
+  const headerScopes: Array<string | null> = [];
 
   let rowSpanCarry: Array<{ rowsLeft: number; cols: number }> = [];
   for (const [rowIdx, trNode] of trNodes.entries()) {
@@ -696,6 +730,8 @@ export function analyzeTable(
 
     const trResolved = resolve(trNode);
     const rowKids = trResolved?.["/K"];
+    const shape = { cells: 0, headers: 0, startsWithHeader: false };
+    rowShape.push(shape);
     if (rowKids) {
       const items = Array.isArray(rowKids) ? rowKids : [rowKids];
       for (const item of items) {
@@ -707,7 +743,11 @@ export function analyzeTable(
         if (tag === "/TH") {
           headerRowIdx.add(rowIdx);
           headerColIdx.add(effectiveCols); // column position before this cell
+          if (effectiveCols === 0) shape.startsWithHeader = true;
+          shape.headers++;
+          if (headerScopes.length < MAX_HEADER_SCOPES) headerScopes.push(scopeOfNode(item));
         }
+        shape.cells++;
         effectiveCols += colSpan;
         if (rowSpan > 1) {
           rowSpanCarry.push({ rowsLeft: rowSpan - 1, cols: colSpan });
@@ -735,6 +775,42 @@ export function analyzeTable(
     // needs /Scope to say which is which.
     (headersInFirstRowOnly !== headersInFirstColOnly ||
       (headersInFirstRowOnly && headersInFirstColOnly && (singleRow || singleColumn)));
+
+  // WHERE the header cells are (2026-12-04). "Has a <TH> somewhere" passed a
+  // table whose only header cell was its last cell, and one whose totals row
+  // was tagged <TH>: nothing labelled a column or a row, and both scored 100.
+  // A table has header structure when its first row holds header cells —
+  // the first row after any one-cell rows, which are titles laid across the
+  // table — or when some row of data cells starts with one. Unknown without
+  // <TR> rows, and then nothing changes.
+  if (result.headerCount > 0 && trNodes.length > 0) {
+    const firstGridRow = Math.max(
+      0,
+      rowShape.findIndex((r) => r.cells >= 2),
+    );
+    const columnHeaders = [...headerRowIdx].some((r) => r <= firstGridRow);
+    const rowHeaders = rowShape.some((r) => r.startsWithHeader && r.cells > r.headers);
+    result.headersMisplaced = !columnHeaders && !rowHeaders;
+
+    // …and whether their Scope says the opposite of where they are. Only
+    // the unmistakable cases: EVERY header on one edge, two or more of them,
+    // data beyond that edge, and every one explicitly scoped the other way.
+    const everyScope = (v: string): boolean =>
+      headerScopes.length === result.headerCount && headerScopes.every((s) => s === v);
+    const topRowOnly =
+      headerRowIdx.size === 1 &&
+      headerRowIdx.has(firstGridRow) &&
+      trNodes.length - firstGridRow >= 2 &&
+      result.headerCount >= 2;
+    const firstColumnOnly =
+      headerColIdx.size === 1 &&
+      headerColIdx.has(0) &&
+      result.headerCount >= 2 &&
+      rowShape.every((r) => r.headers === 0 || (r.startsWithHeader && r.cells > r.headers));
+    result.scopeWrongDirection =
+      !result.headersMisplaced &&
+      ((topRowOnly && everyScope("/row")) || (firstColumnOnly && everyScope("/column")));
+  }
 
   if (result.columnCounts.length > 0) {
     const first = result.columnCounts[0];

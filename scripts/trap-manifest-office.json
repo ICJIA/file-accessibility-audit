@@ -1,5 +1,5 @@
 {
-  "count": 117,
+  "count": 118,
   "generated": "2026-12-04",
   "items": [
     {
@@ -588,6 +588,11 @@
       "file": "synthetic-278-docx-styled-headings-and-emphasis-twin.docx",
       "label": "Word: a real custom heading style, a bold note and a pull quote — none a fake heading",
       "chip": "held"
+    },
+    {
+      "file": "synthetic-284-docx-title-row-marked-as-the-header-row.docx",
+      "label": "Word: the header-row mark is on a title row, not on the row of column headings",
+      "chip": "caught"
     }
   ]
 }

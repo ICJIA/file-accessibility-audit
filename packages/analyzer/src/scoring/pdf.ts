@@ -44,6 +44,7 @@ import {
   textMarkedAsArtifact,
   unreachableTextCeiling,
   documentIsPicturesOfPages,
+  hasHeaderStructure,
 } from "./common.js";
 import { evaluateConformance } from "./conformance.js";
 import { buildAdobeParityReport } from "./adobeParity.js";
@@ -2764,7 +2765,16 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
   let score = 0;
 
   // 1. Header presence (40 points) — most critical for screen reader navigation
-  const withHeaders = dataTables.filter((t) => t.hasHeaders).length;
+  // "Has header cells" means header cells where a header is (2026-12-04 —
+  // hasHeaderStructure): a table whose only <TH> is a lone cell at the end,
+  // or a totals row, is a table without headers, and is listed as one below
+  // with its own line saying where its header cells are.
+  const withHeaders = dataTables.filter(hasHeaderStructure).length;
+  const misplaced = scored.filter(({ t }) => t.hasHeaders && t.headersMisplaced === true);
+  const misplacedItem = (t: TableAnalysis, i: number): string =>
+    fd("pdf.table_markup.headers_misplaced_item", {
+      count: t.headerCount,
+    })`  Table ${i + 1}: ${t.headerCount} <TH> cell(s), but none in the first row and none at the start of a row of data — ${t.dataCellCount} <TD> cells have no header`;
   if (withHeaders === n) {
     score += 40;
     const totalTH = dataTables.reduce((sum, t) => sum + t.headerCount, 0);
@@ -2783,7 +2793,9 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
       })`${withHeaders} of ${n} table(s) have header cells — ${n - withHeaders} table(s) are missing <TH> tags`,
     );
     for (const { t, i } of scored) {
-      if (!t.hasHeaders) {
+      if (t.hasHeaders && t.headersMisplaced === true) {
+        findings.push(misplacedItem(t, i));
+      } else if (!t.hasHeaders) {
         findings.push(
           fd(
             "pdf.table_markup.missing_headers_item",
@@ -2793,7 +2805,7 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
     }
     findings.push(
       ...tableWhereFindings(
-        scored.filter(({ t }) => !t.hasHeaders),
+        scored.filter(({ t }) => !hasHeaderStructure(t)),
         qpdf.tables.length,
         "no-headers",
       ),
@@ -2812,15 +2824,31 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
     );
     for (const { t, i } of scored) {
       findings.push(
-        fd(
-          "pdf.table_markup.no_headers_item",
-        )`  Table ${i + 1}: ${t.dataCellCount} <TD> cells, 0 <TH> cells`,
+        t.hasHeaders
+          ? misplacedItem(t, i)
+          : fd(
+              "pdf.table_markup.no_headers_item",
+            )`  Table ${i + 1}: ${t.dataCellCount} <TD> cells, 0 <TH> cells`,
       );
     }
     findings.push(...tableWhereFindings(scored, qpdf.tables.length, "no-headers"));
     findings.push(
       fd("pdf.table_markup.no_headers_fix")(
         "Fix: In Adobe Acrobat, open the Tags panel → expand each <Table> → find the header row → change the cell tags from <TD> to <TH>",
+      ),
+    );
+  }
+
+  if (misplaced.length > 0) {
+    findings.push(
+      fd("pdf.table_markup.headers_misplaced", {
+        count: misplaced.length,
+        total: n,
+      })`${misplaced.length} of these table(s) ${misplaced.length === 1 ? "has" : "have"} cells tagged as headers (<TH>), but not where a header is: none in the first row, and none at the start of a row of data. A header cell in the middle or at the end of a table — a single cell, or a totals row — labels no column and no row, so a screen reader still cannot say which heading a data cell belongs to (WCAG 1.3.1). ${misplaced.length === 1 ? "It is" : "They are"} counted here as ${misplaced.length === 1 ? "a table" : "tables"} without header cells.`,
+    );
+    findings.push(
+      fd("pdf.table_markup.headers_misplaced_fix")(
+        "Fix: In Adobe Acrobat, open the Tags panel → expand the <Table> → in the row that holds the column headings (usually the first <TR>) change each cell from <TD> to <TH>; if the table has labels down its left side, change the first cell of each row to <TH> as well. Then change the cells that are not headings — a total, or an ordinary value — back from <TH> to <TD>.",
       ),
     );
   }
@@ -2866,7 +2894,12 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
   //    tables) has COMPLETE association; missing Scope there is redundant
   //    and advisory only, matching how the conformance gate (and PAC)
   //    already treat Scope-or-Headers as equivalent.
-  const associated = (t: TableAnalysis): boolean => t.hasScope || t.hasHeaderAssociation;
+  // A Scope that says the opposite of where the header is (2026-12-04 —
+  // TableAnalysis.scopeWrongDirection) is not an association: it tells a
+  // screen reader the wrong thing, and an explicit Scope overrides what the
+  // table's shape would otherwise make plain.
+  const associated = (t: TableAnalysis): boolean =>
+    t.scopeWrongDirection !== true && (t.hasScope || t.hasHeaderAssociation);
   // THE WCAG / PDF/UA LINE (2026-08-29, drawn where the standards draw it).
   //
   // WCAG 1.3.1 asks that the header-to-data relationship be *programmatically
@@ -2882,9 +2915,15 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
   // truthfully "this file meets WCAG and IITAA" while the report still asks
   // for Scope — the grade now reflects only the law, and the PDF/UA work is
   // shown beside it rather than folded into the number.
-  const scoredAsAssociated = (t: TableAnalysis): boolean => associated(t) || t.simpleHeaderLayout;
-  const withAssociation = dataTables.filter((t) => t.hasHeaders && scoredAsAssociated(t)).length;
-  const tablesWithHeaders = dataTables.filter((t) => t.hasHeaders);
+  const scoredAsAssociated = (t: TableAnalysis): boolean =>
+    associated(t) || (t.simpleHeaderLayout && t.scopeWrongDirection !== true);
+  const withAssociation = dataTables.filter(
+    (t) => hasHeaderStructure(t) && scoredAsAssociated(t),
+  ).length;
+  const tablesWithHeaders = dataTables.filter(hasHeaderStructure);
+  const wrongDirection = scored.filter(
+    ({ t }) => hasHeaderStructure(t) && t.scopeWrongDirection === true,
+  );
   // Simple tables that would have been penalised under the old rule — reported,
   // never scored.
   const pdfUaOnlyScope = tablesWithHeaders.filter(
@@ -2935,11 +2974,26 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
       0,
     );
     if (withAssociation > 0) score += 5;
-    findings.push(
-      fd("pdf.table_markup.scope_missing_complex_tables", {
-        count: totalMissing,
-      })`${totalMissing} <TH> cell(s) missing Scope attribute (with no /Headers association either) — and these tables need it: their headers run along more than one edge or contain spanned cells, so which header belongs to which cell cannot be worked out from the table's shape alone. That makes the relationship not programmatically determinable, which is a WCAG 1.3.1 failure, not only a PDF/UA one.`,
-    );
+    for (const { t, i } of wrongDirection) {
+      findings.push(
+        fd("pdf.table_markup.scope_wrong_direction", {
+          count: t.headerCount,
+        })`Table ${i + 1}: its ${t.headerCount} header cells all sit along one edge of the table, and every one is marked with the Scope of the other edge — headings across the top marked Scope "Row", or labels down the side marked Scope "Column". A screen reader follows the Scope it is given, so it announces each heading for the wrong cells and no column (or row) has a heading at all (WCAG 1.3.1).`,
+      );
+    }
+    if (wrongDirection.length > 0) {
+      findings.push(
+        fd("pdf.table_markup.scope_wrong_direction_fix")(
+          'Fix: In Adobe Acrobat, All tools → Prepare for accessibility → Fix reading order → select the table → Table Editor → select the header cells → right-click → Table Cell Properties → set Scope to "Column" for headings across the top of the table, or "Row" for labels down its left side.',
+        ),
+      );
+    }
+    if (totalMissing > 0)
+      findings.push(
+        fd("pdf.table_markup.scope_missing_complex_tables", {
+          count: totalMissing,
+        })`${totalMissing} <TH> cell(s) missing Scope attribute (with no /Headers association either) — and these tables need it: their headers run along more than one edge or contain spanned cells, so which header belongs to which cell cannot be worked out from the table's shape alone. That makes the relationship not programmatically determinable, which is a WCAG 1.3.1 failure, not only a PDF/UA one.`,
+      );
     findings.push(
       ...unscopedCellFindings(
         scored.filter(({ t }) => !scoredAsAssociated(t)),
@@ -3095,8 +3149,12 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
   // relationship is programmatically determinable without /Scope or /Headers —
   // which is precisely what SC 1.3.1 asks for. (PDF/UA still wants /Scope; that
   // is reported above as an unscored PDF/UA item.)
+  // Scope and shape associate headers only where there is header structure,
+  // and only when the Scope does not point the wrong way (2026-12-04).
   const withAssoc = dataTables.filter(
-    (t) => t.hasHeaderAssociation || t.hasScope || t.simpleHeaderLayout,
+    (t) =>
+      t.scopeWrongDirection !== true &&
+      (t.hasHeaderAssociation || (hasHeaderStructure(t) && (t.hasScope || t.simpleHeaderLayout))),
   ).length;
   if (withAssoc > 0) {
     score += 5;
@@ -3106,7 +3164,7 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
           count: withExplicitHeaders,
         })`${withExplicitHeaders} table(s) use explicit header-cell associations (/Headers attribute)`,
       );
-    } else if (dataTables.some((t) => t.hasScope)) {
+    } else if (dataTables.some((t) => hasHeaderStructure(t) && t.hasScope)) {
       findings.push(
         withAssoc === dataTables.length
           ? fd("pdf.table_markup.association_scope")(

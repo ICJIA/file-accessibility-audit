@@ -88,6 +88,10 @@ export interface DocxAnalysis {
   }>;
   tables: Array<{
     hasHeaderRow: boolean;
+    /** The only marked header row is a one-cell title laid across the table;
+     *  the row of column headings under it is not marked (2026-12-04).
+     *  `hasHeaderRow` is false when this is set. */
+    headerRowIsTitle?: boolean;
     rowCount: number;
     colCount: number;
     hasNestedTable: boolean;
@@ -899,6 +903,7 @@ function extractTables(
     const rows = childrenOf(tbl).filter((c) => tagOf(c) === "tr");
     let cellCols = 0;
     let hasHeaderRow = false;
+    let secondRowIsHeader = false;
     let anyTblHeaderMark = false;
     let hasNestedTable = false;
     let mergedCellCount = 0;
@@ -925,6 +930,7 @@ function extractTables(
         // means the user explicitly UNCHECKED it — both previously counted
         // as "has header row".
         if (rowIdx === 0 && onOffEnabled(tblHeader)) hasHeaderRow = true;
+        if (rowIdx === 1 && onOffEnabled(tblHeader)) secondRowIsHeader = true;
       }
       if (cells.some((tc) => descendants(tc, "tbl").length > 0)) hasNestedTable = true;
     }
@@ -967,6 +973,24 @@ function extractTables(
     const grid = firstChild(tbl, "tblGrid");
     const gridCols = grid ? childrenOf(grid).filter((c) => tagOf(c) === "gridCol").length : 0;
     const firstRowCells = rows[0] ? childrenOf(rows[0]).filter((c) => tagOf(c) === "tc") : [];
+    // A TITLE ROW IS NOT A HEADER ROW (2026-12-04). When the marked first
+    // row is ONE cell laid across a table of two or more columns — a title —
+    // the column headings are in the row under it, and that row is a header
+    // row only if it is marked too (Repeat Header Rows on both). The Header
+    // Row box reaches only the first row. With the title alone marked, Word
+    // hands a screen reader the title as the heading of every column, and
+    // tags the real headings as data when it saves a PDF.
+    let headerRowIsTitle = false;
+    if (
+      hasHeaderRow &&
+      firstRowCells.length === 1 &&
+      cellCols >= 2 &&
+      rows.length >= 3 &&
+      !secondRowIsHeader
+    ) {
+      hasHeaderRow = false;
+      headerRowIsTitle = true;
+    }
     const emptyHeaderRow =
       hasHeaderRow &&
       firstRowCells.length > 0 &&
@@ -978,6 +1002,7 @@ function extractTables(
       hasNestedTable,
       looksLikeLayout,
       ...(emptyHeaderRow ? { emptyHeaderRow } : {}),
+      ...(headerRowIsTitle ? { headerRowIsTitle } : {}),
       mergedCellCount,
       ...(sections?.get(tbl) ? { section: sections.get(tbl) } : {}),
     };

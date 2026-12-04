@@ -3847,6 +3847,24 @@ const SAMPLES: Sample[] = [
       return noAccusation(r);
     },
   },
+  // ---- 2026-12-04 (accuracy review): a title row marked as the header row ----
+  {
+    file: "synthetic-284-docx-title-row-marked-as-the-header-row.docx",
+    truth:
+      'A bordered Word table whose first row is a title — "Enrollment by county", one cell merged across both columns — with the Header Row mark on it, and the row of column headings ("County", "Enrolled") under it left unmarked. The table has a header row as far as its settings go, so it scored 100. But the Header Row mark reaches only the first row: a screen reader is given the title as the heading of every column, and a PDF saved from this file tags the real headings as data. A one-cell title row is not a header row: the table scores as a table with no header row, 1.3.1 is named, and the finding says to mark both rows or move the title to a caption. (The same table with BOTH rows marked is the table in synthetic-126, which must stay clean.)',
+    build: () =>
+      tableMemo(
+        docxMergedHeaderTable().replace(
+          "<w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc><w:p><w:r><w:t>County",
+          "<w:tr><w:tc><w:p><w:r><w:t>County",
+        ),
+      ),
+    check: (r) => {
+      if (!hasCode(r, "table_markup", "docx.table_markup.header_row_is_title"))
+        return "a title row marked as the header row was accepted as the table's header row";
+      return unheaderedTableParity(r, { wholeDocument: true });
+    },
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
@@ -4008,6 +4026,10 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
  *  docs/brief/checker-brief.template.html (build-brief fails otherwise). */
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-284-docx-title-row-marked-as-the-header-row.docx": {
+    label: "Word: the header-row mark is on a title row, not on the row of column headings",
+    chip: "caught",
+  },
   "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx": {
     label:
       "Word: section titles made bold and large by a home-made paragraph style, not a Heading style",

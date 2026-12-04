@@ -45,6 +45,7 @@ import {
   structTreeIsContentFree,
   textMarkedAsArtifact,
   documentIsPicturesOfPages,
+  hasHeaderStructure,
   untaggedContentImageCount,
 } from "./common.js";
 import { WCAG_UNDERSTANDING_SLUGS } from "@file-audit/shared";
@@ -479,16 +480,28 @@ export function evaluateConformance(
   //    the identical construct. The scoring category still reviews them.
   //    A header-less table that draws nothing is a layout grid (2026-10-06):
   //    isPdfDataTable — scoreTableMarkup's own predicate.
+  //    A table whose <TH> cells are not where a header is counts with them
+  //    (2026-12-04 — hasHeaderStructure, the scorer's own predicate).
   const tablesNoHeaders = qpdf.tables.filter(
-    (t) => !t.hasHeaders && isPdfDataTable(t, pdfjs.tableRegions),
-  ).length;
-  if (tablesNoHeaders > 0) {
+    (t) => !hasHeaderStructure(t) && isPdfDataTable(t, pdfjs.tableRegions),
+  );
+  if (tablesNoHeaders.length > 0) {
+    const misplaced = tablesNoHeaders.filter((t) => t.hasHeaders).length;
+    const none = tablesNoHeaders.length - misplaced;
+    const parts = [
+      ...(none > 0 ? [`${none} table(s) have no header cells (<TH>)`] : []),
+      ...(misplaced > 0
+        ? [
+            `${misplaced} table(s) have <TH> cells only in the middle or at the end of the table — none in the first row, and none at the start of a row of data`,
+          ]
+        : []),
+    ];
     add(
       "1.3.1",
       "Info and Relationships",
       "A",
       "table_markup",
-      `${tablesNoHeaders} table(s) have no header cells (<TH>), so screen readers cannot associate data cells with their headers.`,
+      `${parts.join("; ")}, so screen readers cannot associate data cells with their headers.`,
     );
   }
 
@@ -706,7 +719,16 @@ export function evaluateConformance(
     const noRows = scoredTables.filter((t) => !t.hasRowStructure).length;
     const irregular = scoredTables.filter((t) => t.hasConsistentColumns === false).length;
     const complexUnassociated = scoredTables.filter(
-      (t) => t.hasHeaders && !t.hasScope && !t.hasHeaderAssociation && !t.simpleHeaderLayout,
+      (t) =>
+        hasHeaderStructure(t) &&
+        t.scopeWrongDirection !== true &&
+        !t.hasScope &&
+        !t.hasHeaderAssociation &&
+        !t.simpleHeaderLayout,
+    ).length;
+    // Scope that says the opposite of where the headers are (2026-12-04).
+    const wrongDirection = scoredTables.filter(
+      (t) => hasHeaderStructure(t) && t.scopeWrongDirection === true,
     ).length;
     const parts: string[] = [];
     if (noRows > 0)
@@ -718,6 +740,10 @@ export function evaluateConformance(
     if (complexUnassociated > 0)
       parts.push(
         `${complexUnassociated} table(s) have headers along more than one edge (or spanned cells) with neither /Scope nor /Headers, so which header governs which cell cannot be determined`,
+      );
+    if (wrongDirection > 0)
+      parts.push(
+        `${wrongDirection} table(s) have every header cell marked with the Scope of the other edge (headings across the top marked "Row", or labels down the side marked "Column"), so a screen reader is told the wrong cells for each heading`,
       );
     if (parts.length > 0) {
       add(

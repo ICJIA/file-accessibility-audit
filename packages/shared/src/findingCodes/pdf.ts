@@ -679,6 +679,28 @@ export const PDF_FINDING_CODES = defineFindingCodes({
   ],
   "pdf.table_markup.no_headers": ["failure", "No data table has header cells.", ["1.3.1"]],
   "pdf.table_markup.no_headers_item": ["signal", "One table with no header cells.", ["1.3.1"]],
+  "pdf.table_markup.headers_misplaced": [
+    "failure",
+    "Tables have TH cells, but none in the first row or at the start of a row of data, so nothing labels a column or a row.",
+    ["1.3.1"],
+  ],
+  "pdf.table_markup.headers_misplaced_item": [
+    "signal",
+    "One table whose TH cells are not where a header is.",
+  ],
+  "pdf.table_markup.headers_misplaced_fix": [
+    "howto",
+    "How to tag the real heading cells TH and the others TD.",
+  ],
+  "pdf.table_markup.scope_wrong_direction": [
+    "failure",
+    "A table's header cells all carry the Scope of the other edge (top-row headings marked Row, or side labels marked Column).",
+    ["1.3.1"],
+  ],
+  "pdf.table_markup.scope_wrong_direction_fix": [
+    "howto",
+    "How to set Scope to match where the header cells are.",
+  ],
   "pdf.table_markup.no_headers_fix": [
     "howto",
     "How to change data cells to header cells in Acrobat.",

@@ -233,6 +233,22 @@ export function textMarkedAsArtifact(
 }
 
 /**
+ * Does this table have header cells where a header is?
+ *
+ * `hasHeaders` says only that a <TH> exists somewhere in the table. One in
+ * the last cell, or a totals row tagged <TH>, labels no column and no row
+ * (TableAnalysis.headersMisplaced, 2026-12-04) — such a table is scored, and
+ * named in the verdict, as a table without header cells. The one predicate
+ * the PDF table scorer and the conformance gate share.
+ */
+export function hasHeaderStructure(t: {
+  hasHeaders: boolean;
+  headersMisplaced?: boolean;
+}): boolean {
+  return t.hasHeaders && t.headersMisplaced !== true;
+}
+
+/**
  * Is this document pictures of pages?
  *
  * A page almost wholly covered by one image, with almost no real text on it,

@@ -691,6 +691,21 @@ function scoreDocxTables(a: DocxAnalysis): CategoryResult {
       ),
     );
   }
+  const titleOnly = a.tables.filter(
+    (t) => t.headerRowIsTitle === true && t.looksLikeLayout !== true,
+  ).length;
+  if (titleOnly > 0) {
+    findings.push(
+      fd("docx.table_markup.header_row_is_title", {
+        count: titleOnly,
+      })`In ${titleOnly} of these table(s) the row marked as the header row is a title — one cell laid across the whole table — and the row of column headings under it is not marked. A screen reader is given the title as the heading of every column, and the real headings are read as ordinary data (WCAG 1.3.1).`,
+    );
+    findings.push(
+      fd("docx.table_markup.header_row_is_title_fix")(
+        "How to fix: in Word, select the title row and the row of column headings together → Table Layout → Repeat Header Rows, so both are header rows. Or take the title out of the table: delete the title row and give the table a caption instead (References → Insert Caption), which leaves the column headings as the first row.",
+      ),
+    );
+  }
   if (layoutish > 0) {
     findings.push(
       fd("docx.table_markup.bare_grid_layout", {

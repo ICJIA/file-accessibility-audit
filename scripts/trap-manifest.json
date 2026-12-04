@@ -1,5 +1,5 @@
 {
-  "count": 161,
+  "count": 166,
   "generated": "2026-12-04",
   "items": [
     {
@@ -812,6 +812,31 @@
     {
       "file": "synthetic-275-cover-and-back-cover-pictures-twin.pdf",
       "label": "Full-page pictures on the front and back cover of a report of real text",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-279-one-header-cell-at-the-end-of-a-table.pdf",
+      "label": "A table whose only header cell is its last cell",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-280-totals-row-tagged-as-headers.pdf",
+      "label": "A table whose totals row, at the bottom, is tagged as its headers",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-281-title-row-then-header-row-twin.pdf",
+      "label": "A title row across the top, then the header row — the headers are not misplaced",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-282-top-row-headings-marked-as-row-headers.pdf",
+      "label": "Column headings every one of which is marked as a row heading",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-283-two-columns-of-row-labels-twin.pdf",
+      "label": "Two columns of row labels, correctly marked — not the wrong way round",
       "chip": "held"
     }
   ]
