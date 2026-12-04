@@ -313,9 +313,9 @@ generous rate tier and the URL-allowlist bypass):
 | `/api/analyze-job/:id` | GET | Poll a job (`?t=<token>`): step states, then the result (or the error body `/api/analyze` would send) exactly once. Exempt from the global limiter; has its own |
 | `/api/analyze-url` | POST | Audit a document (PDF/DOCX/PPTX/XLSX) by URL — returns the full AnalysisResult, not persisted |
 | `/api/audit-url` | POST | Audit by URL **and** persist a shareable report — returns trimmed CSV-friendly shape with reportUrl. Hash-dedups by content (hash alone since v1.68.0). For fleet inventory automation. |
-| `/api/audit-url-page` | POST | Audit a web PAGE (not a document) by URL: renders it in headless Chromium, runs axe-core, persists a shareable page report. API-only — for the fleet audit; the site has no form for it |
+| `/api/audit-url-page` | POST | Audit a web PAGE (not a document) by URL: renders it in headless Chromium, runs axe-core, persists a shareable page report. API-only — for the fleet audit; the site has no form for it. Its own allowance since v1.192.0: 30 an hour per address without the token; a page is looked up by its address without the `#` part and with its query in a fixed order |
 | `/api/bulk-from-inventory` | POST | Batch variant taking a filecap NDJSON inventory |
-| `/api/reports` | POST | Save a shareable report (UUID id). Accepts only a result carrying a valid server `seal` (HMAC over the whole result, v1.168.0) — post it back exactly as received |
+| `/api/reports` | POST | Save a shareable report (UUID id). Accepts only a result carrying a valid server `seal` (HMAC over the whole result, v1.168.0) — post it back exactly as received. The same result posted again returns the link that already exists (v1.192.0) |
 | `/api/reports/:id` | GET | Retrieve a saved report |
 | `/api/remediate` | POST | Start a remediation job (gated on `REMEDIATION_ENABLED`; audit-gate binds to content hash; daily cap is in-memory per IP, resets on restart; jobs are QUEUED since v1.168.0 — 2 running, 10 waiting, 2 active per caller, 503/429 beyond) |
 | `/api/remediate/:id/status` | GET | Job status polling (authorized by the job's download token) |
@@ -402,6 +402,30 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
   `@file-audit/analyzer/pdfWorker`), not `analyzePDF`; and a test that
   replaces `child_process.spawn` must pass the `pdfWorker.ts` spawn through
   (see `remediateDownload.test.ts`).
+- **The analysis line knows the caller (v1.192.0).** `acquireSemaphore` /
+  `analyzeDocument` / `analyzePDF` take a `caller` (`slotCaller(req)` in
+  `middleware/rateLimiter.ts`): one running analysis and six waiting per
+  caller, and the next free slot goes to whoever has used the least analysis
+  time lately. A new route that starts an analysis MUST pass its caller, or
+  one address can again hold both slots (`analysisLineFairness.test.ts` lists
+  the routes). The service token is `uncapped`; a call with no caller (CLI,
+  repair worker) is not limited. Uploads held in memory are also counted in
+  bytes per caller (`services/heldDocuments.ts`): a new upload route must
+  `holdDocument()` and release it in a `finally`.
+- **A Java tool must be told where its temp directory is.** veraPDF and
+  OpenDataLoader write pieces of the PDF they read to `java.io.tmpdir`. Every
+  spawn of one goes through `makeJavaTempDir()` / `javaOptionsWithTmpdir()` /
+  `removeJavaTempDir()` (`@file-audit/analyzer/tempDir`), so those files land
+  in a private folder that is deleted afterwards. Left alone they go to the
+  shared `/tmp`, mode 0644, and a killed run leaves them there (found
+  2026-12-04; `javaTempDir.test.ts`).
+- **Only the API migrates the database.** A process started with
+  `FILE_AUDIT_DB_ROLE=worker` (the repair worker; `remediationQueue.ts` sets
+  it) opens the database without running migrations and refuses any version
+  but the one its code expects. Any NEW process that imports `db/sqlite.ts`
+  and can be started from the checkout during a deploy needs the same
+  variable. `rebuild.sh` takes its database snapshot BEFORE `git pull` for the
+  same reason.
 - **veraPDF JSON shape changed in 1.30.x.** `validationResult` is an
   array now, not an object. `apps/api/src/services/veraPdf.ts`
   handles both shapes. Don't "simplify" it unless you also update
@@ -426,6 +450,10 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
   `file-audit-web` (port 5102, 512 MB cap), defined in
   `ecosystem.config.cjs`
 - nginx reverse proxy in front
+- nginx is shared with three other sites and reads all of them as ONE
+  configuration: a line that does not load in any site's file stops this one
+  (the outage of 2026-12-04). `/etc/systemd/system/nginx.service.d/restart.conf`
+  makes systemd retry a failed start (`docs/runbook.md` § 6.1).
 - Deploy via `./rebuild.sh` on the droplet — preflight checks for
   node, pnpm, pm2, qpdf, Java (if remediation enabled), veraPDF
   (optional). `./rebuild.sh --check` runs the preflight alone and
