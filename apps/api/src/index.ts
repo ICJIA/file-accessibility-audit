@@ -1,6 +1,7 @@
 import { flushPendingAudits } from "./services/auditLog.js";
 import { createApp } from "./app.js";
 import {
+  purgeLegacyJavaLeftoversAtBoot,
   purgeTempFilesAtBoot,
   runScheduledSweep,
   startCleanupInterval,
@@ -36,6 +37,12 @@ const isProduction = process.env.NODE_ENV === "production";
 const staleTempFiles = purgeTempFilesAtBoot();
 if (staleTempFiles > 0) {
   console.log(`[API] Deleted ${staleTempFiles} temp file(s) left by a previous process`);
+}
+const legacyJavaFiles = purgeLegacyJavaLeftoversAtBoot();
+if (legacyJavaFiles > 0) {
+  console.log(
+    `[API] Deleted ${legacyJavaFiles} file(s) an earlier version's Java tools left in the shared temp directory`,
+  );
 }
 
 // Once per database file: rewrite it without the rows deleted before

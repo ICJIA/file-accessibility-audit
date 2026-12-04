@@ -4049,7 +4049,18 @@ export const REMEDIATION = {
    * SAFE TO CHANGE: Yes — but make sure the path is gitignored, has 0700
    * mode in production, and has enough free disk for your throughput.
    */
-  OUTPUT_DIR: "./data/remediation",
+  //
+  // Beside the DATABASE when DB_PATH is set (2026-12-04). The test suite gives
+  // each run a database of its own through DB_PATH, but the output folder was
+  // fixed, relative to the working directory — so a test run beside a live
+  // development server swept the live server's job folders as "orphans" (a
+  // review lost a repaired file that way, twelve minutes into its thirty).
+  // Production sets no DB_PATH, so nothing moves there.
+  OUTPUT_DIR:
+    process.env.REMEDIATION_OUTPUT_DIR ||
+    (process.env.DB_PATH && /[\\/]/.test(process.env.DB_PATH)
+      ? `${process.env.DB_PATH.replace(/[\\/][^\\/]*$/, "")}/remediation`
+      : "./data/remediation"),
 
   /**
    * Optional explicit path to the Java binary. If null, the worker uses

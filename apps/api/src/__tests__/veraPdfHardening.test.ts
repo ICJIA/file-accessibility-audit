@@ -48,6 +48,16 @@ const { writeFileSync, unlinkSync } = vi.hoisted(() => ({
   unlinkSync: vi.fn(),
 }));
 vi.mock("node:fs", () => ({ default: { writeFileSync, unlinkSync } }));
+// node:fs is replaced above, so the Java scratch folder (2026-12-04,
+// tempDir.ts; its own tests are javaTempDir.test.ts) is stood in for here.
+vi.mock("@file-audit/analyzer/tempDir", () => ({
+  auditTempDir: () => "/tmp/file-audit-tmp",
+  auditTempDirPath: () => "/tmp/file-audit-tmp",
+  makeJavaTempDir: () => "/tmp/file-audit-tmp/java-00000000-0000-4000-8000-000000000000",
+  removeJavaTempDir: () => {},
+  javaOptionsWithTmpdir: (existing: string | undefined, dir: string) =>
+    `${existing ?? ""} -Djava.io.tmpdir=${dir}`.trim(),
+}));
 
 const { cfg } = vi.hoisted(() => ({
   cfg: {

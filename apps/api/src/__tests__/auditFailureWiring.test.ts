@@ -61,6 +61,8 @@ function mockCommon(privileged: boolean) {
     hasRecentAudit: vi.fn(() => false),
   }));
   vi.doMock("../middleware/rateLimiter.js", () => ({
+    // The analysis line's caller (2026-12-04): what the real helper returns.
+    slotCaller: () => (privileged ? { key: "privileged", uncapped: true } : { key: "203.0.113.5" }),
     analyzeLimiter: (_req: any, _res: any, next: () => void) => next(),
     reportsLimiter: (_req: any, _res: any, next: () => void) => next(),
     bulkLimiter: (_req: any, _res: any, next: () => void) => next(),

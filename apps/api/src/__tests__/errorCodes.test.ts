@@ -383,7 +383,11 @@ describe("429 and 503 are one shape on every route: error + code + Retry-After",
     // tieredLimiter builds its instance with handler: loggedHandler(cfg.name, …)
     const handlers = src.match(/handler: loggedHandler\(/g) ?? [];
     expect(limiters.length).toBeGreaterThanOrEqual(7);
-    expect(handlers.length).toBe(limiters.length - 2 + 1); // 2 tiered share 1 handler line
+    // Every tiered limiter is built by the one tieredLimiter(), which holds
+    // the single handler line they share.
+    const tiered = (src.match(/= tieredLimiter\(\{/g) ?? []).length;
+    expect(tiered).toBeGreaterThanOrEqual(3);
+    expect(handlers.length).toBe(limiters.length - tiered + 1);
     expect(src).toContain('json({ ...message, code: "RATE_LIMITED" })');
   });
 

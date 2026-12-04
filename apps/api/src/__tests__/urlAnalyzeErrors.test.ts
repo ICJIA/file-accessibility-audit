@@ -246,7 +246,9 @@ describe("bulk-from-inventory entries and the remediation preflight use the same
   it("WIRING: /remediate maps a failed preflight instead of answering 500", () => {
     const src = readFileSync(new URL("../routes/remediate.ts", import.meta.url), "utf8");
     const preflight = src.slice(
-      src.indexOf("preflight = await analyzePDF(file.buffer, filename);"),
+      src.indexOf(
+        "preflight = await analyzePDF(file.buffer, filename, { caller: slotCaller(req) });",
+      ),
       src.indexOf("if (preflight.pageCount && preflight.pageCount"),
     );
     expect(preflight).toContain("mapAnalyzeError(");

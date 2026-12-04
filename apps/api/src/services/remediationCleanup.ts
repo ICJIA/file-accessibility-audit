@@ -102,6 +102,22 @@ const purgeOldJobs = db.prepare(
 
 const purgeOldEvents = db.prepare(`DELETE FROM remediation_events WHERE occurred_at < ?`);
 
+// The "received" event records the file's name, and events are kept for
+// EVENT_LOG_RETENTION_DAYS (seven years) while the job's own row — the other
+// place the name is — goes after JOB_ROW_RETENTION_DAYS (30 days). A file
+// name can name a person. Once a job's row is gone, the name is taken out of
+// its event too; the event itself (that a file of this size and page count
+// was received, and when) stays for the full period (2026-12-04).
+const blankOrphanEventFilenames = db.prepare(
+  `UPDATE remediation_events
+      SET details = json_remove(details, '$.filename')
+    WHERE event = 'received'
+      AND details IS NOT NULL
+      AND json_valid(details)
+      AND json_extract(details, '$.filename') IS NOT NULL
+      AND job_id NOT IN (SELECT id FROM remediation_jobs)`,
+);
+
 // v1.20.1+: audit_log retention. audit_log is the canonical "this
 // content has been audited" record used by the /api/remediate
 // audit-gate. Without retention it grows unbounded — the slow-burn
@@ -146,6 +162,10 @@ export interface CleanupResult {
   errorLogFilesPruned: number;
   /** Temp copies of documents deleted by step 9 (left by a killed process). */
   tempFilesPurged: number;
+  /** "received" events whose file name was removed in step 4b. */
+  eventFilenamesBlanked?: number;
+  /** Whether step 10 folded the write-ahead log back into the database. */
+  walCheckpointed?: boolean;
   errors: Array<{ step: string; message: string }>;
 }
 
@@ -206,6 +226,8 @@ export async function runCleanup(): Promise<CleanupResult> {
     activityFilesPruned: 0,
     errorLogFilesPruned: 0,
     tempFilesPurged: 0,
+    eventFilenamesBlanked: 0,
+    walCheckpointed: false,
     errors: [],
   };
   const outputRoot = resolve(REMEDIATION.OUTPUT_DIR);
@@ -365,6 +387,13 @@ export async function runCleanup(): Promise<CleanupResult> {
     });
   }
 
+  /* 4b. Take the file name out of the events of jobs whose row is gone. */
+  try {
+    result.eventFilenamesBlanked = blankOrphanEventFilenames.run().changes;
+  } catch (e) {
+    result.errors.push({ step: "blank_event_filenames", message: (e as Error).message });
+  }
+
   /* 5. Purge event rows past EVENT_LOG_RETENTION_DAYS */
   try {
     const cutoff = now - REMEDIATION.EVENT_LOG_RETENTION_DAYS * 86_400_000;
@@ -447,6 +476,28 @@ export async function runCleanup(): Promise<CleanupResult> {
     result.tempFilesPurged = purgeAuditTempFiles(TEMP_FILES.MAX_AGE_MS, now);
   } catch (e) {
     result.errors.push({ step: "tempFiles", message: (e as Error).message });
+  }
+
+  /* 10. Fold the write-ahead log back into the database file when this sweep
+   *     deleted or blanked any row (2026-12-04). SQLite overwrites a deleted
+   *     row with zeros (secure_delete), but in WAL mode that overwrite sits
+   *     in the -wal file until a checkpoint: a review found a purged row's
+   *     text still readable in the main file — which is the file a whole-disk
+   *     backup copies — until one ran. Nothing ran one on purpose. */
+  if (
+    result.purgedJobs +
+      result.purgedEvents +
+      result.purgedAuditLog +
+      result.purgedSharedReports +
+      (result.eventFilenamesBlanked ?? 0) >
+    0
+  ) {
+    try {
+      db.pragma("wal_checkpoint(TRUNCATE)");
+      result.walCheckpointed = true;
+    } catch (e) {
+      result.errors.push({ step: "walCheckpoint", message: (e as Error).message });
+    }
   }
 
   return result;
@@ -600,19 +651,24 @@ if (isMain) {
  * number of files deleted; never throws.
  */
 export function purgeTempFilesAtBoot(nowMs: number = Date.now()): number {
-  let deleted = 0;
   try {
-    deleted += purgeAuditTempFiles(TEMP_FILES.BOOT_PURGE_MIN_AGE_MS, nowMs);
+    return purgeAuditTempFiles(TEMP_FILES.BOOT_PURGE_MIN_AGE_MS, nowMs);
   } catch {
-    // the periodic sweep looks again
+    return 0;
   }
-  // What the Java tools wrote to the SHARED system temp directory before
-  // each run had a folder of its own (2026-12-04). Nothing writes there now,
-  // so this finds something only on a server updated from an older version.
+}
+
+/**
+ * Startup, once: what the Java tools wrote to the SHARED system temp
+ * directory before each run had a folder of its own (2026-12-04; see
+ * tempDir.ts). Nothing writes there now, so this finds something only on a
+ * server updated from an older version. Returns how many files were
+ * deleted; never throws.
+ */
+export function purgeLegacyJavaLeftoversAtBoot(): number {
   try {
-    deleted += purgeLegacyJavaTempFiles();
+    return purgeLegacyJavaTempFiles();
   } catch {
-    // not fatal
+    return 0;
   }
-  return deleted;
 }

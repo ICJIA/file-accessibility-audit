@@ -56,6 +56,15 @@ export function createApp(opts: CreateAppOptions = {}): Express {
   // Security headers
   app.use(helmet());
 
+  // Nothing under /api is to be kept by a browser or a proxy (2026-12-04).
+  // A stored report, a job's result and a repair's status and receipt carry
+  // file names and quoted document text, and went out with only an ETag. A
+  // route that wants caching sets its own header afterwards (openapi.json).
+  app.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  });
+
   // CORS
   app.use(
     cors({

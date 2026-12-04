@@ -209,6 +209,8 @@ describe("the API purges at startup and in the sweep", () => {
       activityFilesPruned: 0,
       errorLogFilesPruned: 0,
       tempFilesPurged: 0,
+      eventFilenamesBlanked: 0,
+      walCheckpointed: false,
       errors: [],
     };
     cleanup.logCleanupResult(idle, { always: false });

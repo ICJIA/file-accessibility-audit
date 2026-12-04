@@ -14,6 +14,16 @@ if (!fs.existsSync(dbDir)) {
 
 const db: InstanceType<typeof Database> = new Database(dbPath);
 
+// The database holds file names and, in saved reports, short quotes from
+// documents: readable by the service's own account only. SQLite gives the
+// -wal and -shm files the same mode as this one. (Production's was already
+// 0640; a fresh install took the account's default, often 0644.)
+try {
+  fs.chmodSync(dbPath, 0o600);
+} catch {
+  // an in-memory or read-only database, or a file system without modes
+}
+
 // Enable WAL mode for concurrent reads during writes
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
