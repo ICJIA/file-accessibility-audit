@@ -48,7 +48,15 @@
  *       JSON.stringify(result, null, 2) + "\n",
  *     );
  *
- *   then run it with `pnpm --filter api exec tsx <script>` (qpdf must be on
+ *   AFTER REGENERATING, update the record beside it,
+ *   fixtures/analyzer-output.pdf.meta.json (capturedAtVersion, capturedOn,
+ *   sha256, and delete its knownStale block): analyzerFixtureAge.test.ts
+ *   fails until the record matches the file, and fails when the capture is
+ *   more than 30 minor releases behind the engine. That record's history
+ *   also notes the one hand edit this file has had (2026-08-31, six WCAG
+ *   chip labels).
+ *
+ *   Run the script with `pnpm --filter api exec tsx <script>` (qpdf must be on
  *   PATH; do NOT start `pnpm dev` for this). Re-check for absolute
  *   filesystem paths in the output before committing — there shouldn't be
  *   any, since `filename` is whatever string is passed as the second
