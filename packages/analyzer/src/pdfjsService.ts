@@ -209,6 +209,15 @@ export interface PdfjsResult {
   /** 1-indexed pages with untagged visible text, ascending, capped at 12 —
    *  so the finding can NAME pages to open instead of only counting. */
   untaggedTextPages?: number[];
+  /** Visible characters painted INSIDE an /Artifact run — text the file
+   *  tells assistive technology to skip. Headers, footers and page numbers
+   *  belong there; a document's body does not (2026-12-04). Absent on
+   *  stored payloads. */
+  artifactVisibleChars?: number;
+  /** 1-indexed pages where most of the visible text is inside /Artifact
+   *  runs and it is more than a line or two (ARTIFACT_PAGE_MIN_CHARS),
+   *  ascending, capped at 12 — the pages to open. */
+  artifactTextPages?: number[];
   error: string | null;
 }
 
@@ -285,6 +294,8 @@ export async function analyzeWithPdfjs(
     taggedVisibleChars: 0,
     untaggedVisibleChars: 0,
     untaggedTextPages: [],
+    artifactVisibleChars: 0,
+    artifactTextPages: [],
     metadata: {
       creator: null,
       producer: null,
@@ -481,6 +492,14 @@ export async function analyzeWithPdfjs(
       result.untaggedVisibleChars! += census.untaggedVisibleChars;
       if (census.untaggedVisibleChars > 0 && result.untaggedTextPages!.length < 12) {
         result.untaggedTextPages!.push(i);
+      }
+      result.artifactVisibleChars! += census.artifactVisibleChars;
+      if (
+        census.artifactVisibleChars >= ARTIFACT_PAGE_MIN_CHARS &&
+        census.artifactVisibleChars > census.taggedVisibleChars + census.untaggedVisibleChars &&
+        result.artifactTextPages!.length < 12
+      ) {
+        result.artifactTextPages!.push(i);
       }
 
       // This page's struct tree, fetched once and shared by the link-text
@@ -1089,7 +1108,13 @@ export interface TextCensus {
   taggedVisibleChars: number;
   /** Visible non-artifact chars outside every MCID-bearing run. */
   untaggedVisibleChars: number;
+  /** Visible chars inside an /Artifact run, whatever else encloses them. */
+  artifactVisibleChars: number;
 }
+
+/** A page is named as "mostly marked as decoration" only when its artifact
+ *  text is more than a running header and a page number could be. */
+export const ARTIFACT_PAGE_MIN_CHARS = 200;
 
 /**
  * Census one page's text items. Marked-content marker items nest: a text
@@ -1099,7 +1124,12 @@ export interface TextCensus {
  * the reading order — headers, footers, page numbers). Exported for tests.
  */
 export function censusTextItems(items: unknown[]): TextCensus {
-  const census: TextCensus = { unmappedChars: 0, taggedVisibleChars: 0, untaggedVisibleChars: 0 };
+  const census: TextCensus = {
+    unmappedChars: 0,
+    taggedVisibleChars: 0,
+    untaggedVisibleChars: 0,
+    artifactVisibleChars: 0,
+  };
   const stack: Array<{ hasId: boolean; artifact: boolean }> = [];
   for (const raw of items) {
     const item = raw as any;
@@ -1116,7 +1146,10 @@ export function censusTextItems(items: unknown[]): TextCensus {
       continue;
     }
     if (typeof item?.str !== "string" || item.str.length === 0) continue;
-    if (stack.some((f) => f.artifact)) continue;
+    if (stack.some((f) => f.artifact)) {
+      for (const ch of item.str) if (ch.trim() !== "") census.artifactVisibleChars++;
+      continue;
+    }
     const tagged = stack.some((f) => f.hasId);
     for (const ch of item.str) {
       const code = ch.codePointAt(0)!;

@@ -3,10 +3,10 @@
   "note": "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless",
   "entries": {
     "10drug_arrests_1999-2008.pdf": {
-      "score": 100,
-      "grade": "A",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -19,10 +19,10 @@
       }
     },
     "15adult_probation_1999-2008.pdf": {
-      "score": 100,
-      "grade": "A",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -51,10 +51,10 @@
       }
     },
     "2003CHRIAudit.pdf": {
-      "score": 89,
-      "grade": "B",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "75|Minor",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -246,10 +246,10 @@
       }
     },
     "6property_arrests_1999-2008.pdf": {
-      "score": 100,
-      "grade": "A",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -262,10 +262,10 @@
       }
     },
     "7domestic_offenses_1999-2008.pdf": {
-      "score": 100,
-      "grade": "A",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -294,10 +294,10 @@
       }
     },
     "9elder_abuse_2000-2009.pdf": {
-      "score": 100,
-      "grade": "A",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "100|No issues found",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
@@ -900,10 +900,10 @@
       }
     },
     "ILHEALSFallWinter2022FINAL-remediated.pdf": {
-      "score": 45,
+      "score": 35,
       "grade": "F",
       "categories": {
-        "text_extractability": "50|Moderate",
+        "text_extractability": "0|Critical",
         "title_language": "100|No scored issues",
         "heading_structure": "0|Critical",
         "alt_text": "0|Critical",
@@ -1671,10 +1671,10 @@
       }
     },
     "pdf_test-cases/ILHEALSFallWinter2022FINAL-remediated.pdf": {
-      "score": 45,
+      "score": 35,
       "grade": "F",
       "categories": {
-        "text_extractability": "50|Moderate",
+        "text_extractability": "0|Critical",
         "title_language": "100|No scored issues",
         "heading_structure": "0|Critical",
         "alt_text": "0|Critical",
@@ -4867,6 +4867,38 @@
         "color_contrast": "null|none",
         "link_quality": "null|none",
         "reading_order": "0|Critical",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-262-body-text-marked-as-decoration.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "2|Critical",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-263-running-header-and-page-number-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
         "form_accessibility": "null|none"
       }
     },

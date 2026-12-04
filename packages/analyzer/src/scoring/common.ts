@@ -193,6 +193,55 @@ export function structTreeIsContentFree(
   return true;
 }
 
+/** More than this share of a document's visible text inside /Artifact runs
+ *  means its body, not its page furniture, is marked as decoration.
+ *
+ *  Measured on the real test set (98 PDFs, 2026-12-04): running headers,
+ *  footers and page numbers put at most 19% of a document's text in artifact
+ *  runs (median 0.06%), and the next document up is at 100% — eight files
+ *  whose entire text is one artifact run per page. Nothing lies between, so
+ *  "most of the text" is the line, with room on both sides. */
+export const ARTIFACT_TEXT_MAJORITY = 0.5;
+/** …and at least this many characters: a three-word page is not a body. */
+export const ARTIFACT_TEXT_MIN_CHARS = 200;
+
+/**
+ * Is most of this tagged document's text marked as decoration?
+ *
+ * An /Artifact run tells assistive technology to skip what is inside it. It
+ * is the right mark for a page number or a running header; around a
+ * document's own words it hides them — the page looks complete and a screen
+ * reader is given a fraction of it (WCAG 1.3.1). Returns the counts, or null
+ * when the rule does not apply (no tags, or pdf.js fields absent on a stored
+ * payload).
+ */
+export function textMarkedAsArtifact(
+  qpdf: { hasStructTree: boolean },
+  pdfjs: {
+    artifactVisibleChars?: number;
+    taggedVisibleChars?: number;
+    untaggedVisibleChars?: number;
+  },
+): { artifactChars: number; totalChars: number; share: number } | null {
+  if (!qpdf.hasStructTree) return null;
+  const artifactChars = pdfjs.artifactVisibleChars;
+  if (typeof artifactChars !== "number" || artifactChars < ARTIFACT_TEXT_MIN_CHARS) return null;
+  const totalChars =
+    artifactChars + (pdfjs.taggedVisibleChars ?? 0) + (pdfjs.untaggedVisibleChars ?? 0);
+  const share = artifactChars / Math.max(1, totalChars);
+  return share > ARTIFACT_TEXT_MAJORITY ? { artifactChars, totalChars, share } : null;
+}
+
+/**
+ * The most Text Extractability can score when `share` of the visible text
+ * cannot be reached through the tags: 50 at one tenth, falling in a straight
+ * line to 0 when none of it can.
+ */
+export function unreachableTextCeiling(share: number): number {
+  const s = Math.min(1, Math.max(0.1, share));
+  return Math.round((50 * (1 - s)) / 0.9);
+}
+
 /**
  * How many painted CONTENT images have no <Figure> tag covering them —
  * images that participate in the reading order and require a text

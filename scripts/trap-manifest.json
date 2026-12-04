@@ -1,5 +1,5 @@
 {
-  "count": 147,
+  "count": 149,
   "generated": "2026-12-04",
   "items": [
     {
@@ -743,6 +743,16 @@
       "file": "synthetic-261-tags-removed-by-a-later-save.pdf",
       "label": "A tagged document saved again without its tags — the old tags are still in the bytes",
       "chip": "bug"
+    },
+    {
+      "file": "synthetic-262-body-text-marked-as-decoration.pdf",
+      "label": "The whole body marked as decoration, so a screen reader skips it",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-263-running-header-and-page-number-twin.pdf",
+      "label": "A running header and a page number marked as decoration — what the mark is for",
+      "chip": "held"
     }
   ]
 }

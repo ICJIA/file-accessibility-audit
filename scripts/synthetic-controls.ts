@@ -651,6 +651,44 @@ function incrementalUpdate(base: Buffer, replaced: Record<number, string>): Buff
   return Buffer.from(out, "latin1");
 }
 
+/** A one-page report: a tagged heading over ten lines of body text.
+ *  `bodyIsArtifact` wraps the body in one /Artifact run (hidden from a screen
+ *  reader); otherwise the body is a tagged paragraph and only a running
+ *  header and a page number are artifacts. */
+function artifactBodyDoc(opts: { bodyIsArtifact: boolean }): Buffer {
+  const lines = Array.from(
+    { length: 10 },
+    (_, i) =>
+      `Line ${i + 1} of the orchard report says how many crates of pears were packed that week.`,
+  );
+  const body = `BT /F1 11 Tf 72 690 Td 14 TL\n${lines.map((l) => `(${l}) Tj T*`).join("\n")}\nET\n`;
+  const furniture =
+    `/Artifact BMC\nBT /F1 9 Tf 72 760 Td (Orchard Report for the Spring Season, Packing Shed Notes and Weekly Crate Counts) Tj ET\nEMC\n` +
+    `/Artifact BMC\nBT /F1 9 Tf 290 30 Td (Page 1 of 1, printed for the packing shed notice board) Tj ET\nEMC\n`;
+  const content =
+    `/H1 << /MCID 0 >> BDC\nBT /F1 18 Tf 72 720 Td (Pears Packed This Season) Tj ET\nEMC\n` +
+    (opts.bodyIsArtifact
+      ? `/Artifact BMC\n${body}EMC\n`
+      : `/P << /MCID 1 >> BDC\n${body}EMC\n${furniture}`);
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> >> /Contents 4 0 R /StructParents 0 /Tabs /S >>",
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >>",
+      `<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R${opts.bodyIsArtifact ? "" : " 8 0 R"}] >>`,
+      "<< /Type /StructElem /S /H1 /P 6 0 R /Pg 3 0 R /K 0 >>",
+      opts.bodyIsArtifact
+        ? "<< /Comment (not used) >>"
+        : "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 1 >>",
+      `<< /Nums [0 [7 0 R${opts.bodyIsArtifact ? "" : " 8 0 R"}]] >>`,
+      FONT,
+    ],
+    "<< /Title (Pears Packed This Season) >>",
+  );
+}
+
 const SAMPLES: Sample[] = [
   {
     file: "synthetic-01-well-built.pdf",
@@ -5667,6 +5705,45 @@ const SAMPLES: Sample[] = [
       return notTaggedVerdict(r);
     },
   },
+  // ---- 2026-12-04 (accuracy review): the body marked as decoration ----
+  {
+    file: "synthetic-262-body-text-marked-as-decoration.pdf",
+    truth:
+      'A tagged heading, and under it ten lines of body text wrapped in one /Artifact run — the mark for page numbers and running headers, which tells a screen reader to skip what is inside. The reader hears the heading and nothing else. The checker counted artifact text as "handled" and graded this 100/A (accuracy review, 2026-12-04; five real one-page reports in the test set are built this way). When most of a document\'s text is marked as decoration it is content hidden from assistive technology: text extractability is Critical, 1.3.1 is named, and the report says which pages.',
+    build: () => artifactBodyDoc({ bodyIsArtifact: true }),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.text_marked_as_artifact"))
+        return "body text marked as decoration was not reported";
+      if (t?.severity !== "Critical")
+        return `text_extractability ${t?.score}/${t?.severity}, not Critical`;
+      const d = (t.findingDetails ?? []).find(
+        (x) => x.code === "pdf.text_extractability.text_marked_as_artifact",
+      );
+      if (!d?.pages?.includes(1)) return `page 1 was not named: ${JSON.stringify(d?.pages)}`;
+      if (hasCode(r, "text_extractability", "pdf.text_extractability.artifacts_tagged"))
+        return "the report still praises the artifact marks for separating decoration from content";
+      if (!namesCriterion(r, "1.3.1", "text_extractability")) return "1.3.1 was not named";
+      return r.overallScore === 69 && r.grade === "D"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 69/D`;
+    },
+  },
+  {
+    file: "synthetic-263-running-header-and-page-number-twin.pdf",
+    truth:
+      "The corrected twin of synthetic-262: the same ten lines of body text, now tagged as a paragraph, with a running header and a page number marked as decoration — which is exactly what the mark is for. A fifth of the page's text is decoration here; nothing is hidden. Text extractability 100, nothing reported against the artifact marks.",
+    build: () => artifactBodyDoc({ bodyIsArtifact: false }),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (hasCode(r, "text_extractability", "pdf.text_extractability.text_marked_as_artifact"))
+        return "a running header and a page number were reported as hidden content";
+      if (t?.score !== 100) return `text_extractability ${t?.score}, not 100`;
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.artifacts_tagged"))
+        return "the artifact marks were not reported as decoration set apart from content";
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -5680,6 +5757,14 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-262-body-text-marked-as-decoration.pdf": {
+    label: "The whole body marked as decoration, so a screen reader skips it",
+    chip: "bug",
+  },
+  "synthetic-263-running-header-and-page-number-twin.pdf": {
+    label: "A running header and a page number marked as decoration — what the mark is for",
+    chip: "held",
+  },
   "synthetic-260-tag-tree-the-catalog-does-not-use.pdf": {
     label: "A full set of tags left in the file that the document no longer points to",
     chip: "bug",
@@ -6253,6 +6338,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-262-body-text-marked-as-decoration.pdf",
+    good: "synthetic-263-running-header-and-page-number-twin.pdf",
+    category: "text_extractability",
+  },
   {
     bad: "synthetic-261-tags-removed-by-a-later-save.pdf",
     good: "synthetic-01-well-built.pdf",

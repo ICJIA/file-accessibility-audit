@@ -43,6 +43,7 @@ import {
 import {
   imagesInTextElements,
   structTreeIsContentFree,
+  textMarkedAsArtifact,
   untaggedContentImageCount,
 } from "./common.js";
 import { WCAG_UNDERSTANDING_SLUGS } from "@file-audit/shared";
@@ -728,6 +729,21 @@ export function evaluateConformance(
         "A",
         "text_extractability",
         `${untaggedChars.toLocaleString()} visible character(s) are painted outside the tagged content — neither in the reading order nor marked as decorative artifacts — so a screen reader following the tags never encounters them.`,
+      );
+    }
+  }
+
+  // 7d-2. Most of the text is inside /Artifact runs (2026-12-04). Mirrors
+  //     scoreTextExtractability exactly — the one predicate decides both.
+  {
+    const hidden = textMarkedAsArtifact(qpdf, pdfjs);
+    if (hidden) {
+      add(
+        "1.3.1",
+        "Info and Relationships",
+        "A",
+        "text_extractability",
+        `${hidden.artifactChars.toLocaleString()} of ${hidden.totalChars.toLocaleString()} visible character(s) — ${Math.round(hidden.share * 100)}% of the text — are marked as decoration (artifacts), which a screen reader skips, so most of the document's text is hidden from assistive technology.`,
       );
     }
   }

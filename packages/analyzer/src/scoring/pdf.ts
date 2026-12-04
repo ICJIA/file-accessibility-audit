@@ -41,6 +41,8 @@ import {
   fd,
   fdEach,
   withFindingDetails,
+  textMarkedAsArtifact,
+  unreachableTextCeiling,
 } from "./common.js";
 import { evaluateConformance } from "./conformance.js";
 import { buildAdobeParityReport } from "./adobeParity.js";
@@ -578,6 +580,40 @@ function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): Category
         ),
       );
     }
+  }
+
+  // The body marked as decoration (2026-12-04). Text inside an /Artifact run
+  // was left out of every census above — correctly, for a page number — so a
+  // document whose whole body sat inside one read "100% of the text is
+  // tagged" and scored 100. When MOST of the text is artifact it is content
+  // hidden from assistive technology, and it is scored the way unreachable
+  // text is scored: by how much of the document a screen reader never gets.
+  const hidden = textMarkedAsArtifact(qpdf, pdfjs);
+  if (hidden && qpdf.accessibilityAllowed !== false) {
+    const pct = Math.round(hidden.share * 100);
+    const pages = pdfjs.artifactTextPages ?? [];
+    const pageList =
+      pages.length > 0
+        ? ` (page${pages.length === 1 ? "" : "s"} ${pages.join(", ")}${pages.length >= 12 ? ", …" : ""})`
+        : "";
+    score = Math.min(score, unreachableTextCeiling(hidden.share));
+    findings.push(
+      fd(
+        "pdf.text_extractability.text_marked_as_artifact_heading",
+      )`--- Text Marked as Decoration ---`,
+    );
+    findings.push(
+      fd("pdf.text_extractability.text_marked_as_artifact", {
+        count: hidden.artifactChars,
+        total: hidden.totalChars,
+        pages,
+      })`${hidden.artifactChars.toLocaleString()} of this document's ${hidden.totalChars.toLocaleString()} visible characters — ${pct}% of its text — are marked as decoration (an "artifact")${pageList}. A screen reader skips everything marked as decoration, so it never reads this text: the page looks complete, and most of it is hidden from the people the tags are for (WCAG 1.3.1). The mark is meant for page numbers and running headers and footers, not for the document's own words.`,
+    );
+    findings.push(
+      fd("pdf.text_extractability.text_marked_as_artifact_fix")(
+        "How to fix: In Adobe Acrobat, open the Content panel (☰ Menu on Windows or View menu on Mac → Show/Hide → Side panels → Content), find the Artifact containers that hold the body text, and tag that text instead: select it on the page, then in the Tags panel choose Create Tag from Selection (a paragraph is P, a heading is H1, H2 and so on). If the document was tagged by an automatic tool, tagging it again from the source file is usually quicker: re-export from Word or InDesign with tags turned on.",
+      ),
+    );
   }
 
   return {

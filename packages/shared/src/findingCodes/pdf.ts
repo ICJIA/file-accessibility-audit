@@ -150,6 +150,19 @@ export const PDF_FINDING_CODES = defineFindingCodes({
     "signal",
     "The untagged text is a small amount, often export residue; not scored.",
   ],
+  "pdf.text_extractability.text_marked_as_artifact_heading": [
+    "divider",
+    "Heading of the text-marked-as-decoration section.",
+  ],
+  "pdf.text_extractability.text_marked_as_artifact": [
+    "failure",
+    "Most of the document's text is marked as decoration (artifact), so a screen reader skips it.",
+    ["1.3.1"],
+  ],
+  "pdf.text_extractability.text_marked_as_artifact_fix": [
+    "howto",
+    "How to tag body text that was marked as decoration.",
+  ],
 
   // Title & language
   "pdf.title_language.title_present": ["info", "The document's title."],
