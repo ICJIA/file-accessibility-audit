@@ -211,7 +211,7 @@ describe("index.vue — a failed audit always says something (finding 3)", () =>
     await wrapper.findComponent(DropZone).vm.$emit("file-selected", file("a.pdf"));
     await flushPromises();
     const alert = wrapper.find('[role="alert"]');
-    expect(alert.find("h3").text()).toBe("The audit service is not responding right now.");
+    expect(alert.find("h2").text()).toBe("The audit service is not responding right now.");
     expect(alert.find("p").text()).toMatch(/Wait a minute, then try again/);
     wrapper.unmount();
   });
@@ -582,7 +582,7 @@ describe("index.vue — follow-up (G, H, I, J)", () => {
     vi.useRealTimers();
 
     const alert = wrapper.find('[role="alert"]');
-    expect(alert.find("h3").text()).toBe("We lost contact with the audit service.");
+    expect(alert.find("h2").text()).toBe("We lost contact with the audit service.");
     expect(alert.find("p").text()).toContain(
       "reload this page — it will pick the audit back up if it has finished",
     );

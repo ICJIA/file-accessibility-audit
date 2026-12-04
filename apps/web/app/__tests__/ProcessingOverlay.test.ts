@@ -116,13 +116,47 @@ describe("ProcessingOverlay — the rotating check queue", () => {
     const w = mount(ProcessingOverlay, { props: { stage: "", rotate: true, fileType: "pdf" } });
     expect(w.find('[data-testid="overlay-rotating-stage"]').attributes("aria-hidden")).toBe("true");
     const live = () => w.find('[data-testid="overlay-live-region"]').text();
+    // The first announcement is put in shortly after the region exists.
+    await vi.advanceTimersByTimeAsync(200);
     const initial = live();
+    expect(initial).toBe("Analysis running.");
     // Many rotations later but before the first milestone: unchanged.
-    await vi.advanceTimersByTimeAsync(14_000);
+    await vi.advanceTimersByTimeAsync(13_800);
     expect(live()).toBe(initial);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(live()).not.toBe(initial);
     expect(live()).toContain("15 seconds");
+  });
+});
+
+// A live region announces a CHANGE. Inserted already holding its message,
+// many screen readers say nothing: the start of an analysis was silent.
+describe("the live region is rendered empty, then filled", () => {
+  for (const props of [
+    { stage: "", rotate: true, fileType: "pdf" as const },
+    { stage: "", steps: [{ key: "a", label: "Reading", state: "running" as const }] },
+  ]) {
+    it(`${"steps" in props ? "real steps" : "rotating"} mode: empty on the first render, "Analysis running." a moment later`, async () => {
+      const w = mount(ProcessingOverlay, { props });
+      const region = w.find('[data-testid="overlay-live-region"]');
+      expect(region.exists()).toBe(true);
+      expect(region.attributes("aria-live")).toBe("polite");
+      // In the DOM, and empty.
+      expect(region.text()).toBe("");
+      await vi.advanceTimersByTimeAsync(100);
+      expect(region.text()).toBe("");
+      await vi.advanceTimersByTimeAsync(100);
+      expect(region.text()).toBe("Analysis running.");
+      w.unmount();
+    });
+  }
+
+  it("does not overwrite a later announcement, and clears its timer when removed", async () => {
+    const w = mount(ProcessingOverlay, { props: { stage: "", rotate: true, fileType: "pdf" } });
+    w.unmount();
+    // Nothing is left to fire after unmount.
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

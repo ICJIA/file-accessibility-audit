@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount } from "@vue/test-utils";
 import BatchSummaryTable from "../components/BatchSummaryTable.vue";
 import {
+  batchHeader,
   BATCH_CSV_HEADERS,
   CSV_BOM,
   batchSummaryCsv,
@@ -403,5 +404,45 @@ describe("batchSession", () => {
     saveBatchSession(session(), st);
     clearBatchSession(st);
     expect(readBatchSession(opts, st)).toBeNull();
+  });
+});
+
+describe("batchHeader — the numbers that head a finished batch", () => {
+  const items = (done: number, error = 0, cancelled = 0) => [
+    ...Array.from({ length: done }, () => ({ status: "done" })),
+    ...Array.from({ length: error }, () => ({ status: "error" })),
+    ...Array.from({ length: cancelled }, () => ({ status: "cancelled" })),
+  ];
+
+  it("24 checked and 1 failed is 24 reports, not 25", () => {
+    const h = batchHeader(items(24, 1));
+    expect(h.label).toBe("Your 24 reports");
+    expect(h.line).toBe(
+      "24 of 25 files checked, 1 could not be checked. Select a file to read its report.",
+    );
+    expect(h.line).not.toMatch(/All 25/);
+  });
+
+  it("says 'All N files processed' only when every file was checked", () => {
+    expect(batchHeader(items(25))).toEqual({
+      label: "Your 25 reports",
+      line: "All 25 files processed — select a file to read its report.",
+    });
+  });
+
+  it("counts cancelled files, and uses the singular for one", () => {
+    const h = batchHeader(items(1, 1, 2));
+    expect(h.label).toBe("Your 1 report");
+    expect(h.line).toBe(
+      "1 of 4 files checked, 1 could not be checked, 2 cancelled. Select a file to read its report.",
+    );
+  });
+
+  it("no file checked: no reports, and where to look", () => {
+    const h = batchHeader(items(0, 2));
+    expect(h.label).toBe("No reports");
+    expect(h.line).toBe(
+      "0 of 2 files checked, 2 could not be checked. Select a file to see what went wrong.",
+    );
   });
 });

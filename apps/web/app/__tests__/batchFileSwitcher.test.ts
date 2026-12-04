@@ -137,9 +137,29 @@ describe("BatchFileSwitcher", () => {
   });
 
   it("folds the completion message into the header instead of a separate banner", () => {
-    const wrapper = mountSwitcher();
+    const items = makeItems().map((i) => ({
+      ...i,
+      status: "done" as const,
+      result: i.result ?? { grade: "B", overallScore: 85 },
+      error: null,
+    }));
+    const wrapper = mount(BatchFileSwitcher, { props: { items: items as any, activeIndex: 0 } });
+    expect(wrapper.text()).toContain("Your 3 reports");
     expect(wrapper.text()).toContain("All 3 files processed");
     expect(wrapper.text()).toContain("select a file");
+  });
+
+  // The fixture is two checked files and one that failed. The header used to
+  // say "Your 3 reports" and "All 3 files processed" all the same.
+  it("says the real numbers when a file failed", () => {
+    const wrapper = mountSwitcher();
+    const text = wrapper.text();
+    expect(text).toContain("Your 2 reports");
+    expect(text).not.toContain("Your 3 reports");
+    expect(text).not.toContain("All 3 files processed");
+    expect(wrapper.find('[data-testid="batch-header-line"]').text()).toBe(
+      "2 of 3 files checked, 1 could not be checked. Select a file to read its report.",
+    );
   });
 });
 

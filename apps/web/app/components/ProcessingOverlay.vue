@@ -233,14 +233,24 @@ const reassurance = computed(() => {
 });
 
 // Screen-reader announcements on a sparse cadence (0s, then every ~15s).
-const liveAnnouncement = ref("Analysis running.");
+// It starts EMPTY and is filled a moment after the overlay is on the page: a
+// live region announces a CHANGE to its text, and many screen readers say
+// nothing for a region that arrives already holding its message. Rendered
+// with "Analysis running." in it, the start of an analysis was silent.
+const FIRST_ANNOUNCEMENT = "Analysis running.";
+const FIRST_ANNOUNCEMENT_DELAY_MS = 150;
+const liveAnnouncement = ref("");
 
 const nowMs = ref(Date.now());
 
 let rotateTimer: ReturnType<typeof setInterval> | undefined;
 let secondTimer: ReturnType<typeof setInterval> | undefined;
+let firstAnnouncementTimer: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
   if (!props.rotate && !props.steps) return;
+  firstAnnouncementTimer = setTimeout(() => {
+    if (!liveAnnouncement.value) liveAnnouncement.value = FIRST_ANNOUNCEMENT;
+  }, FIRST_ANNOUNCEMENT_DELAY_MS);
   rotateTimer = setInterval(() => {
     idx.value = (idx.value + 1) % lines.value.length;
   }, ROTATE_MS);
@@ -257,5 +267,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (rotateTimer) clearInterval(rotateTimer);
   if (secondTimer) clearInterval(secondTimer);
+  if (firstAnnouncementTimer) clearTimeout(firstAnnouncementTimer);
 });
 </script>

@@ -186,3 +186,26 @@ describe("with JavaScript off, the page says so", () => {
     expect(html).not.toMatch(/var\(--/);
   });
 });
+
+describe("smaller findings from the same review", () => {
+  it("the upload error box's heading is an <h2>: the first heading after the <h1>", () => {
+    const index = read("pages/index.vue");
+    const box = index.slice(index.indexOf('v-if="!isBatchMode && analysisError"'));
+    const heading = /<(h[1-6])\b[^>]*>\s*\{\{ analysisError\.error/.exec(box)?.[1];
+    expect(heading).toBe("h2");
+  });
+
+  it("the technical explainer reads the audit-in-progress flag only once mounted", () => {
+    // It hydrates late; bound straight to the flag, its status link had a
+    // target, a rel and an extra <span> the server's HTML did not.
+    const src = read("components/TechnicalExplainer.vue");
+    const template = src.slice(0, src.lastIndexOf("<script setup"));
+    expect(template).not.toMatch(/auditInProgress/);
+    expect(template).toContain(`:target="statusInNewTab ? '_blank' : undefined"`);
+    expect(template).toContain(`:rel="statusInNewTab ? 'noopener noreferrer' : undefined"`);
+    expect(src).toMatch(
+      /const statusInNewTab = computed\(\(\) => mounted\.value && auditInProgress\.value\)/,
+    );
+    expect(src).toMatch(/onMounted\(\(\) => \{\s*mounted\.value = true;/);
+  });
+});

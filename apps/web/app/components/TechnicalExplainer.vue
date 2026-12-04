@@ -307,10 +307,10 @@
           name). Service health and anonymous usage totals are published on the public
           <a
             href="/status?html"
-            :target="auditInProgress ? '_blank' : undefined"
-            :rel="auditInProgress ? 'noopener noreferrer' : undefined"
+            :target="statusInNewTab ? '_blank' : undefined"
+            :rel="statusInNewTab ? 'noopener noreferrer' : undefined"
             class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
-            >status page<span v-if="auditInProgress" class="sr-only">
+            >status page<span v-if="statusInNewTab" class="sr-only">
               (opens in a new tab so your audit keeps running)</span
             ></a
           >.
@@ -2827,6 +2827,17 @@ import { CATALOG } from "~/utils/bestPractices";
 // New tab only while leaving would destroy a running audit (this explainer is
 // rendered on the audit page itself, inside a collapsible).
 const auditInProgress = useAuditInProgress();
+// …but never on the hydrating render. The server always draws the plain
+// link; this component hydrates late (when it scrolls into view), and by then
+// a restored report or an upload may already have set the flag, so the first
+// client render had a target, a rel and an extra <span> the server's HTML did
+// not: a hydration mismatch. The flag is read only once mounted, as an
+// ordinary update.
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
+const statusInNewTab = computed(() => mounted.value && auditInProgress.value);
 import { PDF_PRACTICES } from "~/utils/bestPractices/pdf";
 
 const bpTotal = CATALOG.length;
