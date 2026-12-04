@@ -450,7 +450,9 @@
               </tr>
               <tr class="border-b border-[var(--border-subtle)]">
                 <td class="px-4 py-2">Language declaration</td>
-                <td class="px-4 py-2">Catalog <code>/Lang</code>, or <code>/Lang</code> on the top-level tag</td>
+                <td class="px-4 py-2">
+                  Catalog <code>/Lang</code>, or <code>/Lang</code> on the top-level tag
+                </td>
                 <td class="px-4 py-2">Language accessibility (screen reader pronunciation)</td>
               </tr>
               <tr class="border-b border-[var(--border-subtle)]">
@@ -704,9 +706,9 @@
                   (v1.189.0). An image is skipped as a spacer only when it is small both ways: under
                   50 pixels and drawn under 50 points in both directions, and not covering 5% of the
                   page. Anything under 8 pixels either way can show only a colour and is always
-                  skipped. Count is approximate and may include
-                  decorative graphics. The same pass records where on its page each image is
-                  painted, for the report's &ldquo;Where to find each image&rdquo;.
+                  skipped. Count is approximate and may include decorative graphics. The same pass
+                  records where on its page each image is painted, for the report's &ldquo;Where to
+                  find each image&rdquo;.
                 </td>
               </tr>
               <tr class="border-b border-[var(--border-subtle)]">
@@ -853,8 +855,8 @@
           Both views end with <strong>&ldquo;Still worth checking by hand&rdquo;</strong>, which
           appears on every report at every score — including a perfect one. These checks confirm
           that accessibility structure is <em>present</em>; almost none of them can judge whether it
-          is <em>correct</em>. Alt text reading &ldquo;a chart&rdquo; passes. A heading describing the
-          wrong section passes. So each check a document passed contributes the one judgment the
+          is <em>correct</em>. Alt text reading &ldquo;a chart&rdquo; passes. A heading describing
+          the wrong section passes. So each check a document passed contributes the one judgment the
           tool could not make, and the WCAG criteria this tool does not evaluate at all are listed
           by name.
         </p>
@@ -1130,14 +1132,15 @@
               share of <strong>unmapped glyphs</strong> (characters that extract as unpronounceable
               symbols — 1.1.1, Matterhorn 10) caps at 50, and
               <strong>visible text outside every tagged run</strong> (1.3.1, Matterhorn 01-005/006,
-              with the affected pages named) caps at 85 for a small share and then lower as the share
-              grows, down to 0 when none of the text is in the tags; a handful of either stays an
-              advisory. Text <strong>marked as decoration</strong> is judged the same way (since
+              with the affected pages named) caps at 85 for a small share and then lower as the
+              share grows, down to 0 when none of the text is in the tags; a handful of either stays
+              an advisory. Text <strong>marked as decoration</strong> is judged the same way (since
               v1.192.0): when more than half of a document's visible text sits inside artifact runs,
-              a screen reader skips it, and it is scored as content hidden from screen readers. <strong>Non-embedded fonts are reported but never scored</strong> — no WCAG
-              criterion requires embedding (a substituted font still renders and reads aloud);
-              PDF/UA does, so they appear as a PDF/UA-only item. This category carries the highest
-              weight because if text can't be extracted, nothing else matters.
+              a screen reader skips it, and it is scored as content hidden from screen readers.
+              <strong>Non-embedded fonts are reported but never scored</strong> — no WCAG criterion
+              requires embedding (a substituted font still renders and reads aloud); PDF/UA does, so
+              they appear as a PDF/UA-only item. This category carries the highest weight because if
+              text can't be extracted, nothing else matters.
             </p>
           </div>
           <div
@@ -1419,9 +1422,9 @@
             <li>
               <strong>Untagged visible text (PDF, 1.3.1):</strong> characters painted outside the
               tag structure and not marked as artifacts fail when they are at least 2 % of the
-              visible text <em>and</em> at least 50 characters (score capped at 85); from 10 % and 200
-              characters the cap falls as the share rises: 50 at a tenth, 40 at half, 0 when none of
-              the text is in the tags.
+              visible text <em>and</em> at least 50 characters (score capped at 85); from 10 % and
+              200 characters the cap falls as the share rises: 50 at a tenth, 40 at half, 0 when
+              none of the text is in the tags.
             </li>
             <li>
               <strong>Text marked as decoration (PDF, 1.3.1):</strong> when more than half of the
@@ -1448,9 +1451,9 @@
             </li>
             <li>
               <strong>Word fake headings (1.3.1 / F2):</strong> a paragraph with no Heading style,
-              120 characters or shorter, whose runs are bold at 14 pt or larger, whether that is set on
-              the text itself or comes from its paragraph or character style. Paragraphs
-              inside data-shaped tables (two or more rows and columns) and inside text boxes are not
+              120 characters or shorter, whose runs are bold at 14 pt or larger, whether that is set
+              on the text itself or comes from its paragraph or character style. Paragraphs inside
+              data-shaped tables (two or more rows and columns) and inside text boxes are not
               counted — a title in a one-row banner table still is; "Title" and "Subtitle" styles
               are structural. With no Heading styles anywhere, a single such paragraph is the
               document's title and is not scored; two or more are sections. In a document that has
@@ -1493,7 +1496,8 @@
           screenshot name, a note such as "TODO", or Office's own "Description automatically
           generated" text is not one of these: it counts as missing in the alt-text score itself, as
           whitespace-only text does. The remaining quality notes — hex strings, long strings without
-          spaces — are reported for review only.) They provide deeper insight into the document's accessibility posture.
+          spaces — are reported for review only.) They provide deeper insight into the document's
+          accessibility posture.
         </p>
         <!-- A wide table scrolls sideways inside this box on a narrow
              screen, so the box takes keyboard focus (WCAG 2.1.1). -->
@@ -2372,11 +2376,10 @@ pm2 restart ecosystem.config.cjs</pre>
               like "IMG_001.jpg", generic placeholders like "image", and long strings without
               spaces); in every format a description that is only a file name, a placeholder word, a
               note left for later or Office's machine-written guess counts as missing. In no case
-              can the tool evaluate
-              whether alt text is <em>semantically meaningful</em> — for example, "a chart"
-              technically passes all automated checks, but "Bar chart showing 2024 crime rates by
-              county" is far more useful. Human review is still needed to assess alt text quality
-              beyond the heuristic flags.</span
+              can the tool evaluate whether alt text is <em>semantically meaningful</em> — for
+              example, "a chart" technically passes all automated checks, but "Bar chart showing
+              2024 crime rates by county" is far more useful. Human review is still needed to assess
+              alt text quality beyond the heuristic flags.</span
             >
           </li>
           <li class="flex gap-2">
@@ -2603,8 +2606,8 @@ pm2 restart ecosystem.config.cjs</pre>
               external storage or cloud backup service. It <em>is</em> snapshotted nightly
               <strong>on that same machine</strong> (v1.49.0+), keeping the 5 newest snapshots, so a
               disk failure does not erase the audit record. A snapshot copies this database and
-              nothing else: audit records, not audited files. Because no uploaded document is ever put
-              in the database (a PDF's working copy is in a separate temporary folder for a few
+              nothing else: audit records, not audited files. Because no uploaded document is ever
+              put in the database (a PDF's working copy is in a separate temporary folder for a few
               seconds and then deleted), no backup can contain one —
               <NuxtLink
                 to="/data-retention#backups-explained"
@@ -2699,8 +2702,9 @@ pm2 restart ecosystem.config.cjs</pre>
               ><strong>Per-caller limit.</strong> One address can have at most two remediation jobs
               queued or running at a time (<code class="text-xs font-mono"
                 >REMEDIATION.MAX_ACTIVE_JOBS_PER_CALLER</code
-              >; an IPv6 caller is counted by its /56). The 50 MB file-size cap, 500-page count cap, 5-minute wall-clock timeout, and 768
-              MB JVM heap cap are additional resource-exhaustion guards.</span
+              >; an IPv6 caller is counted by its /56). The 50 MB file-size cap, 500-page count cap,
+              5-minute wall-clock timeout, and 768 MB JVM heap cap are additional
+              resource-exhaustion guards.</span
             >
           </li>
         </ul>
