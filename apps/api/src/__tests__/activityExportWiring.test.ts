@@ -4,8 +4,8 @@
  * did. Same file-backed pattern as sharedReportsPurge.test.ts — DB_PATH is
  * set before the dynamic imports because the singleton binds at import.
  */
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -36,12 +36,24 @@ afterAll(() => {
 const DAY = 86_400_000;
 const sqliteStamp = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 19);
 
+function insertCheckTwoDaysAgo(): number {
+  const twoDaysAgo = Date.now() - 2 * DAY;
+  db.prepare(
+    `INSERT INTO audit_log (event_type, filename, score, grade, privileged, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run("analyze", "wired.pdf", 80, "B", 0, sqliteStamp(twoDaysAgo));
+  return twoDaysAgo;
+}
+
 describe("retention sweep step 8: daily activity export", () => {
+  // Every test starts with no export folder at all (a file may be standing
+  // in its place after the failing-export test), so none depends on what an
+  // earlier sweep wrote.
+  beforeEach(() => {
+    rmSync(LOG_DIR, { recursive: true, force: true });
+  });
+
   it("writes the file for a complete day into ACTIVITY_LOG_DIR and reports it", async () => {
-    const twoDaysAgo = Date.now() - 2 * DAY;
-    db.prepare(
-      `INSERT INTO audit_log (event_type, filename, score, grade, privileged, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run("analyze", "wired.pdf", 80, "B", 0, sqliteStamp(twoDaysAgo));
+    const twoDaysAgo = insertCheckTwoDaysAgo();
 
     const result = await cleanup.runCleanup();
 
@@ -53,11 +65,14 @@ describe("retention sweep step 8: daily activity export", () => {
   });
 
   it("the next sweep writes nothing new", async () => {
+    insertCheckTwoDaysAgo();
+    expect((await cleanup.runCleanup()).activityFilesWritten).toBeGreaterThanOrEqual(1);
     const result = await cleanup.runCleanup();
     expect(result.activityFilesWritten).toBe(0);
   });
 
   it("prunes old error-log files in the same step and reports it", async () => {
+    mkdirSync(LOG_DIR, { recursive: true });
     writeFileSync(join(LOG_DIR, "errors-2025-01-01.log"), "ancient");
     writeFileSync(join(LOG_DIR, "errors-2099-01-01.log"), "future — kept");
     const result = await cleanup.runCleanup();
