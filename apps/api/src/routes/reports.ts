@@ -57,6 +57,31 @@ router.post(
         return;
       }
 
+      // One result, one link (2026-12-04). The seal carries no time and no
+      // nonce, so the same result could be posted again and again, each time
+      // storing another copy for a year. The stored row now remembers which
+      // sealed result it came from — a hash of the seal, kept in the
+      // content_hash column with a "seal:" prefix so it can never be taken
+      // for a document's hash — and a repeat is answered with the link that
+      // already exists.
+      const sealKey =
+        "seal:" +
+        crypto
+          .createHash("sha256")
+          .update(String((report as { seal?: unknown }).seal ?? ""))
+          .digest("hex");
+      const already = db
+        .prepare<[string, string]>(
+          `SELECT id, expires_at FROM shared_reports
+            WHERE content_hash = ? AND expires_at > ?
+            ORDER BY created_at DESC LIMIT 1`,
+        )
+        .get(sealKey, new Date().toISOString()) as { id: string; expires_at: string } | undefined;
+      if (already) {
+        res.json({ id: already.id, expiresAt: already.expires_at });
+        return;
+      }
+
       // The seal has done its job; it is not part of the published report.
       if (sanitized.report && typeof sanitized.report === "object") {
         delete (sanitized.report as Record<string, unknown>).seal;
@@ -67,8 +92,14 @@ router.post(
       expiresAt.setDate(expiresAt.getDate() + SHARED_REPORTS.EXPIRY_DAYS);
 
       db.prepare(
-        "INSERT INTO shared_reports (id, filename, report_json, expires_at) VALUES (?, ?, ?, ?)",
-      ).run(id, report.filename, JSON.stringify(sanitized.report), expiresAt.toISOString());
+        "INSERT INTO shared_reports (id, filename, report_json, content_hash, expires_at) VALUES (?, ?, ?, ?, ?)",
+      ).run(
+        id,
+        report.filename,
+        JSON.stringify(sanitized.report),
+        sealKey,
+        expiresAt.toISOString(),
+      );
 
       res.json({ id, expiresAt: expiresAt.toISOString() });
     } catch (err: any) {

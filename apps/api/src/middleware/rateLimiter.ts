@@ -361,6 +361,17 @@ export const analyzeLimiter = tieredLimiter({
   refund: isRefundablePrivilegedHit,
 });
 
+/** A page audit's own allowance: each one that is not answered from a stored
+ *  report starts a headless browser (RATE_LIMITS.pageAudit). */
+export const pageAuditLimiter = tieredLimiter({
+  name: "page-audit",
+  windowMs: RATE_LIMITS.pageAudit.windowMs,
+  anon: RATE_LIMITS.pageAudit.anon,
+  privileged: RATE_LIMITS.pageAudit.privileged,
+  message: { error: "Page audit limit reached. Please try again later." },
+  refund: isRefundablePrivilegedHit,
+});
+
 /** Shape published on /api/status as `privileged_window`. Counts only — the
  *  bucket key is the constant "privileged", never an IP. */
 export interface PrivilegedWindow {

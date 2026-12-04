@@ -2806,6 +2806,22 @@ export const RATE_LIMITS = {
     // apps/api/src/middleware/rateLimiter.ts.
   },
 
+  /**
+   * POST /api/audit-url-page — on top of `analyze` above. A page audit that
+   * is not answered from a stored report starts a headless browser against
+   * someone else's site, so it has a smaller allowance of its own
+   * (2026-12-04: at 500 an hour one address could aim 500 browser loads an
+   * hour at any approved site). The fleet's token keeps the larger number;
+   * its requests answered from a stored report are refunded as before.
+   *
+   * SAFE TO CHANGE: Yes.
+   */
+  pageAudit: {
+    windowMs: 60 * 60 * 1000,
+    anon: 30, // 30 / hour / IP  (no token)
+    privileged: 5000,
+  },
+
   /** POST /api/reports — keyed by IP (anonymous mode).
    *  Prevents a single source from filling the shared_reports table. */
   reports: { max: 10, windowMs: 60 * 60 * 1000 }, // 10 per hour
