@@ -3614,6 +3614,35 @@ export const UPLOAD_GUARD = {
    * (one remediation upload must fit) and well under MAX_RECEIVING_BYTES.
    */
   MAX_RECEIVING_BYTES_PER_CALLER: 60 * 1024 * 1024,
+
+  /**
+   * How many bytes of uploaded documents the API may HOLD at once, from the
+   * moment a document has arrived until its analysis ends, across
+   * /api/analyze and /api/analyze-job together (services/heldDocuments.ts).
+   * A document that would go over is answered 503 + Retry-After and not kept.
+   *
+   * Why (2026-12-04): the two routes each limited how many documents they
+   * held (12 and 16) but not how large they were, and a job kept its file
+   * while it waited for a busy line. 28 files of 25 MB from one address took
+   * the process from 103 MB to 801 MB — past the PM2 limit, which restarts
+   * the API and drops every audit in progress.
+   *
+   * 250 MB here, plus MAX_RECEIVING_BYTES still arriving (150 MB), plus the
+   * process's own ~250 MB, stays under the 768 MB limit.
+   *
+   * SAFE TO CHANGE: Yes — together with the PM2 memory limit in
+   * ecosystem.config.cjs, never without it.
+   */
+  MAX_HELD_BYTES: 250 * 1024 * 1024,
+
+  /**
+   * The share of that ONE caller may hold: three full-size documents. The
+   * site sends a batch one file at a time, so a visitor holds one. The
+   * service token is not limited by this (it counts toward the total).
+   *
+   * SAFE TO CHANGE: Yes — keep it at or above ANALYSIS.MAX_FILE_SIZE_MB.
+   */
+  MAX_HELD_BYTES_PER_CALLER: 75 * 1024 * 1024,
 } as const;
 
 // ---------------------------------------------------------------------------

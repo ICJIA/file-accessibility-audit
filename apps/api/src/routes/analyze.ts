@@ -6,7 +6,8 @@ import { uploadMiddleware } from "../middleware/uploadMiddleware.js";
 import { performAudit, mapAnalyzeError } from "../services/analyzeCore.js";
 import { sealReport } from "../services/reportSeal.js";
 import { setBusyRetryAfter } from "../services/busy.js";
-import { requireUploadCapacity } from "../services/uploadSlots.js";
+import { requireUploadCapacity, UPLOAD_BUSY_BODY } from "../services/uploadSlots.js";
+import { holdDocument } from "../services/heldDocuments.js";
 
 const router: IRouter = Router();
 
@@ -29,11 +30,21 @@ router.post(
     // row so /status can report privileged (fleet) volume vs public volume.
     // Declared before the try so the catch block's rejection log sees it too.
     const privileged = isPrivilegedRequest(req);
+    let releaseHeld: (() => void) | null = null;
     try {
       const file = req.file;
 
       if (!file) {
         res.status(400).json({ error: "No file uploaded" });
+        return;
+      }
+
+      // The memory this document occupies until its analysis ends
+      // (services/heldDocuments.ts). Over budget: busy, and nothing is kept.
+      releaseHeld = holdDocument(slotCaller(req), file.buffer.length);
+      if (!releaseHeld) {
+        setBusyRetryAfter(res);
+        res.status(503).json(UPLOAD_BUSY_BODY);
         return;
       }
 
@@ -54,6 +65,8 @@ router.post(
       // Busy (the analysis line is full): tell the caller when to come back.
       if (mapped.status === 503) setBusyRetryAfter(res);
       res.status(mapped.status).json(mapped.body);
+    } finally {
+      releaseHeld?.();
     }
   },
 );

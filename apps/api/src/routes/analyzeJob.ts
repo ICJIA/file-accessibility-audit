@@ -35,6 +35,7 @@ import {
 } from "../services/analyzeJobs.js";
 import { sealReport } from "../services/reportSeal.js";
 import { setBusyRetryAfter } from "../services/busy.js";
+import { holdDocument } from "../services/heldDocuments.js";
 import { inFlight } from "../services/shutdown.js";
 import { ANALYSIS, ANALYZE_JOB, REMEDIATION } from "#config";
 
@@ -91,12 +92,22 @@ router.post(
       return;
     }
 
+    // The memory this document occupies until its analysis ends
+    // (services/heldDocuments.ts). Over budget: busy, and no job is created.
+    const releaseHeld = holdDocument(caller, file.buffer.length);
+    if (!releaseHeld) {
+      setBusyRetryAfter(res);
+      res.status(503).json(BUSY_BODY);
+      return;
+    }
+
     const detectedType = await detectFileType(file.buffer).catch(() => null);
     // Trade the pre-upload reservation for the job itself. Synchronous with
     // createAnalyzeJob, so the place cannot be taken in between.
     (res.locals?.releaseJobSlot as (() => void) | undefined)?.();
     const created = createAnalyzeJob(detectedType === "pdf");
     if (!created) {
+      releaseHeld();
       setBusyRetryAfter(res);
       res.status(503).json(BUSY_BODY);
       return;
@@ -144,6 +155,8 @@ router.post(
           privileged,
         ),
       });
+    } finally {
+      releaseHeld();
     }
   },
 );
