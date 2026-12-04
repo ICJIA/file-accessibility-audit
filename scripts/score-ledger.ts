@@ -138,7 +138,7 @@ async function main() {
     }
     const ledger: Ledger = {
       blessed: new Date().toISOString().slice(0, 10),
-      note: "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless",
+      note: 'Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless --reason "<why the scores moved>"',
       entries,
     };
     const text = JSON.stringify(ledger, null, 2) + "\n";
