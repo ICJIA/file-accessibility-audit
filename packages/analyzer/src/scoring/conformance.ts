@@ -44,6 +44,7 @@ import {
   imagesInTextElements,
   structTreeIsContentFree,
   textMarkedAsArtifact,
+  documentIsPicturesOfPages,
   untaggedContentImageCount,
 } from "./common.js";
 import { WCAG_UNDERSTANDING_SLUGS } from "@file-audit/shared";
@@ -255,6 +256,26 @@ export function evaluateConformance(
       "text_extractability",
       "The document's security settings deny assistive-technology access (the accessibility permission flag is off — PDF/UA 7.16 / Matterhorn 26-002). Screen readers in conforming viewers cannot read any of its content, regardless of tagging: to assistive technology the entire document is non-text content with no text alternative — the same barrier as a scanned image, which is why no WCAG criterion names the flag itself and it is asserted under 1.1.1. Re-save the PDF without restrictive security, or enable text access for screen readers in the security settings.",
     );
+  }
+
+  // 0b. Most pages are pictures of pages (2026-12-04) — a scan, whatever
+  //     tags, alt text or footer lines it was given. The same criterion and
+  //     category the untagged scan is asserted under (check 2 below).
+  //     "Likely": the shape is measured, but that the pictures are pictures
+  //     of TEXT is judged from how the document looks (decision 2026-11-18).
+  {
+    const pictures = documentIsPicturesOfPages(pdfjs);
+    // (Not when there is no text at all: check 2 asserts that scan itself.)
+    if (pictures && pdfjs.textLength !== 0) {
+      add(
+        "1.1.1",
+        "Non-text Content",
+        "A",
+        "text_extractability",
+        `${pictures.count} of ${pictures.total} page(s) are pictures of pages — one image covers the whole page and there is almost no real text on it — so the document appears to be scanned images of text, which a screen reader cannot read whatever description the pictures carry.`,
+        true,
+      );
+    }
   }
 
   // 1. Untagged document — no structure tree at all, OR a StructTreeRoot that

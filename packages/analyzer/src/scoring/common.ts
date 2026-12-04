@@ -233,6 +233,37 @@ export function textMarkedAsArtifact(
 }
 
 /**
+ * Is this document pictures of pages?
+ *
+ * A page almost wholly covered by one image, with almost no real text on it,
+ * is a picture of a page (pdfjsService: pagePictureCount). When MOST of a
+ * document's pages are, the document is an image of text — whatever alt text
+ * the pictures carry, and whether or not a footer line was typed under each.
+ * A description does not make a page of words readable, searchable or
+ * resizable.
+ *
+ * "Most" is more than half. Measured on the real test set (98 PDFs,
+ * 2026-12-04): reports with full-page cover art have 1 or 2 such pages —
+ * at most 2 of 38 in a long report, and 2 of 4 in the one four-page report
+ * with picture covers front and back, which is exactly half and must not
+ * trigger. Scanned documents have all of them.
+ */
+export function documentIsPicturesOfPages(pdfjs: {
+  error?: string | null;
+  pageCount?: number;
+  pagePictureCount?: number;
+  pagePicturePages?: number[];
+}): { count: number; total: number; pages: number[] } | null {
+  if (pdfjs.error) return null;
+  const count = pdfjs.pagePictureCount;
+  const total = pdfjs.pageCount;
+  if (typeof count !== "number" || typeof total !== "number" || total <= 0) return null;
+  return count > 0 && count * 2 > total
+    ? { count, total, pages: pdfjs.pagePicturePages ?? [] }
+    : null;
+}
+
+/**
  * The most Text Extractability can score when `share` of the visible text
  * cannot be reached through the tags: 50 at one tenth, falling in a straight
  * line to 0 when none of it can.

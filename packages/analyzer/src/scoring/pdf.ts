@@ -43,6 +43,7 @@ import {
   withFindingDetails,
   textMarkedAsArtifact,
   unreachableTextCeiling,
+  documentIsPicturesOfPages,
 } from "./common.js";
 import { evaluateConformance } from "./conformance.js";
 import { buildAdobeParityReport } from "./adobeParity.js";
@@ -73,11 +74,16 @@ function scoreDocumentUncoded(qpdf: QpdfResult, pdfjs: PdfjsResult): ScoringResu
   // report framing — it must require truly zero extractable text AND page
   // images. The 50-char `hasText` heuristic alone misclassified short
   // born-digital documents (one-page notices, cover sheets) as scans.
+  //
+  // Or most of its pages are pictures of pages (2026-12-04): a scan whose
+  // page images were wrapped in described figures, or given a typed footer,
+  // is still a scan. See documentIsPicturesOfPages.
   const isScanned =
-    !pdfjs.error &&
-    pdfjs.textLength === 0 &&
-    (pdfjs.imageCount > 0 || qpdf.imageObjectCount > 0) &&
-    !qpdf.hasStructTree;
+    (!pdfjs.error &&
+      pdfjs.textLength === 0 &&
+      (pdfjs.imageCount > 0 || qpdf.imageObjectCount > 0) &&
+      !qpdf.hasStructTree) ||
+    documentIsPicturesOfPages(pdfjs) !== null;
 
   const strictCategories = buildCategories(qpdf, pdfjs, "strict");
 
@@ -240,6 +246,10 @@ const TEXT_EXTRACTABILITY_HELP = [
 function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
   let score: number;
   const findings: string[] = [];
+  // A file with no text and no tags at all is the plain scan, reported in
+  // its own words further down; this is for the scan that was dressed up.
+  const picturesOfPages =
+    pdfjs.textLength === 0 && !qpdf.hasStructTree ? null : documentIsPicturesOfPages(pdfjs);
 
   if (qpdf.accessibilityAllowed === false) {
     // The security handler denies assistive-technology access outright —
@@ -260,6 +270,36 @@ function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): Category
         "How to fix: In Adobe Acrobat, open Document properties (under the ☰ Menu on Windows, the File menu on Mac; classic UI: File → Properties) → Security tab and either remove security or enable 'Enable text access for screen reader devices for the visually impaired', then re-save. Modern AES-256 encryption always permits accessibility.",
       ),
     );
+  } else if (picturesOfPages) {
+    // Pictures of pages (2026-12-04) — before every branch that reads the
+    // tags or the little text there is: a figure tag, alt text and a typed
+    // footer do not turn a picture of a page into a page.
+    const { count, total, pages } = picturesOfPages;
+    const shown = pages.join(", ");
+    const more = count > pages.length ? `, and ${count - pages.length} more` : "";
+    return {
+      id: "text_extractability",
+      label: "Text Extractability",
+      weight: SCORING_WEIGHTS.text_extractability,
+      score: 0,
+      grade: getGrade(0),
+      severity: getSeverity(0),
+      findings: [
+        fd("pdf.text_extractability.pages_are_images", {
+          count,
+          total,
+          pages,
+        })`${count} of this document's ${total} page(s) ${count === 1 ? "is a picture of a page" : "are pictures of pages"} (page${count === 1 ? "" : "s"} ${shown}${more}): one image covers the whole page and there is almost no real text on it. This is what a scanned document looks like. A screen reader cannot read the words in a picture, and they cannot be searched, selected or enlarged as text.`,
+        fd("pdf.text_extractability.pages_are_images_alt_note")(
+          "A description on the picture does not change this: a short description cannot stand in for a page of words, and the report cannot tell from the outside whether a long one does. If one of these pages really is a single photograph, map or chart with nothing to read in it, describe it and it is fine — but that is rarely true of most of a document's pages.",
+        ),
+        fd("pdf.text_extractability.pages_are_images_fix")(
+          "How to fix: (1) Turn the pictures into real text. In Adobe Acrobat: All tools → Scan & OCR → Recognize Text → In this file. Better, if the original Word or InDesign file exists, export the PDF again from it instead of scanning a printout. (2) Then add tags: All tools → Prepare for accessibility → Automatically tag PDF, and check the result in the Tags panel.",
+        ),
+      ],
+      explanation: TEXT_EXTRACTABILITY_EXPLANATION,
+      helpLinks: TEXT_EXTRACTABILITY_HELP,
+    };
   } else if (pdfjs.hasText && qpdf.hasStructTree && structTreeIsContentFree(qpdf, pdfjs)) {
     // The root object exists but the tree references nothing — the same
     // barrier as an untagged file, so the same score. Reporting this as

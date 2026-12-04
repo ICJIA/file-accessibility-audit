@@ -1,5 +1,5 @@
 {
-  "count": 159,
+  "count": 161,
   "generated": "2026-12-04",
   "items": [
     {
@@ -803,6 +803,16 @@
       "file": "synthetic-273-undescribed-tiny-icon-in-a-figure.pdf",
       "label": "An undescribed bullet-sized icon inside a figure tag — a picture, not a drawn shape",
       "chip": "bug"
+    },
+    {
+      "file": "synthetic-274-scanned-pages-wrapped-in-described-figures.pdf",
+      "label": "Five scanned pages, each wrapped in a figure described “Scanned page 1”",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-275-cover-and-back-cover-pictures-twin.pdf",
+      "label": "Full-page pictures on the front and back cover of a report of real text",
+      "chip": "held"
     }
   ]
 }

@@ -150,6 +150,19 @@ export const PDF_FINDING_CODES = defineFindingCodes({
     "signal",
     "The untagged text is a small amount, often export residue; not scored.",
   ],
+  "pdf.text_extractability.pages_are_images": [
+    "failure",
+    "Most pages are a picture of a page: one image covers the page and there is almost no real text.",
+    ["1.1.1"],
+  ],
+  "pdf.text_extractability.pages_are_images_alt_note": [
+    "info",
+    "A description on a picture of a page does not make its words readable.",
+  ],
+  "pdf.text_extractability.pages_are_images_fix": [
+    "howto",
+    "How to turn pictures of pages into real, tagged text (OCR, or export again from the source).",
+  ],
   "pdf.text_extractability.text_marked_as_artifact_heading": [
     "divider",
     "Heading of the text-marked-as-decoration section.",

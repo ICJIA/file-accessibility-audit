@@ -786,6 +786,44 @@ const pictureCensus =
     return null;
   };
 
+/** A page-sized picture (612 x 792 pixels), one object shared by every page
+ *  that paints it. */
+const PAGE_IMAGE = `<< /Type /XObject /Subtype /Image /Width 612 /Height 792 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${612 * 792} >>\nstream\n${"s".repeat(612 * 792)}\nendstream`;
+
+/** A tagged document, one entry per page: "picture" is a page wholly covered
+ *  by one image inside a described <Figure>, with a short real footer line
+ *  under it; "text" is a page of two real paragraphs. */
+function pageImagesDoc(pages: Array<"picture" | "text">, altFor: (page: number) => string): Buffer {
+  const pageObj = (k: number) => 8 + 4 * k;
+  const first = (k: number) => 10 + 4 * k;
+  const objs: string[] = [
+    "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+    `<< /Type /Pages /Kids [${pages.map((_, k) => `${pageObj(k)} 0 R`).join(" ")}] /Count ${pages.length} >>`,
+    FONT,
+    PAGE_IMAGE,
+    "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 7 0 R >>",
+    `<< /Type /StructElem /S /Document /P 5 0 R /K [${pages.map((_, k) => `${first(k)} 0 R ${first(k) + 1} 0 R`).join(" ")}] >>`,
+    `<< /Nums [${pages.map((_, k) => `${k} [${first(k)} 0 R ${first(k) + 1} 0 R]`).join(" ")}] >>`,
+  ];
+  pages.forEach((kind, k) => {
+    const content =
+      kind === "picture"
+        ? `/Figure << /MCID 0 >> BDC\nq 612 0 0 792 0 0 cm /Im1 Do Q\nEMC\n` +
+          `/P << /MCID 1 >> BDC\nBT /F1 9 Tf 280 24 Td (Page ${k + 1}) Tj ET\nEMC\n`
+        : `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 720 Td (${LONG(`Page ${k + 1} opens`)}) Tj ET\nEMC\n` +
+          `/P << /MCID 1 >> BDC\nBT /F1 11 Tf 72 690 Td (${LONG(`Page ${k + 1} goes on`)}) Tj ET\nEMC\n`;
+    objs.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents ${pageObj(k) + 1} 0 R /StructParents ${k} >>`,
+      stream(content),
+      kind === "picture"
+        ? `<< /Type /StructElem /S /Figure /P 6 0 R /Pg ${pageObj(k)} 0 R /K 0 /Alt (${altFor(k + 1)}) >>`
+        : `<< /Type /StructElem /S /P /P 6 0 R /Pg ${pageObj(k)} 0 R /K 0 >>`,
+      `<< /Type /StructElem /S /P /P 6 0 R /Pg ${pageObj(k)} 0 R /K 1 >>`,
+    );
+  });
+  return buildPdf(objs, "<< /Title (Minutes of the Allotment Society) >>");
+}
+
 const SAMPLES: Sample[] = [
   {
     file: "synthetic-01-well-built.pdf",
@@ -6024,6 +6062,52 @@ const SAMPLES: Sample[] = [
         : `placed: ${JSON.stringify(where.map((d) => d.image))}`;
     },
   },
+  // ---- 2026-12-04 (accuracy review): a scan dressed up as tagged figures ----
+  {
+    file: "synthetic-274-scanned-pages-wrapped-in-described-figures.pdf",
+    truth:
+      'Five pages, each one page-sized image inside a <Figure> described "Scanned page 1" … "Scanned page 5", each with a real footer line ("Page 1"). Every check a machine can run passed: tagged, every picture described, a title, a language — 100/A for a document a screen reader cannot read a word of (accuracy review, 2026-12-04). A page almost wholly covered by one image, with almost no real text, is a picture of a page; when most pages are, the document is an image of text whatever the figures say. It is scored as a scanned document: 0/F, the pages named, 1.1.1 in the verdict (the criterion a scan is reported under), the fix is OCR.',
+    build: () =>
+      pageImagesDoc(
+        ["picture", "picture", "picture", "picture", "picture"],
+        (n) => `Scanned page ${n}`,
+      ),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.pages_are_images"))
+        return "pages that are pictures of pages were not reported";
+      if (t?.score !== 0) return `text_extractability ${t?.score}, not 0`;
+      const d = (t.findingDetails ?? []).find(
+        (x) => x.code === "pdf.text_extractability.pages_are_images",
+      );
+      if (d?.count !== 5 || d?.total !== 5 || d?.pages?.join(",") !== "1,2,3,4,5")
+        return `named: ${JSON.stringify({ count: d?.count, total: d?.total, pages: d?.pages })}`;
+      if (!r.isScanned) return "not reported as a scanned document";
+      if (!namesCriterion(r, "1.1.1", "text_extractability")) return "1.1.1 was not named";
+      return r.overallScore === 0 && r.grade === "F"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 0/F`;
+    },
+  },
+  {
+    file: "synthetic-275-cover-and-back-cover-pictures-twin.pdf",
+    truth:
+      "The other side of synthetic-274: a four-page report whose front and back covers are full-page pictures in described figures, around two pages of real text. Half the pages are pictures — not most — and the text is all there to read. Full-page cover art is not a scan (a real four-page report in the test set has exactly this shape): not reported as scanned, text extractability 100, 100/A.",
+    build: () =>
+      pageImagesDoc(["picture", "text", "text", "picture"], (n) =>
+        n === 1
+          ? "Cover: rows of bean poles in the society's allotment in early summer."
+          : "Back cover: the allotment gate with the society's notice board beside it.",
+      ),
+    check: (r) => {
+      if (hasCode(r, "text_extractability", "pdf.text_extractability.pages_are_images"))
+        return "cover art was reported as scanned pages";
+      if (r.isScanned) return "a report with real text was reported as a scanned document";
+      const t = cat("text_extractability")(r);
+      if (t?.score !== 100) return `text_extractability ${t?.score}, not 100`;
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -6037,6 +6121,14 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-274-scanned-pages-wrapped-in-described-figures.pdf": {
+    label: "Five scanned pages, each wrapped in a figure described “Scanned page 1”",
+    chip: "bug",
+  },
+  "synthetic-275-cover-and-back-cover-pictures-twin.pdf": {
+    label: "Full-page pictures on the front and back cover of a report of real text",
+    chip: "held",
+  },
   "synthetic-273-undescribed-tiny-icon-in-a-figure.pdf": {
     label: "An undescribed bullet-sized icon inside a figure tag — a picture, not a drawn shape",
     chip: "bug",

@@ -137,6 +137,15 @@ export interface PdfjsResult {
    *  otherwise text-based document. Evidence for a finding only; never read
    *  by a score (2026-11-12). Absent on results that predate it. */
   imageOnlyPages?: number[];
+  /** How many pages are a picture of a page: one content image of at least
+   *  page size in pixels covers almost the whole page
+   *  (PAGE_PICTURE_MIN_COVER) and the page carries almost no real text
+   *  (PAGE_PICTURE_MAX_CHARS) — whether or not the image sits inside a
+   *  described <Figure>, and whether or not a footer line was typed under it
+   *  (2026-12-04). `pagePicturePages` lists the first 12. Absent on stored
+   *  payloads. */
+  pagePictureCount?: number;
+  pagePicturePages?: number[];
   // PDF/UA-1 identifier from the XMP metadata (pdfuaid:part). pdfjs parses the
   // XMP stream; `qpdf --json` (no stream-data flag) cannot expose it, so this
   // is the authoritative source for the PDF/UA conformance claim.
@@ -245,6 +254,14 @@ const PDFJS_MAX_IMAGE_PIXELS = 40_000_000;
  *  page-sized in `imageOnlyPages`. A scanned letter page at a poor 72 dpi is
  *  612 x 792; logos, icons and signatures are well under this. */
 const PAGE_SIZED_IMAGE_MIN_PX = 600;
+/** A page is "a picture of a page" when one such image covers at least this
+ *  share of it … */
+export const PAGE_PICTURE_MIN_COVER = 0.9;
+/** … and the page has at most this many visible characters of real text: a
+ *  page number, a running footer, a stamp. Measured on the real test set
+ *  (2026-12-04): every page that meets both is either a scanned page or the
+ *  full-page cover or back-cover art of a report. */
+export const PAGE_PICTURE_MAX_CHARS = 100;
 
 /** pdf.js reads every page twice: its text first, then what each page paints. */
 export type PdfjsPass = 1 | 2;
@@ -466,6 +483,8 @@ export async function analyzeWithPdfjs(
       unreliablePages: new Set(),
     };
     const tableCellText: Record<string, string> = {};
+    // Visible characters on each page, artifact text included (index = page - 1).
+    const pageVisibleChars: number[] = [];
     const pendingTablePages = new Map<number, { tree: unknown; boxes: Map<string, number[]> }>();
     for (let i = 1; i <= doc.numPages; i++) {
       throwIfAborted();
@@ -503,6 +522,9 @@ export async function analyzeWithPdfjs(
         result.untaggedTextPages!.push(i);
       }
       result.artifactVisibleChars! += census.artifactVisibleChars;
+      pageVisibleChars.push(
+        census.taggedVisibleChars + census.untaggedVisibleChars + census.artifactVisibleChars,
+      );
       if (
         census.artifactVisibleChars >= ARTIFACT_PAGE_MIN_CHARS &&
         census.artifactVisibleChars > census.taggedVisibleChars + census.untaggedVisibleChars &&
@@ -724,6 +746,8 @@ export async function analyzeWithPdfjs(
     let fontResolutionFailed = false;
     const emptyPageSet = new Set(result.emptyPages);
     const imageOnlyPages: number[] = [];
+    let pagePictureCount = 0;
+    const pagePicturePages: number[] = [];
     for (let i = 1; i <= doc.numPages; i++) {
       throwIfAborted();
       pageStarted(2, i, doc.numPages);
@@ -732,6 +756,8 @@ export async function analyzeWithPdfjs(
       resolveBoldFonts(page, fontIdsByPage.get(i), boldByFontId);
       seenPerPage.clear();
       let paintsPageSizedContentImage = false;
+      // The largest share of this page one page-sized content image covers.
+      let pageImageCover = 0;
       const tablePage = pendingTablePages.get(i);
       if (tablePage && tableRegions.length < MAX_TABLE_REGIONS) {
         try {
@@ -948,6 +974,8 @@ export async function analyzeWithPdfjs(
         // an /Artifact. Artifacted images are decorative and need no alt text.
         if (!artifactStack.some((f) => f)) {
           if (pageSized) paintsPageSizedContentImage = true;
+          if (pageSized && box)
+            pageImageCover = Math.max(pageImageCover, (box[2] - box[0]) * (box[3] - box[1]));
           nonArtifactImageCount++;
           const formMcids = mcidStack.filter(
             (m, k): m is number => m !== null && mcidInForm[k] === true,
@@ -964,11 +992,20 @@ export async function analyzeWithPdfjs(
         result.contentStreamMcidsByPage[i] = pageMcids;
       }
       if (paintsPageSizedContentImage && emptyPageSet.has(i)) imageOnlyPages.push(i);
+      if (
+        pageImageCover >= PAGE_PICTURE_MIN_COVER &&
+        (pageVisibleChars[i - 1] ?? 0) <= PAGE_PICTURE_MAX_CHARS
+      ) {
+        pagePictureCount++;
+        if (pagePicturePages.length < 12) pagePicturePages.push(i);
+      }
       // Everything this page contributes has been copied out by now (bold
       // fonts are resolved above, straight after getOperatorList).
       releasePage(page);
     }
     result.imageOnlyPages = imageOnlyPages;
+    result.pagePictureCount = pagePictureCount;
+    result.pagePicturePages = pagePicturePages;
     result.imageCount = imageCount;
     result.tableRegions = tableRegions;
     if (Object.keys(tableCellText).length > 0) result.tableCellText = tableCellText;

@@ -5078,6 +5078,38 @@
         "form_accessibility": "null|none"
       }
     },
+    "synthetic-274-scanned-pages-wrapped-in-described-figures.pdf": {
+      "score": 0,
+      "grade": "F",
+      "categories": {
+        "text_extractability": "0|Critical",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-275-cover-and-back-cover-pictures-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No scored issues",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
     "synthetic-28-link-bare-url.pdf": {
       "score": 100,
       "grade": "A",
