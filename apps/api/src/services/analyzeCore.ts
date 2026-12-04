@@ -310,6 +310,23 @@ export function mapAnalyzeError(
     };
   }
 
+  // A document with nothing in it (2026-12-04): no pages, blank pages, no
+  // slides, an empty workbook, an empty body. Refused rather than graded —
+  // there is no honest score for nothing — in the analyzer's own words,
+  // which name what is missing (packages/analyzer/src/emptyDocument.ts).
+  if (err.code === "DOCUMENT_EMPTY") {
+    return {
+      status: 422,
+      body: {
+        error: fetched
+          ? "The fetched document has nothing in it to check."
+          : "This document has nothing in it to check.",
+        details: `${err.message ?? "The document is empty."} An accessibility check needs content to look at. If you expected something to be here, open the file to make sure it saved correctly, then upload it again.`,
+        code: "FILE_EMPTY",
+      },
+    };
+  }
+
   // A password-protected PDF. The analyzer names it in the message when qpdf
   // says "encrypted" — but current qpdf says "invalid password" for a file
   // that needs a password to open, pdf.js then fails as well, and what

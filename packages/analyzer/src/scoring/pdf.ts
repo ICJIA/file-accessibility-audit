@@ -45,6 +45,7 @@ import {
   unreachableTextCeiling,
   documentIsPicturesOfPages,
   hasHeaderStructure,
+  drawingsOnlyDocument,
 } from "./common.js";
 import { evaluateConformance } from "./conformance.js";
 import { buildAdobeParityReport } from "./adobeParity.js";
@@ -251,6 +252,7 @@ function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): Category
   // its own words further down; this is for the scan that was dressed up.
   const picturesOfPages =
     pdfjs.textLength === 0 && !qpdf.hasStructTree ? null : documentIsPicturesOfPages(pdfjs);
+  const drawingsOnly = drawingsOnlyDocument(qpdf, pdfjs);
 
   if (qpdf.accessibilityAllowed === false) {
     // The security handler denies assistive-technology access outright —
@@ -376,6 +378,37 @@ function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): Category
         explanation: TEXT_EXTRACTABILITY_EXPLANATION,
         helpLinks: TEXT_EXTRACTABILITY_HELP,
       };
+    } else if (drawingsOnly === "described") {
+      // Nothing to read, and nothing wrong with that: what is on the pages
+      // is drawn, and every figure that tags it has a description. There is
+      // no text layer to judge, so the category is not scored (2026-12-04).
+      return {
+        id: "text_extractability",
+        label: "Text Extractability",
+        weight: SCORING_WEIGHTS.text_extractability,
+        score: null,
+        grade: null,
+        severity: null,
+        notAssessed: true,
+        findings: [
+          fd("pdf.text_extractability.no_text_described_drawings")(
+            "No text was found, and no stored pictures: what is on the pages is drawn (lines, shapes and fills), and every figure in the tags has a description. There is no text layer to assess, so this category is not scored. Check that each description says what its drawing shows.",
+          ),
+        ],
+        explanation: TEXT_EXTRACTABILITY_EXPLANATION,
+        helpLinks: TEXT_EXTRACTABILITY_HELP,
+      };
+    } else if (drawingsOnly === "undescribed") {
+      findings.push(
+        fd("pdf.text_extractability.no_text_drawings_only")(
+          "No text was found, and no stored pictures: what is on the pages is drawn — lines, shapes and fills — and nothing in the tags describes it. A screen reader has nothing to read. If the drawing carries meaning (a chart, a diagram, lettering drawn as shapes), it has no text alternative (WCAG 1.1.1).",
+        ),
+      );
+      findings.push(
+        fd("pdf.text_extractability.no_text_drawings_only_fix")(
+          "How to fix: if the drawing is a chart or diagram, tag it as a Figure and describe it — in Adobe Acrobat: All tools → Prepare for accessibility → Fix reading order, draw a box around it, click Figure, then right-click it → Edit Alternate Text. If the page is lettering that was turned into shapes, export the PDF again from the original file with the text kept as text.",
+        ),
+      );
     } else {
       findings.push(
         fd("pdf.text_extractability.no_text_but_tagged")(

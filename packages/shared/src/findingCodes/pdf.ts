@@ -150,6 +150,19 @@ export const PDF_FINDING_CODES = defineFindingCodes({
     "signal",
     "The untagged text is a small amount, often export residue; not scored.",
   ],
+  "pdf.text_extractability.no_text_described_drawings": [
+    "info",
+    "No text and no stored pictures: the pages are drawings, each described by its figure; not scored.",
+  ],
+  "pdf.text_extractability.no_text_drawings_only": [
+    "failure",
+    "No text and no stored pictures: the pages are drawings that nothing in the tags describes.",
+    ["1.1.1"],
+  ],
+  "pdf.text_extractability.no_text_drawings_only_fix": [
+    "howto",
+    "How to tag a drawn chart or diagram as a Figure and describe it.",
+  ],
   "pdf.text_extractability.pages_are_images": [
     "failure",
     "Most pages are a picture of a page: one image covers the page and there is almost no real text.",

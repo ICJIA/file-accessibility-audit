@@ -760,7 +760,22 @@ interface Sample {
   truth: string;
   build: () => Promise<Buffer>;
   check: (r: AnalysisResult) => string | null;
+  /** For a document the checker must REFUSE rather than grade (2026-12-04):
+   *  given what it threw, null on pass or a message. When present, an
+   *  analysis that completes is the failure, and `check` is never called. */
+  refused?: (e: { code?: string; message: string }) => string | null;
 }
+
+/** The refusal an empty document must get (see the PDF battery). */
+const refusedAsEmpty =
+  (says: RegExp) =>
+  (e: { code?: string; message: string }): string | null => {
+    if (e.code !== "DOCUMENT_EMPTY") return `refused with code ${e.code}: ${e.message}`;
+    return says.test(e.message) ? null : `the refusal does not say why: ${e.message}`;
+  };
+/** `check` for a trap that must be refused: never reached on a pass. */
+const neverGraded = (r: AnalysisResult): string =>
+  `graded ${r.overallScore}/${r.grade} — a document with nothing in it was given a grade`;
 
 const cat = (id: string) => (r: AnalysisResult) => r.categories.find((c) => c.id === id);
 /** Does `category` carry a finding with this code? (2026-12-04) */
@@ -3973,6 +3988,41 @@ const SAMPLES: Sample[] = [
       return noAccusation(r);
     },
   },
+  // ---- 2026-12-04 (accuracy review): nothing in it is not a grade ----
+  {
+    file: "synthetic-293-pptx-no-slides.pptx",
+    truth:
+      "A presentation file with no slides in it. It graded 79/C for its missing title — a judgement on a deck that has nothing to judge (accuracy review, 2026-12-04). A document with nothing in it is refused, with a message that says it has no slides.",
+    build: () => pptx([], { title: null }),
+    check: neverGraded,
+    refused: refusedAsEmpty(/no slides/i),
+  },
+  {
+    file: "synthetic-294-xlsx-empty-workbook.xlsx",
+    truth:
+      'A new workbook saved without anything typed into it: one sheet, no cells, no pictures. It graded 100/A — "cleared every automated WCAG check" — because there was nothing in it to fail. That is not a pass. It is refused, with a message that says the workbook is empty.',
+    build: () => xlsx([{ name: "Sheet1", rows: [] }], { title: "Orchard Counts" }),
+    check: neverGraded,
+    refused: refusedAsEmpty(/empty|nothing in/i),
+  },
+  {
+    file: "synthetic-295-docx-nothing-in-the-body.docx",
+    truth:
+      "A Word document with a title in its properties and nothing in its body: no words, no picture, no table. It graded as a document. It is refused, with a message that says there is nothing in it.",
+    build: () => docx("<w:p/>", { title: "Orchard Committee Report" }),
+    check: neverGraded,
+    refused: refusedAsEmpty(/nothing in|no text/i),
+  },
+  {
+    file: "synthetic-296-xlsx-one-cell-twin.xlsx",
+    truth:
+      "The other side of synthetic-294: a workbook with a single word in a single cell. Small is not empty — anything in it is content, and it is analysed and graded like any workbook.",
+    build: () => xlsx([{ name: "Counts", rows: [["Pears"]] }], { title: "Orchard Counts" }),
+    check: (r) =>
+      r.categories.length > 0 && typeof r.overallScore === "number"
+        ? null
+        : "a workbook with one cell in it was not analysed",
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
@@ -4139,6 +4189,22 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
  *  docs/brief/checker-brief.template.html (build-brief fails otherwise). */
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-293-pptx-no-slides.pptx": {
+    label: "PowerPoint: a deck with no slides — refused, not graded",
+    chip: "caught",
+  },
+  "synthetic-294-xlsx-empty-workbook.xlsx": {
+    label: "Excel: a workbook with nothing typed into it — refused, not graded 100",
+    chip: "caught",
+  },
+  "synthetic-295-docx-nothing-in-the-body.docx": {
+    label: "Word: a document with nothing in its body — refused, not graded",
+    chip: "caught",
+  },
+  "synthetic-296-xlsx-one-cell-twin.xlsx": {
+    label: "Excel: one word in one cell — small is not empty, so it is checked",
+    chip: "held",
+  },
   "synthetic-287-docx-text-box-with-words-and-a-described-picture.docx": {
     label: "Word: a text box holding a sentence and a described picture — nothing undescribed",
     chip: "held",
@@ -4654,15 +4720,21 @@ async function main() {
     try {
       const r = await analyzeDocument(buf, s.file);
       resultsByFile.set(s.file, r);
-      const problem = s.check(r);
+      const problem = s.refused ? neverGraded(r) : s.check(r);
       if (problem === null) verdict = `PASS    ${String(r.overallScore).padStart(3)}/${r.grade}`;
       else {
         verdict = `FAIL    ${String(r.overallScore).padStart(3)}/${r.grade}  ${problem}`;
         hardFailures++;
       }
     } catch (e: any) {
-      verdict = `THREW   ${e?.message ?? e}`;
-      hardFailures++;
+      const problem = s.refused
+        ? s.refused({ code: e?.code, message: String(e?.message ?? e) })
+        : `THREW   ${e?.message ?? e}`;
+      if (problem === null) verdict = "PASS    refused";
+      else {
+        verdict = s.refused ? `FAIL    refused  ${problem}` : problem;
+        hardFailures++;
+      }
     }
     rows.push(`${verdict.padEnd(72)} ${s.file}`);
     rows.push(`        truth: ${s.truth}`);
@@ -4728,6 +4800,36 @@ async function main() {
     }
     console.log(
       `advisory labels: every 100 that reported something says so (${overstated} overstatement(s))`,
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // BATTERY-WIDE INVARIANT (2026-12-04): a report may not carry a Critical
+  // or Moderate category beside a verdict of "no automated failures".
+  //
+  // The grade is capped by its worst category, and the verdict panel lists
+  // what failed. When a category is marked Critical and the verdict lists
+  // nothing, the report says "there is a serious problem" and "nothing was
+  // found" on one page — a blank tagged page did exactly that (69/D, Text
+  // Extractability Critical, no failure named). A deduction the verdict
+  // cannot attribute may not move the grade.
+  // ------------------------------------------------------------------
+  {
+    let unattributed = 0;
+    for (const [file, r] of resultsByFile) {
+      if (r.conformance?.status !== "no-automated-failures") continue;
+      const bad = (r.categories ?? []).filter(
+        (c) => c.severity === "Critical" || c.severity === "Moderate",
+      );
+      if (bad.length === 0) continue;
+      console.error(
+        `UNATTRIBUTED  ${file}: ${bad.map((c) => `${c.id} ${c.score}/${c.severity}`).join(", ")} beside a verdict of no automated failures`,
+      );
+      unattributed++;
+      hardFailures++;
+    }
+    console.log(
+      `verdict and grade agree: no Critical or Moderate category without a named failure (${unattributed} disagreement(s))`,
     );
   }
 

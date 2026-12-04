@@ -116,7 +116,7 @@ const ANALYSIS_ERRORS: Json = {
   "413": errorResponse("The document is larger than the limit (`FILE_TOO_LARGE`)."),
   "415": errorResponse("Auditing this format is switched off on this server (`FORMAT_DISABLED`)."),
   "422": errorResponse(
-    "The document could not be audited: password-protected (`FILE_ENCRYPTED`) or corrupt / unreadable (`FILE_UNREADABLE`).",
+    "The document could not be audited: password-protected (`FILE_ENCRYPTED`), corrupt / unreadable (`FILE_UNREADABLE`), or with nothing in it to check — no pages, blank pages, no slides, an empty workbook (`FILE_EMPTY`).",
   ),
   "429": RATE_LIMITED,
   "500": INTERNAL,

@@ -233,6 +233,26 @@ export function textMarkedAsArtifact(
 }
 
 /**
+ * A tagged PDF with no text and no stored picture: whatever is on its pages
+ * is DRAWN — lines, shapes, fills (a blank file never gets here: it is
+ * refused, emptyDocument.ts). "described" when the tags hold at least one
+ * figure and every figure has a text alternative; "undescribed" otherwise;
+ * null when this is not that kind of document.
+ *
+ * Shared by the text-extractability scorer and the conformance gate so the
+ * grade never counts what the verdict does not name (2026-12-04: such a page
+ * was Critical beside "no automated failures").
+ */
+export function drawingsOnlyDocument(
+  qpdf: { hasStructTree: boolean; imageObjectCount: number; images: Array<{ hasAlt: boolean }> },
+  pdfjs: { error?: string | null; textLength: number; imageCount: number },
+): "described" | "undescribed" | null {
+  if (pdfjs.error || !qpdf.hasStructTree) return null;
+  if (pdfjs.textLength !== 0 || pdfjs.imageCount > 0 || qpdf.imageObjectCount > 0) return null;
+  return qpdf.images.length > 0 && qpdf.images.every((f) => f.hasAlt) ? "described" : "undescribed";
+}
+
+/**
  * Does this table have header cells where a header is?
  *
  * `hasHeaders` says only that a <TH> exists somewhere in the table. One in

@@ -146,6 +146,11 @@ export interface PdfjsResult {
    *  payloads. */
   pagePictureCount?: number;
   pagePicturePages?: number[];
+  /** Did any page put anything on paper — text, an image of any kind, a
+   *  filled or stroked path, a shading? False only when every page's drawing
+   *  instructions paint nothing at all: blank pages (emptyDocument.ts,
+   *  2026-12-04). Absent on stored payloads and when pdf.js failed. */
+  paintedSomething?: boolean;
   // PDF/UA-1 identifier from the XMP metadata (pdfuaid:part). pdfjs parses the
   // XMP stream; `qpdf --json` (no stream-data flag) cannot expose it, so this
   // is the authoritative source for the PDF/UA conformance claim.
@@ -746,6 +751,34 @@ export async function analyzeWithPdfjs(
     let fontResolutionFailed = false;
     const emptyPageSet = new Set(result.emptyPages);
     const imageOnlyPages: number[] = [];
+    // Every operation that leaves a mark on the page (see paintedSomething).
+    const markingOps = new Set(
+      [
+        OPS.stroke,
+        OPS.closeStroke,
+        OPS.fill,
+        OPS.eoFill,
+        OPS.fillStroke,
+        OPS.eoFillStroke,
+        OPS.closeFillStroke,
+        OPS.closeEOFillStroke,
+        OPS.shadingFill,
+        OPS.showText,
+        OPS.showSpacedText,
+        OPS.nextLineShowText,
+        OPS.nextLineSetSpacingShowText,
+        OPS.paintImageXObject,
+        OPS.paintJpegXObject,
+        OPS.paintImageXObjectRepeat,
+        OPS.paintImageMaskXObject,
+        OPS.paintImageMaskXObjectGroup,
+        OPS.paintImageMaskXObjectRepeat,
+        OPS.paintInlineImageXObject,
+        OPS.paintInlineImageXObjectGroup,
+        OPS.paintSolidColorImageMask,
+      ].filter((v) => v !== undefined),
+    );
+    let paintedSomething = false;
     let pagePictureCount = 0;
     const pagePicturePages: number[] = [];
     for (let i = 1; i <= doc.numPages; i++) {
@@ -787,6 +820,7 @@ export async function analyzeWithPdfjs(
       } catch {}
       for (let j = 0; j < ops.fnArray.length; j++) {
         const fn = ops.fnArray[j];
+        if (!paintedSomething && markingOps.has(fn)) paintedSomething = true;
         // Marked-content tracking. BMC and BDC push onto the stack, EMC pops.
         // pdfjs-dist normalizes the tag (args[0]) as either a plain string
         // ("P", "Artifact") or a {name: string} object depending on how the
@@ -1005,6 +1039,7 @@ export async function analyzeWithPdfjs(
     }
     result.imageOnlyPages = imageOnlyPages;
     result.pagePictureCount = pagePictureCount;
+    result.paintedSomething = paintedSomething;
     result.pagePicturePages = pagePicturePages;
     result.imageCount = imageCount;
     result.tableRegions = tableRegions;

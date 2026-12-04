@@ -5366,6 +5366,83 @@
         "form_accessibility": "null|none"
       }
     },
+    "synthetic-290-no-pages.pdf": {
+      "error": "This PDF has no pages, so there is nothing in it to check."
+    },
+    "synthetic-291-three-blank-tagged-pages.pdf": {
+      "error": "This PDF's 3 pages are blank: there is no text, no picture and nothing drawn on any of them, so there is nothing to check."
+    },
+    "synthetic-292-one-drawing-and-no-words-twin.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "0|Critical",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "0|Critical",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-293-pptx-no-slides.pptx": {
+      "error": "This presentation has no slides, so there is nothing in it to check."
+    },
+    "synthetic-294-xlsx-empty-workbook.xlsx": {
+      "error": "This workbook is empty: its one sheet has nothing in any cell, and there are no pictures or charts, so there is nothing to check."
+    },
+    "synthetic-295-docx-nothing-in-the-body.docx": {
+      "error": "This Word document has nothing in it: no text, no pictures and no tables, so there is nothing to check."
+    },
+    "synthetic-296-xlsx-one-cell-twin.xlsx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "sheet_names": "null|none",
+        "table_markup": "null|none",
+        "alt_text": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "25|Critical",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No scored issues",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "null|none",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "100|No issues found",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
     "synthetic-30-untagged-link.pdf": {
       "score": 69,
       "grade": "D",

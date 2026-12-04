@@ -49,6 +49,7 @@ import {
   type PdfjsProgress,
 } from "./pdfjsService.js";
 import { scoreDocument, type ScoringResult } from "./scorer.js";
+import { EmptyDocumentError, pdfEmptiness } from "./emptyDocument.js";
 import { ANALYSIS } from "#config";
 import { clipLongStrings, resultTooLarge, RESULT_TOO_LARGE_MESSAGE } from "./resultLimits.js";
 
@@ -182,6 +183,11 @@ export async function analyzePdfInProcess(
     error.code = "PDF_PARSE_FAILED";
     throw error;
   }
+
+  // A PDF with nothing in it — no pages, or pages nothing is painted on — is
+  // refused, not graded (emptyDocument.ts, 2026-12-04).
+  const empty = pdfEmptiness(qpdfResult, pdfjsResult);
+  if (empty) throw new EmptyDocumentError(empty);
 
   // No single string in a result is longer than
   // ANALYSIS.MAX_RESULT_STRING_CHARS — a document's "title" can be megabytes

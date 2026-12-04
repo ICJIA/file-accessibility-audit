@@ -46,6 +46,7 @@ import {
   textMarkedAsArtifact,
   documentIsPicturesOfPages,
   hasHeaderStructure,
+  drawingsOnlyDocument,
   untaggedContentImageCount,
 } from "./common.js";
 import { WCAG_UNDERSTANDING_SLUGS } from "@file-audit/shared";
@@ -277,6 +278,22 @@ export function evaluateConformance(
         true,
       );
     }
+  }
+
+  // 0c. A tagged document with no text and no stored picture, whose drawn
+  //     content nothing describes (2026-12-04). The scorer marks Text
+  //     Extractability Critical for it; the verdict has to name why, or the
+  //     report says "serious problem" and "nothing found" at once. Likely,
+  //     not confirmed: whether the drawing carries meaning needs a person.
+  if (drawingsOnlyDocument(qpdf, pdfjs) === "undescribed") {
+    add(
+      "1.1.1",
+      "Non-text Content",
+      "A",
+      "text_extractability",
+      "No text was found and there are no stored pictures: what is on the pages is drawn with lines, shapes and fills, and nothing in the tags describes it, so a screen reader has nothing to read. If the drawing carries meaning it has no text alternative.",
+      true,
+    );
   }
 
   // 1. Untagged document — no structure tree at all, OR a StructTreeRoot that

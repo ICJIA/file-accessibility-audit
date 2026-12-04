@@ -39,6 +39,10 @@ const REFUSAL_CODES = new Set([
 ]);
 
 const PARSE_CODES = new Set([
+  // An empty document (no pages, blank pages, no slides, an empty workbook)
+  // is recorded with the files that could not be read: an audit was
+  // attempted and there was nothing to read (2026-12-04).
+  "DOCUMENT_EMPTY",
   "PDF_PARSE_FAILED",
   "DOCX_PARSE_FAILED",
   "PPTX_PARSE_FAILED",

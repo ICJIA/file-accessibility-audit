@@ -73,6 +73,10 @@ export interface XlsxAnalysis {
     defaultNamed: boolean;
     mergedRangeCount: number;
     usedRangeCellCount: number;
+    /** Cells actually present in the sheet's part. `usedRangeCellCount` can
+     *  be 1 for a sheet with nothing in it (Excel declares the range "A1");
+     *  this is 0 then (emptyDocument.ts, 2026-12-04). */
+    cellCount?: number;
     hasDefinedTable: boolean;
     /** Sheet carries a pivot-table relationship (pivots materialize as plain
      *  cells — "Insert → Table" advice is wrong for them). */
@@ -518,6 +522,7 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
       defaultNamed: DEFAULT_SHEET_NAME_RE.test(name),
       mergedRangeCount: merged,
       usedRangeCellCount,
+      cellCount: realCellCount,
       hasDefinedTable: sheetRels.some((r) => /\/table$/.test(r.type)),
       hasPivot: sheetRels.some((r) => /\/pivotTable$/.test(r.type)),
       firstDataRow: firstData.row,

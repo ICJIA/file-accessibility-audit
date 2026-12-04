@@ -550,7 +550,23 @@ interface Sample {
    *  There is no "observe only" result (removed 2026-12-04): a check that
    *  cannot fail proves nothing, and nine of them had been counted as traps. */
   check: (r: AnalysisResult) => string | null;
+  /** For a document the checker must REFUSE rather than grade (2026-12-04):
+   *  given what it threw, null on pass or a message. When present, an
+   *  analysis that completes is the failure, and `check` is never called. */
+  refused?: (e: { code?: string; message: string }) => string | null;
 }
+
+/** The refusal an empty document must get: the DOCUMENT_EMPTY code, and a
+ *  message that says what is missing in the document's own terms. */
+const refusedAsEmpty =
+  (says: RegExp) =>
+  (e: { code?: string; message: string }): string | null => {
+    if (e.code !== "DOCUMENT_EMPTY") return `refused with code ${e.code}: ${e.message}`;
+    return says.test(e.message) ? null : `the refusal does not say why: ${e.message}`;
+  };
+/** `check` for a trap that must be refused: never reached on a pass. */
+const neverGraded = (r: AnalysisResult): string =>
+  `graded ${r.overallScore}/${r.grade} — a document with nothing in it was given a grade`;
 
 const cat = (id: string) => (r: AnalysisResult) => r.categories.find((c) => c.id === id);
 const allFindings = (r: AnalysisResult) => r.categories.flatMap((c) => c.findings).join("\n");
@@ -848,6 +864,29 @@ function nestedFigureDoc(outerAlt: string | undefined): Buffer {
       "<< /Type /StructElem /S /Figure /P 8 0 R /Pg 3 0 R /K 1 >>",
     ],
     "<< /Title (Garden Report) >>",
+  );
+}
+
+/** A tagged, titled one-page document whose only content is a bar chart
+ *  drawn with four filled rectangles — no text and no stored image.
+ *  `described` puts the drawing inside a <Figure> with a description. */
+function drawingOnlyDoc(opts: { described: boolean }): Buffer {
+  const bars =
+    "0.2 0.4 0.7 rg\n100 300 60 120 re f\n180 300 60 200 re f\n260 300 60 80 re f\n340 300 60 260 re f\n";
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents 4 0 R /StructParents 0 >>",
+      stream(opts.described ? `/Figure << /MCID 0 >> BDC\n${bars}EMC\n` : bars),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 7 0 R >>",
+      `<< /Type /StructElem /S /Document /P 5 0 R /K [${opts.described ? "8 0 R" : ""}] >>`,
+      `<< /Nums [0 [${opts.described ? "8 0 R" : ""}]] >>`,
+      opts.described
+        ? "<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K 0 /Alt (Bar chart of crates packed by four orchards; the fourth orchard packed the most.) >>"
+        : "<< /Comment (not used) >>",
+    ],
+    "<< /Title (Crates Packed by Orchard) >>",
   );
 }
 
@@ -6307,6 +6346,98 @@ const SAMPLES: Sample[] = [
       return namesCriterion(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
     },
   },
+  // ---- 2026-12-04 (accuracy review): nothing in it is not a grade ----
+  {
+    file: "synthetic-290-no-pages.pdf",
+    truth:
+      "A valid PDF with no pages in it at all. There is nothing to read, so there is nothing to grade — but the checker graded it 55/F and listed four WCAG criteria failed by a document that does not exist (accuracy review, 2026-12-04). It is refused, the way a file that cannot be read is refused, with a message that says it has no pages.",
+    build: () =>
+      buildPdf(
+        ["<< /Type /Catalog /Pages 2 0 R /Lang (en-US) >>", "<< /Type /Pages /Kids [] /Count 0 >>"],
+        "<< /Title (Nothing Yet) >>",
+      ),
+    check: neverGraded,
+    refused: refusedAsEmpty(/no pages/i),
+  },
+  {
+    file: "synthetic-291-three-blank-tagged-pages.pdf",
+    truth:
+      'Three pages with nothing on them — no text, no picture, nothing drawn — in a file that is otherwise in order: tagged, titled, a language declared. It graded 69/D, "critical accessibility issues: Text Extractability", in a report whose verdict panel said no automated WCAG failures were detected: a judgement, and two that disagreed, about blank paper. A document with nothing in it is refused with a message that says so.',
+    build: () => {
+      const objs = [
+        "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 3 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+        "<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R] /Count 3 >>",
+        "<< /Type /StructTreeRoot /K 4 0 R >>",
+        "<< /Type /StructElem /S /Document /P 3 0 R /K [] >>",
+      ];
+      for (let k = 0; k < 3; k++)
+        objs.push(
+          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents ${6 + 2 * k} 0 R >>`,
+          stream("\n"),
+        );
+      return buildPdf(objs, "<< /Title (Minutes of the Allotment Society) >>");
+    },
+    check: neverGraded,
+    refused: refusedAsEmpty(/blank|nothing on/i),
+  },
+  {
+    file: "synthetic-292-one-drawing-and-no-words-twin.pdf",
+    truth:
+      "The other side of synthetic-291: one page with no text and no picture on it, but something IS drawn — a bar chart made of four filled rectangles. That is content (and content with no text alternative, which is the finding). A page that has anything on it is never refused as blank: it is analysed and graded.",
+    build: () =>
+      buildPdf(
+        [
+          "<< /Type /Catalog /Pages 2 0 R /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+          "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents 4 0 R >>",
+          stream(
+            "0.2 0.4 0.7 rg\n100 300 60 120 re f\n180 300 60 200 re f\n260 300 60 80 re f\n340 300 60 260 re f\n",
+          ),
+        ],
+        "<< /Title (Crates Packed by Orchard) >>",
+      ),
+    check: (r) =>
+      r.categories.length > 0 && typeof r.overallScore === "number"
+        ? null
+        : "a page with a drawing on it was not analysed",
+  },
+  {
+    file: "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf",
+    truth:
+      'A tagged, titled one-page PDF whose whole content is a bar chart drawn with filled rectangles: no text, no stored picture, and no figure tag describing the drawing. The report marked Text Extractability Critical (which caps the grade at D) while its verdict panel said no automated WCAG failures were detected — a serious problem and no problem, on one page. A deduction the verdict cannot name may not move the grade, so the verdict names it: drawn content with no text and no description is a likely 1.1.1 failure, shown as "likely — please verify". Text Extractability stays Critical, and the verdict and the grade agree.',
+    build: () => drawingOnlyDoc({ described: false }),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (t?.severity !== "Critical") return `text_extractability ${t?.score}/${t?.severity}`;
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.no_text_drawings_only"))
+        return "the report does not say that the page is drawings with no words";
+      if (r.conformance.status !== "fail")
+        return `a Critical category beside a verdict of ${r.conformance.status}`;
+      const f = r.conformance.failures.find(
+        (x) => x.sc === "1.1.1" && x.category === "text_extractability",
+      );
+      if (!f) return "1.1.1 was not named against text extractability";
+      return f.likely === true ? null : "the failure is not marked likely — please verify";
+    },
+  },
+  {
+    file: "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf",
+    truth:
+      "The corrected twin of synthetic-297: the same drawn bar chart, now inside a <Figure> with a description. There is still no text on the page — and nothing wrong with that: the one thing on the page has a text alternative. Text Extractability is not scored (there is no text layer to judge), alt text is 100, nothing is named in the verdict, 100/A.",
+    build: () => drawingOnlyDoc({ described: true }),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (!t || t.score !== null)
+        return `text_extractability was scored ${t?.score} for a described drawing`;
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.no_text_described_drawings"))
+        return "the report does not say why the text layer was not scored";
+      const alt = cat("alt_text")(r);
+      if (alt?.score !== 100) return `alt_text ${alt?.score}, not 100`;
+      if (r.conformance.failures.length > 0)
+        return `named: ${r.conformance.failures.map((f) => f.sc).join(", ")}`;
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -6320,6 +6451,27 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf": {
+    label:
+      "A tagged page that is one undescribed drawing — the verdict must name what the grade counts",
+    chip: "caught",
+  },
+  "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf": {
+    label: "The same drawing inside a described figure — nothing to report",
+    chip: "held",
+  },
+  "synthetic-290-no-pages.pdf": {
+    label: "A PDF with no pages — refused, not graded",
+    chip: "caught",
+  },
+  "synthetic-291-three-blank-tagged-pages.pdf": {
+    label: "Three blank pages in a tagged, titled file — refused, not graded",
+    chip: "caught",
+  },
+  "synthetic-292-one-drawing-and-no-words-twin.pdf": {
+    label: "A page with a drawing on it and no words — content, so it is checked",
+    chip: "held",
+  },
   "synthetic-285-described-figure-around-an-inner-figure.pdf": {
     label: "A described figure with a second figure tag inside it — one picture, described",
     chip: "held",
@@ -6984,6 +7136,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
   {
+    bad: "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf",
+    good: "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf",
+    category: "text_extractability",
+  },
+  {
     bad: "synthetic-286-inner-figure-under-a-placeholder-description.pdf",
     good: "synthetic-285-described-figure-around-an-inner-figure.pdf",
     category: "alt_text",
@@ -7096,15 +7253,21 @@ async function main() {
     try {
       const r = await analyzePDF(buf, s.file);
       resultsByFile.set(s.file, r);
-      const problem = s.check(r);
+      const problem = s.refused ? neverGraded(r) : s.check(r);
       if (problem === null) verdict = `PASS    ${String(r.overallScore).padStart(3)}/${r.grade}`;
       else {
         verdict = `FAIL    ${String(r.overallScore).padStart(3)}/${r.grade}  ${problem}`;
         hardFailures++;
       }
     } catch (e: any) {
-      verdict = `THREW   ${e?.message ?? e}`;
-      hardFailures++;
+      const problem = s.refused
+        ? s.refused({ code: e?.code, message: String(e?.message ?? e) })
+        : `THREW   ${e?.message ?? e}`;
+      if (problem === null) verdict = "PASS    refused";
+      else {
+        verdict = s.refused ? `FAIL    refused  ${problem}` : problem;
+        hardFailures++;
+      }
     }
     rows.push(`${verdict.padEnd(72)} ${s.file}`);
     rows.push(`        truth: ${s.truth}`);
@@ -7170,6 +7333,36 @@ async function main() {
     }
     console.log(
       `advisory labels: every 100 that reported something says so (${overstated} overstatement(s))`,
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // BATTERY-WIDE INVARIANT (2026-12-04): a report may not carry a Critical
+  // or Moderate category beside a verdict of "no automated failures".
+  //
+  // The grade is capped by its worst category, and the verdict panel lists
+  // what failed. When a category is marked Critical and the verdict lists
+  // nothing, the report says "there is a serious problem" and "nothing was
+  // found" on one page — a blank tagged page did exactly that (69/D, Text
+  // Extractability Critical, no failure named). A deduction the verdict
+  // cannot attribute may not move the grade.
+  // ------------------------------------------------------------------
+  {
+    let unattributed = 0;
+    for (const [file, r] of resultsByFile) {
+      if (r.conformance?.status !== "no-automated-failures") continue;
+      const bad = (r.categories ?? []).filter(
+        (c) => c.severity === "Critical" || c.severity === "Moderate",
+      );
+      if (bad.length === 0) continue;
+      console.error(
+        `UNATTRIBUTED  ${file}: ${bad.map((c) => `${c.id} ${c.score}/${c.severity}`).join(", ")} beside a verdict of no automated failures`,
+      );
+      unattributed++;
+      hardFailures++;
+    }
+    console.log(
+      `verdict and grade agree: no Critical or Moderate category without a named failure (${unattributed} disagreement(s))`,
     );
   }
 

@@ -1,5 +1,5 @@
 {
-  "count": 168,
+  "count": 173,
   "generated": "2026-12-04",
   "items": [
     {
@@ -848,6 +848,31 @@
       "file": "synthetic-286-inner-figure-under-a-placeholder-description.pdf",
       "label": "The same nested figures under a placeholder description — still undescribed",
       "chip": "caught"
+    },
+    {
+      "file": "synthetic-290-no-pages.pdf",
+      "label": "A PDF with no pages — refused, not graded",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-291-three-blank-tagged-pages.pdf",
+      "label": "Three blank pages in a tagged, titled file — refused, not graded",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-292-one-drawing-and-no-words-twin.pdf",
+      "label": "A page with a drawing on it and no words — content, so it is checked",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-297-tagged-drawing-with-no-words-and-no-description.pdf",
+      "label": "A tagged page that is one undescribed drawing — the verdict must name what the grade counts",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-298-tagged-drawing-described-by-its-figure-twin.pdf",
+      "label": "The same drawing inside a described figure — nothing to report",
+      "chip": "held"
     }
   ]
 }

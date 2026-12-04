@@ -1,5 +1,5 @@
 {
-  "count": 121,
+  "count": 125,
   "generated": "2026-12-04",
   "items": [
     {
@@ -607,6 +607,26 @@
     {
       "file": "synthetic-289-docx-deleted-picture-and-deleted-heading-text.docx",
       "label": "Word: a deleted picture and a deleted heading in tracked changes — not the document",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-293-pptx-no-slides.pptx",
+      "label": "PowerPoint: a deck with no slides — refused, not graded",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-294-xlsx-empty-workbook.xlsx",
+      "label": "Excel: a workbook with nothing typed into it — refused, not graded 100",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-295-docx-nothing-in-the-body.docx",
+      "label": "Word: a document with nothing in its body — refused, not graded",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-296-xlsx-one-cell-twin.xlsx",
+      "label": "Excel: one word in one cell — small is not empty, so it is checked",
       "chip": "held"
     }
   ]
