@@ -814,6 +814,7 @@ function scoreDocxLinks(a: DocxAnalysis): CategoryResult {
           kind: "link" as const,
           ...(l.url ? { url: l.url } : {}),
           ...(l.section ? { section: l.section } : {}),
+          ...(l.location ? { part: l.location } : {}),
         })),
       ),
     );

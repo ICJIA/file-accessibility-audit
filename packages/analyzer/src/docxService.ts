@@ -109,7 +109,13 @@ export interface DocxAnalysis {
   }>;
   /** Hyperlinks with display text and resolved target (null if unresolved). */
   /** `section`: the heading the link sits under (2026-12-03). */
-  links: Array<{ text: string; url: string | null; section?: string }>;
+  links: Array<{
+    text: string;
+    url: string | null;
+    section?: string;
+    /** In a page header, a footer or a note rather than the body (2026-12-04). */
+    location?: "header" | "footer" | "note";
+  }>;
   lists: {
     /** Paragraphs that are real list items (`<w:numPr>`). */
     realListItems: number;
@@ -636,14 +642,23 @@ function isFakeHeading(
  *  carry alt text or the decorative mark covers ITS members. Text boxes are
  *  text; drawings hosted inside a member's text are separate w:drawing
  *  elements and are judged by extractImages' own loop. */
+/** A group member's own name (the one Word's Selection Pane shows under the
+ *  group). Without it every member was placed by the GROUP's name, so two
+ *  undescribed pictures in one group were two identical lines (2026-12-04). */
+function memberName(cNvPr: PONode | undefined): { name?: string } {
+  const t = ((cNvPr ? attrOf(cNvPr, "name") : undefined) ?? "").replace(/\s+/g, " ").trim();
+  return t ? { name: [...t].slice(0, 40).join("") } : {};
+}
+
 function groupMemberImages(group: PONode, out: DocxAnalysis["images"]): void {
   for (const member of childrenOf(group)) {
     const tag = tagOf(member);
     if (tag === "pic" || tag === "graphicFrame") {
       const cNvPr = descendants(member, "cNvPr")[0];
-      out.push(
-        cNvPr ? drawingAltText(cNvPr) : { altText: null, decorative: false, titleOnly: false },
-      );
+      out.push({
+        ...(cNvPr ? drawingAltText(cNvPr) : { altText: null, decorative: false, titleOnly: false }),
+        ...memberName(cNvPr),
+      });
     } else if (tag === "wsp") {
       if (descendants(member, "txbxContent").some((tb) => textOf(tb).trim() !== "")) continue;
       const plain = !hasPictureFill(firstChild(member, "spPr"));
@@ -652,6 +667,7 @@ function groupMemberImages(group: PONode, out: DocxAnalysis["images"]): void {
       out.push({
         ...(cNvPr ? drawingAltText(cNvPr) : { altText: null, decorative: false, titleOnly: false }),
         ...(plain ? { drawnShape: true } : {}),
+        ...memberName(cNvPr),
       });
     } else if (tag === "grpSp") {
       const cNvPr = firstChild(member, "cNvPr");
@@ -707,7 +723,10 @@ function extractImages(body: PONode, sections?: SectionMap): DocxAnalysis["image
   const placed = (start: number, name: string | undefined, section: string | undefined) => {
     for (let i = start; i < images.length; i++) {
       const img = images[i]!;
-      if (name && img.name === undefined) img.name = name;
+      // A member of a group keeps its own name and gains the group's.
+      if (name && img.name !== undefined && img.name !== name)
+        img.name = [...`${img.name} in ${name}`].slice(0, MAX_PLACE_NAME).join("");
+      else if (name && img.name === undefined) img.name = name;
       if (section && img.section === undefined) img.section = section;
     }
   };
@@ -1934,7 +1953,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
         ? "footer"
         : "note";
     images.push(...extractImages(partRoot).map((img) => ({ ...img, location }) as const));
-    links.push(...extractLinks(partRoot, partRels));
+    links.push(...extractLinks(partRoot, partRels).map((l) => ({ ...l, location }) as const));
     const partContrast = extractContrast(
       partRoot,
       documentBg,

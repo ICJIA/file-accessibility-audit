@@ -1,5 +1,5 @@
 {
-  "count": 183,
+  "count": 184,
   "generated": "2026-12-04",
   "items": [
     {
@@ -923,6 +923,11 @@
       "file": "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf",
       "label": "Four lines of twenty outside the tags — still a moderate one",
       "chip": "caught"
+    },
+    {
+      "file": "synthetic-311-language-declared-on-the-document-tag.pdf",
+      "label": "The language declared on the top tag, not in the document settings — still declared",
+      "chip": "held"
     }
   ]
 }

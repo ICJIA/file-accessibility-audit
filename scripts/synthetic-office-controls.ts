@@ -4082,6 +4082,59 @@ const SAMPLES: Sample[] = [
         : `graded ${r.overallScore}/${r.grade}, not 89/B`;
     },
   },
+  // ---- 2026-12-04 (accuracy review): saying exactly where ----
+  {
+    file: "synthetic-312-docx-two-undescribed-pictures-in-one-group.docx",
+    truth:
+      'Two pictures grouped together, neither described, the group itself not described either. The report sends the author to each undescribed picture by the name Word shows in its Selection Pane — and it named both of these "Group 50", the group\'s name: two identical lines, and no way to tell which picture each meant (accuracy review, 2026-12-04). Each member of a group is named by its own name, with the group it is in: "Picture 51 in Group 50" and "Picture 52 in Group 50".',
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Orchard Committee Report"),
+          P(BODY_TEXT),
+          `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="1800000" cy="600000"/><wp:docPr id="50" name="Group 50"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"><wpg:wgp xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"><wpg:cNvGrpSpPr/><wpg:grpSpPr/>${[
+            51, 52,
+          ]
+            .map(
+              (id) =>
+                `<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Picture ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill/><pic:spPr/></pic:pic>`,
+            )
+            .join("")}</wpg:wgp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`,
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", styles: true },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      const where = linesOf(r, "alt_text", "docx.alt_text.where_image");
+      if (where.length !== 2) return `${where.length} pictures placed, not 2`;
+      if (where[0] === where[1]) return `both pictures are placed by the same words: ${where[0]}`;
+      return where[0]!.includes("Picture 51 in Group 50") &&
+        where[1]!.includes("Picture 52 in Group 50")
+        ? null
+        : `placed: ${JSON.stringify(where)}`;
+    },
+  },
+  {
+    file: "synthetic-313-docx-link-with-no-text-in-the-page-header.docx",
+    truth:
+      'A report whose page header holds a link with no text. An undescribed picture in a header is placed "In the header"; a link there was placed nowhere — "the link to …" and nothing else — so the author searched the body for a link that is not in it. A link in a header, footer or note is placed there, like a picture.',
+    build: () =>
+      docx([HEADING(1, "Orchard Committee Report"), P(BODY_TEXT), P(BODY_TEXT)].join(""), {
+        title: "Orchard Committee Report",
+        styles: true,
+        headerXml:
+          '<w:p><w:r><w:t>Orchard Committee </w:t></w:r><w:hyperlink r:id="rIdNone"><w:r><w:t></w:t></w:r></w:hyperlink></w:p>',
+      }),
+    check: (r) => {
+      const where = linesOf(r, "link_quality", "docx.link_quality.where_link");
+      if (where.length !== 1) return `${where.length} links placed, not 1`;
+      return where[0]!.startsWith("Where: In the header")
+        ? null
+        : `the link in the header is placed as: ${where[0]}`;
+    },
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
@@ -4248,6 +4301,14 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
  *  docs/brief/checker-brief.template.html (build-brief fails otherwise). */
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-312-docx-two-undescribed-pictures-in-one-group.docx": {
+    label: "Word: two undescribed pictures in one group — each named, not both called the group",
+    chip: "caught",
+  },
+  "synthetic-313-docx-link-with-no-text-in-the-page-header.docx": {
+    label: "Word: a link with no text in the page header — placed in the header",
+    chip: "caught",
+  },
   "synthetic-308-docx-language-code-that-is-no-language.docx": {
     label: "Word: a document whose language is declared as \u201cxx-XX\u201d",
     chip: "caught",

@@ -624,19 +624,25 @@ const notTaggedVerdict = (r: AnalysisResult): string | null => {
 /** The well-built document of synthetic-01 (a heading, a paragraph, a
  *  described figure). `catalogNamesTree: false` leaves the whole tag tree in
  *  the file and takes only the catalog's pointer to it away. */
-function wellBuiltDoc(opts: { catalogNamesTree: boolean; title?: string; lang?: string }): Buffer {
+function wellBuiltDoc(opts: {
+  catalogNamesTree: boolean;
+  title?: string;
+  lang?: string;
+  /** Leave /Lang off the catalog and declare it on <Document> instead. */
+  documentElementLang?: string;
+}): Buffer {
   const content =
     `/H1 << /MCID 0 >> BDC\nBT /F1 18 Tf 72 720 Td (Introduction) Tj ET\nEMC\n` +
     `/P << /MCID 1 >> BDC\nBT /F1 11 Tf 72 690 Td (${LONG("This report")}) Tj ET\nEMC\n` +
     `/Figure << /MCID 2 >> BDC\nq 80 0 0 80 72 560 cm /Im1 Do Q\nEMC\n`;
   return buildPdf(
     [
-      `<< /Type /Catalog /Pages 2 0 R${opts.catalogNamesTree ? " /StructTreeRoot 5 0 R" : ""} /MarkInfo << /Marked true >> /Lang (${opts.lang ?? "en-US"}) /ViewerPreferences << /DisplayDocTitle true >> >>`,
+      `<< /Type /Catalog /Pages 2 0 R${opts.catalogNamesTree ? " /StructTreeRoot 5 0 R" : ""} /MarkInfo << /Marked true >>${opts.documentElementLang ? "" : ` /Lang (${opts.lang ?? "en-US"})`} /ViewerPreferences << /DisplayDocTitle true >> >>`,
       "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
       "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> /XObject << /Im1 11 0 R >> >> /Contents 4 0 R /StructParents 0 /Tabs /S >>",
       stream(content),
       "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >>",
-      "<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R 8 0 R 12 0 R] >>",
+      `<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R 8 0 R 12 0 R]${opts.documentElementLang ? ` /Lang (${opts.documentElementLang})` : ""} >>`,
       "<< /Type /StructElem /S /H1 /P 6 0 R /Pg 3 0 R /K 0 >>",
       `<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 1 >>`,
       "<< /Nums [0 [7 0 R 8 0 R 12 0 R]] >>",
@@ -6732,6 +6738,21 @@ const SAMPLES: Sample[] = [
         : `graded ${r.overallScore}/${r.grade}, not 79/C`;
     },
   },
+  // ---- 2026-12-04 (accuracy review): the language declared on the tags ----
+  {
+    file: "synthetic-311-language-declared-on-the-document-tag.pdf",
+    truth:
+      'A well-built document whose language (en-US) is declared on the <Document> tag — the top of the tag tree — and not in the document catalog, where it usually is. The PDF format lets a tag declare the language of everything inside it, and a screen reader following the tags finds it there. The checker looked only in the catalog and reported "No language declaration found": a 3.1.1 failure and a C for a document whose every word has a declared language (accuracy review, 2026-12-04). A language on the top element of the tags is a declared language: title and language 100, nothing named, 100/A.',
+    build: () => wellBuiltDoc({ catalogNamesTree: true, documentElementLang: "en-US" }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (hasCode(r, "title_language", "pdf.title_language.language_missing"))
+        return "a language declared on the Document tag was reported as no language";
+      if (c?.score !== 100) return `title_language ${c?.score}, not 100`;
+      if (namesCriterion(r, "3.1.1", "title_language")) return "3.1.1 asserted";
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -6745,6 +6766,10 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-311-language-declared-on-the-document-tag.pdf": {
+    label: "The language declared on the top tag, not in the document settings — still declared",
+    chip: "held",
+  },
   "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf": {
     label: "Nine tenths of the text painted outside the tags — not a moderate problem",
     chip: "caught",

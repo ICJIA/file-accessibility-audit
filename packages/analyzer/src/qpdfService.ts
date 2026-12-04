@@ -73,6 +73,9 @@ export interface QpdfResult {
   outlineCount: number;
   outlineTitles: string[];
   hasAcroForm: boolean;
+  /** The document's language was found on the top element(s) of the tag
+   *  tree, not in the catalog (2026-12-04). */
+  langFromStructure?: boolean;
   formFields: Array<{
     ref?: string;
     hasTU: boolean;
@@ -1585,6 +1588,30 @@ function parseQpdfJson(json: any): QpdfResult {
             }
           }
         }
+      }
+    }
+
+    // The language declared on the tags' top element (2026-12-04). The
+    // catalog's /Lang is where a document's language usually is, but ISO
+    // 32000 (14.9.2) lets a structure element declare it for everything it
+    // holds, and some tools put it only on <Document>. When the catalog says
+    // nothing and EVERY top-level element of the tree declares a language,
+    // all the tagged content has one a screen reader can find: that is a
+    // declared language (WCAG 3.1.1), and was reported as none. One
+    // language is taken — the first — as the document's.
+    if (!result.hasLang && structTreeRoot) {
+      const rootKids = structTreeRoot["/K"];
+      const top = (Array.isArray(rootKids) ? rootKids : rootKids ? [rootKids] : [])
+        .map((k: unknown) => (typeof k === "string" ? resolveRef(k, objects) : k))
+        .filter((k: any) => k && typeof k === "object" && k["/S"] !== undefined);
+      const langs = top.map((k: any) => {
+        const v = resolveScalar(k["/Lang"]);
+        return typeof v === "string" ? v.replace(/^u:/, "").trim() : "";
+      });
+      if (langs.length > 0 && langs.every((l: string) => l !== "")) {
+        result.hasLang = true;
+        result.lang = langs[0]!;
+        result.langFromStructure = true;
       }
     }
 

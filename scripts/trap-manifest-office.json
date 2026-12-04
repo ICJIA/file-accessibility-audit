@@ -1,5 +1,5 @@
 {
-  "count": 127,
+  "count": 129,
   "generated": "2026-12-04",
   "items": [
     {
@@ -637,6 +637,16 @@
     {
       "file": "synthetic-308-docx-language-code-that-is-no-language.docx",
       "label": "Word: a document whose language is declared as “xx-XX”",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-312-docx-two-undescribed-pictures-in-one-group.docx",
+      "label": "Word: two undescribed pictures in one group — each named, not both called the group",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-313-docx-link-with-no-text-in-the-page-header.docx",
+      "label": "Word: a link with no text in the page header — placed in the header",
       "chip": "caught"
     }
   ]
