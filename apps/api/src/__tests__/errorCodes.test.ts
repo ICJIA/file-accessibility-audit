@@ -9,7 +9,7 @@
  * UNCHANGED where a client is known to read them.
  */
 import { DEPLOY } from "#config";
-import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from "vitest";
 import { mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -41,11 +41,24 @@ let baseUrl = "";
 let codes: readonly string[];
 let slots: typeof import("../services/uploadSlots.js");
 let tee: { uninstall(): void } | undefined;
+let resetShareLimit: () => void;
 
 beforeAll(async () => {
   mkdirSync(root, { recursive: true });
   ({ API_ERROR_CODES: codes } = await import("../services/apiError.js"));
   slots = await import("../services/uploadSlots.js");
+  // The share limit is 3 in this file and its count lives in the limiter the
+  // app uses. Two tests spend it on purpose; without a reset, whichever test
+  // posts to /api/reports after them gets their 429 (seen under a shuffle).
+  // The limiter is not weakened: each test starts with the full allowance
+  // and the two limit tests still have to exhaust it themselves.
+  const { reportsLimiter, ipKey } = await import("../middleware/rateLimiter.js");
+  const { guardKey } = await import("../services/clientKey.js");
+  resetShareLimit = () => {
+    for (const ip of ["127.0.0.1", "::ffff:127.0.0.1", "::1"]) {
+      reportsLimiter.resetKey(guardKey(ipKey({ ip })));
+    }
+  };
   const { createApp } = await import("../app.js");
   await new Promise<void>((r) => {
     server = createApp({ isDraining: () => drain.on }).listen(0, "127.0.0.1", r);
@@ -58,6 +71,8 @@ afterAll(async () => {
   await new Promise((r) => server.close(r));
   rmSync(root, { recursive: true, force: true });
 });
+
+beforeEach(() => resetShareLimit());
 
 afterEach(() => {
   tee?.uninstall();

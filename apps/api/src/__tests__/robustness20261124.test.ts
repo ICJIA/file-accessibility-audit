@@ -115,6 +115,13 @@ const alive = (pid: number): boolean => {
 
 const readPid = () => Number(readFileSync(pidFile, "utf8").trim());
 
+/** The temp copies veraPDF is given. The folder is made by the first run that
+ *  writes one, so before any run there is no folder — and no copies. */
+const tempCopies = (): string[] => {
+  const dir = `${root}/tmp/file-audit-tmp`;
+  return existsSync(dir) ? readdirSync(dir) : [];
+};
+
 describe("a. a refused audit stops its veraPDF run", () => {
   it("the analysis line is full (503): the veraPDF process is killed, its slot and temp copy released", async () => {
     const { performAudit } = await import("../services/analyzeCore.js");
@@ -132,7 +139,7 @@ describe("a. a refused audit stops its veraPDF run", () => {
     await until(() => !alive(pid));
     expect(Date.now() - started).toBeLessThan(10_000);
     // The temp copy of the document is gone…
-    await until(() => readdirSync(`${root}/tmp/file-audit-tmp`).length === 0);
+    await until(() => tempCopies().length === 0);
 
     // …and the single veraPDF slot is free: the next audit's check starts at
     // once instead of queueing behind a run nobody is waiting for.
@@ -163,7 +170,7 @@ describe("a. a refused audit stops its veraPDF run", () => {
     await expect(performAudit(PDF, "a.pdf", false)).rejects.toThrow("encrypted");
     const pid = readPid();
     await until(() => !alive(pid));
-    await until(() => readdirSync(`${root}/tmp/file-audit-tmp`).length === 0);
+    await until(() => tempCopies().length === 0);
     expect(error.mock.calls.flat().join(" ")).not.toMatch(/veraPDF invocation failed/);
   });
 
@@ -174,7 +181,7 @@ describe("a. a refused audit stops its veraPDF run", () => {
     const verdict = await runVeraPdfChecksOnBuffer(PDF, { wcag: false, signal: abort.signal });
     expect(verdict.pdfUa.available).toBe(false);
     expect(existsSync(pidFile)).toBe(false);
-    expect(readdirSync(`${root}/tmp/file-audit-tmp`)).toEqual([]);
+    expect(tempCopies()).toEqual([]);
   });
 });
 
