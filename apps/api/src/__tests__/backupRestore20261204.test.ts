@@ -51,43 +51,44 @@ const count = (file: string): number => {
 };
 
 describe("restore-db.sh refuses to restore under a running writer", () => {
-  it.skipIf(!hasLsof)(
-    "refuses while a process has the database open, and changes nothing",
-    async () => {
-      const dir = join(box, "busy");
-      const db = join(dir, "audit.db");
-      spawnSync("mkdir", ["-p", dir]);
-      makeDb(db, 10);
-      const snap = join(dir, "backups", backup(db, join(dir, "backups")));
-      // A separate process that keeps the database open, as the API does.
-      const holder = spawn(
-        process.execPath,
-        [
-          "-e",
-          `const D=require(${JSON.stringify(require.resolve("better-sqlite3"))});const d=new D(${JSON.stringify(db)});d.prepare("SELECT 1").get();console.log("open");setInterval(()=>{},1000);`,
-        ],
-        { stdio: ["ignore", "pipe", "inherit"] },
-      );
-      await new Promise<void>((r) => holder.stdout.once("data", () => r()));
-      try {
-        const res = spawnSync("bash", [RESTORE, snap, db], { encoding: "utf8" });
-        expect(res.status).toBe(1);
-        expect(res.stderr).toContain("REFUSED — the database is open in process(es)");
-        expect(res.stderr).toContain(String(holder.pid));
-        expect(res.stderr).toContain("Nothing has been changed");
-        expect(readdirSync(dir).filter((f) => f.includes("pre-restore"))).toEqual([]);
-        expect(count(db)).toBe(10);
+  it("refuses while a process has the database open, and changes nothing", async () => {
+    // Not skipped where neither tool exists: without one the script cannot
+    // protect a restore at all, and that should be seen, not passed over.
+    expect(hasLsof, "lsof or fuser must be installed for restore-db.sh to detect a writer").toBe(
+      true,
+    );
+    const dir = join(box, "busy");
+    const db = join(dir, "audit.db");
+    spawnSync("mkdir", ["-p", dir]);
+    makeDb(db, 10);
+    const snap = join(dir, "backups", backup(db, join(dir, "backups")));
+    // A separate process that keeps the database open, as the API does.
+    const holder = spawn(
+      process.execPath,
+      [
+        "-e",
+        `const D=require(${JSON.stringify(require.resolve("better-sqlite3"))});const d=new D(${JSON.stringify(db)});d.prepare("SELECT 1").get();console.log("open");setInterval(()=>{},1000);`,
+      ],
+      { stdio: ["ignore", "pipe", "inherit"] },
+    );
+    await new Promise<void>((r) => holder.stdout.once("data", () => r()));
+    try {
+      const res = spawnSync("bash", [RESTORE, snap, db], { encoding: "utf8" });
+      expect(res.status).toBe(1);
+      expect(res.stderr).toContain("REFUSED — the database is open in process(es)");
+      expect(res.stderr).toContain(String(holder.pid));
+      expect(res.stderr).toContain("Nothing has been changed");
+      expect(readdirSync(dir).filter((f) => f.includes("pre-restore"))).toEqual([]);
+      expect(count(db)).toBe(10);
 
-        // --force restores anyway, and says what it is doing.
-        const forced = spawnSync("bash", [RESTORE, "--force", snap, db], { encoding: "utf8" });
-        expect(forced.status, forced.stderr).toBe(0);
-        expect(forced.stderr).toContain("restoring anyway (--force)");
-      } finally {
-        holder.kill("SIGKILL");
-      }
-    },
-    60_000,
-  );
+      // --force restores anyway, and says what it is doing.
+      const forced = spawnSync("bash", [RESTORE, "--force", snap, db], { encoding: "utf8" });
+      expect(forced.status, forced.stderr).toBe(0);
+      expect(forced.stderr).toContain("restoring anyway (--force)");
+    } finally {
+      holder.kill("SIGKILL");
+    }
+  }, 60_000);
 
   it("restores when nothing has the database open", () => {
     const dir = join(box, "idle");

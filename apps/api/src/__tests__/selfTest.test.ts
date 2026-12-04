@@ -13,6 +13,7 @@ import { runMigrations } from "../db/migrations.js";
 import { analyzePDF } from "../services/pdfAnalyzer.js";
 import { buildSelfTestPdf, createSelfTest } from "../services/selfTest.js";
 import { createStatusService } from "../services/status.js";
+import { skipUnlessAvailable } from "./helpers/requiredTools.js";
 
 const hasQpdf = spawnSync("qpdf", ["--version"]).status === 0;
 
@@ -29,7 +30,7 @@ describe("the test document", () => {
     }
   });
 
-  it.skipIf(!hasQpdf)("qpdf finds nothing wrong with it", () => {
+  it.skipIf(skipUnlessAvailable("qpdf", hasQpdf))("qpdf finds nothing wrong with it", () => {
     const dir = mkdtempSync(join(tmpdir(), "self-test-pdf-"));
     try {
       writeFileSync(join(dir, "t.pdf"), buildSelfTestPdf());
@@ -42,7 +43,7 @@ describe("the test document", () => {
     }
   });
 
-  it.skipIf(!hasQpdf)(
+  it.skipIf(skipUnlessAvailable("qpdf", hasQpdf))(
     "goes through the real analysis path — child process, qpdf, pdf.js, scorer — and comes back",
     async () => {
       const result = await analyzePDF(buildSelfTestPdf(), "self-test.pdf");
