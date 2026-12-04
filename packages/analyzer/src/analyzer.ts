@@ -12,6 +12,7 @@ import {
   analyzePDF,
   acquireSemaphore,
   releaseSemaphore,
+  type SlotCaller,
   type AnalysisResult,
 } from "./pdfAnalyzer.js";
 import { readCapped } from "./docxService.js";
@@ -194,7 +195,7 @@ export async function analyzeDocument(
   buffer: Buffer,
   filename: string,
   /** A PDF's page-by-page progress (2026-12-03); Office files report none. */
-  opts: { onPage?: PdfjsProgress } = {},
+  opts: { onPage?: PdfjsProgress; caller?: SlotCaller } = {},
 ): Promise<AnalysisResult> {
   const type = await detectFileType(buffer);
 
@@ -216,7 +217,8 @@ export async function analyzeDocument(
     // timed-out analysis can't keep burning CPU while its concurrency slot is
     // already free for the next request. Route error handling already maps
     // 503 (semaphore full) and 504 (timeout).
-    await acquireSemaphore();
+    await acquireSemaphore(opts.caller);
+    const slotStart = Date.now();
     try {
       const { pageCount, metadata, scoring } = await runOoxmlInWorker(
         "docx",
@@ -231,7 +233,7 @@ export async function analyzeDocument(
         ...scoring,
       };
     } finally {
-      releaseSemaphore();
+      releaseSemaphore(opts.caller, Date.now() - slotStart);
     }
   }
 
@@ -244,7 +246,8 @@ export async function analyzeDocument(
     }
     // Same shared concurrency budget + child-process-enforced wall-clock
     // timeout as DOCX above.
-    await acquireSemaphore();
+    await acquireSemaphore(opts.caller);
+    const slotStart = Date.now();
     try {
       const { pageCount, metadata, scoring } = await runOoxmlInWorker(
         "pptx",
@@ -259,7 +262,7 @@ export async function analyzeDocument(
         ...scoring,
       };
     } finally {
-      releaseSemaphore();
+      releaseSemaphore(opts.caller, Date.now() - slotStart);
     }
   }
 
@@ -272,7 +275,8 @@ export async function analyzeDocument(
     }
     // Same shared concurrency budget + child-process-enforced wall-clock
     // timeout as DOCX/PPTX above.
-    await acquireSemaphore();
+    await acquireSemaphore(opts.caller);
+    const slotStart = Date.now();
     try {
       const { pageCount, metadata, scoring } = await runOoxmlInWorker(
         "xlsx",
@@ -287,7 +291,7 @@ export async function analyzeDocument(
         ...scoring,
       };
     } finally {
-      releaseSemaphore();
+      releaseSemaphore(opts.caller, Date.now() - slotStart);
     }
   }
 

@@ -15,6 +15,18 @@ export function ipKey(req: any): string {
   return clientKeyFromIp(req?.ip);
 }
 
+/**
+ * Who a request is, for the analysis line (analyzer `SlotCaller`,
+ * 2026-12-04): the same widened key the upload guard uses, so an IPv6
+ * caller is one caller across its /56. A request with the service token is
+ * one caller, "privileged", with no per-caller limits. In memory only.
+ */
+export function slotCaller(req: any): { key: string; uncapped?: boolean } {
+  return isPrivilegedRequest(req)
+    ? { key: "privileged", uncapped: true }
+    : { key: guardKey(ipKey(req)) };
+}
+
 // ---------------------------------------------------------------------------
 // Privileged-tier bearer token
 // ---------------------------------------------------------------------------

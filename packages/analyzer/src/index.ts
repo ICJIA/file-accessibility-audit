@@ -24,6 +24,8 @@ export {
   analyzePDF,
   acquireSemaphore,
   releaseSemaphore,
+  withAnalysisSlot,
+  type SlotCaller,
   type AnalysisResult,
 } from "./pdfAnalyzer.js";
 export {

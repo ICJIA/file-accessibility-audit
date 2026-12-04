@@ -2621,6 +2621,55 @@ export const ANALYSIS = {
   MAX_QUEUED_ANALYSES: 10,
 
   /**
+   * How many of ONE caller's documents may wait in that line at once. A
+   * caller already at this number is told so (HTTP 503, like any other
+   * "busy") and the document is accepted when one of theirs finishes; a job
+   * retries by itself (ANALYZE_JOB.BUSY_RETRY_TOTAL_MS).
+   *
+   * Why (2026-12-04): the line was first-in-first-out with no idea who was
+   * asking, so one address could fill all MAX_QUEUED_ANALYSES places and
+   * every other visitor was refused at once. Six leaves room for several
+   * people behind one shared address, and four places for everyone else.
+   *
+   * The service token is not limited by this.
+   *
+   * SAFE TO CHANGE: Yes — keep it well under MAX_QUEUED_ANALYSES.
+   */
+  MAX_QUEUED_PER_CALLER: 6,
+
+  /**
+   * How many analyses ONE caller may have RUNNING at once. Further documents
+   * from that caller wait their turn, even when a slot is free.
+   *
+   * Why (2026-12-04): a review built a 41 KB PDF that holds a slot for 60–100
+   * seconds. The hourly limit counts requests, not the time they cost, so a
+   * few of those from one address held both slots, and a second address's
+   * upload waited a minute and was told the server was busy. With this at 1,
+   * one caller can never hold every slot: replayed against the fix, the
+   * second address was served while the first still had documents waiting.
+   *
+   * The cost: two people behind one shared address (an office network) who
+   * upload at the same moment are checked one after the other, not side by
+   * side. Typical documents take a few seconds. The site sends a batch one
+   * file at a time, so a single visitor never has two running anyway.
+   *
+   * The service token is not limited by this.
+   *
+   * SAFE TO CHANGE: Yes — but at MAX_CONCURRENT_ANALYSES one caller can again
+   * hold every slot.
+   */
+  MAX_RUNNING_PER_CALLER: 1,
+
+  /**
+   * How far back a caller's analysis time is remembered, for deciding whose
+   * turn is next: the free slot goes to the waiting caller that has used the
+   * least analysis time in this window. In memory only.
+   *
+   * SAFE TO CHANGE: Yes.
+   */
+  CALLER_USAGE_WINDOW_MS: 10 * 60 * 1000,
+
+  /**
    * The `Retry-After` value, in seconds, sent with every 503 that means "the
    * analysis line is full" (or a page-audit slot is busy). Without the header
    * an automated client can only guess; the fleet client honours it in full.

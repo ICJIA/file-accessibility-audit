@@ -10,7 +10,7 @@
  * synchronous path passes no hooks and behaves byte-for-byte as before.
  */
 import type { Response } from "express";
-import type { AnalysisResult, PdfjsProgress } from "@file-audit/analyzer";
+import type { AnalysisResult, PdfjsProgress, SlotCaller } from "@file-audit/analyzer";
 import { analyzeDocument, detectFileType, detectLegacyFormat } from "./analyzer.js";
 import { AUDIT_TIMEOUT_MESSAGE, unsupportedFormatMessage } from "@file-audit/shared";
 import { runVeraPdfChecksOnBuffer } from "./veraPdfBuffer.js";
@@ -51,6 +51,8 @@ export async function performAudit(
     retryBusyMs?: number;
     /** A PDF's page-by-page progress (2026-12-03). */
     onPage?: PdfjsProgress;
+    /** Who is asking, for the analysis line's per-caller rules (2026-12-04). */
+    caller?: SlotCaller;
   } = {},
 ): Promise<AnalysisResult> {
   const filename = sanitizeStoredFilename(originalname);
@@ -68,10 +70,11 @@ export async function performAudit(
   const veraAbort = new AbortController();
   const analysis = (
     opts.retryBusyMs
-      ? retryWhileBusy(() => analyzeDocument(buffer, filename, { onPage: opts.onPage }), {
-          totalMs: opts.retryBusyMs,
-        })
-      : analyzeDocument(buffer, filename, { onPage: opts.onPage })
+      ? retryWhileBusy(
+          () => analyzeDocument(buffer, filename, { onPage: opts.onPage, caller: opts.caller }),
+          { totalMs: opts.retryBusyMs },
+        )
+      : analyzeDocument(buffer, filename, { onPage: opts.onPage, caller: opts.caller })
   ).finally(() => onStep?.("analysis", "done"));
   analysis.catch(() => veraAbort.abort());
   const [result, veraChecks] = await Promise.all([

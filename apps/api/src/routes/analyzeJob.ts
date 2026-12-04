@@ -18,6 +18,7 @@ import {
   analyzeJobStatusLimiter,
   analyzeLimiter,
   isPrivilegedRequest,
+  slotCaller,
 } from "../middleware/rateLimiter.js";
 import { uploadGuardFor } from "../middleware/uploadGuard.js";
 import { uploadMiddleware } from "../middleware/uploadMiddleware.js";
@@ -83,6 +84,7 @@ router.post(
   uploadMiddleware.single("file"),
   async (req: Request, res: Response): Promise<void> => {
     const privileged = isPrivilegedRequest(req);
+    const caller = slotCaller(req);
     const file = req.file;
     if (!file) {
       res.status(400).json({ error: "No file uploaded" });
@@ -126,6 +128,7 @@ router.post(
           {
             retryBusyMs: ANALYZE_JOB.BUSY_RETRY_TOTAL_MS,
             onPage: (pass, page, of) => markPages(id, pass, page, of),
+            caller,
           },
         ),
       );

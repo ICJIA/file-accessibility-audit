@@ -1,6 +1,6 @@
 import { Router, Request, Response, type IRouter } from "express";
 import { ANALYSIS } from "#config";
-import { analyzeLimiter, isPrivilegedRequest } from "../middleware/rateLimiter.js";
+import { analyzeLimiter, isPrivilegedRequest, slotCaller } from "../middleware/rateLimiter.js";
 import { uploadGuardFor } from "../middleware/uploadGuard.js";
 import { uploadMiddleware } from "../middleware/uploadMiddleware.js";
 import { performAudit, mapAnalyzeError } from "../services/analyzeCore.js";
@@ -41,7 +41,9 @@ router.post(
       // services/analyzeCore.ts so this synchronous route and the job-model
       // progress endpoints (routes/analyzeJob.ts) can never drift. No hooks
       // here — this path behaves exactly as before.
-      const result = await performAudit(file.buffer, file.originalname, privileged);
+      const result = await performAudit(file.buffer, file.originalname, privileged, undefined, {
+        caller: slotCaller(req),
+      });
       // Sealed so POST /api/reports can tell this server's verdict from a
       // hand-written one (services/reportSeal.ts). Last step: the seal covers
       // the veraPDF verdicts performAudit attached.

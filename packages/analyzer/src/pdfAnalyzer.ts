@@ -7,17 +7,129 @@ import type { XlsxMetadata } from "./xlsxService.js";
 import type { PdfUaVerdict } from "@file-audit/shared";
 import { ANALYSIS } from "#config";
 
-// Simple semaphore for concurrency limiting with timeout
+// ---------------------------------------------------------------------------
+// The analysis line: MAX_CONCURRENT_ANALYSES running, MAX_QUEUED_ANALYSES
+// waiting, shared by every format.
+//
+// It was first-in-first-out with no idea who was asking (until 2026-12-04).
+// A review showed what that allowed from ONE address, inside every rate
+// limit: a 41 KB PDF that takes a slot for 60–100 seconds, sent a few at a
+// time, held both slots and the front of the line, and everyone else's
+// upload waited a minute and was told the server was busy.
+//
+// The line now knows the caller (a key the API derives from the address; see
+// services/clientKey.ts — in memory only, never logged):
+//
+//   - a caller RUNS at most MAX_RUNNING_PER_CALLER analyses at once (one), so
+//     one caller can never hold every slot. A slot can stand empty while that
+//     caller's next document waits: that is the point. (A first version let a
+//     caller take the second slot while nobody else was waiting. Replaying the
+//     attack showed why not: the first two documents took both slots for two
+//     minutes before anyone else arrived, and the first visitor after that
+//     waited 60 seconds and was refused.)
+//   - a caller may WAIT with at most MAX_QUEUED_PER_CALLER documents, so one
+//     caller cannot fill the line;
+//   - the next free slot goes to the waiting caller that has used the least
+//     analysis time in the last CALLER_USAGE_WINDOW_MS, then to the one that
+//     has waited longest — not simply to whoever is first.
+//
+// A call with no caller (the command-line tool, the repair worker) and a
+// caller marked `uncapped` (the service token) are not limited, but take
+// their turn in the same order.
+// ---------------------------------------------------------------------------
 const SEMAPHORE_TIMEOUT_MS = 60_000; // 60 seconds max wait
+
+/** Who is asking for an analysis slot. */
+export interface SlotCaller {
+  /** Stable per-caller key. In memory only. */
+  key: string;
+  /** No per-caller limits (the service token). Still takes its turn. */
+  uncapped?: boolean;
+}
+
+interface Waiter {
+  caller: SlotCaller | undefined;
+  since: number;
+  resolve: () => void;
+  reject: (err: Error) => void;
+}
+
 let activeAnalyses = 0;
-const waitQueue: Array<{ resolve: () => void; reject: (err: Error) => void }> = [];
+const waitQueue: Waiter[] = [];
+const runningBy = new Map<string, number>();
+const usedBy = new Map<string, Array<{ at: number; ms: number }>>();
+
+function busyError(message: string): Error {
+  return Object.assign(new Error(message), { status: 503 });
+}
+
+function usedMs(key: string, now: number): number {
+  const list = usedBy.get(key);
+  if (!list) return 0;
+  const from = now - ANALYSIS.CALLER_USAGE_WINDOW_MS;
+  while (list.length && list[0]!.at < from) list.shift();
+  if (!list.length) {
+    usedBy.delete(key);
+    return 0;
+  }
+  return list.reduce((sum, e) => sum + e.ms, 0);
+}
+
+/** How many slots this caller may hold at once. */
+function slotsAllowed(caller: SlotCaller | undefined): number {
+  if (!caller || caller.uncapped) return ANALYSIS.MAX_CONCURRENT_ANALYSES;
+  return ANALYSIS.MAX_RUNNING_PER_CALLER;
+}
+
+function mayStart(caller: SlotCaller | undefined): boolean {
+  if (activeAnalyses >= ANALYSIS.MAX_CONCURRENT_ANALYSES) return false;
+  if (!caller) return true;
+  return (runningBy.get(caller.key) ?? 0) < slotsAllowed(caller);
+}
+
+function start(caller: SlotCaller | undefined): void {
+  activeAnalyses++;
+  if (caller) runningBy.set(caller.key, (runningBy.get(caller.key) ?? 0) + 1);
+}
+
+/** Give free slots to the waiters whose turn it is. */
+function pump(): void {
+  for (;;) {
+    if (activeAnalyses >= ANALYSIS.MAX_CONCURRENT_ANALYSES || waitQueue.length === 0) return;
+    const now = Date.now();
+    let best: Waiter | null = null;
+    let bestRank: [number, number, number] | null = null;
+    for (const w of waitQueue) {
+      if (!mayStart(w.caller)) continue;
+      const rank: [number, number, number] = [
+        w.caller ? (runningBy.get(w.caller.key) ?? 0) : 0,
+        w.caller ? usedMs(w.caller.key, now) : 0,
+        w.since,
+      ];
+      if (
+        !bestRank ||
+        rank[0] < bestRank[0] ||
+        (rank[0] === bestRank[0] &&
+          (rank[1] < bestRank[1] || (rank[1] === bestRank[1] && rank[2] < bestRank[2])))
+      ) {
+        best = w;
+        bestRank = rank;
+      }
+    }
+    if (!best) return;
+    waitQueue.splice(waitQueue.indexOf(best), 1);
+    start(best.caller);
+    best.resolve();
+  }
+}
 
 // Exported so the DOCX pipeline (services/analyzer.ts) shares the SAME
 // concurrency budget as PDF — total in-flight analyses across both formats are
 // bounded by ANALYSIS.MAX_CONCURRENT_ANALYSES, protecting the process memory.
-export async function acquireSemaphore(): Promise<void> {
-  if (activeAnalyses < ANALYSIS.MAX_CONCURRENT_ANALYSES) {
-    activeAnalyses++;
+export async function acquireSemaphore(caller?: SlotCaller): Promise<void> {
+  const now = Date.now();
+  if (waitQueue.length === 0 && mayStart(caller)) {
+    start(caller);
     return;
   }
   // The line itself is bounded (2026-11-12). Every waiter already holds its
@@ -25,38 +137,78 @@ export async function acquireSemaphore(): Promise<void> {
   // refusing at once is also kinder than a 60-second wait that ends in the
   // same 503.
   if (waitQueue.length >= ANALYSIS.MAX_QUEUED_ANALYSES) {
-    throw Object.assign(
-      new Error("Server busy — too many analyses queued. Please try again shortly."),
-      { status: 503 },
+    throw busyError("Server busy — too many analyses queued. Please try again shortly.");
+  }
+  if (
+    caller &&
+    !caller.uncapped &&
+    waitQueue.filter((w) => w.caller?.key === caller.key).length >= ANALYSIS.MAX_QUEUED_PER_CALLER
+  ) {
+    throw busyError(
+      "Several of your documents are already waiting to be checked. This one will be accepted when one of them finishes.",
     );
   }
   return new Promise((resolve, reject) => {
-    const entry = { resolve, reject };
+    const entry: Waiter = { caller, since: now, resolve, reject };
     const timer = setTimeout(() => {
       const idx = waitQueue.indexOf(entry);
       if (idx >= 0) waitQueue.splice(idx, 1);
-      reject(
-        Object.assign(
-          new Error("Server busy — too many analyses queued. Please try again shortly."),
-          { status: 503 },
-        ),
-      );
+      reject(busyError("Server busy — too many analyses queued. Please try again shortly."));
+      // Whoever this caller was holding back may be able to start now.
+      pump();
     }, SEMAPHORE_TIMEOUT_MS);
     entry.resolve = () => {
       clearTimeout(timer);
       resolve();
     };
     waitQueue.push(entry);
+    // A slot may be free for this waiter although an earlier one must wait.
+    pump();
   });
 }
 
-export function releaseSemaphore(): void {
-  activeAnalyses--;
-  const next = waitQueue.shift();
-  if (next) {
-    activeAnalyses++;
-    next.resolve();
+/**
+ * Give a slot back. `usedMs` is how long the analysis held it; it counts
+ * toward that caller's recent analysis time.
+ */
+export function releaseSemaphore(caller?: SlotCaller, usedForMs = 0): void {
+  activeAnalyses = Math.max(0, activeAnalyses - 1);
+  if (caller) {
+    const n = (runningBy.get(caller.key) ?? 0) - 1;
+    if (n > 0) runningBy.set(caller.key, n);
+    else runningBy.delete(caller.key);
+    if (usedForMs > 0 && !caller.uncapped) {
+      const list = usedBy.get(caller.key) ?? [];
+      list.push({ at: Date.now(), ms: usedForMs });
+      usedBy.set(caller.key, list);
+    }
   }
+  pump();
+}
+
+/** Run `fn` holding one analysis slot, and charge its time to the caller. */
+export async function withAnalysisSlot<T>(
+  caller: SlotCaller | undefined,
+  fn: () => Promise<T>,
+): Promise<T> {
+  await acquireSemaphore(caller);
+  const t0 = Date.now();
+  try {
+    return await fn();
+  } finally {
+    releaseSemaphore(caller, Date.now() - t0);
+  }
+}
+
+/** Test hooks. */
+export function _slotState(): { active: number; waiting: number } {
+  return { active: activeAnalyses, waiting: waitQueue.length };
+}
+export function _resetSlots(): void {
+  activeAnalyses = 0;
+  waitQueue.length = 0;
+  runningBy.clear();
+  usedBy.clear();
 }
 
 export interface AnalysisResult extends ScoringResult {
@@ -97,9 +249,10 @@ export { withTimeout } from "./pdfWorker.js";
 export async function analyzePDF(
   buffer: Buffer,
   filename: string,
-  opts: { onPage?: PdfjsProgress } = {},
+  opts: { onPage?: PdfjsProgress; caller?: SlotCaller } = {},
 ): Promise<AnalysisResult> {
-  await acquireSemaphore();
+  await acquireSemaphore(opts.caller);
+  const slotStart = Date.now();
 
   try {
     const result = await runPdfInWorker(buffer, undefined, undefined, opts.onPage);
@@ -111,6 +264,6 @@ export async function analyzePDF(
       ...result.scoring,
     };
   } finally {
-    releaseSemaphore();
+    releaseSemaphore(opts.caller, Date.now() - slotStart);
   }
 }

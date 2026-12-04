@@ -5,6 +5,7 @@ import {
   analyzeLimiter,
   isPrivilegedRequest,
   markServedFromStore,
+  slotCaller,
 } from "../middleware/rateLimiter.js";
 import { analyzeDocument } from "../services/analyzer.js";
 import { recordAudit, recordAuditFailure } from "../services/auditLog.js";
@@ -215,7 +216,7 @@ router.post("/audit-url", analyzeLimiter, async (req: Request, res: Response) =>
     // answered 500.
     let result;
     try {
-      result = await analyzeDocument(buf, filename);
+      result = await analyzeDocument(buf, filename, { caller: slotCaller(req) });
     } catch (err) {
       sendMappedAnalyzeError(
         res,

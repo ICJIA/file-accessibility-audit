@@ -1,7 +1,7 @@
 import { Router, Request, Response, type IRouter } from "express";
 import { AUDIT_TIMEOUT_SUMMARY } from "@file-audit/shared";
 import crypto from "node:crypto";
-import { bulkLimiter, isPrivilegedRequest } from "../middleware/rateLimiter.js";
+import { bulkLimiter, isPrivilegedRequest, slotCaller } from "../middleware/rateLimiter.js";
 import { largeBodyGuard, largeJson, textParser } from "../middleware/bodyParsers.js";
 import { forLog } from "../services/logSanitize.js";
 import { analyzeDocument, detectFileType } from "../services/analyzer.js";
@@ -529,7 +529,7 @@ router.post(
           // an anonymous inventory line could otherwise decide what name, and
           // which report, the fleet's next audit of that document was given.
           const storedName = storedNameFromUrl(fetched.finalUrl ?? entry.publicUrl, entry.filename);
-          const analysis = await analyzeDocument(buf, storedName);
+          const analysis = await analyzeDocument(buf, storedName, { caller: slotCaller(req) });
           // Nobody left to receive it: do not store a report for it either.
           if (clientGone) break;
 

@@ -4,7 +4,7 @@ import multer from "multer";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, promises as fs, existsSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
-import { analyzeLimiter, remediationStatusLimiter } from "../middleware/rateLimiter.js";
+import { analyzeLimiter, remediationStatusLimiter, slotCaller } from "../middleware/rateLimiter.js";
 import { uploadGuardFor } from "../middleware/uploadGuard.js";
 import {
   FIELD_ARRAY_INDEX_LIMIT,
@@ -360,7 +360,7 @@ router.post(
       // audit_log row.
       let preflight: Awaited<ReturnType<typeof analyzePDF>>;
       try {
-        preflight = await analyzePDF(file.buffer, filename);
+        preflight = await analyzePDF(file.buffer, filename, { caller: slotCaller(req) });
       } catch (err) {
         const e = (err ?? {}) as {
           status?: number;

@@ -1,5 +1,5 @@
 import { Router, Request, Response, type IRouter } from "express";
-import { analyzeLimiter, isPrivilegedRequest } from "../middleware/rateLimiter.js";
+import { analyzeLimiter, isPrivilegedRequest, slotCaller } from "../middleware/rateLimiter.js";
 import { analyzeDocument } from "../services/analyzer.js";
 import { recordAudit, recordAuditFailure } from "../services/auditLog.js";
 import { runUrlAudit } from "../services/urlAuditPipeline.js";
@@ -48,7 +48,7 @@ router.post("/analyze-url", analyzeLimiter, async (req: Request, res: Response) 
     // answered 500.
     let result;
     try {
-      result = await analyzeDocument(buf, filename);
+      result = await analyzeDocument(buf, filename, { caller: slotCaller(req) });
     } catch (err) {
       sendMappedAnalyzeError(
         res,
