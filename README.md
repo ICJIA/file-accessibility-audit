@@ -336,6 +336,7 @@ server {
         client_body_timeout 30s;
         proxy_read_timeout 180s;
         proxy_request_buffering off;
+        proxy_max_temp_file_size 0;
         limit_conn file_audit_conn 30;
         limit_conn_status 429;
     }
@@ -350,6 +351,7 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 90s;
+        proxy_max_temp_file_size 0;
     }
 }
 NGINX
@@ -359,7 +361,9 @@ sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Have the system start nginx again if a start ever fails. As packaged, nginx stays stopped after one failed start, and a brief loss of name lookups during a nightly security update is enough to cause one:
+`proxy_max_temp_file_size 0` stops nginx writing a large response (a saved report can be several hundred kilobytes) to a temporary file of its own while it sends it.
+
+Have the system start nginx again if a start ever fails. As packaged, nginx stays stopped after one failed start. On a machine that serves other sites too, a line in any of their configurations can cause one: nginx reads them all as one, and it looks up every host name a `proxy_pass` names when it starts.
 
 ```bash
 sudo mkdir -p /etc/systemd/system/nginx.service.d
@@ -444,7 +448,7 @@ Since **v1.68.0** the tool has no authentication system at all — removed delib
 
 One credential still exists and is unchanged: the optional **`API_PRIVILEGED_TOKEN`** fleet service token — a rate-tier/allowlist bypass for server-to-server fleet automation, **a service credential, not a user account**. See [API Access & the Fleet Service Token](#api-access--the-fleet-service-token).
 
-The plain-language version of all of this lives on the in-app [data-retention policy](https://audit.icjia.app/data-retention) (v1.25; last reviewed 2026-11-30, the date of its last full review against the code); precise wording matters there — the schema has no email, IP-address, or browser column, but the tool deliberately never claims "no personal data" (a file name as uploaded can itself name a person, and shared reports quote short labels from documents).
+The plain-language version of all of this lives on the in-app [data-retention policy](https://audit.icjia.app/data-retention) (v1.30; its last full review against the code was 2026-11-30, and on 2026-12-04 a privacy review that planted marker text in test documents led to the corrections in v1.30); precise wording matters there — the schema has no email, IP-address, or browser column, but the tool deliberately never claims "no personal data" (a file name as uploaded can itself name a person, and shared reports quote short labels from documents).
 
 ## Scoring Rubric
 
