@@ -1735,10 +1735,10 @@
       }
     },
     "pdf_test-cases/PDF brief-231021T16005363-fixed.pdf": {
-      "score": 69,
-      "grade": "D",
+      "score": 58,
+      "grade": "F",
       "categories": {
-        "text_extractability": "50|Moderate",
+        "text_extractability": "0|Critical",
         "title_language": "100|No scored issues",
         "heading_structure": "100|No issues found",
         "alt_text": "17|Critical",
@@ -2903,10 +2903,10 @@
       }
     },
     "synthetic-15-canva-empty-pairs.pdf": {
-      "score": 79,
-      "grade": "C",
+      "score": 69,
+      "grade": "D",
       "categories": {
-        "text_extractability": "50|Moderate",
+        "text_extractability": "0|Critical",
         "title_language": "100|No issues found",
         "heading_structure": "100|No issues found",
         "alt_text": "null|none",
@@ -5619,6 +5619,22 @@
         "form_accessibility": "null|none"
       }
     },
+    "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "8|Critical",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
     "synthetic-31-empty-headings.pdf": {
       "score": 100,
       "grade": "A",
@@ -5632,6 +5648,38 @@
         "color_contrast": "null|none",
         "link_quality": "null|none",
         "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "48|Moderate",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-310-three-lines-of-twenty-outside-the-tags-twin.pdf": {
+      "score": 89,
+      "grade": "B",
+      "categories": {
+        "text_extractability": "85|Minor",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
         "form_accessibility": "null|none"
       }
     },

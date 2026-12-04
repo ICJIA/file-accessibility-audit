@@ -634,7 +634,9 @@ function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): Category
       })`  ${untaggedChars.toLocaleString()} visible character(s) — ${untaggedPct}% of the page text — are painted outside the tagged content${pageList}. They are neither in the reading order nor marked as decorative artifacts, so a screen reader following the tags never encounters them.`,
     );
     if (untaggedShare >= 0.1 && untaggedChars >= 200) {
-      score = Math.min(score, 50);
+      // The ceiling falls as the share rises (2026-12-04): 50 at a tenth, 40
+      // at half, 0 when none of the text is in the tags. It was a flat 50.
+      score = Math.min(score, unreachableTextCeiling(untaggedShare));
       findings.push(
         fd("pdf.text_extractability.untagged_content_major_fix")(
           "  How to fix: In Adobe Acrobat, open All tools → Prepare for accessibility → Automatically tag PDF to bring the untagged content into the structure, then verify the affected pages in the Tags panel — or mark genuinely decorative runs as artifacts.",

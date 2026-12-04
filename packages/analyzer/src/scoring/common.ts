@@ -302,12 +302,21 @@ export function documentIsPicturesOfPages(pdfjs: {
 
 /**
  * The most Text Extractability can score when `share` of the visible text
- * cannot be reached through the tags: 50 at one tenth, falling in a straight
- * line to 0 when none of it can.
+ * cannot be reached through the tags (painted outside them, or marked as
+ * decoration).
+ *
+ *   a tenth or less  → 50   (Moderate; the floor of the rule that applies it)
+ *   a tenth to half  → 50 falling to 40   (still Moderate)
+ *   more than half   → 40 falling to 0    (Critical: most of the text)
+ *
+ * Until 2026-12-04 this was one flat 50 from a tenth to all of the text, so a
+ * document a screen reader could read a tenth of sat in the same band as one
+ * with a stray paragraph outside its tags. "Most of the text" is the line
+ * between Moderate and Critical — the same line the artifact rule uses.
  */
 export function unreachableTextCeiling(share: number): number {
   const s = Math.min(1, Math.max(0.1, share));
-  return Math.round((50 * (1 - s)) / 0.9);
+  return Math.round(s <= 0.5 ? 50 - ((s - 0.1) / 0.4) * 10 : (40 * (1 - s)) / 0.5);
 }
 
 /**

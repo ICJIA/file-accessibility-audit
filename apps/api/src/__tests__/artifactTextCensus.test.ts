@@ -93,12 +93,15 @@ describe("textMarkedAsArtifact — when most of the text is decoration", () => {
 });
 
 describe("unreachableTextCeiling — the more text is out of reach, the lower the ceiling", () => {
-  it("is 50 at a tenth, Critical from three tenths, and 0 when none can be reached", () => {
+  it("is 50 at a tenth, 40 at half, Critical past half, and 0 when none can be reached", () => {
+    expect(unreachableTextCeiling(0.05)).toBe(50);
     expect(unreachableTextCeiling(0.1)).toBe(50);
-    expect(unreachableTextCeiling(0.25)).toBe(42);
-    expect(unreachableTextCeiling(0.3)).toBe(39);
-    expect(unreachableTextCeiling(0.5)).toBe(28);
-    expect(unreachableTextCeiling(0.9)).toBe(6);
+    expect(unreachableTextCeiling(0.2)).toBe(48);
+    expect(unreachableTextCeiling(0.3)).toBe(45);
+    expect(unreachableTextCeiling(0.5)).toBe(40);
+    expect(unreachableTextCeiling(0.51)).toBe(39);
+    expect(unreachableTextCeiling(0.75)).toBe(20);
+    expect(unreachableTextCeiling(0.9)).toBe(8);
     expect(unreachableTextCeiling(1)).toBe(0);
   });
 

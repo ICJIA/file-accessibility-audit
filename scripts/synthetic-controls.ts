@@ -931,6 +931,37 @@ const altTextDoc = (alts: string[], title: string): Buffer =>
     title,
   );
 
+/** A tagged one-page document of `tagged + untagged` lines of text, each 80
+ *  characters: the first `tagged` lines inside one tagged paragraph, the rest
+ *  painted outside every tag and not marked as decoration. */
+function partlyTaggedDoc(tagged: number, untagged: number): Buffer {
+  const line = (k: number) =>
+    `Line ${String(k + 1).padStart(2, "0")} of the allotment minutes records one more item of ordinary business.`.slice(
+      0,
+      80,
+    );
+  const at = (k: number) => 740 - k * 14;
+  let content = `/P << /MCID 0 >> BDC\n`;
+  for (let k = 0; k < tagged; k++) content += `BT /F1 10 Tf 72 ${at(k)} Td (${line(k)}) Tj ET\n`;
+  content += `EMC\n`;
+  for (let k = tagged; k < tagged + untagged; k++)
+    content += `BT /F1 10 Tf 72 ${at(k)} Td (${line(k)}) Tj ET\n`;
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 9 0 R >> >> /Contents 4 0 R /StructParents 0 >>",
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 8 0 R >>",
+      "<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R] >>",
+      "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+      "<< /Nums [0 [7 0 R]] >>",
+      FONT,
+    ],
+    "<< /Title (Minutes of the Allotment Society) >>",
+  );
+}
+
 const SAMPLES: Sample[] = [
   {
     file: "synthetic-01-well-built.pdf",
@@ -1492,7 +1523,19 @@ const SAMPLES: Sample[] = [
         return "headings on an unattributable page were reported as empty";
       if (c.score !== null && c.score < 100)
         return `heading score ${c.score} docked on a page the reader provably could not attribute`;
-      return null;
+      // The page's OTHER truth, pinned exactly since 2026-12-04 (raising the
+      // untagged-text threshold used to pass this trap): all of its text is
+      // painted outside the tags, which is reported, named under 1.3.1 and
+      // scored at the ceiling for "none of the text is in the tags".
+      const t = cat("text_extractability")(r);
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.untagged_content"))
+        return "text painted outside every tag was not reported";
+      if (t?.score !== 0)
+        return `text_extractability ${t?.score}, not 0 (all of the text is untagged)`;
+      if (!namesCriterion(r, "1.3.1", "text_extractability")) return "1.3.1 was not named";
+      return r.overallScore === 69 && r.grade === "D"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 69/D`;
     },
   },
   {
@@ -6632,6 +6675,41 @@ const SAMPLES: Sample[] = [
       return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
     },
   },
+  // ---- 2026-12-04 (accuracy review): how much of the text is outside the tags ----
+  {
+    file: "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf",
+    truth:
+      "Twenty lines of text; two are inside a tagged paragraph and eighteen are painted outside every tag, so a screen reader following the tags is given a tenth of the page. From one tenth untagged to all of it, the deduction was one flat ceiling of 50 — Moderate, a C at worst — so this document scored the same as one with a stray paragraph outside the tags (accuracy review, 2026-12-04). The ceiling now falls as the share rises: 50 at a tenth, 40 at half, 0 at all of it. Nine tenths untagged leaves 8: Critical, a D at best, 1.3.1 named.",
+    build: () => partlyTaggedDoc(2, 18),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.untagged_content"))
+        return "the untagged text was not reported";
+      if (t?.score !== 8)
+        return `text_extractability ${t?.score}, not 8 (the ceiling at 90% untagged)`;
+      if (t.severity !== "Critical") return `severity ${t.severity}, not Critical`;
+      if (!namesCriterion(r, "1.3.1", "text_extractability")) return "1.3.1 was not named";
+      return r.overallScore === 69 && r.grade === "D"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 69/D`;
+    },
+  },
+  {
+    file: "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf",
+    truth:
+      "The same twenty lines with sixteen tagged and four left outside the tags: a fifth of the text. A real defect and a smaller one, and it must stay where it was — Moderate, not Critical. The ceiling at a fifth is 48: a C at best, 1.3.1 named.",
+    build: () => partlyTaggedDoc(16, 4),
+    check: (r) => {
+      const t = cat("text_extractability")(r);
+      if (t?.score !== 48)
+        return `text_extractability ${t?.score}, not 48 (the ceiling at 20% untagged)`;
+      if (t.severity !== "Moderate") return `severity ${t.severity}, not Moderate`;
+      if (!namesCriterion(r, "1.3.1", "text_extractability")) return "1.3.1 was not named";
+      return r.overallScore === 79 && r.grade === "C"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 79/C`;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -6645,6 +6723,14 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf": {
+    label: "Nine tenths of the text painted outside the tags — not a moderate problem",
+    chip: "caught",
+  },
+  "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf": {
+    label: "Four lines of twenty outside the tags — still a moderate one",
+    chip: "caught",
+  },
   "synthetic-305-language-code-that-is-no-language.pdf": {
     label: "A document whose language is declared as “zz”",
     chip: "caught",
@@ -7362,6 +7448,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf",
+    good: "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf",
+    category: "text_extractability",
+  },
   {
     bad: "synthetic-305-language-code-that-is-no-language.pdf",
     good: "synthetic-307-three-letter-language-code-twin.pdf",

@@ -1,5 +1,5 @@
 {
-  "count": 181,
+  "count": 183,
   "generated": "2026-12-04",
   "items": [
     {
@@ -913,6 +913,16 @@
       "file": "synthetic-307-three-letter-language-code-twin.pdf",
       "label": "English declared by its three-letter code, “eng” — valid",
       "chip": "held"
+    },
+    {
+      "file": "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf",
+      "label": "Nine tenths of the text painted outside the tags — not a moderate problem",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf",
+      "label": "Four lines of twenty outside the tags — still a moderate one",
+      "chip": "caught"
     }
   ]
 }
