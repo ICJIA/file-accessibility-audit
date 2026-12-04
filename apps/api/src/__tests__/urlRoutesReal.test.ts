@@ -166,6 +166,12 @@ async function post(
 
 const ON_LIST = "https://icjia.illinois.gov/files/report.pdf";
 const OFF_LIST = "https://not-on-the-list.example/files/report.pdf";
+const auditRows = () =>
+  db.prepare("SELECT event_type, reason, score FROM audit_log ORDER BY id").all() as Array<{
+    event_type: string;
+    reason: string | null;
+    score: number | null;
+  }>;
 const reportRows = () =>
   (db.prepare("SELECT COUNT(*) AS n FROM shared_reports").get() as { n: number }).n;
 
@@ -548,6 +554,36 @@ describe("when the analysis fails", () => {
     } finally {
       db.exec("ALTER TABLE shared_reports_away RENAME TO shared_reports");
     }
+  });
+
+  // auditFailureWiring.test.ts proves the routes CALL recordAuditFailure, on
+  // a mocked audit log. These read the rows the real one wrote.
+  it.each([
+    ["/api/audit-url", "audit-url-failed"],
+    ["/api/analyze-url", "analyze-url-failed"],
+  ])(
+    "%s: a timed-out analysis is recorded as %s / timeout, and as nothing else",
+    async (path, eventType) => {
+      failWith(Object.assign(new Error("spawnSync qpdf ETIMEDOUT"), { code: "ETIMEDOUT" }));
+      await post(path, { url: ON_LIST });
+      expect(auditRows()).toEqual([{ event_type: eventType, reason: "timeout", score: null }]);
+    },
+  );
+
+  it.each([
+    ["/api/audit-url", "audit-url-failed"],
+    ["/api/analyze-url", "analyze-url-failed"],
+  ])("%s: a remote 404 is recorded as %s / fetch-failed", async (path, eventType) => {
+    await post(path, { url: "https://icjia.illinois.gov/missing.pdf" });
+    expect(auditRows()).toEqual([{ event_type: eventType, reason: "fetch-failed", score: null }]);
+  });
+
+  it("a successful audit is recorded with its score, and a refused host is not recorded as an audit", async () => {
+    await post("/api/audit-url", { url: ON_LIST });
+    expect(auditRows()).toEqual([{ event_type: "audit-url", reason: null, score: 49 }]);
+    db.exec("DELETE FROM audit_log");
+    await post("/api/audit-url", { url: OFF_LIST });
+    expect(auditRows().filter((r) => r.event_type === "audit-url")).toEqual([]);
   });
 
   it("audit-url: a failed analysis stores no report", async () => {
