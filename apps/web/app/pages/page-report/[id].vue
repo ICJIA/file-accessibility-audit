@@ -126,15 +126,18 @@
             role="listitem"
             class="rounded-lg border border-[var(--border)] bg-[var(--surface-card)] px-3 py-3 text-center"
           >
-            <p
-              class="text-2xl font-bold"
+            <!-- Two lines of one item, not two paragraphs: a paragraph that is
+                 nothing but a large bold number is read as an unmarked
+                 heading (axe p-as-heading). -->
+            <span
+              class="block text-2xl font-bold"
               :style="{ color: bucket.count > 0 ? bucket.color : 'var(--text-muted)' }"
             >
               {{ bucket.count }}
-            </p>
-            <p class="text-xs uppercase tracking-wide text-[var(--text-muted)]">
+            </span>
+            <span class="block text-xs uppercase tracking-wide text-[var(--text-muted)]">
               {{ bucket.label }}
-            </p>
+            </span>
           </div>
         </div>
 

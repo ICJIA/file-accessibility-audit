@@ -220,9 +220,14 @@ describe("pages/page-report/[id].vue — rendered report", () => {
     const chips = wrapper
       .find('[data-testid="severity-counts"]')
       .findAll('[role="listitem"]')
-      // Count and label are separate <p> elements inside each chip — read
+      // Count and label are separate block <span>s inside each chip — read
       // them individually (text() concatenates blocks without whitespace).
-      .map((chip) => chip.findAll("p").map((p) => p.text().trim()));
+      // Spans, not <p>: a paragraph holding only a large bold number is an
+      // unmarked heading to a checker (axe p-as-heading).
+      .map((chip) => {
+        expect(chip.findAll("p").length).toBe(0);
+        return chip.findAll("span").map((p) => p.text().trim());
+      });
     // One chip per axe impact bucket, zeros included, count rendered above
     // its label (the scoreboard-chip pattern used elsewhere in the app).
     expect(chips).toEqual([

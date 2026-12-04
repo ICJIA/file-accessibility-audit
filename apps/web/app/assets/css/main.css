@@ -730,6 +730,13 @@ html.light .text-amber-300\/80 {
      the dark palette's pale amber; #92400e is 7.1:1). */
   color: #92400e;
 }
+/* The palest emerald, used for emphasis inside the repair page's green cards:
+   on the light theme those cards are near-white and it measured 1.07:1. */
+html.light .text-emerald-100,
+html.light .hover\:text-emerald-100:hover {
+  color: #065f46;
+}
+
 /* Every OPACITY variant of the legend shades (text-emerald-300/80,
    text-blue-300/90 …). The rules above name the plain class, and a class with
    an opacity suffix is a different class: "Fix:" in the PDF/UA panel

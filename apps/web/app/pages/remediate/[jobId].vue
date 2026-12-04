@@ -825,10 +825,15 @@ function labelForEvent(name: string): string {
                     ? 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/15'
                     : 'border-[var(--border)] bg-[var(--surface-deep)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)]'
               "
-              :aria-label="veraBadge.aria"
               :data-vera-state="veraBadge.state"
             >
+              <!-- The link's name is its own visible words, led by one
+                   screen-reader sentence. It used to be an aria-label that
+                   left the visible words out, so someone using voice control
+                   could not activate it by saying what they saw (WCAG 2.5.3). -->
+              <span class="sr-only">{{ veraBadge.aria }}.</span>
               <span
+                aria-hidden="true"
                 class="inline-flex w-6 h-6 items-center justify-center rounded-full text-xs font-bold"
                 :class="
                   veraBadge.tone === 'good'
@@ -842,11 +847,8 @@ function labelForEvent(name: string): string {
               </span>
               <span class="uppercase tracking-wider text-[11px]">PDF/UA-1</span>
               <span class="text-xs">{{ veraBadge.text }}</span>
-              <span
-                v-if="receipt.veraPdf.available"
-                class="text-[10px] uppercase tracking-wider opacity-70"
-              >
-                details ↓
+              <span v-if="receipt.veraPdf.available" class="text-[10px] uppercase tracking-wider">
+                details <span aria-hidden="true">↓</span>
               </span>
             </a>
           </div>
@@ -1582,7 +1584,8 @@ function labelForEvent(name: string): string {
             :pdf-ua-verdict="receipt.inputAudit.pdfUaVerdict"
             class="mb-4"
           />
-          <ScoreCard :result="receipt.inputAudit" :heading-level="4" />
+          <!-- limit-band off: the result card above already carries it. -->
+          <ScoreCard :result="receipt.inputAudit" :heading-level="4" :limit-band="false" />
         </div>
       </div>
     </section>
