@@ -3,6 +3,13 @@ import { mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ProcessingOverlay from "../components/ProcessingOverlay.vue";
+// Imported here, not inside the tests that use them (2026-12-04). A dynamic
+// import() in a test body puts the transform of the whole module graph (the
+// config file is some 3,000 lines) on that test's 5-second clock, and with
+// several suites running at once it ran out. Loaded here, a test's clock
+// measures only the test.
+import { ANALYSIS } from "../../../../audit.config";
+import { pagesProgressLine } from "~/utils/analyzeJob";
 
 // ---------------------------------------------------------------------------
 // v1.99.0 (user request): a ~26-second production audit showed one frozen
@@ -102,7 +109,6 @@ describe("ProcessingOverlay — the rotating check queue", () => {
   // ceiling disagreed. Read the ceiling from the config rather than restating
   // it, so raising one without the other fails here.
   it("never promises a shorter wait than the analysis budget actually allows", async () => {
-    const { ANALYSIS } = await import("../../../../audit.config");
     const budgetMinutes = ANALYSIS.PDFJS_TIMEOUT_MS / 60_000;
     expect(budgetMinutes).toBe(2);
 
@@ -206,8 +212,7 @@ describe("the document being analysed is named above the spinner (2026-08-31)", 
 });
 
 describe("a long PDF's page count under the step reading it (2026-12-03)", () => {
-  it("says which page, in which pass, and only what can be true", async () => {
-    const { pagesProgressLine } = await import("~/utils/analyzeJob");
+  it("says which page, in which pass, and only what can be true", () => {
     expect(pagesProgressLine({ pass: 1, page: 140, of: 200 })).toBe(
       "Reading the text: page 140 of 200",
     );
