@@ -22,6 +22,7 @@ import {
   collectLiveStructRefs,
   collectHeadingsInOrder,
   findStructTreeRoot,
+  findCatalog,
   analyzeTable,
   STANDARD_STRUCT_TYPES,
   type TableAnalysis,
@@ -854,27 +855,33 @@ function parseQpdfJson(json: any): QpdfResult {
     // Matterhorn 28) test membership against. Collected in the SAME pre-pass
     // as struct-kid reachability.
     const structReferencedAnnotRefs = new Set<string>();
-    let docHasStructTree = false;
+    // The document's structure tree is the one its catalog names, and no
+    // other (2026-12-04 — see findStructTreeRoot). When the catalog is known
+    // and names none, the file is not tagged, and every structure element
+    // left in its bytes belongs to no document: none is collected below.
+    const structTreeRoot = findStructTreeRoot(objects);
+    const docHasStructTree = structTreeRoot !== null;
+    const { catalog: docCatalog, known: catalogKnown } = findCatalog(objects);
+    const tagsBelongToNoDocument = !docHasStructTree && catalogKnown;
     for (const obj of Object.values(objects)) {
       const o = obj as any;
       if (!o || typeof o !== "object") continue;
       if (o["/K"] !== undefined)
         collectStructKidRefs(o["/K"], referencedStructRefs, structReferencedAnnotRefs, objects);
-      // Orphan-pruning is only meaningful when a structure tree exists to be
-      // reachable from. Without a StructTreeRoot there is no "live tree", so
-      // nothing is pruned (this is also why the parser's unit fixtures, which
-      // omit the root, are unaffected).
-      if (o["/Type"] === "/StructTreeRoot" || o["/StructTreeRoot"] !== undefined) {
-        docHasStructTree = true;
-      }
     }
+    // Orphan-pruning is only meaningful when a structure tree exists to be
+    // reachable from. An object map with no catalog and no root (the
+    // parser's unit fixtures) has no "live tree", so nothing is pruned.
+    // A catalog that names a root which cannot be resolved still DECLARES a
+    // tree (as it always has); the content-free-tree rule scores what is in it.
+    result.hasStructTree = docHasStructTree || docCatalog?.["/StructTreeRoot"] !== undefined;
 
     // The elements the live tree actually reaches, walked from the root. A
     // back-pointer is not reachability: an element inside a DETACHED subtree
     // carries a /P and is named by its orphaned parent's /K, and both of the
     // weaker tests above accept it. See collectLiveStructRefs.
     const liveStructRefs = docHasStructTree
-      ? collectLiveStructRefs(findStructTreeRoot(objects), objects)
+      ? collectLiveStructRefs(structTreeRoot, objects)
       : new Set<string>();
 
     // Walk all objects looking for key structures
@@ -882,14 +889,8 @@ function parseQpdfJson(json: any): QpdfResult {
       if (!obj || typeof obj !== "object") continue;
       const o = obj as any;
 
-      // Check for StructTreeRoot
-      if (o["/Type"] === "/StructTreeRoot" || o["/StructTreeRoot"]) {
-        result.hasStructTree = true;
-      }
-
       // Check catalog for StructTreeRoot, Lang, Outlines, MarkInfo, RoleMap
       if (o["/Type"] === "/Catalog") {
-        if (o["/StructTreeRoot"]) result.hasStructTree = true;
         if (o["/Lang"]) {
           result.hasLang = true;
           // Resolve indirect refs, then strip QPDF's "u:" Unicode prefix.
@@ -1140,7 +1141,7 @@ function parseQpdfJson(json: any): QpdfResult {
       }
 
       // Structure elements (headings, tables, lists, figures with alt).
-      if (o["/S"]) {
+      if (o["/S"] && !tagsBelongToNoDocument) {
         const tag = mapToStandardTag(o["/S"], roleMap);
         // Container tags (<Figure>, <L>, <Table>) are collected only if the
         // element is reachable in the live tree — it carries a /P parent, or

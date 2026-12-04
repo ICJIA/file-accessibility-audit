@@ -587,6 +587,70 @@ const unheaderedTableParity = (
 const hasCode = (r: AnalysisResult, category: string, code: string): boolean =>
   (cat(category)(r)?.findingDetails ?? []).some((d) => d.code === code);
 
+/** What the well-built page of synthetic-01 must score once it has no tags a
+ *  reader can reach: exactly what the same page scores with the tag objects
+ *  deleted (qpdf drops them on any rewrite — resave-invariance holds the two
+ *  to the same answer). */
+const notTaggedVerdict = (r: AnalysisResult): string | null => {
+  const t = cat("text_extractability")(r);
+  const ro = cat("reading_order")(r);
+  const alt = cat("alt_text")(r);
+  if (t?.score !== 50) return `text_extractability ${t?.score}, not 50`;
+  if (ro?.score !== 0) return `reading_order ${ro?.score}, not 0`;
+  if (alt?.score === 100) return "a figure tag no reader can reach was credited with its alt text";
+  if (hasCode(r, "heading_structure", "pdf.heading_structure.headings_found"))
+    return "a heading tag no reader can reach was counted";
+  return r.overallScore === 65 && r.grade === "D"
+    ? null
+    : `graded ${r.overallScore}/${r.grade}, not 65/D`;
+};
+
+/** The well-built document of synthetic-01 (a heading, a paragraph, a
+ *  described figure). `catalogNamesTree: false` leaves the whole tag tree in
+ *  the file and takes only the catalog's pointer to it away. */
+function wellBuiltDoc(opts: { catalogNamesTree: boolean }): Buffer {
+  const content =
+    `/H1 << /MCID 0 >> BDC\nBT /F1 18 Tf 72 720 Td (Introduction) Tj ET\nEMC\n` +
+    `/P << /MCID 1 >> BDC\nBT /F1 11 Tf 72 690 Td (${LONG("This report")}) Tj ET\nEMC\n` +
+    `/Figure << /MCID 2 >> BDC\nq 80 0 0 80 72 560 cm /Im1 Do Q\nEMC\n`;
+  return buildPdf(
+    [
+      `<< /Type /Catalog /Pages 2 0 R${opts.catalogNamesTree ? " /StructTreeRoot 5 0 R" : ""} /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>`,
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> /XObject << /Im1 11 0 R >> >> /Contents 4 0 R /StructParents 0 /Tabs /S >>",
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 9 0 R >>",
+      "<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R 8 0 R 12 0 R] >>",
+      "<< /Type /StructElem /S /H1 /P 6 0 R /Pg 3 0 R /K 0 >>",
+      `<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 1 >>`,
+      "<< /Nums [0 [7 0 R 8 0 R 12 0 R]] >>",
+      FONT,
+      GRAY_IMG(11),
+      "<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K 2 /Alt (A gray square used for testing.) >>",
+    ],
+    "<< /Title (A Well-Built Test Document) >>",
+  );
+}
+
+/** Save a document again the way an editing tool does: the first file stays
+ *  byte for byte, and the replaced objects, a second cross-reference section
+ *  and a second trailer (with /Prev) are appended after it. */
+function incrementalUpdate(base: Buffer, replaced: Record<number, string>): Buffer {
+  const text = base.toString("latin1");
+  const prev = Number(/startxref\n(\d+)\n%%EOF\n$/.exec(text)![1]);
+  const trailer = /trailer\n<< (.*) >>\nstartxref/.exec(text)![1]!;
+  let out = text;
+  const sections: string[] = [];
+  for (const [num, body] of Object.entries(replaced)) {
+    const offset = Buffer.byteLength(out, "latin1");
+    out += `${num} 0 obj\n${body}\nendobj\n`;
+    sections.push(`${num} 1\n${String(offset).padStart(10, "0")} 00000 n \n`);
+  }
+  const xrefPos = Buffer.byteLength(out, "latin1");
+  out += `xref\n${sections.join("")}trailer\n<< ${trailer} /Prev ${prev} >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
 const SAMPLES: Sample[] = [
   {
     file: "synthetic-01-well-built.pdf",
@@ -5577,6 +5641,32 @@ const SAMPLES: Sample[] = [
         : "the count reported is not 25 + 11";
     },
   },
+  // ---- 2026-12-04 (accuracy review): tags the document does not use ----
+  {
+    file: "synthetic-260-tag-tree-the-catalog-does-not-use.pdf",
+    truth:
+      "A complete tag tree sits in the file — headings, a paragraph, a described figure — but the document catalog does not point to it, so no screen reader, and no viewer, ever finds it. The file is NOT tagged. The checker used to accept any object that called itself a StructTreeRoot and graded this 100/A (found by the accuracy review of 2026-12-04). Only the tree the catalog names counts: the document is reported as not tagged — text 50, reading order 0, its figure and heading no longer credited, 65/D, the grade the same page gets with no tags in it at all.",
+    build: () => wellBuiltDoc({ catalogNamesTree: false }),
+    check: (r) => {
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.not_tagged"))
+        return "a tag tree the catalog does not name was accepted as the document's tags";
+      return notTaggedVerdict(r);
+    },
+  },
+  {
+    file: "synthetic-261-tags-removed-by-a-later-save.pdf",
+    truth:
+      "The well-built document of synthetic-01, then saved again the way an editing tool does (an incremental save): a new catalog, written after the first, that no longer names the tag tree. The old tree is still in the bytes; the document no longer has one. Graded 100/A before 2026-12-04. It must be reported as not tagged — the same answer the checker gives once any tool rewrites the file.",
+    build: () =>
+      incrementalUpdate(wellBuiltDoc({ catalogNamesTree: true }), {
+        1: "<< /Type /Catalog /Pages 2 0 R /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      }),
+    check: (r) => {
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.not_tagged"))
+        return "tags a later save removed were still read as the document's tags";
+      return notTaggedVerdict(r);
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -5590,6 +5680,14 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-260-tag-tree-the-catalog-does-not-use.pdf": {
+    label: "A full set of tags left in the file that the document no longer points to",
+    chip: "bug",
+  },
+  "synthetic-261-tags-removed-by-a-later-save.pdf": {
+    label: "A tagged document saved again without its tags — the old tags are still in the bytes",
+    chip: "bug",
+  },
   "synthetic-223-logo-picture-and-shadow.pdf": {
     label: "A described logo drawn as two images — the picture and its drop shadow",
     chip: "bug",
@@ -6155,6 +6253,16 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-261-tags-removed-by-a-later-save.pdf",
+    good: "synthetic-01-well-built.pdf",
+    category: "text_extractability",
+  },
+  {
+    bad: "synthetic-260-tag-tree-the-catalog-does-not-use.pdf",
+    good: "synthetic-01-well-built.pdf",
+    category: "text_extractability",
+  },
   {
     bad: "synthetic-258-small-icon-drawn-large.pdf",
     good: "synthetic-259-small-icon-drawn-large-decorative-twin.pdf",

@@ -160,9 +160,35 @@ export function collectLiveStructRefs(root: any, objects: any): Set<string> {
 const MAX_LIVE_STRUCT_NODES = 500_000;
 
 /**
+ * The document catalog: the object the trailer's /Root names.
+ *
+ * A file can hold more than one object that calls itself a catalog — an
+ * earlier one left behind by an incremental save, or one planted there — and
+ * only the trailer's is the document's. `known` is false when the object map
+ * carries no trailer at all (the parser's unit fixtures, which pass bare
+ * object maps); the first /Type /Catalog object is then returned, as before.
+ */
+export function findCatalog(objects: Record<string, any>): { catalog: any | null; known: boolean } {
+  const trailer = objects["trailer"];
+  const rootRef = trailer && typeof trailer === "object" ? trailer["/Root"] : undefined;
+  if (typeof rootRef === "string") {
+    const resolved = resolveRef(rootRef, objects);
+    if (resolved && typeof resolved === "object") return { catalog: resolved, known: true };
+  } else if (rootRef && typeof rootRef === "object") {
+    return { catalog: rootRef, known: true };
+  }
+  for (const obj of Object.values(objects)) {
+    const o = obj as any;
+    if (o && typeof o === "object" && o["/Type"] === "/Catalog")
+      return { catalog: o, known: false };
+  }
+  return { catalog: null, known: false };
+}
+
+/**
  * Locate the structure tree root.
  *
- * The Catalog's /StructTreeRoot entry is the authoritative pointer, and it may
+ * The Catalog's /StructTreeRoot entry is the ONLY pointer to it, and it may
  * be either an indirect reference OR a DIRECT dictionary written inline in the
  * Catalog. Scanning top-level objects for /Type == /StructTreeRoot — which is
  * what every walker used to do — cannot see the inline form at all, because
@@ -170,20 +196,23 @@ const MAX_LIVE_STRUCT_NODES = 500_000;
  * the object map. The symptom was a real, populated tree reported as depth 0
  * with no headings and no MCIDs.
  *
- * Falls back to the top-level scan so a file whose Catalog is missing or
- * unresolvable still works exactly as before.
+ * A tree the catalog does not name is not the document's (2026-12-04). Until
+ * then any object with /Type /StructTreeRoot was accepted when the catalog
+ * named none, so a file whose tags had been removed by a later save — the old
+ * tree still in its bytes — or a file with a tag tree simply left unattached,
+ * was graded as a fully tagged document: 100/A for a file no screen reader
+ * can find a single tag in. The top-level scan survives only for an object
+ * map with no catalog in it at all, which no real PDF is.
  */
 export function findStructTreeRoot(objects: Record<string, any>): any | null {
-  for (const obj of Object.values(objects)) {
-    const o = obj as any;
-    if (!o || typeof o !== "object" || o["/Type"] !== "/Catalog") continue;
-    const raw = o["/StructTreeRoot"];
+  const { catalog } = findCatalog(objects);
+  if (catalog) {
+    const raw = catalog["/StructTreeRoot"];
     if (typeof raw === "string") {
       const resolved = resolveRef(raw, objects);
-      if (resolved && typeof resolved === "object") return resolved;
-    } else if (raw && typeof raw === "object") {
-      return raw;
+      return resolved && typeof resolved === "object" ? resolved : null;
     }
+    return raw && typeof raw === "object" ? raw : null;
   }
   for (const obj of Object.values(objects)) {
     if ((obj as any)?.["/Type"] === "/StructTreeRoot") return obj;

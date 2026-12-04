@@ -1,6 +1,6 @@
 {
-  "count": 145,
-  "generated": "2026-12-03",
+  "count": 147,
+  "generated": "2026-12-04",
   "items": [
     {
       "file": "synthetic-01-well-built.pdf",
@@ -733,6 +733,16 @@
       "file": "synthetic-254-many-unscoped-cells.pdf",
       "label": "Thirty-six header cells without a direction — 25 named, 11 counted by page",
       "chip": "held"
+    },
+    {
+      "file": "synthetic-260-tag-tree-the-catalog-does-not-use.pdf",
+      "label": "A full set of tags left in the file that the document no longer points to",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-261-tags-removed-by-a-later-save.pdf",
+      "label": "A tagged document saved again without its tags — the old tags are still in the bytes",
+      "chip": "bug"
     }
   ]
 }

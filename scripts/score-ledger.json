@@ -1,5 +1,5 @@
 {
-  "blessed": "2026-12-03",
+  "blessed": "2026-12-04",
   "note": "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless",
   "entries": {
     "10drug_arrests_1999-2008.pdf": {
@@ -4835,6 +4835,38 @@
         "color_contrast": "null|none",
         "link_quality": "null|none",
         "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-260-tag-tree-the-catalog-does-not-use.pdf": {
+      "score": 65,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "50|Moderate",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "0|Critical",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "0|Critical",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-261-tags-removed-by-a-later-save.pdf": {
+      "score": 65,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "50|Moderate",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "0|Critical",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "0|Critical",
         "form_accessibility": "null|none"
       }
     },
