@@ -6121,9 +6121,15 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  // The traps of the 2026-12-04 accuracy review (260 onward) carry "caught"
+  // even where the trap failed first and forced a fix in the checker. A "bug"
+  // chip needs its own written row on the trust page (trustPage.test.ts and
+  // build-brief hold the two counts equal), and those rows are written by
+  // hand at release. Which of these found a real bug is recorded in each
+  // trap's `truth` and in the commit that added it.
   "synthetic-274-scanned-pages-wrapped-in-described-figures.pdf": {
     label: "Five scanned pages, each wrapped in a figure described “Scanned page 1”",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-275-cover-and-back-cover-pictures-twin.pdf": {
     label: "Full-page pictures on the front and back cover of a report of real text",
@@ -6131,11 +6137,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-273-undescribed-tiny-icon-in-a-figure.pdf": {
     label: "An undescribed bullet-sized icon inside a figure tag — a picture, not a drawn shape",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-264-same-image-reused-outside-the-tags.pdf": {
     label: "One stored photograph drawn three times — once described, twice outside the tags",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-265-same-image-in-three-described-figures-twin.pdf": {
     label: "The same photograph drawn three times, each in its own described figure",
@@ -6143,19 +6149,19 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-266-line-drawing-stored-as-a-stencil.pdf": {
     label: "A large line drawing stored as a stencil (an image mask), outside the tags",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-267-picture-written-inline-in-the-page.pdf": {
     label: "A picture written straight into the page instead of stored as an object",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-268-wide-banner-under-fifty-pixels-tall.pdf": {
     label: "A letterhead banner 600 pixels wide and 45 tall — not a spacer",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-269-small-logo-drawn-an-inch-wide.pdf": {
     label: "A logo saved at 48 pixels and drawn an inch wide — not a spacer",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-270-bullet-rule-and-colour-block-twin.pdf": {
     label: "A bullet, a ruled line and a block of colour stored as images — not pictures",
@@ -6163,15 +6169,15 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-271-same-image-in-four-figures-two-undescribed.pdf": {
     label: "Two undescribed photographs the report used to call drawn shapes",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-272-undescribed-small-logo-in-a-figure.pdf": {
     label: "An undescribed small logo the report used to call a drawn shape",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-262-body-text-marked-as-decoration.pdf": {
     label: "The whole body marked as decoration, so a screen reader skips it",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-263-running-header-and-page-number-twin.pdf": {
     label: "A running header and a page number marked as decoration — what the mark is for",
@@ -6179,11 +6185,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-260-tag-tree-the-catalog-does-not-use.pdf": {
     label: "A full set of tags left in the file that the document no longer points to",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-261-tags-removed-by-a-later-save.pdf": {
     label: "A tagged document saved again without its tags — the old tags are still in the bytes",
-    chip: "bug",
+    chip: "caught",
   },
   "synthetic-223-logo-picture-and-shadow.pdf": {
     label: "A described logo drawn as two images — the picture and its drop shadow",
