@@ -763,6 +763,14 @@ interface Sample {
 }
 
 const cat = (id: string) => (r: AnalysisResult) => r.categories.find((c) => c.id === id);
+/** Does `category` carry a finding with this code? (2026-12-04) */
+const hasCode = (r: AnalysisResult, category: string, code: string): boolean =>
+  (cat(category)(r)?.findingDetails ?? []).some((d) => d.code === code);
+/** The text of every finding in `category` that carries `code`. */
+const linesOf = (r: AnalysisResult, category: string, code: string): string[] => {
+  const c = cat(category)(r);
+  return (c?.findings ?? []).filter((_, k) => c?.findingDetails?.[k]?.code === code);
+};
 /** One run with its size, weight and (optionally) colour set on the run
  *  itself — what PowerPoint writes when an author formats text by hand. */
 const SLIDE_RUN = (text: string, sz: number, bold = false, colorHex?: string) =>
@@ -931,6 +939,28 @@ const OUTLINE_SECTIONS = [
   "Training Programs",
   "Financial Summary",
 ];
+
+/** A paragraph in the named paragraph style, with nothing set on its run. */
+const STYLED_P = (styleId: string, text: string) =>
+  `<w:p><w:pPr><w:pStyle w:val="${styleId}"/></w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`;
+/** A paragraph whose one run carries the named character style and no
+ *  formatting of its own. */
+const CHAR_STYLED_P = (styleId: string, text: string) =>
+  `<w:p><w:r><w:rPr><w:rStyle w:val="${styleId}"/></w:rPr><w:t>${text}</w:t></w:r></w:p>`;
+/** Styles for the styled-heading traps (2026-12-04):
+ *   SectionHead — a paragraph style, 18 pt, based on BoldBase, which is bold:
+ *                 bold and large only once the chain is followed;
+ *   TitleText   — a character style, 16 pt, based on StrongBase, which is bold;
+ *   ChapterHead — bold and large AND an outline level: a real heading style;
+ *   NoteLine    — bold at body size (11 pt). */
+const SECTION_HEAD_STYLES =
+  `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:sz w:val="22"/></w:rPr></w:style>` +
+  `<w:style w:type="paragraph" w:styleId="BoldBase"><w:name w:val="Bold Base"/><w:basedOn w:val="Normal"/><w:rPr><w:b/></w:rPr></w:style>` +
+  `<w:style w:type="paragraph" w:styleId="SectionHead"><w:name w:val="Section Head"/><w:basedOn w:val="BoldBase"/><w:rPr><w:sz w:val="36"/></w:rPr></w:style>` +
+  `<w:style w:type="character" w:styleId="StrongBase"><w:name w:val="Strong Base"/><w:rPr><w:b/></w:rPr></w:style>` +
+  `<w:style w:type="character" w:styleId="TitleText"><w:name w:val="Title Text"/><w:basedOn w:val="StrongBase"/><w:rPr><w:sz w:val="32"/></w:rPr></w:style>` +
+  `<w:style w:type="paragraph" w:styleId="ChapterHead"><w:name w:val="Chapter Head"/><w:basedOn w:val="Normal"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="36"/></w:rPr></w:style>` +
+  `<w:style w:type="paragraph" w:styleId="NoteLine"><w:name w:val="Note Line"/><w:basedOn w:val="Normal"/><w:rPr><w:b/><w:sz w:val="22"/></w:rPr></w:style>`;
 
 const SAMPLES: Sample[] = [
   {
@@ -3732,10 +3762,100 @@ const SAMPLES: Sample[] = [
         : null;
     },
   },
+  // ---- 2026-12-04 (accuracy review): headings faked with a style ----
+  {
+    file: "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx",
+    truth:
+      'Section titles in a paragraph style the author made — "Section Head", bold and 18 point, with the bold coming from the style it is based on — and never a Heading style. To a sighted reader they are headings; to a screen reader they are ordinary paragraphs. The check for headings typed by hand read only formatting written on the run itself, so a document that put the same bold-and-large look in a style graded 100/A (accuracy review, 2026-12-04). Bold and size are now read through the paragraph style and the styles it is based on: the three titles are named as look-alike headings, heading structure is scored as in synthetic-101, and 1.3.1 is asserted.',
+    build: () =>
+      docx(
+        [
+          STYLED_P("SectionHead", "Introduction"),
+          P(BODY_TEXT),
+          STYLED_P("SectionHead", "Findings"),
+          P(BODY_TEXT),
+          STYLED_P("SectionHead", "Recommendations"),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", stylesExtra: SECTION_HEAD_STYLES },
+      ),
+    check: (r) => {
+      const c = cat("heading_structure")(r);
+      const named = linesOf(r, "heading_structure", "docx.heading_structure.lookalike_list_item");
+      if (named.length !== 3)
+        return `${named.length} look-alike heading(s) named, not 3 — the style's bold and size were not read`;
+      if (
+        !["Introduction", "Findings", "Recommendations"].every((t) =>
+          named.some((l) => l.includes(t)),
+        )
+      )
+        return `named: ${JSON.stringify(named)}`;
+      if (c?.score !== 30) return `heading_structure ${c?.score}, not the 30 synthetic-101 scores`;
+      if (!names(r, "1.3.1", "heading_structure")) return "1.3.1 was not named";
+      return r.overallScore === 69 && r.grade === "D"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 69/D`;
+    },
+  },
+  {
+    file: "synthetic-277-docx-headings-faked-with-a-character-style.docx",
+    truth:
+      'The same three section titles, made bold and 16 point by a character style applied to their text ("Title Text", based on a bold style) — again no Heading style, and again nothing written on the run itself. Read through the character style and what it is based on, each is a look-alike heading: three named, heading structure 30, 1.3.1 asserted.',
+    build: () =>
+      docx(
+        [
+          CHAR_STYLED_P("TitleText", "Introduction"),
+          P(BODY_TEXT),
+          CHAR_STYLED_P("TitleText", "Findings"),
+          P(BODY_TEXT),
+          CHAR_STYLED_P("TitleText", "Recommendations"),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", stylesExtra: SECTION_HEAD_STYLES },
+      ),
+    check: (r) => {
+      const c = cat("heading_structure")(r);
+      const named = linesOf(r, "heading_structure", "docx.heading_structure.lookalike_list_item");
+      if (named.length !== 3) return `${named.length} look-alike heading(s) named, not 3`;
+      if (c?.score !== 30) return `heading_structure ${c?.score}, not 30`;
+      return names(r, "1.3.1", "heading_structure") ? null : "1.3.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-278-docx-styled-headings-and-emphasis-twin.docx",
+    truth:
+      'The other side of synthetics 276 and 277. The section titles use a custom style that IS a heading (it sets an outline level), so they are real headings however they look. Around them are the things a style-reading rule could wrongly catch: a short line in a bold style at body size ("Note Line", 11 point — bold, not large), a short line whose style is large but whose run turns bold off, and a long paragraph in the bold-and-large style (a pull quote, far too long to be a title). None is a look-alike heading: heading structure 100, nothing named, nothing asserted.',
+    build: () =>
+      docx(
+        [
+          STYLED_P("ChapterHead", "Introduction"),
+          P(BODY_TEXT),
+          STYLED_P("NoteLine", "Bring gloves and a trowel."),
+          STYLED_P("ChapterHead", "Findings"),
+          `<w:p><w:pPr><w:pStyle w:val="SectionHead"/></w:pPr><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>Planting day is the second Saturday.</w:t></w:r></w:p>`,
+          STYLED_P("SectionHead", BODY_TEXT),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Orchard Committee Report", stylesExtra: SECTION_HEAD_STYLES },
+      ),
+    check: (r) => {
+      const c = cat("heading_structure")(r);
+      if (hasCode(r, "heading_structure", "docx.heading_structure.lookalike_headings"))
+        return `a real heading, an emphasis line or a pull quote was called a look-alike heading: ${JSON.stringify(linesOf(r, "heading_structure", "docx.heading_structure.lookalike_list_item"))}`;
+      if (c?.score !== 100) return `heading_structure ${c?.score}, not 100`;
+      if (accused(r, "heading_structure")) return "1.3.1 asserted";
+      return noAccusation(r);
+    },
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx",
+    good: "synthetic-278-docx-styled-headings-and-emphasis-twin.docx",
+    category: "heading_structure",
+  },
   {
     bad: "synthetic-247-pptx-red-text-on-a-darker-shade.pptx",
     good: "synthetic-248-pptx-white-text-on-a-darker-shade-twin.pptx",
@@ -3888,6 +4008,19 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
  *  docs/brief/checker-brief.template.html (build-brief fails otherwise). */
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx": {
+    label:
+      "Word: section titles made bold and large by a home-made paragraph style, not a Heading style",
+    chip: "caught",
+  },
+  "synthetic-277-docx-headings-faked-with-a-character-style.docx": {
+    label: "Word: section titles made bold and large by a character style",
+    chip: "caught",
+  },
+  "synthetic-278-docx-styled-headings-and-emphasis-twin.docx": {
+    label: "Word: a real custom heading style, a bold note and a pull quote — none a fake heading",
+    chip: "held",
+  },
   "synthetic-225-docx-undescribed-drawn-shape.docx": {
     label: "Word: a drawn arrow with no text, no description and no decorative mark",
     chip: "caught",
@@ -4352,12 +4485,22 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 };
 
 // ---------------------------------------------------------------------------
+/** `--only=276,277` builds and checks only the traps whose file name contains
+ *  one of the parts. A partial run always exits non-zero. */
+const ONLY =
+  process.argv
+    .find((a) => a.startsWith("--only="))
+    ?.slice("--only=".length)
+    .split(",")
+    .filter(Boolean) ?? null;
+
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const resultsByFile = new Map<string, AnalysisResult>();
   let hardFailures = 0;
   const rows: string[] = [];
   for (const s of SAMPLES) {
+    if (ONLY && !ONLY.some((part) => s.file.includes(part))) continue;
     const buf = await s.build();
     fs.writeFileSync(path.join(OUT_DIR, s.file), buf);
     let verdict: string;
@@ -4381,6 +4524,11 @@ async function main() {
     `\nSynthetic OFFICE adversarial controls — ${SAMPLES.length} documents in ${OUT_DIR}\n`,
   );
   for (const row of rows) console.log(row);
+  if (ONLY) {
+    // A development aid, never the gate (see scripts/synthetic-controls.ts).
+    console.log(`\nPARTIAL RUN: ${hardFailures} failure(s). Not a gate result.`);
+    process.exit(hardFailures === 0 ? 3 : 1);
+  }
 
   for (const t of TWIN_ORDERINGS) {
     const bad = resultsByFile.get(t.bad);

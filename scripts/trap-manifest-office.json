@@ -1,6 +1,6 @@
 {
-  "count": 114,
-  "generated": "2026-12-01",
+  "count": 117,
+  "generated": "2026-12-04",
   "items": [
     {
       "file": "synthetic-101-docx-bold-fake-headings.docx",
@@ -572,6 +572,21 @@
     {
       "file": "synthetic-249-pptx-a-tinted-colour-is-not-guessed.pptx",
       "label": "PowerPoint: a tinted colour the checker does not compute",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-276-docx-headings-faked-with-a-paragraph-style.docx",
+      "label": "Word: section titles made bold and large by a home-made paragraph style, not a Heading style",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-277-docx-headings-faked-with-a-character-style.docx",
+      "label": "Word: section titles made bold and large by a character style",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-278-docx-styled-headings-and-emphasis-twin.docx",
+      "label": "Word: a real custom heading style, a bold note and a pull quote — none a fake heading",
       "chip": "held"
     }
   ]

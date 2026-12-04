@@ -45,6 +45,7 @@ import {
   resolveRelTarget,
   TEXTLESS_SHAPE_NEEDS_ALT,
   hasPictureFill,
+  xsdBoolean,
 } from "./ooxml.js";
 import { placeholderAltOf } from "./placeholderAlt.js";
 
@@ -196,6 +197,13 @@ interface StyleInfo {
    *  through the basedOn chain: bold and size in half-points, null when the
    *  chain never sets them. */
   styleRun: Map<string, { bold: boolean | null; sizeHalfPt: number | null }>;
+  /** The same for CHARACTER styles (a run's w:rStyle), through their own
+   *  basedOn chain (2026-12-04). */
+  charStyleRun: Map<string, { bold: boolean | null; sizeHalfPt: number | null }>;
+  /** The id of the default paragraph style (w:default="1", usually
+   *  "Normal") — the style every unstyled paragraph already has, so never
+   *  evidence that a line was made to look like a heading. */
+  defaultParagraphStyleId: string | null;
   /** docDefaults rPrDefault size in half-points, if declared (Word's own
    *  default is 22 = 11 pt when absent). */
   defaultSizeHalfPt: number | null;
@@ -215,9 +223,19 @@ function buildStyleInfo(stylesRoot: PONode | undefined): StyleInfo {
   const numberedStyles = new Set<string>();
   const structuralStyles = new Set<string>();
   const styleRun = new Map<string, { bold: boolean | null; sizeHalfPt: number | null }>();
+  const charStyleRun = new Map<string, { bold: boolean | null; sizeHalfPt: number | null }>();
+  let defaultParagraphStyleId: string | null = null;
   let defaultSizeHalfPt: number | null = null;
   if (!stylesRoot)
-    return { headingLevels, numberedStyles, structuralStyles, styleRun, defaultSizeHalfPt };
+    return {
+      headingLevels,
+      numberedStyles,
+      structuralStyles,
+      styleRun,
+      charStyleRun,
+      defaultParagraphStyleId,
+      defaultSizeHalfPt,
+    };
   {
     const rPrDefault = descendants(stylesRoot, "rPrDefault")[0];
     const rPr = rPrDefault ? firstChild(rPrDefault, "rPr") : undefined;
@@ -227,10 +245,40 @@ function buildStyleInfo(stylesRoot: PONode | undefined): StyleInfo {
   }
 
   const styleNodes = new Map<string, PONode>();
+  const charStyleNodes = new Map<string, PONode>();
   for (const style of descendants(stylesRoot, "style")) {
-    if (attrOf(style, "type") !== "paragraph") continue;
     const styleId = attrOf(style, "styleId");
-    if (styleId) styleNodes.set(styleId, style);
+    if (!styleId) continue;
+    if (attrOf(style, "type") === "character") charStyleNodes.set(styleId, style);
+    if (attrOf(style, "type") !== "paragraph") continue;
+    styleNodes.set(styleId, style);
+    if (defaultParagraphStyleId === null && xsdBoolean(attrOf(style, "default")) === true)
+      defaultParagraphStyleId = styleId;
+  }
+  // Character styles: bold and size through their own basedOn chain.
+  for (const [styleId, style] of charStyleNodes) {
+    let bold: boolean | null = null;
+    let sizeHalfPt: number | null = null;
+    let cursor: PONode | undefined = style;
+    const seen = new Set<string>([styleId]);
+    for (let hop = 0; cursor && hop < 8; hop++) {
+      const rPr = firstChild(cursor, "rPr");
+      if (rPr) {
+        const b = firstChild(rPr, "b");
+        if (bold === null && b) bold = onOffEnabled(b);
+        if (sizeHalfPt === null) {
+          const sz = firstChild(rPr, "sz");
+          const val = sz ? Number(attrOf(sz, "val")) : NaN;
+          if (Number.isFinite(val)) sizeHalfPt = val;
+        }
+      }
+      const basedOn = firstChild(cursor, "basedOn");
+      const parentId: string | undefined = basedOn ? attrOf(basedOn, "val") : undefined;
+      if (!parentId || seen.has(parentId)) break;
+      seen.add(parentId);
+      cursor = charStyleNodes.get(parentId);
+    }
+    charStyleRun.set(styleId, { bold, sizeHalfPt });
   }
 
   const ownOutlineLevel = (style: PONode): number | null => {
@@ -298,7 +346,15 @@ function buildStyleInfo(stylesRoot: PONode | undefined): StyleInfo {
     if (numbered) numberedStyles.add(styleId);
     styleRun.set(styleId, { bold: runBold, sizeHalfPt: runSize });
   }
-  return { headingLevels, numberedStyles, structuralStyles, styleRun, defaultSizeHalfPt };
+  return {
+    headingLevels,
+    numberedStyles,
+    structuralStyles,
+    styleRun,
+    charStyleRun,
+    defaultParagraphStyleId,
+    defaultSizeHalfPt,
+  };
 }
 
 /** The document's default language, read from where Word declares it
@@ -411,17 +467,42 @@ interface RunProps {
   sizeHalfPt: number | null;
 }
 
-function runProps(run: PONode): RunProps {
+/** What a run looks like once the styles are followed (2026-12-04): its own
+ *  formatting first, then its character style (w:rStyle) and what that is
+ *  based on, then the paragraph's style and what THAT is based on — Word's
+ *  own order, the nearest setting winning. Only formatting written on the
+ *  run itself was read until then, so a document that put the bold-and-large
+ *  look of its section titles into a style had no look-alike headings at all.
+ *
+ *  The DEFAULT paragraph style and the document defaults are deliberately
+ *  not consulted: every plain paragraph has them, so they are how the body
+ *  looks, never how a line was made to stand out. */
+function runProps(run: PONode, paragraphStyleId?: string, styles?: StyleInfo): RunProps {
   const rPr = firstChild(run, "rPr");
-  if (!rPr) return { bold: false, sizeHalfPt: null };
   // The element's VALUE, not its presence: python-docx writes run.bold =
   // False as <w:b w:val="0"/>, which read as bold made every short 14-pt
   // plain line a typed heading (2026-10-06, the Office encoding gate).
-  const bNode = firstChild(rPr, "b");
-  const bold = !!bNode && onOffEnabled(bNode);
-  const szNode = firstChild(rPr, "sz");
+  const bNode = rPr ? firstChild(rPr, "b") : undefined;
+  let bold: boolean | null = bNode ? onOffEnabled(bNode) : null;
+  const szNode = rPr ? firstChild(rPr, "sz") : undefined;
   const szVal = szNode ? attrOf(szNode, "val") : undefined;
-  return { bold, sizeHalfPt: szVal ? Number(szVal) : null };
+  let sizeHalfPt: number | null = szVal ? Number(szVal) : null;
+  if (styles && (bold === null || sizeHalfPt === null)) {
+    const rStyle = rPr ? firstChild(rPr, "rStyle") : undefined;
+    const charStyleId = rStyle ? attrOf(rStyle, "val") : undefined;
+    const inherited = [
+      charStyleId ? styles.charStyleRun.get(charStyleId) : undefined,
+      paragraphStyleId && paragraphStyleId !== styles.defaultParagraphStyleId
+        ? styles.styleRun.get(paragraphStyleId)
+        : undefined,
+    ];
+    for (const from of inherited) {
+      if (!from) continue;
+      if (bold === null && from.bold !== null) bold = from.bold;
+      if (sizeHalfPt === null && from.sizeHalfPt !== null) sizeHalfPt = from.sizeHalfPt;
+    }
+  }
+  return { bold: bold === true, sizeHalfPt };
 }
 
 /** A paragraph's style id, if any (`<w:pPr><w:pStyle w:val>`). */
@@ -478,6 +559,7 @@ function isFakeHeading(
   p: PONode,
   headingStyles: Map<string, number>,
   structuralStyles: Set<string> = new Set(),
+  styles?: StyleInfo,
 ): boolean {
   const styleId = paragraphStyleId(p);
   if (styleId && (headingStyles.has(styleId) || structuralStyles.has(styleId))) return false;
@@ -489,7 +571,7 @@ function isFakeHeading(
   return (
     textRuns.length > 0 &&
     textRuns.every((r) => {
-      const { bold, sizeHalfPt } = runProps(r);
+      const { bold, sizeHalfPt } = runProps(r, styleId, styles);
       return bold && sizeHalfPt !== null && sizeHalfPt >= FAKE_HEADING_MIN_HALF_PT;
     })
   );
@@ -1650,7 +1732,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
       else if (!carriesNonTextContent) emptyHeadingCount++;
     } else if (
       !hostedParagraphs.has(p) &&
-      isFakeHeading(p, headingStyles, styleInfo.structuralStyles)
+      isFakeHeading(p, headingStyles, styleInfo.structuralStyles, styleInfo)
     ) {
       fakeHeadings.push({ text: textOf(p).trim() });
     }
