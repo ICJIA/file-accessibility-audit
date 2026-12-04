@@ -624,14 +624,14 @@ const notTaggedVerdict = (r: AnalysisResult): string | null => {
 /** The well-built document of synthetic-01 (a heading, a paragraph, a
  *  described figure). `catalogNamesTree: false` leaves the whole tag tree in
  *  the file and takes only the catalog's pointer to it away. */
-function wellBuiltDoc(opts: { catalogNamesTree: boolean; title?: string }): Buffer {
+function wellBuiltDoc(opts: { catalogNamesTree: boolean; title?: string; lang?: string }): Buffer {
   const content =
     `/H1 << /MCID 0 >> BDC\nBT /F1 18 Tf 72 720 Td (Introduction) Tj ET\nEMC\n` +
     `/P << /MCID 1 >> BDC\nBT /F1 11 Tf 72 690 Td (${LONG("This report")}) Tj ET\nEMC\n` +
     `/Figure << /MCID 2 >> BDC\nq 80 0 0 80 72 560 cm /Im1 Do Q\nEMC\n`;
   return buildPdf(
     [
-      `<< /Type /Catalog /Pages 2 0 R${opts.catalogNamesTree ? " /StructTreeRoot 5 0 R" : ""} /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>`,
+      `<< /Type /Catalog /Pages 2 0 R${opts.catalogNamesTree ? " /StructTreeRoot 5 0 R" : ""} /MarkInfo << /Marked true >> /Lang (${opts.lang ?? "en-US"}) /ViewerPreferences << /DisplayDocTitle true >> >>`,
       "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
       "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> /XObject << /Im1 11 0 R >> >> /Contents 4 0 R /StructParents 0 /Tabs /S >>",
       stream(content),
@@ -6591,6 +6591,47 @@ const SAMPLES: Sample[] = [
       return namesCriterion(r, "2.4.2", "title_language") ? null : "2.4.2 was not named";
     },
   },
+  // ---- 2026-12-04 (accuracy review): language codes that are no language ----
+  {
+    file: "synthetic-305-language-code-that-is-no-language.pdf",
+    truth:
+      'A well-built document that declares its language as "zz". That is no language: no screen reader has a voice for it, so the declaration tells assistive technology nothing — the same as declaring none. The check asked only for two or three letters, so "zz" earned full language credit and the document graded 100/A (accuracy review, 2026-12-04). A two-letter code must be one of the 184 real ones: the declaration earns the partial credit an unusable value gets (title and language 75), and 3.1.1 is named.',
+    build: () => wellBuiltDoc({ catalogNamesTree: true, lang: "zz" }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (c?.score !== 75)
+        return `title_language ${c?.score}, not 75 — "zz" was accepted as a language`;
+      if (!namesCriterion(r, "3.1.1", "title_language")) return "3.1.1 was not named";
+      return r.overallScore === 89 && r.grade === "B"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 89/B`;
+    },
+  },
+  {
+    file: "synthetic-306-language-declared-as-undetermined.pdf",
+    truth:
+      'The same document declaring its language as "und" — the standard\'s own code for "undetermined", which some tools write when nobody chose a language. It is well formed and it is, by definition, not a language. Same answer as synthetic-305: title and language 75, 3.1.1 named.',
+    build: () => wellBuiltDoc({ catalogNamesTree: true, lang: "und" }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (c?.score !== 75)
+        return `title_language ${c?.score}, not 75 — "und" was accepted as a language`;
+      return namesCriterion(r, "3.1.1", "title_language") ? null : "3.1.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-307-three-letter-language-code-twin.pdf",
+    truth:
+      'The other side of synthetics 305 and 306: the same document declaring "eng-US" — English by its three-letter code, which is valid and which screen readers understand. Rejecting codes that are no language must not reject real ones written the long way: title and language 100, nothing named, 100/A.',
+    build: () => wellBuiltDoc({ catalogNamesTree: true, lang: "eng-US" }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (c?.score !== 100) return `title_language ${c?.score}, not 100 — "eng-US" was rejected`;
+      if (namesCriterion(r, "3.1.1", "title_language"))
+        return "3.1.1 asserted against a valid code";
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -6604,6 +6645,18 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-305-language-code-that-is-no-language.pdf": {
+    label: "A document whose language is declared as “zz”",
+    chip: "caught",
+  },
+  "synthetic-306-language-declared-as-undetermined.pdf": {
+    label: "A document whose language is declared as “und” — undetermined",
+    chip: "caught",
+  },
+  "synthetic-307-three-letter-language-code-twin.pdf": {
+    label: "English declared by its three-letter code, “eng” — valid",
+    chip: "held",
+  },
   "synthetic-299-alt-text-that-describes-nothing.pdf": {
     label:
       "Seven pictures “described” as a full stop, TODO, a camera file name, Word’s automatic guess …",
@@ -7309,6 +7362,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-305-language-code-that-is-no-language.pdf",
+    good: "synthetic-307-three-letter-language-code-twin.pdf",
+    category: "title_language",
+  },
   {
     bad: "synthetic-301-form-tooltips-that-label-nothing.pdf",
     good: "synthetic-302-form-tooltips-that-are-labels-twin.pdf",

@@ -4061,6 +4061,27 @@ const SAMPLES: Sample[] = [
       return names(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
     },
   },
+  // ---- 2026-12-04 (accuracy review): a language code that is no language ----
+  {
+    file: "synthetic-308-docx-language-code-that-is-no-language.docx",
+    truth:
+      'A Word document with a real outline and a title, whose language is declared as "xx-XX". There is no language "xx": a screen reader cannot choose a voice from it. Two letters were enough for the check, so the declaration earned full credit and the document graded 100/A. As in PDF (synthetic-305), a code that is no language is an unusable declaration: partial credit for title and language (75), 3.1.1 named.',
+    build: () =>
+      docx([HEADING(1, "Orchard Committee Report"), P(BODY_TEXT), P(BODY_TEXT)].join(""), {
+        title: "Orchard Committee Report",
+        styles: true,
+        language: "xx-XX",
+      }),
+    check: (r) => {
+      const c = cat("title_language")(r);
+      if (c?.score !== 75)
+        return `title_language ${c?.score}, not 75 — "xx-XX" was accepted as a language`;
+      if (!names(r, "3.1.1", "title_language")) return "3.1.1 was not named";
+      return r.overallScore === 89 && r.grade === "B"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 89/B`;
+    },
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
@@ -4227,6 +4248,10 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
  *  docs/brief/checker-brief.template.html (build-brief fails otherwise). */
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-308-docx-language-code-that-is-no-language.docx": {
+    label: "Word: a document whose language is declared as \u201cxx-XX\u201d",
+    chip: "caught",
+  },
   "synthetic-304-docx-descriptions-the-program-wrote.docx": {
     label: "Word: pictures still carrying the description Word guessed for them",
     chip: "caught",

@@ -1,5 +1,5 @@
 {
-  "count": 178,
+  "count": 181,
   "generated": "2026-12-04",
   "items": [
     {
@@ -898,6 +898,21 @@
       "file": "synthetic-303-title-left-as-the-word-title.pdf",
       "label": "A document whose title is the word “Title”",
       "chip": "caught"
+    },
+    {
+      "file": "synthetic-305-language-code-that-is-no-language.pdf",
+      "label": "A document whose language is declared as “zz”",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-306-language-declared-as-undetermined.pdf",
+      "label": "A document whose language is declared as “und” — undetermined",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-307-three-letter-language-code-twin.pdf",
+      "label": "English declared by its three-letter code, “eng” — valid",
+      "chip": "held"
     }
   ]
 }

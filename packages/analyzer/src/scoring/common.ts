@@ -6,6 +6,7 @@
  * v1.34.0 structural split — scorer.ts re-exports ScoringResult/PdfUaSignals
  * from here so no other file's imports need to change.
  */
+import { isRealLanguageSubtag } from "../languageSubtags.js";
 import {
   GRADE_THRESHOLDS,
   SEVERITY_THRESHOLDS,
@@ -722,15 +723,21 @@ export type LinkClass = "descriptive" | "rawUrl" | "unnamed" | "vague";
 // credit with a targeted fix. Since v1.136.0 (the legal-only sweep) the gate
 // also asserts it as 3.1.1: the language is not programmatically determined.
 //
-// Deliberately SHAPE-only, no registry lookup: the primary subtag must be
-// the 2–3 letters every real-world language code uses (ISO 639), followed by
-// ordinary hyphenated subtags. This catches the actual field failures
-// ("english", "en_US", "English (US)") while a registry-invalid-but-shaped
-// value like "qq" passes — a shape check that guessed at the registry would
-// false-alarm on legitimate exotic tags, which is worse than under-catching.
+// SHAPE first: the primary subtag must be the 2–3 letters every real-world
+// language code uses (ISO 639), followed by ordinary hyphenated subtags. This
+// catches the actual field failures ("english", "en_US", "English (US)").
+//
+// Then the primary subtag must be a real language (2026-12-04 —
+// languageSubtags.ts). Shape alone accepted "zz", "xx" and "und"
+// ("undetermined"), which tell a screen reader nothing. A two-letter code is
+// checked against the closed ISO 639-1 list; a three-letter code is refused
+// only when it is one of the standard's "not a language" codes, so no
+// legitimate exotic language is ever turned away.
 // ---------------------------------------------------------------------------
 export function isPlausibleLanguageTag(tag: string): boolean {
-  return /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{1,8})*$/.test(tag.trim());
+  const t = tag.trim();
+  if (!/^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{1,8})*$/.test(t)) return false;
+  return isRealLanguageSubtag(t.split("-")[0]!);
 }
 
 // ---------------------------------------------------------------------------
