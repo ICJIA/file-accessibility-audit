@@ -211,6 +211,7 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
     writeFileSync(join(box, "healthy-shas"), healthy.join("\n") + "\n");
     writeFileSync(join(box, "calls.log"), "");
     rmSync(join(box, "public-down"), { force: true });
+    rmSync(join(box, "pm2-save-fails"), { force: true });
     rmSync(join(box, "nginx-state"), { force: true });
     rmSync(join(box, "nginx-logs"), { recursive: true, force: true });
     rmSync(join(box, "home"), { recursive: true, force: true });
@@ -264,7 +265,9 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
         'echo "pm2 $*" >> "$HARNESS/calls.log"',
         'case "$1" in',
         '  restart|start) git -C "$HARNESS/live" rev-parse HEAD > "$HARNESS/running-sha" ;;',
-        '  jlist) echo "[]" ;;',
+        '  jlist) echo \'[{"name":"file-audit-api"},{"name":"file-audit-web"}]\' ;;',
+        // save: writes the dump, unless the rehearsal says the disk is full.
+        '  save) [ -f "$HARNESS/pm2-save-fails" ] || { mkdir -p "$HOME/.pm2" && echo "[]" > "$HOME/.pm2/dump.pm2"; } ;;',
         '  --version) echo "0.0.0-rehearsal" ;;',
         "esac",
         "exit 0",
@@ -417,6 +420,48 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
     expect(out).toContain("✓ GET /healthz -> 200");
     expect(out).not.toContain("NOTHING IS ANSWERING");
     expect(out).not.toContain("SITE IS DOWN");
+  }, 60_000);
+
+  // 2026-12-04: PM2's saved list was four days old and lacked the mail
+  // settings; the script saved only when it re-registered an app.
+  it("saves PM2's process list after the health gate, and says so twice", () => {
+    reset([v1, v2]);
+    const { status, out } = run();
+    expect(status).toBe(0);
+    const log = calls();
+    const restart = log.findIndex((c) => c.startsWith("pm2 restart "));
+    const save = log.lastIndexOf("pm2 save");
+    expect(restart).toBeGreaterThan(-1);
+    expect(save).toBeGreaterThan(restart);
+    expect(existsSync(join(box, "home/.pm2/dump.pm2"))).toBe(true);
+    expect(out.match(/✓ PM2 settings saved: .*dump\.pm2 written/g)).toHaveLength(2);
+    expect(out).toContain("(file-audit-api file-audit-web)");
+    expect(out.lastIndexOf("PM2 settings saved")).toBeGreaterThan(out.indexOf("✓ Deployed"));
+  }, 60_000);
+
+  it("says so when `pm2 save` wrote nothing, and the deploy still succeeds", () => {
+    reset([v1, v2]);
+    writeFileSync(join(box, "pm2-save-fails"), "");
+    const { status, out } = run();
+    expect(status).toBe(0);
+    expect(out).not.toContain("✓ PM2 settings saved");
+    expect(out).toContain("WARNING: PM2 settings were NOT saved");
+    expect(out).toContain("Run 'pm2 save' by hand");
+  }, 60_000);
+
+  it("a version that fails its health gate is never the one saved by this step", () => {
+    reset([v1]);
+    const { out } = run();
+    expect(out).toContain("DEPLOY FAILED AND WAS ROLLED BACK.");
+    expect(out).not.toContain("Saving PM2's process list");
+  }, 60_000);
+
+  it("--check says when the saved list is older than the last healthy deploy", () => {
+    reset([v1, v2]);
+    run();
+    expect(run(["--check"]).out).toContain("PM2 saved list: current");
+    execFileSync("touch", ["-t", "202601010000", join(box, "home/.pm2/dump.pm2")]);
+    expect(run(["--check"]).out).toContain("PM2 saved list: OLDER than the last healthy deploy");
   }, 60_000);
 
   it("a new version that fails its health gate is rolled back, and the run still fails", () => {

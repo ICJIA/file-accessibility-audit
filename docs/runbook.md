@@ -234,6 +234,13 @@ pm2 set pm2-logrotate:workerInterval 30
 pm2 save
 ```
 
+`pm2 save` writes `~/.pm2/dump.pm2`, and that file is what a reboot brings
+back. Since 2026-12-04 `./rebuild.sh` runs it after every deploy that passes
+its health gate and prints `✓ PM2 settings saved: … written <time>`. Before
+that it saved only when it re-registered an app: on 2026-12-04 the file was
+four days old and held none of the mail settings. After changing
+`/etc/environment` and restarting by hand, run `pm2 save` yourself.
+
 Changing a restart **option** in `ecosystem.config.cjs` (not an environment
 value) needs `pm2 delete file-audit-api file-audit-web`, `pm2 start
 ecosystem.config.cjs`, `pm2 save`. Always delete by name — other applications

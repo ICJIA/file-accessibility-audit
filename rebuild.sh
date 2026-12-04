@@ -647,6 +647,15 @@ if [ "$_check_only" -eq 1 ]; then
     echo "  local edits to tracked files: none"
   fi
   echo "  last deploy that passed its health gate: ${_last_healthy_sha:-not recorded yet}"
+  _chk_dump="${PM2_HOME:-$HOME/.pm2}/dump.pm2"
+  if [ ! -f "$_chk_dump" ]; then
+    echo "  PM2 saved list: none ($_chk_dump) — a reboot would start nothing. A deploy writes it."
+  elif [ -f "$_last_healthy_file" ] && [ "$_last_healthy_file" -nt "$_chk_dump" ]; then
+    echo "  PM2 saved list: OLDER than the last healthy deploy — a reboot would bring back"
+    echo "      older settings. Run 'pm2 save' (a deploy now does this itself)."
+  else
+    echo "  PM2 saved list: current ($(date -r "$_chk_dump" '+%Y-%m-%d %H:%M' 2>/dev/null || echo 'time unknown'))"
+  fi
   echo "  disk free here: $(df -h . 2>/dev/null | awk 'NR==2 {print $4}' || echo '?')"
   echo ""
   echo "Preflight passed: the hard requirements (node 22+, pnpm, pm2) are met."
@@ -1266,6 +1275,41 @@ git rev-parse HEAD > "$_last_healthy_file" 2>/dev/null || true
 rm -rf "$_rollback_output_dir" 2>/dev/null || true
 
 # ---------------------------------------------------------------------
+# Save PM2's process list (added 2026-12-04).
+#
+# `pm2 restart --update-env` changes only what PM2 holds in memory. What
+# comes back after a reboot is the file `pm2 save` last wrote, and until
+# now this script saved only when it re-registered an app. On 2026-12-04
+# that file was four days old and had none of the mail settings, so the
+# next reboot would have switched the feedback forms off without a word.
+#
+# Here, after the health gate and not before it: a version that failed the
+# gate must never become the one a reboot brings back. The file's own
+# time is checked, because `pm2 save` can print success and write nothing
+# (a full disk). The result is printed here and again in the last lines.
+# A failed save is a warning: the site is serving.
+# ---------------------------------------------------------------------
+_pm2_dump="${PM2_HOME:-$HOME/.pm2}/dump.pm2"
+_pm2_save_line=""
+_pm2_save_ok=0
+echo ""
+echo "Saving PM2's process list (what a reboot brings back)..."
+_pm2_save_out=$(pm2 save 2>&1) || true
+if [ -f "$_pm2_dump" ] && [ -n "$(find "$_pm2_dump" -mmin -2 2>/dev/null)" ]; then
+  _pm2_save_ok=1
+  _pm2_saved_at=$(date -r "$_pm2_dump" '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || date '+%Y-%m-%d %H:%M:%S %Z')
+  _pm2_saved_names=$(pm2 jlist 2>/dev/null | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | sort -u | tr '\n' ' ' | sed 's/ *$//' || true)
+  _pm2_save_line="✓ PM2 settings saved: ${_pm2_dump} written ${_pm2_saved_at}${_pm2_saved_names:+ (${_pm2_saved_names})}"
+  echo "  $_pm2_save_line"
+else
+  _pm2_save_line="PM2 settings were NOT saved: ${_pm2_dump} was not written by this run."
+  echo "  ✗ $_pm2_save_line"
+  [ -n "$_pm2_save_out" ] && printf '%s\n' "$_pm2_save_out" | tail -n 3 | sed 's/^/    /'
+  echo "    After a reboot PM2 would start the apps with the settings it last saved."
+  echo "    Run 'pm2 save' by hand, then 'ls -l $_pm2_dump'."
+fi
+
+# ---------------------------------------------------------------------
 # Is PM2 watching the right process? (2026-11-12) — warning only.
 #
 # ecosystem.config.cjs starts each app as `pnpm start`, so the process PM2
@@ -1574,6 +1618,12 @@ if [ -n "$_live_version" ]; then
 fi
 if [ -n "$_predeploy_snapshot" ]; then
   echo "  Pre-restart database snapshot: $_predeploy_snapshot"
+fi
+if [ "$_pm2_save_ok" -eq 1 ]; then
+  echo "  $_pm2_save_line"
+else
+  echo "WARNING: $_pm2_save_line"
+  echo "         Run 'pm2 save' by hand (see above)."
 fi
 if [ "$_smoke_failed" -eq 0 ]; then
   echo "✓ All post-deploy smoke checks passed."
