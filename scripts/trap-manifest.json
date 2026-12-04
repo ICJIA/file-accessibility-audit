@@ -1,5 +1,5 @@
 {
-  "count": 149,
+  "count": 159,
   "generated": "2026-12-04",
   "items": [
     {
@@ -753,6 +753,56 @@
       "file": "synthetic-263-running-header-and-page-number-twin.pdf",
       "label": "A running header and a page number marked as decoration — what the mark is for",
       "chip": "held"
+    },
+    {
+      "file": "synthetic-264-same-image-reused-outside-the-tags.pdf",
+      "label": "One stored photograph drawn three times — once described, twice outside the tags",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-265-same-image-in-three-described-figures-twin.pdf",
+      "label": "The same photograph drawn three times, each in its own described figure",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-266-line-drawing-stored-as-a-stencil.pdf",
+      "label": "A large line drawing stored as a stencil (an image mask), outside the tags",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-267-picture-written-inline-in-the-page.pdf",
+      "label": "A picture written straight into the page instead of stored as an object",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-268-wide-banner-under-fifty-pixels-tall.pdf",
+      "label": "A letterhead banner 600 pixels wide and 45 tall — not a spacer",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-269-small-logo-drawn-an-inch-wide.pdf",
+      "label": "A logo saved at 48 pixels and drawn an inch wide — not a spacer",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-270-bullet-rule-and-colour-block-twin.pdf",
+      "label": "A bullet, a ruled line and a block of colour stored as images — not pictures",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-271-same-image-in-four-figures-two-undescribed.pdf",
+      "label": "Two undescribed photographs the report used to call drawn shapes",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-272-undescribed-small-logo-in-a-figure.pdf",
+      "label": "An undescribed small logo the report used to call a drawn shape",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-273-undescribed-tiny-icon-in-a-figure.pdf",
+      "label": "An undescribed bullet-sized icon inside a figure tag — a picture, not a drawn shape",
+      "chip": "bug"
     }
   ]
 }

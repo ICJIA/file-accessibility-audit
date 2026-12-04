@@ -142,6 +142,12 @@ export interface PdfjsResult {
   // is the authoritative source for the PDF/UA conformance claim.
   hasPdfUaIdentifier?: boolean;
   pdfUaPart?: string | null;
+  /** Images left out of the count as too small to be pictures (bullets,
+   *  spacers) that are nevertheless painted inside tagged content: the page
+   *  and the marked-content ids around each. Never counted or scored — it
+   *  only lets the report say "a picture", not "a drawn shape", about a
+   *  <Figure> that holds one (2026-12-04). Capped; absent on stored payloads. */
+  smallImageRuns?: Array<{ page: number; mcids: number[] }>;
   // Count of /Artifact marked-content runs across page content streams
   // (headers, footers, page numbers, watermarks). Real artifacts live in the
   // content stream, not the structure tree, so this is the authoritative
@@ -227,6 +233,8 @@ export interface PdfjsResult {
 const MAX_HEADING_OUTLINE_ENTRIES = 300;
 // Same idea for the text-bearing figure census: the scorer lists ten.
 const MAX_TEXT_BEARING_FIGURES = 200;
+/** Cap on PdfjsResult.smallImageRuns. */
+const MAX_SMALL_IMAGE_RUNS = 500;
 
 /** Largest image pdf.js may decode, in pixels (width × height). Text and
  *  structure extraction never needs the pixels; the census only counts the
@@ -281,6 +289,7 @@ export async function analyzeWithPdfjs(
     imageCount: 0,
     nonArtifactImageCount: 0,
     nonArtifactImageRuns: [],
+    smallImageRuns: [],
     emptyPages: [],
     hasPdfUaIdentifier: false,
     pdfUaPart: null,
@@ -660,9 +669,9 @@ export async function analyzeWithPdfjs(
     }
 
     // Count meaningful images via operator list (fallback when QPDF can't detect them)
-    // Filters out tiny/decorative images (< 50px in either dimension) and deduplicates
-    // by image name within each page. This is an approximate count — it includes
-    // decorative graphics that may not need alt text.
+    // Filters out tiny/decorative images and counts each place an image is
+    // drawn once. This is an approximate count — it includes decorative
+    // graphics that may not need alt text.
     const OPS = pdfjsLib.OPS as Record<string, number>;
     const imageOps = new Set(
       [OPS.paintImageXObject, OPS.paintJpegXObject, OPS.paintImageXObjectRepeat].filter(
@@ -676,6 +685,9 @@ export async function analyzeWithPdfjs(
     let nonArtifactImageCount = 0;
     // …and, for each of those, the runs it is painted inside (see PdfjsResult).
     const nonArtifactImageRuns: NonNullable<PdfjsResult["nonArtifactImageRuns"]> = [];
+    // Images skipped as too small to be pictures that are painted inside
+    // tagged content (see PdfjsResult.smallImageRuns).
+    const smallImageRuns: NonNullable<PdfjsResult["smallImageRuns"]> = [];
     // Count top-level /Artifact marked-content runs (a run nested inside
     // another artifact is not counted twice). This is the real artifact signal
     // — artifacts live in the content stream, not the structure tree.
@@ -839,11 +851,29 @@ export async function analyzeWithPdfjs(
           }
         }
 
-        if (!imageOps.has(fn)) continue;
-        const imgName = ops.argsArray[j]?.[0];
+        // Two more ways a picture is put on a page (2026-12-04), which the
+        // count never looked at: an IMAGE MASK — a one-bit stencil painted in
+        // the current colour, how line art and black-and-white scans are
+        // often stored — and an INLINE image, whose pixels sit in the page's
+        // own drawing instructions. pdf.js describes each by an object
+        // holding its pixel size; one with no usable size is not guessed at.
+        // (A run of many small stencils or inline images reaches us merged
+        // into a "group" or "repeat" operation: glyph-like fragments, left
+        // out as they always were.)
+        const stencilOrInline =
+          fn === OPS.paintImageMaskXObject || fn === OPS.paintInlineImageXObject;
+        if (!imageOps.has(fn) && !stencilOrInline) continue;
+        const paintArg = ops.argsArray[j]?.[0];
+        let imgName: unknown = paintArg;
+        let ownDims: { w: number; h: number } | null = null;
+        if (stencilOrInline) {
+          const described = paintArg as { data?: unknown; width?: unknown; height?: unknown };
+          if (!described || typeof described !== "object") continue;
+          ownDims = imagePixelSize([null, described.width, described.height]);
+          if (!ownDims) continue;
+          imgName = typeof described.data === "string" ? described.data : `inline_${j}`;
+        }
         if (typeof imgName !== "string") continue;
-        if (seenPerPage.has(imgName)) continue; // same image painted twice on same page
-        seenPerPage.add(imgName);
         let pageSized = false;
         // The image's size in pixels. pdf.js writes it into the paint itself
         // ([objId, width, height]) — read there, the answer is the same on
@@ -853,7 +883,8 @@ export async function analyzeWithPdfjs(
         // spacers and bullets counted as content images, while small test
         // files always were. The decoded image is still asked when the paint
         // does not say (a repeated image carries scales, not pixels).
-        let dims = fn === OPS.paintImageXObject ? imagePixelSize(ops.argsArray[j]) : null;
+        let dims =
+          ownDims ?? (fn === OPS.paintImageXObject ? imagePixelSize(ops.argsArray[j]) : null);
         if (!dims) {
           try {
             const imgData = page.objs.has(imgName)
@@ -879,12 +910,35 @@ export async function analyzeWithPdfjs(
           viewport && fn !== OPS.paintImageXObjectRepeat
             ? imageBoxOnPage(ctm, viewport)
             : undefined;
+        // One picture per PLACE it is drawn (2026-12-04). This used to keep
+        // one per stored image per page, so a photograph drawn once inside a
+        // described figure and twice more outside the tags was one described
+        // picture, and three figures sharing an image were one picture and
+        // two "drawn shapes". The same image drawn again in the same place
+        // and the same run (an overprint) is still one.
+        const inArtifact = artifactStack.some((f) => f);
+        const paintKey = `${imgName}|${inArtifact ? "a" : ""}|${mcidStack.filter((m) => m !== null).join(",")}|${box ? box.join(",") : ""}`;
+        if (seenPerPage.has(paintKey)) continue;
+        seenPerPage.add(paintKey);
         if (dims) {
           // Small in pixels is a spacer or a bullet — unless it is drawn large
           // (red/blue 2026-12-03): a 40-pixel icon shown two inches wide is a
           // picture a reader sees. An image a few pixels across can show only
           // a colour or a band, whatever its size, so it stays skipped.
-          if ((dims.w < MIN_IMAGE_DIM || dims.h < MIN_IMAGE_DIM) && !shownLarge(dims, box)) {
+          //
+          // And it is a spacer only when it is small BOTH ways as drawn
+          // (2026-12-04). "Under 50 pixels in either direction" also threw
+          // out a 600-by-45 letterhead banner and a 48-pixel logo drawn an
+          // inch wide.
+          if (
+            (dims.w < MIN_IMAGE_DIM || dims.h < MIN_IMAGE_DIM) &&
+            !shownLarge(dims, box) &&
+            !drawnAsPicture(dims, box, viewport)
+          ) {
+            if (!inArtifact && smallImageRuns.length < MAX_SMALL_IMAGE_RUNS) {
+              const mcids = mcidStack.filter((m): m is number => m !== null);
+              if (mcids.length > 0) smallImageRuns.push({ page: i, mcids });
+            }
             continue; // skip tiny images
           }
           pageSized = dims.w >= PAGE_SIZED_IMAGE_MIN_PX && dims.h >= PAGE_SIZED_IMAGE_MIN_PX;
@@ -920,6 +974,7 @@ export async function analyzeWithPdfjs(
     if (Object.keys(tableCellText).length > 0) result.tableCellText = tableCellText;
     result.nonArtifactImageCount = nonArtifactImageCount;
     result.nonArtifactImageRuns = nonArtifactImageRuns;
+    result.smallImageRuns = smallImageRuns;
     result.artifactRunCount = artifactRunCount;
     // Left ABSENT (never an empty array) when any visible run's font could not
     // be resolved — an incomplete usage census must not drive exemptions.
@@ -1377,6 +1432,27 @@ export function shownLarge(
 ): boolean {
   if (!box || dims.w < SMALL_PICTURE_MIN_PX || dims.h < SMALL_PICTURE_MIN_PX) return false;
   return (box[2] - box[0]) * (box[3] - box[1]) >= SHOWN_LARGE_PAGE_SHARE;
+}
+
+/** An image under 50 pixels one way is still a picture when it is drawn at
+ *  least this long in EITHER direction, in points, and is at least
+ *  SMALL_PICTURE_MIN_PX each way (2026-12-04): a banner, a logo, a signature
+ *  strip. The same 50 as the pixel rule — at 72 dots to the inch the two
+ *  agree — so an image is a spacer only when it is small both in what it
+ *  holds and in how it is shown. Bullets and list icons are drawn smaller
+ *  than this both ways; a hairline or a stretched pixel fails the pixel
+ *  floor. Exported for tests. */
+export const DRAWN_PICTURE_MIN_PT = 50;
+export function drawnAsPicture(
+  dims: { w: number; h: number },
+  box: [number, number, number, number] | undefined,
+  viewport: { width: number; height: number } | null,
+): boolean {
+  if (!box || !viewport) return false;
+  if (dims.w < SMALL_PICTURE_MIN_PX || dims.h < SMALL_PICTURE_MIN_PX) return false;
+  const drawnWidth = (box[2] - box[0]) * viewport.width;
+  const drawnHeight = (box[3] - box[1]) * viewport.height;
+  return Math.max(drawnWidth, drawnHeight) >= DRAWN_PICTURE_MIN_PT;
 }
 
 /** The part of pdf.js's PageViewport this file uses. */

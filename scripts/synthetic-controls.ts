@@ -689,6 +689,103 @@ function artifactBodyDoc(opts: { bodyIsArtifact: boolean }): Buffer {
   );
 }
 
+/** One picture on a `pictureDoc` page: which stored image it paints (or an
+ *  inline image written straight into the page), where and how large it is
+ *  drawn, and how it is marked — inside a <Figure> (with or without a
+ *  description), as decoration, or not marked at all. */
+interface PaintedPicture {
+  image:
+    "photo" | "shadow" | "banner" | "logo48" | "icon40" | "rule" | "pixel" | "stencil" | "inline";
+  /** Drawn width, height, then the lower-left corner, in points. */
+  at: [number, number, number, number];
+  mark: "figure" | "artifact" | "none";
+  alt?: string;
+}
+const PICTURE_IMAGES: Record<Exclude<PaintedPicture["image"], "inline">, string> = {
+  photo: GRAY_IMG(0),
+  shadow: SHADOW_IMG,
+  // 600 x 45: a letterhead banner — wide, and under 50 pixels tall.
+  banner: `<< /Type /XObject /Subtype /Image /Width 600 /Height 45 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 27000 >>\nstream\n${"b".repeat(27000)}\nendstream`,
+  // 48 x 48: a logo saved small.
+  logo48: `<< /Type /XObject /Subtype /Image /Width 48 /Height 48 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 2304 >>\nstream\n${"l".repeat(2304)}\nendstream`,
+  icon40: SMALL_ICON_IMG,
+  // 600 x 4: a ruled line saved as an image.
+  rule: `<< /Type /XObject /Subtype /Image /Width 600 /Height 4 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 2400 >>\nstream\n${"r".repeat(2400)}\nendstream`,
+  // 1 x 1: a single pixel, stretched to fill a panel with one colour.
+  pixel: `<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\np\nendstream`,
+  // 800 x 600, one bit per pixel, painted in the current colour (an image
+  // mask): how line art and scanned drawings are often stored.
+  stencil: `<< /Type /XObject /Subtype /Image /Width 800 /Height 600 /ImageMask true /BitsPerComponent 1 /Length 60000 >>\nstream\n${"U".repeat(60000)}\nendstream`,
+};
+
+/** A one-page tagged document: a paragraph, then the given pictures. */
+function pictureDoc(pictures: PaintedPicture[], title: string): Buffer {
+  const names = [...new Set(pictures.map((p) => p.image))].filter(
+    (n): n is Exclude<PaintedPicture["image"], "inline"> => n !== "inline",
+  );
+  const FIRST_IMAGE = 10;
+  const imageObj = (n: string) => FIRST_IMAGE + names.indexOf(n as (typeof names)[number]);
+  const firstFigure = FIRST_IMAGE + names.length;
+  let content = `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 720 Td (${LONG("Body text")}) Tj ET\nEMC\n`;
+  const figures: string[] = [];
+  let mcid = 1;
+  for (const p of pictures) {
+    const [w, h, x, y] = p.at;
+    const paint =
+      p.image === "inline"
+        ? `q ${w} 0 0 ${h} ${x} ${y} cm\nBI /W 100 /H 80 /CS /G /BPC 8 ID ${"i".repeat(8000)}\nEI Q\n`
+        : `q ${w} 0 0 ${h} ${x} ${y} cm /${p.image} Do Q\n`;
+    if (p.mark === "figure") {
+      content += `/Figure << /MCID ${mcid} >> BDC\n${paint}EMC\n`;
+      figures.push(
+        `<< /Type /StructElem /S /Figure /P 6 0 R /Pg 3 0 R /K ${mcid}${p.alt ? ` /Alt (${p.alt})` : ""} >>`,
+      );
+      mcid++;
+    } else if (p.mark === "artifact") {
+      content += `/Artifact BMC\n${paint}EMC\n`;
+    } else {
+      content += paint;
+    }
+  }
+  const figureRefs = figures.map((_, i) => `${firstFigure + i} 0 R`);
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 9 0 R >> /XObject << ${names.map((n) => `/${n} ${imageObj(n)} 0 R`).join(" ")} >> >> /Contents 4 0 R /StructParents 0 >>`,
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 8 0 R >>",
+      `<< /Type /StructElem /S /Document /P 5 0 R /K [${["7 0 R", ...figureRefs].join(" ")}] >>`,
+      "<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K 0 >>",
+      `<< /Nums [0 [${["7 0 R", ...figureRefs].join(" ")}]] >>`,
+      FONT,
+      ...names.map((n) => PICTURE_IMAGES[n]),
+      ...figures,
+    ],
+    `<< /Title (${title}) >>`,
+  );
+}
+const DESCRIBED_PHOTO: PaintedPicture = {
+  image: "photo",
+  at: [120, 120, 72, 520],
+  mark: "figure",
+  alt: "A gray square on a white page.",
+};
+/** The alt-text truth for a page of pictures: the score, how many pictures
+ *  outside the tags are placed, and (when any is) that 1.1.1 is named. */
+const pictureCensus =
+  (want: { score: number; untagged: number }) =>
+  (r: AnalysisResult): string | null => {
+    const c = cat("alt_text")(r);
+    if (!c || c.score !== want.score) return `alt_text ${c?.score}, not ${want.score}`;
+    const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+    const untagged = where.filter((d) => d.image?.kind === "untagged").length;
+    if (untagged !== want.untagged)
+      return `${untagged} picture(s) outside the tags placed, not ${want.untagged}: ${JSON.stringify(where.map((d) => d.image))}`;
+    if (want.untagged > 0 && !namesCriterion(r, "1.1.1", "alt_text")) return "1.1.1 was not named";
+    return null;
+  };
+
 const SAMPLES: Sample[] = [
   {
     file: "synthetic-01-well-built.pdf",
@@ -5744,6 +5841,189 @@ const SAMPLES: Sample[] = [
       return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
     },
   },
+  // ---- 2026-12-04 (accuracy review): pictures the image count missed ----
+  {
+    file: "synthetic-264-same-image-reused-outside-the-tags.pdf",
+    truth:
+      "One stored photograph, drawn three times on the page: once inside a described <Figure>, and twice more elsewhere on the page outside every tag. A reader sees three pictures and a screen reader is told about one. The count kept one picture per stored image per page, so the two untagged ones vanished and alt text read 100 (accuracy review, 2026-12-04). Each place a picture is drawn is a picture: alt_text 33 (1 of 3), both placed as pictures outside the tags, 1.1.1 named.",
+    build: () =>
+      pictureDoc(
+        [
+          DESCRIBED_PHOTO,
+          { image: "photo", at: [120, 120, 300, 520], mark: "none" },
+          { image: "photo", at: [120, 120, 72, 300], mark: "none" },
+        ],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 33, untagged: 2 }),
+  },
+  {
+    file: "synthetic-265-same-image-in-three-described-figures-twin.pdf",
+    truth:
+      "The corrected twin of synthetic-264: the same stored photograph drawn three times, each time inside its own described <Figure>. Three pictures, three descriptions: alt_text 100, nothing placed.",
+    build: () =>
+      pictureDoc(
+        [
+          DESCRIBED_PHOTO,
+          {
+            image: "photo",
+            at: [120, 120, 300, 520],
+            mark: "figure",
+            alt: "The same gray square, second copy.",
+          },
+          {
+            image: "photo",
+            at: [120, 120, 72, 300],
+            mark: "figure",
+            alt: "The same gray square, third copy.",
+          },
+        ],
+        "Garden Report",
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!hasCode(r, "alt_text", "pdf.alt_text.all_images_have_alt"))
+        return "three described figures were not reported as all described";
+      return pictureCensus({ score: 100, untagged: 0 })(r) ?? (c ? null : "no alt_text category");
+    },
+  },
+  {
+    file: "synthetic-266-line-drawing-stored-as-a-stencil.pdf",
+    truth:
+      "A described <Figure>, and a large line drawing outside every tag, stored the way scanners and drawing programs often store black-and-white art: an 800-by-600 image mask (a stencil painted in the current colour). The count looked only at ordinary images, so the drawing was never seen and alt text read 100. A stencil a reader sees is a picture: alt_text 50 (1 of 2), placed as a picture outside the tags, 1.1.1 named.",
+    build: () =>
+      pictureDoc(
+        [DESCRIBED_PHOTO, { image: "stencil", at: [400, 300, 72, 150], mark: "none" }],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 50, untagged: 1 }),
+  },
+  {
+    file: "synthetic-267-picture-written-inline-in-the-page.pdf",
+    truth:
+      "A described <Figure>, and a second picture outside every tag whose pixels are written straight into the page's drawing instructions (an inline image) instead of being stored as an object. The count looked only at stored images, so it was never seen and alt text read 100. alt_text 50 (1 of 2), placed as a picture outside the tags, 1.1.1 named.",
+    build: () =>
+      pictureDoc(
+        [DESCRIBED_PHOTO, { image: "inline", at: [300, 240, 72, 220], mark: "none" }],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 50, untagged: 1 }),
+  },
+  {
+    file: "synthetic-268-wide-banner-under-fifty-pixels-tall.pdf",
+    truth:
+      "A described <Figure>, and a letterhead banner outside every tag: 600 pixels wide, 45 tall, drawn six and a half inches across the page. The rule that skips spacers and bullets skipped anything under 50 pixels in EITHER direction, so the banner vanished and alt text read 100. An image is a spacer only when it is small both ways as drawn: alt_text 50 (1 of 2), placed as a picture outside the tags, 1.1.1 named.",
+    build: () =>
+      pictureDoc(
+        [DESCRIBED_PHOTO, { image: "banner", at: [468, 35, 72, 440], mark: "none" }],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 50, untagged: 1 }),
+  },
+  {
+    file: "synthetic-269-small-logo-drawn-an-inch-wide.pdf",
+    truth:
+      "A described <Figure>, and a logo outside every tag saved at 48 by 48 pixels and drawn one inch square. Two pixels short of the 50-pixel rule, it was skipped as a spacer and alt text read 100. A logo an inch across is a picture a reader sees: alt_text 50 (1 of 2), placed as a picture outside the tags, 1.1.1 named.",
+    build: () =>
+      pictureDoc(
+        [DESCRIBED_PHOTO, { image: "logo48", at: [72, 72, 300, 540], mark: "none" }],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 50, untagged: 1 }),
+  },
+  {
+    file: "synthetic-270-bullet-rule-and-colour-block-twin.pdf",
+    truth:
+      "The other side of synthetics 268 and 269, and the reason the spacer rule exists: a described <Figure>, and three untagged images that are NOT pictures — a 40-pixel bullet drawn a quarter of an inch wide, a ruled line saved as a 600-by-4 image, and a single pixel stretched over a third of the page as a block of colour. None of them can show anything to describe. They must stay out of the count: alt_text 100, nothing placed.",
+    build: () =>
+      pictureDoc(
+        [
+          DESCRIBED_PHOTO,
+          { image: "icon40", at: [18, 18, 300, 600], mark: "none" },
+          { image: "rule", at: [468, 3, 72, 480], mark: "none" },
+          { image: "pixel", at: [300, 200, 72, 200], mark: "none" },
+        ],
+        "Garden Report",
+      ),
+    check: pictureCensus({ score: 100, untagged: 0 }),
+  },
+  {
+    file: "synthetic-271-same-image-in-four-figures-two-undescribed.pdf",
+    truth:
+      'One stored photograph drawn in four <Figure> tags; the second and third have no description. The report must send the author to two PICTURES. Because the count kept one picture per stored image, only the first figure was known to hold one, and the report called the other two "a drawn shape, not a picture" and advised marking them as decoration (accuracy review, 2026-12-04). alt_text 50 (2 of 4); both undescribed figures listed as pictures and placed on the page; no drawn shape anywhere in the report.',
+    build: () =>
+      pictureDoc(
+        [
+          DESCRIBED_PHOTO,
+          { image: "photo", at: [120, 120, 300, 520], mark: "figure" },
+          { image: "photo", at: [120, 120, 72, 300], mark: "figure" },
+          {
+            image: "photo",
+            at: [120, 120, 300, 300],
+            mark: "figure",
+            alt: "The same gray square, fourth copy.",
+          },
+        ],
+        "Garden Report",
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 50) return `alt_text ${c?.score}, not 50`;
+      if (hasCode(r, "alt_text", "pdf.alt_text.drawn_shapes"))
+        return "an undescribed photograph was called a drawn shape";
+      const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+      const kinds = where.map((d) => d.image?.kind);
+      if (where.length !== 2 || kinds.some((k) => k !== "picture"))
+        return `placed: ${JSON.stringify(where.map((d) => d.image))}`;
+      if (where.some((d) => d.image?.box === undefined))
+        return "an undescribed photograph was not placed on the page";
+      const listed = c.findings.filter(
+        (_, k) => c.findingDetails?.[k]?.code === "pdf.alt_text.missing_list_item",
+      );
+      return listed.length === 2 && listed.every((l) => l.includes("(a picture)"))
+        ? null
+        : `listed: ${JSON.stringify(listed)}`;
+    },
+  },
+  {
+    file: "synthetic-272-undescribed-small-logo-in-a-figure.pdf",
+    truth:
+      'A <Figure> with no description holding a logo saved at 48 by 48 pixels and drawn about three quarters of an inch square. The figure was counted, but because the small image was skipped as a spacer the report called it "a drawn shape, not a picture". It is a picture: alt_text 0 (0 of 1), listed and placed as a picture, no drawn shape in the report.',
+    build: () =>
+      pictureDoc([{ image: "logo48", at: [50, 50, 72, 600], mark: "figure" }], "Garden Report"),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      if (hasCode(r, "alt_text", "pdf.alt_text.drawn_shapes"))
+        return "an undescribed logo was called a drawn shape";
+      const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+      return where.length === 1 && where[0]!.image?.kind === "picture"
+        ? null
+        : `placed: ${JSON.stringify(where.map((d) => d.image))}`;
+    },
+  },
+  {
+    file: "synthetic-273-undescribed-tiny-icon-in-a-figure.pdf",
+    truth:
+      'A <Figure> with no description holding a 40-pixel icon drawn a quarter of an inch wide. An icon that small is left out of the count of pictures OUTSIDE the tags (it is the size of a bullet) — but this one is inside a figure tag, so a screen reader stops on it and has nothing to say. The report must not call it "a drawn shape, not a picture": the file holds an image there. alt_text 0 (0 of 1), listed as a picture, no drawn shape in the report.',
+    build: () =>
+      pictureDoc([{ image: "icon40", at: [18, 18, 72, 640], mark: "figure" }], "Garden Report"),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0`;
+      if (hasCode(r, "alt_text", "pdf.alt_text.drawn_shapes"))
+        return "an undescribed icon was called a drawn shape";
+      const listed = c.findings.filter(
+        (_, k) => c.findingDetails?.[k]?.code === "pdf.alt_text.missing_list_item",
+      );
+      if (listed.length !== 1 || !listed[0]!.includes("(a picture)"))
+        return `listed: ${JSON.stringify(listed)}`;
+      const where = (c.findingDetails ?? []).filter((d) => d.code === "pdf.alt_text.where_image");
+      return where.length === 1 && where[0]!.image?.kind === "picture"
+        ? null
+        : `placed: ${JSON.stringify(where.map((d) => d.image))}`;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -5757,6 +6037,46 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-273-undescribed-tiny-icon-in-a-figure.pdf": {
+    label: "An undescribed bullet-sized icon inside a figure tag — a picture, not a drawn shape",
+    chip: "bug",
+  },
+  "synthetic-264-same-image-reused-outside-the-tags.pdf": {
+    label: "One stored photograph drawn three times — once described, twice outside the tags",
+    chip: "bug",
+  },
+  "synthetic-265-same-image-in-three-described-figures-twin.pdf": {
+    label: "The same photograph drawn three times, each in its own described figure",
+    chip: "held",
+  },
+  "synthetic-266-line-drawing-stored-as-a-stencil.pdf": {
+    label: "A large line drawing stored as a stencil (an image mask), outside the tags",
+    chip: "bug",
+  },
+  "synthetic-267-picture-written-inline-in-the-page.pdf": {
+    label: "A picture written straight into the page instead of stored as an object",
+    chip: "bug",
+  },
+  "synthetic-268-wide-banner-under-fifty-pixels-tall.pdf": {
+    label: "A letterhead banner 600 pixels wide and 45 tall — not a spacer",
+    chip: "bug",
+  },
+  "synthetic-269-small-logo-drawn-an-inch-wide.pdf": {
+    label: "A logo saved at 48 pixels and drawn an inch wide — not a spacer",
+    chip: "bug",
+  },
+  "synthetic-270-bullet-rule-and-colour-block-twin.pdf": {
+    label: "A bullet, a ruled line and a block of colour stored as images — not pictures",
+    chip: "held",
+  },
+  "synthetic-271-same-image-in-four-figures-two-undescribed.pdf": {
+    label: "Two undescribed photographs the report used to call drawn shapes",
+    chip: "bug",
+  },
+  "synthetic-272-undescribed-small-logo-in-a-figure.pdf": {
+    label: "An undescribed small logo the report used to call a drawn shape",
+    chip: "bug",
+  },
   "synthetic-262-body-text-marked-as-decoration.pdf": {
     label: "The whole body marked as decoration, so a screen reader skips it",
     chip: "bug",
@@ -6338,6 +6658,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-264-same-image-reused-outside-the-tags.pdf",
+    good: "synthetic-265-same-image-in-three-described-figures-twin.pdf",
+    category: "alt_text",
+  },
   {
     bad: "synthetic-262-body-text-marked-as-decoration.pdf",
     good: "synthetic-263-running-header-and-page-number-twin.pdf",

@@ -1551,6 +1551,16 @@ function imageWhereFindings(
     const page = content[f.ref]?.[0]?.page;
     if (page === undefined) return;
     const u = unitOf(page, f.ref);
+    if (!u && holdsSmallImage(pdfjs, content[f.ref])) {
+      // A figure around an image too small to be counted on its own (a
+      // bullet-sized icon): a picture all the same, with no place to give
+      // beyond its page (2026-12-04).
+      targets.push({
+        loc: { page, listed: fi + 1, kind: "picture" },
+        sortKey: [page, Number.MAX_SAFE_INTEGER],
+      });
+      return;
+    }
     if (!u) {
       const list = drawnByPage.get(page) ?? drawnByPage.set(page, []).get(page)!;
       list.push(fi + 1);
@@ -1644,6 +1654,20 @@ function imageWhereFindings(
     );
   }
   return out;
+}
+
+/** Does this figure's own content hold an image that was left out of the
+ *  picture count only for being small (PdfjsResult.smallImageRuns)? Then the
+ *  figure holds a picture, and must not be described as a drawn shape. */
+function holdsSmallImage(
+  pdfjs: PdfjsResult,
+  content: ReadonlyArray<{ page: number; mcid: number }> | undefined,
+): boolean {
+  const small = pdfjs.smallImageRuns;
+  if (!Array.isArray(small) || !content) return false;
+  return content.some((c) =>
+    small.some((run) => run.page === c.page && run.mcids.includes(c.mcid)),
+  );
 }
 
 function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
@@ -1970,7 +1994,7 @@ function scoreAltText(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult {
       if (!content || content.length === 0) return null;
       return content.some((c) =>
         imageRuns.some((run) => run.page === c.page && run.mcids.includes(c.mcid)),
-      )
+      ) || holdsSmallImage(pdfjs, content)
         ? "picture"
         : "drawn";
     };
