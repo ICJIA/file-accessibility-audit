@@ -15,19 +15,23 @@
  * Refused attempts do not consume slots. Empty keys are pruned on touch so
  * the map cannot grow monotonically across the retention window.
  */
-import { clientKeyFromIp } from "./clientKey.js";
+import { clientKeyFromIp, guardKey } from "./clientKey.js";
 
 const reservations = new Map<string, number[]>();
 
 /**
- * Normalize a request IP into a stable in-memory cap key — the SAME key every
- * rate limiter uses (services/clientKey.ts): IPv4 as-is, IPv4-mapped IPv6 as
- * its IPv4 address, any other IPv6 by its /64, so a caller cannot rotate
- * addresses inside their own /64 past the daily cap (review 2026-11-12). The
- * result never leaves process memory.
+ * Normalize a request IP into a stable in-memory cap key: IPv4 as-is,
+ * IPv4-mapped IPv6 as its IPv4 address, any other IPv6 by its /56 — the
+ * widened key the upload guard and the analysis line use
+ * (services/clientKey.ts `guardKey`).
+ *
+ * It was the /64 until 2026-12-04. An ordinary home connection is handed a
+ * /56, which is 256 /64s: a review started five repairs at once from one /56
+ * against a limit of two, and the daily cap was multiplied the same way.
+ * The result never leaves process memory.
  */
 export function capKeyFromIp(ip: string | null | undefined): string {
-  return clientKeyFromIp(ip);
+  return guardKey(clientKeyFromIp(ip));
 }
 
 /**

@@ -75,6 +75,21 @@ function usedMs(key: string, now: number): number {
   return list.reduce((sum, e) => sum + e.ms, 0);
 }
 
+/**
+ * The record of who used how much is trimmed when it is read, and a caller
+ * that never comes back is never read again. So every so often, and at once
+ * if the record has grown large, callers with nothing inside the window are
+ * dropped. Without this, many one-off callers would grow it without limit.
+ */
+const USAGE_SWEEP_EVERY_MS = 60_000;
+const USAGE_SWEEP_AT_KEYS = 2_000;
+let lastUsageSweep = 0;
+function forgetIdleCallers(now: number): void {
+  if (now - lastUsageSweep < USAGE_SWEEP_EVERY_MS && usedBy.size < USAGE_SWEEP_AT_KEYS) return;
+  lastUsageSweep = now;
+  for (const key of [...usedBy.keys()]) usedMs(key, now);
+}
+
 /** How many slots this caller may hold at once. */
 function slotsAllowed(caller: SlotCaller | undefined): number {
   if (!caller || caller.uncapped) return ANALYSIS.MAX_CONCURRENT_ANALYSES;
@@ -178,9 +193,12 @@ export function releaseSemaphore(caller?: SlotCaller, usedForMs = 0): void {
     if (n > 0) runningBy.set(caller.key, n);
     else runningBy.delete(caller.key);
     if (usedForMs > 0 && !caller.uncapped) {
+      const now = Date.now();
+      usedMs(caller.key, now); // drops this caller's entries older than the window
       const list = usedBy.get(caller.key) ?? [];
-      list.push({ at: Date.now(), ms: usedForMs });
+      list.push({ at: now, ms: usedForMs });
       usedBy.set(caller.key, list);
+      forgetIdleCallers(now);
     }
   }
   pump();
@@ -204,7 +222,11 @@ export async function withAnalysisSlot<T>(
 export function _slotState(): { active: number; waiting: number } {
   return { active: activeAnalyses, waiting: waitQueue.length };
 }
+export function _usageKeys(): number {
+  return usedBy.size;
+}
 export function _resetSlots(): void {
+  lastUsageSweep = 0;
   activeAnalyses = 0;
   waitQueue.length = 0;
   runningBy.clear();

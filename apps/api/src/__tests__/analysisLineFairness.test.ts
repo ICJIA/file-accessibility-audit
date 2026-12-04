@@ -16,6 +16,7 @@ import {
   withAnalysisSlot,
   _resetSlots,
   _slotState,
+  _usageKeys,
 } from "../services/pdfAnalyzer.js";
 
 const A = { key: "198.51.100.7" };
@@ -148,6 +149,42 @@ describe("one caller cannot keep everyone else out", () => {
     vi.advanceTimersByTime(61_000);
     await gaveUp;
     expect(_slotState()).toEqual({ active: 2, waiting: 0 });
+  });
+});
+
+describe("the record of who used how much does not grow without limit", () => {
+  it("callers that never come back are dropped once their time is outside the window", async () => {
+    vi.useFakeTimers();
+    for (let i = 0; i < 500; i++) {
+      const once = { key: `192.0.2.${i}` };
+      await acquireSemaphore(once);
+      releaseSemaphore(once, 1500);
+    }
+    expect(_usageKeys()).toBe(500);
+    vi.advanceTimersByTime(ANALYSIS.CALLER_USAGE_WINDOW_MS + 61_000);
+    // The next analysis by anyone triggers the sweep.
+    await acquireSemaphore(A);
+    releaseSemaphore(A, 1000);
+    expect(_usageKeys()).toBe(1);
+  });
+
+  it("a caller's own entries older than the window are dropped when it is written to", async () => {
+    vi.useFakeTimers();
+    for (let i = 0; i < 50; i++) {
+      await acquireSemaphore(A);
+      releaseSemaphore(A, 100);
+      vi.advanceTimersByTime(ANALYSIS.CALLER_USAGE_WINDOW_MS / 10);
+    }
+    // Only what falls inside one window is kept: about ten entries, not fifty.
+    await acquireSemaphore(TOKEN);
+    await acquireSemaphore(TOKEN);
+    const order: string[] = [];
+    void acquireSemaphore(A).then(() => order.push("A"));
+    void acquireSemaphore(B).then(() => order.push("B"));
+    releaseSemaphore(TOKEN);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(order).toEqual(["B"]); // A still has recent time on record; B has none
+    expect(_usageKeys()).toBe(1);
   });
 });
 

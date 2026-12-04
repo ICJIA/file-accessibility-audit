@@ -714,7 +714,9 @@ describe("POST /api/remediate — wiring over real HTTP (findings 1, 9a)", () =>
     cap.trackCallerJob(cap.capKeyFromIp("2001:db8:1:2::1"), "job-a");
     cap.trackCallerJob(cap.capKeyFromIp("2001:db8:1:2::2"), "job-b");
     expect(cap.callerActiveJobs(cap.capKeyFromIp("2001:db8:1:2::3"), active)).toBe(2);
-    expect(cap.callerActiveJobs(cap.capKeyFromIp("2001:db8:1:3::1"), active)).toBe(0);
+    // The same /56 is the same caller; a different /56 is not (2026-12-04).
+    expect(cap.callerActiveJobs(cap.capKeyFromIp("2001:db8:1:3::1"), active)).toBe(2);
+    expect(cap.callerActiveJobs(cap.capKeyFromIp("2001:db8:1:103::1"), active)).toBe(0);
     // Terminal jobs drop out.
     expect(cap.callerActiveJobs(cap.capKeyFromIp("2001:db8:1:2::3"), (id) => id === "job-a")).toBe(
       1,

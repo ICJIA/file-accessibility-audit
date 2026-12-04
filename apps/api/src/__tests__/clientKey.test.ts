@@ -95,6 +95,11 @@ describe("wiring: the limiters and the cap all use the shared key", () => {
     // A third address from the same /64 is the same caller: refused.
     expect(reserveRemediationSlot(capKeyFromIp("2001:db8:1:2::3"), 2, day)).toBe(false);
     // A different /64 is unaffected.
-    expect(reserveRemediationSlot(capKeyFromIp("2001:db8:1:99::1"), 2, day)).toBe(true);
+    // Another /64 of the SAME /56 is the same caller (2026-12-04: a home
+    // connection is handed a /56, and five repairs were started from one).
+    expect(capKeyFromIp("2001:db8:1:99::1")).toBe(capKeyFromIp("2001:db8:1:2::1"));
+    expect(reserveRemediationSlot(capKeyFromIp("2001:db8:1:99::1"), 2, day)).toBe(false);
+    // A different /56 is someone else.
+    expect(reserveRemediationSlot(capKeyFromIp("2001:db8:1:199::1"), 2, day)).toBe(true);
   });
 });
