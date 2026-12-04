@@ -217,18 +217,20 @@ describe("Contrast Regression (no low-contrast classes in source)", () => {
   for (const file of sourceFiles) {
     it(`${file} does not use text-neutral-500`, () => {
       const content = readFileSync(resolve(__dirname, "..", file), "utf-8");
-      const templateMatch = content.match(/<template>([\s\S]*?)<\/template>/);
-      if (templateMatch) {
-        expect(templateMatch[1]).not.toContain("text-neutral-500");
-      }
+      // Greedy: the OUTER template. A file with no template is an error here,
+      // not a pass (the check used to be skipped when nothing matched).
+      const templateMatch = content.match(/<template>([\s\S]*)<\/template>/);
+      expect(templateMatch, `${file} has a <template>`).not.toBeNull();
+      expect(templateMatch![1]).not.toContain("text-neutral-500");
     });
 
     it(`${file} does not use text-neutral-600`, () => {
       const content = readFileSync(resolve(__dirname, "..", file), "utf-8");
-      const templateMatch = content.match(/<template>([\s\S]*?)<\/template>/);
-      if (templateMatch) {
-        expect(templateMatch[1]).not.toContain("text-neutral-600");
-      }
+      // Greedy: the OUTER template. A file with no template is an error here,
+      // not a pass (the check used to be skipped when nothing matched).
+      const templateMatch = content.match(/<template>([\s\S]*)<\/template>/);
+      expect(templateMatch, `${file} has a <template>`).not.toBeNull();
+      expect(templateMatch![1]).not.toContain("text-neutral-600");
     });
   }
 });
@@ -242,54 +244,10 @@ describe("Semantic HTML & Landmarks", () => {
     expect(content).toContain("<main");
   });
 
-  it("default layout has a <main> element", () => {
-    const content = readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-    expect(content).toContain("<main");
-  });
-
-  it("default layout has a <header> element", () => {
-    const content = readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-    expect(content).toContain("<header");
-  });
-
-  it("default layout has a <footer> element", () => {
-    const content = readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-    expect(content).toContain("<footer");
-  });
-
-  it("default layout has a <nav> element", () => {
-    const content = readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-    expect(content).toContain("<nav");
-  });
-
-  // WCAG 2.1.1 Keyboard. The header title is the ONLY way to reset the app
-  // and start a new audit — the redundant "Analyze" nav links were removed in
-  // v1.41.0. It must therefore be operable without a mouse.
-  //
-  // A bare `@click` on the <h1> (which is what this was) gives no focus, no
-  // Enter activation, and no role: a keyboard or screen-reader user simply
-  // cannot reach it. Shipping that on an accessibility auditing tool would be
-  // a bad look as well as a real barrier.
-  describe("header title reset control", () => {
-    const layout = () => readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-
-    it("is a real link, not a click handler bolted onto the heading", () => {
-      const content = layout();
-      // The <h1> itself must carry no click handler...
-      expect(content).not.toMatch(/<h1[^>]*@click/);
-      // ...and must wrap an anchor that goes home and resets.
-      expect(content).toMatch(/<h1[\s\S]{0,200}?<a\s[\s\S]{0,200}?href="\/"/);
-      expect(content).toMatch(/@click\.prevent="goAnalyze"/);
-    });
-
-    it("no longer duplicates the reset as an 'Analyze' nav link", () => {
-      // Two controls doing the same thing is the redundancy this replaced;
-      // if one comes back, this heading is no longer the single obvious way
-      // to start over.
-      const content = layout();
-      expect(content).not.toMatch(/>\s*Analyze\s*</);
-    });
-  });
+  // The default layout's landmarks, its skip link and the header title that
+  // starts a new audit are tested on the MOUNTED layout in
+  // layoutBehaviour.test.ts (2026-12-04). The six tests that stood here read
+  // layouts/default.vue as text.
 });
 
 // ---------------------------------------------------------------------------
@@ -298,25 +256,15 @@ describe("Semantic HTML & Landmarks", () => {
 describe("Link Accessibility", () => {
   it('external links in report page include rel="noopener noreferrer"', () => {
     const content = readFileSync(resolve(__dirname, "..", "pages/report/[id].vue"), "utf-8");
-    const extLinks = content.match(/target="_blank"/g);
-    const relAttrs = content.match(/rel="noopener noreferrer"/g);
-    if (extLinks) {
-      expect(relAttrs?.length).toBe(extLinks.length);
-    }
+    const extLinks = content.match(/target="_blank"/g) ?? [];
+    const relAttrs = content.match(/rel="noopener noreferrer"/g) ?? [];
+    // Equal counts, including zero: a new-tab link added without the rel
+    // fails, and so does a rel that outlives its link.
+    expect(relAttrs.length).toBe(extLinks.length);
   });
 
-  it('external (cross-origin) links in default layout include rel="noopener noreferrer"', () => {
-    const content = readFileSync(resolve(__dirname, "..", "layouts/default.vue"), "utf-8");
-    // Count only anchors that target external origins. Same-origin
-    // navigations like /data-retention or /technical-details open in
-    // a new tab but use `rel="noopener"` only — `noreferrer` would
-    // unnecessarily strip referrer for our own pages.
-    const externalAnchors =
-      content.match(/<a[^>]*href="https?:[^"]*"[^>]*target="_blank"[^>]*>/g) ?? [];
-    for (const a of externalAnchors) {
-      expect(a).toMatch(/rel="noopener noreferrer"/);
-    }
-  });
+  // The default layout's external links are checked on the mounted layout
+  // in layoutBehaviour.test.ts.
 });
 
 // ---------------------------------------------------------------------------
