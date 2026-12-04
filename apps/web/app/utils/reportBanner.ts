@@ -42,11 +42,32 @@ export function pageNoun(fileType?: string): string {
   return PAGE_NOUNS[(fileType ?? "pdf") as ReportFileType] ?? "page";
 }
 
-/** e.g. "12 pages · PDF" / "1 page · Word" / "9 slides · PowerPoint" */
+/**
+ * "12 pages" / "1 slide" / "4 sheets", or null when the report carries no
+ * usable count.
+ *
+ * A Word file has no page count of its own (pages exist only once a program
+ * lays the text out), so most .docx reports arrive with none, or with 0. The
+ * report then said "0 pages · Word", which reads as "this file is empty".
+ * A count that is missing, zero or not a number is left out everywhere a
+ * report names its size: on screen and in the exports.
+ */
+export function pageCountPhrase(
+  pageCount: number | null | undefined,
+  fileType: ReportFileType | string = "pdf",
+): string | null {
+  if (typeof pageCount !== "number" || !Number.isFinite(pageCount) || pageCount <= 0) return null;
+  const noun = pageNoun(fileType);
+  return `${pageCount} ${noun}${pageCount === 1 ? "" : "s"}`;
+}
+
+/** e.g. "12 pages · PDF" / "1 page · Word" / "9 slides · PowerPoint"; just
+ *  "Word" when the report has no page count (see pageCountPhrase). */
 export function bannerMetaLine(
-  pageCount: number,
+  pageCount: number | null | undefined,
   fileType: ReportFileType | string = "pdf",
 ): string {
-  const noun = pageNoun(fileType);
-  return `${pageCount} ${noun}${pageCount === 1 ? "" : "s"} · ${fileTypeLabel(fileType)}`;
+  const count = pageCountPhrase(pageCount, fileType);
+  const label = fileTypeLabel(fileType);
+  return count ? `${count} · ${label}` : label;
 }

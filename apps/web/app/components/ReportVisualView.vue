@@ -14,7 +14,9 @@
        this same order, so the Tab order is the order on screen at every
        width. Every element the report had is still here with the same props;
        only where each one sits has changed. -->
-  <div class="@container">
+  <!-- report-wrap: long unbroken text quoted from the document wraps here,
+       whichever page shows the report (main.css; WCAG 1.4.10). -->
+  <div class="@container report-wrap">
     <!-- 1 · The answer -->
     <div class="@5xl:grid @5xl:grid-cols-12 @5xl:gap-x-12 mb-10">
       <ReportGradeHero

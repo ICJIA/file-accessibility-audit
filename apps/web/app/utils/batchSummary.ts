@@ -209,3 +209,41 @@ export function batchSummaryCsv(rows: readonly BatchSummaryRow[]): string {
 export function batchSummaryFilename(now: Date = new Date()): string {
   return `accessibility-batch-summary-${now.toISOString().slice(0, 10)}.csv`;
 }
+
+/**
+ * The two lines that head a finished batch's file switcher.
+ *
+ * They used to be "Your 25 reports" and "All 25 files processed" whatever had
+ * happened, including when 24 files were checked and one failed: there were
+ * then 24 reports, not 25 (review 2026-12). The counts are the real ones.
+ */
+export interface BatchHeader {
+  /** "Your 24 reports" / "Your 1 report" / "No reports". */
+  label: string;
+  /** One plain sentence saying what happened to every file. */
+  line: string;
+}
+
+export function batchHeader(items: ReadonlyArray<{ status: string }>): BatchHeader {
+  const total = items.length;
+  const count = (status: string) => items.filter((i) => i.status === status).length;
+  const done = count("done");
+  const failed = count("error");
+  const cancelled = count("cancelled");
+  const files = (n: number) => (n === 1 ? "file" : "files");
+
+  const label = done === 0 ? "No reports" : `Your ${done} ${done === 1 ? "report" : "reports"}`;
+
+  if (done === total) {
+    return {
+      label,
+      line: `All ${total} ${files(total)} processed — select a file to read its report.`,
+    };
+  }
+  const parts = [`${done} of ${total} ${files(total)} checked`];
+  if (failed) parts.push(`${failed} could not be checked`);
+  if (cancelled) parts.push(`${cancelled} cancelled`);
+  const next =
+    done > 0 ? "Select a file to read its report." : "Select a file to see what went wrong.";
+  return { label, line: `${parts.join(", ")}. ${next}` };
+}

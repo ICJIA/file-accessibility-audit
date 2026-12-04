@@ -307,10 +307,10 @@
           name). Service health and anonymous usage totals are published on the public
           <a
             href="/status?html"
-            :target="auditInProgress ? '_blank' : undefined"
-            :rel="auditInProgress ? 'noopener noreferrer' : undefined"
+            :target="statusInNewTab ? '_blank' : undefined"
+            :rel="statusInNewTab ? 'noopener noreferrer' : undefined"
             class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
-            >status page<span v-if="auditInProgress" class="sr-only">
+            >status page<span v-if="statusInNewTab" class="sr-only">
               (opens in a new tab so your audit keeps running)</span
             ></a
           >.
@@ -419,7 +419,14 @@
         <h4 class="font-medium text-[var(--text-secondary)] mb-2 text-xs uppercase tracking-wide">
           What QPDF extracts
         </h4>
-        <div class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto">
+        <!-- A wide table scrolls sideways inside this box on a narrow
+             screen, so the box takes keyboard focus (WCAG 2.1.1). -->
+        <div
+          class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+          tabindex="0"
+          role="region"
+          aria-label="What QPDF extracts (table)"
+        >
           <table class="w-full text-xs">
             <caption class="sr-only">
               Data QPDF extracts from a PDF, its source, and what it's used for
@@ -643,7 +650,14 @@
         <h4 class="font-medium text-[var(--text-secondary)] mb-2 text-xs uppercase tracking-wide">
           What PDF.js extracts
         </h4>
-        <div class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto">
+        <!-- A wide table scrolls sideways inside this box on a narrow
+             screen, so the box takes keyboard focus (WCAG 2.1.1). -->
+        <div
+          class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+          tabindex="0"
+          role="region"
+          aria-label="What PDF.js extracts (table)"
+        >
           <table class="w-full text-xs">
             <caption class="sr-only">
               Data PDF.js extracts, its extraction method, and what it's used for
@@ -903,7 +917,12 @@
             the report says which finding is holding it there.
           </p>
         </div>
-        <div class="overflow-x-auto mb-4">
+        <div
+          class="overflow-x-auto mb-4 focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+          tabindex="0"
+          role="region"
+          aria-label="Scoring category weights (table)"
+        >
           <table class="w-full text-xs border border-[var(--border-subtle)] rounded-lg">
             <caption class="sr-only">
               Scoring category weights (WCAG + IITAA §E205.4)
@@ -1454,7 +1473,14 @@
           review only; whitespace-only alternate text is treated as missing by the alt-text check
           itself. They provide deeper insight into the document's accessibility posture.
         </p>
-        <div class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto">
+        <!-- A wide table scrolls sideways inside this box on a narrow
+             screen, so the box takes keyboard focus (WCAG 2.1.1). -->
+        <div
+          class="rounded-lg border border-[var(--border-subtle)] overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+          tabindex="0"
+          role="region"
+          aria-label="Supplementary analysis checks (table)"
+        >
           <table class="w-full text-xs">
             <caption class="sr-only">
               Supplementary analysis checks, which category they append to, and what they report
@@ -2801,6 +2827,17 @@ import { CATALOG } from "~/utils/bestPractices";
 // New tab only while leaving would destroy a running audit (this explainer is
 // rendered on the audit page itself, inside a collapsible).
 const auditInProgress = useAuditInProgress();
+// …but never on the hydrating render. The server always draws the plain
+// link; this component hydrates late (when it scrolls into view), and by then
+// a restored report or an upload may already have set the flag, so the first
+// client render had a target, a rel and an extra <span> the server's HTML did
+// not: a hydration mismatch. The flag is read only once mounted, as an
+// ordinary update.
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
+const statusInNewTab = computed(() => mounted.value && auditInProgress.value);
 import { PDF_PRACTICES } from "~/utils/bestPractices/pdf";
 
 const bpTotal = CATALOG.length;

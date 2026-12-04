@@ -9,9 +9,11 @@
       <!-- Never an empty red box: describeAnalysisError() always supplies a
            message and a next step, and the fallback here covers an error
            object from any other source. -->
-      <h3 class="font-semibold text-[var(--status-error)] mb-2">
+      <!-- <h2>: in this state it is the first heading after the page's <h1>
+           (the site name). It was an <h3>, which skipped a level. -->
+      <h2 class="font-semibold text-[var(--status-error)] mb-2 tracking-normal">
         {{ analysisError.error || "The audit could not be completed." }}
-      </h3>
+      </h2>
       <p v-if="analysisError.details" class="text-sm text-[var(--text-muted)]">
         {{ analysisError.details }}
       </p>

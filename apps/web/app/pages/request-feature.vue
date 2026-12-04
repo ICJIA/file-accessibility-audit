@@ -12,8 +12,9 @@
 </template>
 
 <script setup lang="ts">
+import { pageTitle } from "~/utils/pageTitle";
 useHead({
-  title: "Request a feature — Accessibility Audit",
+  title: pageTitle("Request a feature"),
   meta: [
     {
       name: "description",

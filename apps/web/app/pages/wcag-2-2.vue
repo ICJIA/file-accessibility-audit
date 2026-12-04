@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pageTitle } from "~/utils/pageTitle";
 definePageMeta({ middleware: [] });
 
 const runtimeConfig = useRuntimeConfig();
@@ -8,7 +9,7 @@ const iitaaUrl = String(
 const siteUrl = String(runtimeConfig.public.siteUrl ?? "");
 
 useHead({
-  title: "How WCAG 2.2 differs from WCAG 2.1",
+  title: pageTitle("How WCAG 2.2 differs from WCAG 2.1"),
   meta: [
     {
       name: "description",
@@ -58,7 +59,14 @@ useHead({
     <h2 class="text-xl font-bold text-[var(--text-heading)] mb-3">
       The six new Level A/AA rules, in plain terms
     </h2>
-    <div class="overflow-x-auto rounded-lg border border-[var(--border)] mb-8">
+    <!-- Scrolls sideways on a narrow screen, so it takes keyboard focus
+         (WCAG 2.1.1). -->
+    <div
+      class="overflow-x-auto rounded-lg border border-[var(--border)] mb-8 focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+      tabindex="0"
+      role="region"
+      aria-label="The six new WCAG 2.2 rules (table)"
+    >
       <table class="w-full text-sm min-w-[560px]">
         <caption class="sr-only">
           The six new WCAG 2.2 Level A/AA rules, what they mean, and whether they affect our

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import { dropTokenFromAddress, jobToken } from "~/utils/remediationToken";
+import { pageTitle } from "~/utils/pageTitle";
 import { useRemediationJob, type CategoryResult } from "~/composables/useRemediationJob";
 import type { PdfUaVerdict } from "@file-audit/shared";
 import {
@@ -45,13 +47,25 @@ const AUDIT_MODE = "strict" as const;
 // audit to short-circuit (noindex pages are exempt from the canonical
 // requirement).
 useHead({
-  title: "PDF Auto-Remediation",
-  meta: [{ name: "robots", content: "noindex,nofollow" }],
+  title: pageTitle("PDF auto-remediation"),
+  meta: [
+    { name: "robots", content: "noindex,nofollow" },
+    // The address carries the job's token until the page has loaded: never
+    // pass it on as a referrer (also a response header, nuxt.config.ts).
+    { name: "referrer", content: "no-referrer" },
+  ],
 });
 
 const route = useRoute();
 const jobId = String(route.params.jobId);
-const downloadToken = String(route.query.t ?? "");
+// The token arrives in the address (?t=). It is kept for this tab and then
+// taken out of the address bar, so it cannot leave in a Referer header, a
+// copied link or the browser's history; a refresh or the Back button finds it
+// again in the tab's own storage. See utils/remediationToken.ts.
+const downloadToken = jobToken(jobId, String(route.query.t ?? ""));
+onMounted(() => {
+  dropTokenFromAddress();
+});
 
 // The download token doubles as the status/receipt read credential in
 // anonymous mode (C5) — the API returns 404 on these reads without it.
@@ -676,7 +690,8 @@ function labelForEvent(name: string): string {
        reservation, Lighthouse measured CLS=0.252 on desktop because the
        result section (~3000px tall) appears in one paint and pushes the
        (initially empty) page from short to tall. -->
-  <div class="max-w-3xl mx-auto px-4 py-10 min-h-[calc(100vh-4rem)]">
+  <!-- report-wrap: long unbroken text from the document wraps (main.css). -->
+  <div class="report-wrap max-w-3xl mx-auto px-4 py-10 min-h-[calc(100vh-4rem)]">
     <h1 class="text-2xl font-semibold mb-2">PDF Auto-Remediation</h1>
     <p class="text-sm text-[var(--text-muted)] mb-8">
       Receipt ID:
@@ -810,10 +825,15 @@ function labelForEvent(name: string): string {
                     ? 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/15'
                     : 'border-[var(--border)] bg-[var(--surface-deep)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)]'
               "
-              :aria-label="veraBadge.aria"
               :data-vera-state="veraBadge.state"
             >
+              <!-- The link's name is its own visible words, led by one
+                   screen-reader sentence. It used to be an aria-label that
+                   left the visible words out, so someone using voice control
+                   could not activate it by saying what they saw (WCAG 2.5.3). -->
+              <span class="sr-only">{{ veraBadge.aria }}.</span>
               <span
+                aria-hidden="true"
                 class="inline-flex w-6 h-6 items-center justify-center rounded-full text-xs font-bold"
                 :class="
                   veraBadge.tone === 'good'
@@ -827,11 +847,8 @@ function labelForEvent(name: string): string {
               </span>
               <span class="uppercase tracking-wider text-[11px]">PDF/UA-1</span>
               <span class="text-xs">{{ veraBadge.text }}</span>
-              <span
-                v-if="receipt.veraPdf.available"
-                class="text-[10px] uppercase tracking-wider opacity-70"
-              >
-                details ↓
+              <span v-if="receipt.veraPdf.available" class="text-[10px] uppercase tracking-wider">
+                details <span aria-hidden="true">↓</span>
               </span>
             </a>
           </div>
@@ -847,7 +864,12 @@ function labelForEvent(name: string): string {
             <p class="text-xs text-[var(--text-muted)] mb-3">
               Strict (WCAG + IITAA §E205.4) score before and after remediation.
             </p>
-            <div class="overflow-x-auto">
+            <div
+              class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+              tabindex="0"
+              role="region"
+              aria-label="Score before and after remediation (table)"
+            >
               <table class="w-full text-sm">
                 <caption class="sr-only">
                   Score before and after remediation
@@ -1562,7 +1584,8 @@ function labelForEvent(name: string): string {
             :pdf-ua-verdict="receipt.inputAudit.pdfUaVerdict"
             class="mb-4"
           />
-          <ScoreCard :result="receipt.inputAudit" :heading-level="4" />
+          <!-- limit-band off: the result card above already carries it. -->
+          <ScoreCard :result="receipt.inputAudit" :heading-level="4" :limit-band="false" />
         </div>
       </div>
     </section>

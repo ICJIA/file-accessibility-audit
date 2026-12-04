@@ -1,5 +1,9 @@
 <template>
-  <div v-if="rows.length" class="issues-summary">
+  <!-- id="action-plan": where "Go to the fixes" (TwoStandardsStrip) lands in
+       the Detailed view, which has this list in place of the ActionPlan
+       section that carries the same id in the Visual view. Only one of the
+       two is ever on a page. -->
+  <div v-if="rows.length" id="action-plan" class="issues-summary">
     <h2 class="title">Issues to fix</h2>
     <p class="subtitle">
       Sorted by severity.<span data-export-exclude> Click a row to see the fix steps.</span>
@@ -218,6 +222,23 @@ function toggle(id: string) {
   font-size: 11.5px;
   flex: 0 0 auto;
 }
+/* On a narrow screen the row's four parts do not fit on one line: the
+   "Show fix steps" end ran 36px past a 320px screen (WCAG 1.4.10). The row
+   wraps, and the one-line summary takes a line of its own. */
+@media (max-width: 480px) {
+  .row {
+    flex-wrap: wrap;
+  }
+  .name {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .summary {
+    order: 3;
+    flex-basis: 100%;
+    white-space: normal;
+  }
+}
 .chevron {
   transition: transform 150ms;
 }
@@ -264,8 +285,11 @@ function toggle(id: string) {
   background: rgba(245, 158, 11, 0.04);
   padding: 10px 12px;
 }
+/* A theme token, not a fixed amber: the dark palette's pale amber measured
+   1.39:1 on the light theme's near-white block (WCAG 1.4.3). The token is
+   #fde68a on dark and #92400e on light (6.9:1 there). */
 .acrobat-block .block-title {
-  color: rgb(252, 211, 77);
+  color: var(--status-warning-yellow);
 }
 .acrobat-list {
   margin: 0;
@@ -288,7 +312,8 @@ function toggle(id: string) {
   text-align: right;
   font-family: ui-monospace, SFMono-Regular, monospace;
   font-size: 11px;
-  color: rgba(245, 158, 11, 0.85);
+  /* Was a fixed amber at 85%: 1.86:1 on the light theme. */
+  color: var(--status-warning-yellow);
 }
 .step-text {
   flex: 1;

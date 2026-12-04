@@ -361,7 +361,9 @@
                       class="text-xs text-[var(--text-muted)]"
                     >
                       <span class="italic">&ldquo;{{ f.description }}&rdquo;</span>
-                      <span class="whitespace-nowrap">
+                      <!-- Kept on one line only where there is room: at 320 px the
+                           line is wider than the screen (WCAG 1.4.10). -->
+                      <span class="sm:whitespace-nowrap">
                         &mdash; ISO 14289-1, clause
                         <span class="font-mono text-[var(--text)]">{{ f.clause }}</span>
                         <template v-if="f.count"

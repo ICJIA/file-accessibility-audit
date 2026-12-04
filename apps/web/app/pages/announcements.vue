@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pageTitle } from "~/utils/pageTitle";
 // Archive of every landing-page announcement, newest first.
 //
 // The banner shows only ANNOUNCEMENTS[0] and can be dismissed permanently per
@@ -34,7 +35,7 @@ const announcements = ((pub.announcements ?? []) as Announcement[]).filter(
 );
 
 useHead({
-  title: "What's new",
+  title: pageTitle("What's new"),
   meta: [
     {
       name: "description",

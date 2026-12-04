@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pageTitle } from "~/utils/pageTitle";
 // Public page — no auth middleware. Since v1.98.0 this page and the
 // Technical Details collapsible on the audit page are ONE content source
 // (user decision): both render <TechnicalExplainer />, so they can never
@@ -13,7 +14,7 @@ definePageMeta({ middleware: [] });
 const runtimeConfig = useRuntimeConfig();
 
 useHead({
-  title: "Technical Details",
+  title: pageTitle("Technical details"),
   meta: [
     {
       name: "description",

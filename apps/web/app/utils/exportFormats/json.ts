@@ -29,7 +29,7 @@ function failingCriteriaStrings(
   }
   return out.length ? out : null;
 }
-import { fileTypeLabel, pageNoun } from "~/utils/reportBanner";
+import { fileTypeLabel, pageCountPhrase } from "~/utils/reportBanner";
 import { SEVERITY_THRESHOLDS } from "@file-audit/shared";
 import { exportCategoryStatus, failingCategoryIds, gradeLabelFor } from "~/utils/publicationStatus";
 import {
@@ -194,7 +194,7 @@ export function buildJSON(result: ReportResult, branding: BrandingInfo): string 
       description:
         "This section provides structured context for LLMs processing this accessibility report.",
       prompt:
-        `You are reviewing a ${fileTypeLabel(result.fileType)} accessibility audit for "${result.filename}" (${result.pageCount} ${pageNoun(result.fileType)}${result.pageCount === 1 ? "" : "s"}). ` +
+        `You are reviewing a ${fileTypeLabel(result.fileType)} accessibility audit for "${result.filename}"${pageCountPhrase(result.pageCount, result.fileType) ? ` (${pageCountPhrase(result.pageCount, result.fileType)})` : ""}. ` +
         `It scored ${result.overallScore}/100 (Grade ${result.grade}). ` +
         `Publication verdict: ${plan.verdictLabel}. ` +
         (fixCount > 0

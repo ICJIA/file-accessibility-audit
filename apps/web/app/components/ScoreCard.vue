@@ -1,7 +1,10 @@
 <template>
   <div class="text-center space-y-4">
     <p v-if="showFilename" class="text-sm text-[var(--text-muted)]">
-      {{ result.filename }} — {{ result.pageCount }} page{{ result.pageCount !== 1 ? "s" : "" }}
+      {{ result.filename
+      }}<template v-if="pageCountPhrase(result.pageCount, result.fileType)">
+        — {{ pageCountPhrase(result.pageCount, result.fileType) }}</template
+      >
     </p>
 
     <!-- Grade circle -->
@@ -47,6 +50,7 @@
          (v1.74.1); both must match or switching views contradicts itself.
          Ungated since v1.102.0 — every grade gets the full subset band. -->
     <AutomationLimitBand
+      v-if="limitBand"
       :not-assessed-count="notAssessedCount"
       :link-manual-review="linkManualReview"
       class="mx-auto max-w-lg"
@@ -246,6 +250,7 @@
 
 <script setup lang="ts">
 import { fixProgress } from "~/utils/fixProgress";
+import { pageCountPhrase } from "~/utils/reportBanner";
 import { formatScopeNote } from "~/utils/formatScope";
 import {
   categoriesForScoringMode,
@@ -339,6 +344,10 @@ const props = withDefaults(
     // verdict. Defaults true so the remediation before/after cards are
     // unchanged.
     showPdfUaSignals?: boolean;
+    /** The "a human has to check the rest" band. False only where a second
+     *  card on the same page would repeat it (the repair page's "before"
+     *  card): two bands gave the page two regions with one name. */
+    limitBand?: boolean;
     // The automation-limit band's in-page link to ManualReviewCard. Off by
     // default: the remediation page mounts this card twice with no
     // ManualReviewCard anywhere, so the anchor would jump nowhere. The audit
@@ -349,7 +358,13 @@ const props = withDefaults(
      *  remediation page nest it inside their own sections. */
     headingLevel?: 2 | 3 | 4;
   }>(),
-  { showFilename: true, showPdfUaSignals: true, linkManualReview: false, headingLevel: 3 },
+  {
+    showFilename: true,
+    showPdfUaSignals: true,
+    limitBand: true,
+    linkManualReview: false,
+    headingLevel: 3,
+  },
 );
 
 const scopeNote = computed(() =>

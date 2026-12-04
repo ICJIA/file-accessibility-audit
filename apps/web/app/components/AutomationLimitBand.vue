@@ -41,7 +41,7 @@
   <section
     data-testid="automation-limit"
     class="@container rounded-xl border border-amber-500/60 overflow-hidden text-left"
-    aria-labelledby="automation-limit-h"
+    :aria-labelledby="headId"
   >
     <!-- Solid amber, dark text: the loudest element on the page after the
          grade itself (v1.74.1). Non-technical managers stopped reading at
@@ -49,7 +49,7 @@
          wasn't enough. Filled amber-400 with black text holds ~10:1 in both
          themes. -->
     <p
-      id="automation-limit-h"
+      :id="headId"
       data-testid="automation-limit-head"
       class="bg-amber-400 text-black px-4 sm:px-5 py-2.5 text-sm sm:text-base font-extrabold flex items-center gap-2"
     >
@@ -167,7 +167,12 @@
 </template>
 
 <script setup lang="ts">
+import { useId } from "vue";
 import { MATTERHORN_FACTS } from "~/data/matterhorn";
+
+// Unique per instance: a page can show more than one band, and two elements
+// with one id is invalid (and breaks aria-labelledby for the second).
+const headId = `automation-limit-h-${useId()}`;
 
 withDefaults(
   defineProps<{

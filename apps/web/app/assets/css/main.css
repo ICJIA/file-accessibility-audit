@@ -730,6 +730,72 @@ html.light .text-amber-300\/80 {
      the dark palette's pale amber; #92400e is 7.1:1). */
   color: #92400e;
 }
+/* The palest emerald, used for emphasis inside the repair page's green cards:
+   on the light theme those cards are near-white and it measured 1.07:1. */
+html.light .text-emerald-100,
+html.light .hover\:text-emerald-100:hover {
+  color: #065f46;
+}
+/* The same on the amber cards: "Not ready to publish" was #fef3c6 on #fef3c7,
+   1.00:1, which is to say not there. */
+html.light .text-amber-100 {
+  color: #78350f;
+}
+/* The drop zone's "drop it here" line while a file is dragged over it. */
+html.light .text-green-400 {
+  color: #166534;
+}
+
+/* Every OPACITY variant of the legend shades (text-emerald-300/80,
+   text-blue-300/90 …). The rules above name the plain class, and a class with
+   an opacity suffix is a different class: "Fix:" in the PDF/UA panel
+   (text-emerald-300/80) stayed pale green on white at 1.4:1 (review 2026-12).
+   Matched by substring so a new opacity step needs no new rule. (These come
+   after the two amber variants named just above and have the same weight, so
+   those two now take this block's amber, which is the darker of the two.) */
+html.light [class*="text-sky-200/"],
+html.light [class*="text-sky-300/"],
+html.light [class*="text-sky-400/"] {
+  color: #075985;
+}
+html.light [class*="text-purple-200/"],
+html.light [class*="text-purple-300/"],
+html.light [class*="text-purple-400/"] {
+  color: #6b21a8;
+}
+html.light [class*="text-emerald-100/"],
+html.light [class*="text-emerald-200/"],
+html.light [class*="text-emerald-300/"],
+html.light [class*="text-emerald-400/"] {
+  color: #065f46;
+}
+html.light [class*="text-amber-100/"],
+html.light [class*="text-amber-200/"],
+html.light [class*="text-amber-300/"],
+html.light [class*="text-amber-400/"] {
+  color: #78350f;
+}
+html.light [class*="text-red-200/"],
+html.light [class*="text-red-300/"],
+html.light [class*="text-red-400/"] {
+  color: #991b1b;
+}
+html.light [class*="text-blue-200/"],
+html.light [class*="text-blue-300/"],
+html.light [class*="text-blue-400/"] {
+  color: #1e40af;
+}
+html.light [class*="text-indigo-200/"],
+html.light [class*="text-indigo-300/"],
+html.light [class*="text-indigo-400/"] {
+  color: #3730a3;
+}
+html.light [class*="text-teal-200/"],
+html.light [class*="text-teal-300/"],
+html.light [class*="text-teal-400/"] {
+  color: #115e59;
+}
+
 /* Scoped component colours (IssuesSummary pills, ReportActionBanner) are the
    dark palette; html.light out-ranks their [data-v] selectors by one element. */
 html.light .sev.sev-critical,
@@ -812,6 +878,30 @@ html.light .bg-sky-950\/20 {
   background-color: #f0f9ff;
 }
 
+/* The same for the -700 / -900 tints (status discs, pills): a 40% sky-700
+   composites to #99c3dc on white, where the light-mode sky text measured
+   4.03:1 (review 2026-12). */
+html.light .bg-emerald-700\/25,
+html.light .bg-emerald-700\/30,
+html.light .bg-emerald-700\/40 {
+  background-color: #d1fae5;
+}
+html.light .bg-sky-700\/30,
+html.light .bg-sky-700\/40 {
+  background-color: #e0f2fe;
+}
+html.light .bg-amber-700\/25,
+html.light .bg-amber-700\/30,
+html.light .bg-amber-900\/40 {
+  background-color: #fef3c7;
+}
+html.light .bg-blue-700\/30 {
+  background-color: #dbeafe;
+}
+html.light .bg-red-700\/30 {
+  background-color: #fee2e2;
+}
+
 html.light .from-red-950\/30 {
   --tw-gradient-from: #fee2e2;
 }
@@ -835,4 +925,26 @@ html.light .to-red-950\/10 {
    page wider than a phone screen at the larger size. */
 .reading-page code {
   overflow-wrap: anywhere;
+}
+
+/* Reflow (WCAG 1.4.10). A report quotes text from the document: web
+   addresses, clause references, file paths, font names. One of them with no
+   space in it is wider than a phone screen, and the page then scrolled
+   sideways (measured 2026-12: 1312px wide at 320, 1493 at 1280). Inside a
+   report, a string that cannot fit breaks where it has to.
+   `anywhere`, not `break-word`: it also lets a flex or grid child shrink
+   below the width of its longest string, which is what was holding the rows
+   open. Tables are excepted: each sits in its own sideways-scrolling box, and
+   breaking every cell to one letter per line is worse than scrolling it. */
+[data-report-content],
+.report-wrap {
+  overflow-wrap: anywhere;
+}
+[data-report-content] table,
+.report-wrap table {
+  overflow-wrap: break-word;
+}
+[data-report-content] pre,
+.report-wrap pre {
+  white-space: pre-wrap;
 }

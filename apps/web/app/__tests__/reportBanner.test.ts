@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { BANNER_EYEBROW, bannerMetaLine, fileTypeLabel, pageNoun } from "../utils/reportBanner";
+import {
+  BANNER_EYEBROW,
+  bannerMetaLine,
+  fileTypeLabel,
+  pageCountPhrase,
+  pageNoun,
+} from "../utils/reportBanner";
 
 describe("reportBanner", () => {
   it("uses the agreed eyebrow label", () => {
@@ -17,6 +23,19 @@ describe("reportBanner", () => {
   it("labels Word documents when fileType is docx", () => {
     expect(bannerMetaLine(3, "docx")).toBe("3 pages · Word");
     expect(bannerMetaLine(1, "docx")).toBe("1 page · Word");
+  });
+
+  // Most Word files carry no page count. "0 pages · Word" read as "empty file".
+  it("leaves the count out when it is missing, zero or not a number", () => {
+    expect(bannerMetaLine(0, "docx")).toBe("Word");
+    expect(bannerMetaLine(null, "docx")).toBe("Word");
+    expect(bannerMetaLine(undefined, "docx")).toBe("Word");
+    expect(bannerMetaLine(Number.NaN, "pdf")).toBe("PDF");
+    expect(bannerMetaLine("3" as unknown as number, "pptx")).toBe("PowerPoint");
+    expect(pageCountPhrase(0, "docx")).toBeNull();
+    expect(pageCountPhrase(null)).toBeNull();
+    expect(pageCountPhrase(2, "xlsx")).toBe("2 sheets");
+    expect(pageCountPhrase(1, "docx")).toBe("1 page");
   });
 
   it("labels PowerPoint decks and counts slides", () => {

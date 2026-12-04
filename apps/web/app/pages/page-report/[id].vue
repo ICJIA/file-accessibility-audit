@@ -11,7 +11,7 @@
       </div>
 
       <!-- Error -->
-      <div v-else-if="error" class="text-center py-20">
+      <div v-else-if="error || unreadable" class="text-center py-20">
         <div
           class="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center mx-auto mb-4"
         >
@@ -29,13 +29,11 @@
           <button
             type="button"
             class="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-heading)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
-            :aria-label="
-              colorMode.value === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
-            "
+            :aria-label="shownScheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
             @click="toggleColorMode"
           >
             <svg
-              v-if="colorMode.value === 'dark'"
+              v-if="shownScheme === 'dark'"
               class="w-4 h-4"
               fill="none"
               viewBox="0 0 24 24"
@@ -128,15 +126,18 @@
             role="listitem"
             class="rounded-lg border border-[var(--border)] bg-[var(--surface-card)] px-3 py-3 text-center"
           >
-            <p
-              class="text-2xl font-bold"
+            <!-- Two lines of one item, not two paragraphs: a paragraph that is
+                 nothing but a large bold number is read as an unmarked
+                 heading (axe p-as-heading). -->
+            <span
+              class="block text-2xl font-bold"
               :style="{ color: bucket.count > 0 ? bucket.color : 'var(--text-muted)' }"
             >
               {{ bucket.count }}
-            </p>
-            <p class="text-xs uppercase tracking-wide text-[var(--text-muted)]">
+            </span>
+            <span class="block text-xs uppercase tracking-wide text-[var(--text-muted)]">
               {{ bucket.label }}
-            </p>
+            </span>
           </div>
         </div>
 
@@ -261,8 +262,16 @@
 </template>
 
 <script setup lang="ts">
+import {
+  REPORT_UNREADABLE_MESSAGE,
+  sharedReportDate,
+  sharedReportErrorMessage,
+  sharedReportErrorStatus,
+  sharedReportHead,
+  storedTimeToIso,
+} from "~/utils/sharedReportHead";
+import { isDocumentReport, isPageReport } from "~/utils/storedReportShape";
 import { useTokenColors } from "~/composables/useTokenColors";
-import { sharedReportErrorStatus, sharedReportHead } from "~/utils/sharedReportHead";
 
 definePageMeta({ layout: false });
 
@@ -271,7 +280,10 @@ const id = route.params.id as string;
 const config = useRuntimeConfig();
 const appName = config.public.appName as string;
 const colorMode = useColorMode();
-const { gradeColor, severityColor } = useTokenColors();
+// `shownScheme` is what the theme button SHOWS: the server's default theme on
+// a hydrating render, the reader's saved theme once mounted (the same fix as
+// layouts/default.vue; read straight from colorMode the icon was wrong).
+const { gradeColor, severityColor, scheme: shownScheme } = useTokenColors();
 
 function toggleColorMode() {
   colorMode.preference = colorMode.value === "dark" ? "light" : "dark";
@@ -312,10 +324,42 @@ interface PageReportResponse {
   expiresAt: string;
 }
 
-const { data, pending, error } = await useFetch<PageReportResponse>(
+const {
+  data: fetched,
+  pending,
+  error,
+} = await useFetch<PageReportResponse>(
   // Encoded: the id comes from the address bar, and an unencoded "../" in it
   // would make this request a different API path.
   `/api/reports/${encodeURIComponent(String(id))}`,
+);
+
+// The same row store holds document reports (they belong to /report/) and,
+// from before v1.168.0, JSON of any shape. Checked once before anything is
+// drawn: see utils/storedReportShape.ts.
+const storedKind = computed<"page" | "document" | "unreadable" | null>(() => {
+  const stored: unknown = fetched.value?.report;
+  if (!fetched.value) return null;
+  if (isPageReport(stored)) return "page";
+  return isDocumentReport(stored) ? "document" : "unreadable";
+});
+// A document report opened under /page-report/ goes to the page that can show it.
+if (storedKind.value === "document") {
+  await navigateTo(`/report/${encodeURIComponent(String(id))}`, {
+    redirectCode: 302,
+    replace: true,
+  });
+}
+const unreadable = computed(() => storedKind.value !== null && storedKind.value !== "page");
+// The two timestamps are made unambiguous on the way in (storedTimeToIso).
+const data = computed(() =>
+  storedKind.value === "page" && fetched.value
+    ? {
+        ...fetched.value,
+        createdAt: storedTimeToIso(fetched.value.createdAt),
+        expiresAt: storedTimeToIso(fetched.value.expiresAt),
+      }
+    : null,
 );
 
 // Server-rendered (the fetch above is awaited in setup), so a report that
@@ -326,16 +370,16 @@ if (import.meta.server) {
   const httpStatus = sharedReportErrorStatus(error.value);
   const event = httpStatus ? useRequestEvent() : undefined;
   if (httpStatus && event) setResponseStatus(event, httpStatus);
+  // A report that cannot be shown is "not found" to whoever asked for it.
+  if (!httpStatus && unreadable.value) {
+    const e = useRequestEvent();
+    if (e) setResponseStatus(e, 404);
+  }
 }
 
-const errorMessage = computed(() => {
-  if (!error.value) return "";
-  const status = error.value.statusCode ?? error.value.status;
-  if (status === 410) return "This report link has expired.";
-  if (status === 404)
-    return "This report was not found. It may have been removed or the link may be incorrect.";
-  return "Unable to load this report. Please try again later.";
-});
+const errorMessage = computed(() =>
+  error.value ? sharedReportErrorMessage(error.value) : REPORT_UNREADABLE_MESSAGE,
+);
 
 const report = computed(() => data.value!.report);
 const createdAt = computed(() => data.value!.createdAt);
@@ -409,12 +453,16 @@ function isSafeHttpUrl(u: string | null | undefined): boolean {
   }
 }
 
+// UTC (and labelled as UTC) for the server render and the first browser
+// render; the reader's own time zone once the page has mounted. Written with
+// no time zone at all, the server (UTC) and the browser disagreed about the
+// day for any report made in the evening, US time (a hydration mismatch).
+const hydrated = ref(false);
+onMounted(() => {
+  hydrated.value = true;
+});
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  return sharedReportDate(dateStr, hydrated.value);
 }
 
 // An unlisted link: noindex, its own canonical (not the home page's), and a
@@ -425,7 +473,7 @@ const headTitle = computed(() => {
   // Reads data directly, not the report computed — that one assumes data is
   // set, which the 404/410/error states never satisfy.
   const r = data.value?.report;
-  if (!r && error.value) return "Report not available";
+  if (!r && (error.value || unreadable.value)) return "Report not available";
   const subject = r?.pageTitle || r?.url || "Shared report";
   return `Page audit — ${subject}`;
 });

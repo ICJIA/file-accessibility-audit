@@ -27,7 +27,15 @@
              especially poor thing to ship. As a link it gets keyboard focus,
              Enter activation, middle-click/open-in-new-tab and no-JS
              behaviour for free; @click.prevent adds the state reset. -->
-        <h1 class="text-base sm:text-lg font-extrabold uppercase tracking-tight max-md:mr-auto">
+        <!-- The site's name is the page's <h1> on the home page only, where
+             it is the page's subject. Every other page has its own <h1> (its
+             title), and a second one in the header gave each of them two top
+             headings (review 2026-12). There the name is a plain paragraph:
+             same link, same look. -->
+        <h1
+          v-if="siteNameIsHeading"
+          class="text-base sm:text-lg font-extrabold uppercase tracking-tight max-md:mr-auto"
+        >
           <a
             href="/"
             class="cursor-pointer hover:text-[var(--text-secondary)] transition-colors"
@@ -54,6 +62,31 @@
             >{{ config.public.appName }}
           </a>
         </h1>
+        <p
+          v-else
+          data-testid="site-name"
+          class="text-base sm:text-lg font-extrabold uppercase tracking-tight max-md:mr-auto"
+        >
+          <a
+            href="/"
+            class="cursor-pointer hover:text-[var(--text-secondary)] transition-colors"
+            @click.prevent="goAnalyze"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="var(--ui-primary)"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              class="inline-block w-6 h-6 mr-2 align-[-0.28em]"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <ellipse cx="12" cy="12" rx="4.2" ry="10" />
+              <path d="M2 12h20M3.6 7h16.8M3.6 17h16.8" /></svg
+            >{{ config.public.appName }}
+          </a>
+        </p>
         <!-- max-md:contents: on a narrow screen this group dissolves, so its
              children sit directly in the header row and the opened menu can
              take a full row of its own beneath it. -->
@@ -256,7 +289,9 @@
             </svg>
             GitHub
           </a>
-          <span v-if="config.public.githubUrl" class="text-[var(--border)]">|</span>
+          <span v-if="config.public.githubUrl" aria-hidden="true" class="text-[var(--border)]"
+            >|</span
+          >
           <a
             v-if="config.public.githubUrl"
             :href="`${config.public.githubUrl}/blob/main/CHANGELOG.md`"
@@ -280,7 +315,9 @@
             </svg>
             Changelog
           </a>
-          <span v-if="config.public.githubUrl" class="text-[var(--border)]">|</span>
+          <span v-if="config.public.githubUrl" aria-hidden="true" class="text-[var(--border)]"
+            >|</span
+          >
           <UModal
             title="Scoring Rubric"
             description="How accessibility scores are calculated for PDF, Word, PowerPoint, and Excel documents"
@@ -511,7 +548,7 @@
               </div>
             </template>
           </UModal>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <!-- Plain-language counterpart to the technical Changelog above.
                This is the ONLY route to past announcements once the home-page
                banner is dismissed — dismissal is permanent per id, and the
@@ -520,7 +557,7 @@
           <a
             href="/announcements"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             class="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors whitespace-nowrap"
           >
             <svg
@@ -539,7 +576,7 @@
             </svg>
             What's New
           </a>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <!-- /trust is a Vue route (v1.119.0); a plain <a> still routes fine
                and matches its footer neighbors. -->
           <a
@@ -563,7 +600,7 @@
             </svg>
             Can I trust this?
           </a>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <!-- Every security review, findings beside fixes (v1.181.0). A Vue
                route; a plain <a> routes fine and matches its neighbours. -->
           <a
@@ -586,11 +623,11 @@
             </svg>
             Security
           </a>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <a
             href="/data-retention"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             class="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors whitespace-nowrap"
           >
             <svg
@@ -624,11 +661,11 @@
               />
             </svg>
           </a>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <a
             href="/technical-details"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             class="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors whitespace-nowrap"
           >
             <svg
@@ -661,14 +698,14 @@
               />
             </svg>
           </a>
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <!-- Reachable without script, unlike the header's About menu. -->
           <a
             href="/about"
             class="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors whitespace-nowrap"
             >About</a
           >
-          <span class="text-[var(--border)]">|</span>
+          <span aria-hidden="true" class="text-[var(--border)]">|</span>
           <span class="text-xs text-[var(--text-muted)]">v{{ config.public.appVersion }}</span>
         </div>
       </div>
@@ -683,7 +720,16 @@ const config = useRuntimeConfig();
 // A page opts into the wide (poster) measure with definePageMeta({ wide: true });
 // reading pages keep the narrower one.
 const route = useRoute();
-const goAnalyze = inject<() => void>("goAnalyze");
+// app.vue provides the reset. The error page (error.vue) uses this layout
+// without app.vue around it: there the site name is an ordinary link home.
+const resetAndGoHome = inject<(() => void) | null>("goAnalyze", null);
+function goAnalyze() {
+  if (resetAndGoHome) resetAndGoHome();
+  else window.location.assign("/");
+}
+// See the note on the header's <h1>.
+const pageError = useError();
+const siteNameIsHeading = computed(() => route.path === "/" && !pageError.value);
 
 const colorMode = useColorMode();
 // What the theme switch SHOWS (its icon and label). On a hydrating render this

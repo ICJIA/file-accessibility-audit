@@ -24,10 +24,13 @@
     </div>
 
     <!-- Scrolls inside itself once a batch is long (up to BATCH.MAX_FILES
-         rows), so the Cancel button below stays in reach. -->
+         rows), so the Cancel button below stays in reach. role="group": a
+         focusable element with a label but no role is announced as nothing
+         in particular, and its label may not be read at all. -->
     <div
       class="w-full max-w-md space-y-2 max-h-[50vh] overflow-y-auto pr-1"
       tabindex="0"
+      role="group"
       aria-label="Files in this batch"
     >
       <div

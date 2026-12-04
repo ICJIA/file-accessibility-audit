@@ -1,5 +1,6 @@
 <template>
-  <div>
+  <!-- report-wrap: see main.css (long unbroken text wraps; WCAG 1.4.10). -->
+  <div class="report-wrap">
     <!-- Which rulebook produced the grade — the Detailed view opens with the
          same two-standards strip as the Visual view, so switching views never
          changes the story. Suppressed (show-standards-strip=false) when this
@@ -17,9 +18,14 @@
     />
 
     <!-- Score Table -->
+    <!-- The table scrolls sideways inside this box on a narrow screen, so
+         the box takes keyboard focus (WCAG 2.1.1). -->
     <div
       v-if="showScoreTable"
-      class="mb-8 rounded-xl border border-[var(--border)] bg-[var(--surface-card)] overflow-x-auto"
+      class="mb-8 rounded-xl border border-[var(--border)] bg-[var(--surface-card)] overflow-x-auto focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+      tabindex="0"
+      role="region"
+      aria-label="Category scores (table)"
     >
       <div class="px-3 sm:px-5 py-3 border-b border-[var(--border)]">
         <h2 class="text-sm font-semibold text-[var(--text-secondary)]">Category Scores</h2>
@@ -261,7 +267,9 @@
               class="text-sm text-[var(--text-muted)]"
             >
               <span class="italic">&ldquo;{{ f.description }}&rdquo;</span>
-              <span class="whitespace-nowrap">
+              <!-- Kept on one line only where there is room: at 320 px the
+                   line is wider than the screen (WCAG 1.4.10). -->
+              <span class="sm:whitespace-nowrap">
                 &mdash; ISO 14289-1, clause
                 <span class="font-mono text-[var(--text)]">{{ f.clause }}</span>
                 <template v-if="f.count"
@@ -373,7 +381,7 @@
               <li
                 v-for="item in group.items"
                 :key="item"
-                class="text-xs font-mono text-[var(--text-muted)] pl-3"
+                class="text-xs font-mono text-[var(--text-muted)] pl-3 break-words [overflow-wrap:anywhere]"
               >
                 {{ item }}
               </li>
@@ -560,7 +568,13 @@
             {{ cat.explanation }}
           </p>
 
-          <ul class="space-y-1.5 max-h-96 overflow-y-auto">
+          <!-- Scrolls inside its card when long: focusable and named, like
+               the scored categories' list above (WCAG 2.1.1). -->
+          <ul
+            class="space-y-1.5 max-h-96 overflow-y-auto focus-visible:outline-2 focus-visible:outline-[var(--link)]"
+            tabindex="0"
+            :aria-label="`Notes: ${cat.label}`"
+          >
             <li
               v-for="(finding, i) in cat.findings"
               :key="i"

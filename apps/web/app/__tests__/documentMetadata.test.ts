@@ -68,7 +68,14 @@ describe("metadataItemsFor", () => {
   });
 
   it("formats dates the way the Detailed panel always has, passing junk through", () => {
-    expect(formatMetaDate("2024-03-15T10:30:00Z")).toContain("March 15, 2024");
+    // A named zone, so the expected day does not depend on where the suite
+    // runs (with none, this is March 16 east of UTC+13).
+    expect(formatMetaDate("2024-03-15T10:30:00Z", "America/Chicago")).toBe(
+      "March 15, 2024 at 5:30 AM",
+    );
+    expect(formatMetaDate("2024-03-15T10:30:00Z", "Pacific/Kiritimati")).toBe(
+      "March 16, 2024 at 12:30 AM",
+    );
     expect(formatMetaDate(null)).toBeNull();
     expect(formatMetaDate(undefined)).toBeNull();
   });

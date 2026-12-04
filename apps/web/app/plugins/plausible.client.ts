@@ -13,16 +13,32 @@
  *   script.js used to ship in its payload) never reach the analytics
  *   server.
  *
+ * - The script also sends `document.referrer`, which this plugin cannot pass
+ *   in. A same-site referrer (a second tab opened from a repair page or a
+ *   shared report) would carry that page's token or report id, so it is
+ *   replaced with its route before the script can read it.
+ *
  * Localhost is still excluded by Plausible's own script, exactly as with
  * the stock snippet, so this stays unconditional in dev.
  */
 import { ANALYTICS } from "../../../../audit.config";
-import { analyticsPagePath } from "~/utils/analyticsUrl";
+import { analyticsPagePath, analyticsReferrer } from "~/utils/analyticsUrl";
 
 type PlausibleFn = ((event: string, opts?: { u?: string }) => void) & { q?: unknown[] };
 
 export default defineNuxtPlugin((nuxtApp) => {
   if (!ANALYTICS.PLAUSIBLE_HOST) return;
+
+  // Before anything is sent: see analyticsReferrer. `referrer` is an accessor
+  // on Document.prototype; an own property on this document takes its place.
+  try {
+    const safe = analyticsReferrer(document.referrer, window.location.origin);
+    if (safe !== document.referrer) {
+      Object.defineProperty(document, "referrer", { configurable: true, get: () => safe });
+    }
+  } catch {
+    /* a browser that refuses leaves the referrer as it was */
+  }
 
   const w = window as unknown as { plausible?: PlausibleFn };
   // Standard Plausible queue stub: calls made before script.manual.js

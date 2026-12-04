@@ -12,8 +12,9 @@
 </template>
 
 <script setup lang="ts">
+import { pageTitle } from "~/utils/pageTitle";
 useHead({
-  title: "Report an issue — Accessibility Audit",
+  title: pageTitle("Report an issue"),
   meta: [
     { name: "description", content: "Report a problem with the document accessibility checker." },
   ],

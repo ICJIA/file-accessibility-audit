@@ -254,3 +254,76 @@ describe("buildMarkdown — helpLinks URL hardening (stored XSS, live gap)", () 
     expect(md).toContain("[CLICK FOR HELP](https://www.w3.org/WAI/x.html)");
   });
 });
+
+// A Word file usually has no page count. Every surface that names the file's
+// size leaves the count out instead of saying "0 pages".
+describe("a report with no page count (most Word files)", () => {
+  for (const pageCount of [0, null, undefined]) {
+    const result = () => baseResult({ filename: "memo.docx", fileType: "docx", pageCount });
+
+    it(`Text export says "Word", not "${pageCount} pages"`, () => {
+      const text = buildText(result(), branding);
+      expect(text).toContain("Accessibility Report · Word");
+      expect(text).not.toMatch(/\b(0|null|undefined) pages?\b/);
+    });
+
+    it(`HTML export says "Word", not "${pageCount} pages"`, () => {
+      const html = buildHtml(result(), branding);
+      expect(html).toMatch(/<p class="meta">Word<\/p>/);
+      expect(html).not.toMatch(/\b(0|null|undefined) pages?\b/);
+    });
+
+    it(`Markdown export says "Word", not "${pageCount} pages"`, () => {
+      const md = buildMarkdown(result(), branding);
+      expect(md).toContain("**Accessibility Report** · Word");
+      expect(md).not.toMatch(/\b(0|null|undefined) pages?\b/);
+    });
+  }
+
+  it("a real count is still shown", () => {
+    const text = buildText(baseResult({ fileType: "docx", pageCount: 4 }), branding);
+    expect(text).toContain("Accessibility Report · 4 pages · Word");
+  });
+});
+
+// The fallback HTML builder (no live page to snapshot). A reviewer removed
+// escapeHtml from the file-name line and every test still passed; these fail.
+describe("buildHtml — the file name", () => {
+  const hostile = `<img src=x onerror=alert(1)>&"'.pdf`;
+
+  it("is the document's one <h1>", () => {
+    const doc = new DOMParser().parseFromString(buildHtml(baseResult(), branding), "text/html");
+    const h1s = doc.querySelectorAll("h1");
+    expect(h1s.length).toBe(1);
+    expect(h1s[0]!.textContent).toBe("sample.pdf");
+    expect(h1s[0]!.className).toBe("fname");
+  });
+
+  it("is HTML-escaped in the <h1>", () => {
+    const html = buildHtml(baseResult({ filename: hostile }), branding);
+    expect(html).toContain(
+      '<h1 class="fname">&lt;img src=x onerror=alert(1)&gt;&amp;&quot;&#39;.pdf</h1>',
+    );
+    // Not one unescaped copy anywhere in the file: title, heading or body.
+    expect(html).not.toContain("<img src=x");
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    expect(doc.querySelector("img")).toBeNull();
+    expect(doc.querySelector("h1")!.textContent).toBe(hostile);
+    expect(doc.title).toBe(`Accessibility Report — ${hostile}`);
+  });
+
+  it("uses system fonts only: no @font-face, no address on this site", () => {
+    const html = buildHtml(baseResult(), branding);
+    expect(html).not.toMatch(/@font-face|\/_fonts\//);
+  });
+
+  it("has no same-page link without a target, and wraps long text", () => {
+    const html = buildHtml(baseResult(), branding);
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    for (const a of Array.from(doc.querySelectorAll('a[href^="#"]'))) {
+      const id = a.getAttribute("href")!.slice(1);
+      expect(id && doc.getElementById(id), `#${id}`).toBeTruthy();
+    }
+    expect(html).toMatch(/body \{[^}]*overflow-wrap:anywhere/);
+  });
+});

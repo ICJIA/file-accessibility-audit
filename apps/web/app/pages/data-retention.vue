@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pageTitle } from "~/utils/pageTitle";
 // Public page — like everything else on this tool. There are no accounts
 // and no sign-in anywhere (v1.68.0); agency staff, auditors, lawyers,
 // records-retention officers, and the general public read this directly.
@@ -27,7 +28,7 @@ function goBack(): void {
 const runtimeConfig = useRuntimeConfig();
 
 useHead({
-  title: "Data Retention Policy",
+  title: pageTitle("Data retention policy"),
   meta: [
     {
       name: "description",

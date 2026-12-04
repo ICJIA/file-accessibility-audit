@@ -11,7 +11,7 @@
       </div>
 
       <!-- Error -->
-      <div v-else-if="error" class="text-center py-20">
+      <div v-else-if="error || unreadable" class="text-center py-20">
         <div
           class="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center mx-auto mb-4"
         >
@@ -50,12 +50,12 @@
                 type="button"
                 class="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-heading)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
                 :aria-label="
-                  colorMode.value === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+                  shownScheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
                 "
                 @click="toggleColorMode"
               >
                 <svg
-                  v-if="colorMode.value === 'dark'"
+                  v-if="shownScheme === 'dark'"
                   class="w-4 h-4"
                   fill="none"
                   viewBox="0 0 24 24"
@@ -353,7 +353,16 @@ import ReportVisualView from "~/components/ReportVisualView.vue";
 import MatterhornReportPanel from "~/components/MatterhornReportPanel.vue";
 import ReportViewToggle from "~/components/ReportViewToggle.vue";
 import type { AnalysisResult } from "@file-audit/shared";
-import { sharedReportErrorStatus, sharedReportHead } from "~/utils/sharedReportHead";
+import {
+  REPORT_UNREADABLE_MESSAGE,
+  sharedReportDate,
+  sharedReportErrorMessage,
+  sharedReportErrorStatus,
+  sharedReportHead,
+  storedTimeToIso,
+} from "~/utils/sharedReportHead";
+import { isDocumentReport, isPageReport } from "~/utils/storedReportShape";
+import { useTokenColors } from "~/composables/useTokenColors";
 
 definePageMeta({ layout: false });
 
@@ -363,6 +372,11 @@ const config = useRuntimeConfig();
 const auditUrl = config.public.siteUrl as string;
 const appName = config.public.appName as string;
 const colorMode = useColorMode();
+// What the theme button SHOWS. On a hydrating render this is the server's
+// default theme, then the reader's saved theme once mounted: read straight
+// from colorMode it showed the wrong icon and label to a reader on the
+// non-default theme (the same fix as layouts/default.vue).
+const { scheme: shownScheme } = useTokenColors();
 const { mode: viewMode, setMode: setViewMode } = useReportView();
 // Switching view replaces the control that was just pressed (the Visual view
 // carries its own compact switch in the report hero), so put keyboard focus
@@ -388,10 +402,47 @@ interface SharedReportResponse {
   expiresAt: string;
 }
 
-const { data, pending, error } = await useFetch<SharedReportResponse>(
+const {
+  data: fetched,
+  pending,
+  error,
+} = await useFetch<SharedReportResponse>(
   // Encoded: the id comes from the address bar, and an unencoded "../" in it
   // would make this request a different API path.
   `/api/reports/${encodeURIComponent(String(id))}`,
+);
+
+// A stored row can hold a web-page audit (it belongs to /page-report/) or,
+// if it was saved before v1.168.0, JSON of any shape. Neither is handed to the
+// report components: the first rendered "undefined pages ·", the second threw
+// in the middle of the render and the reader got a 500 page with the raw
+// exception. Checked once, here, before anything is drawn.
+const storedKind = computed<"document" | "page" | "unreadable" | null>(() => {
+  const stored: unknown = fetched.value?.report;
+  if (!fetched.value) return null;
+  if (isDocumentReport(stored)) return "document";
+  return isPageReport(stored) ? "page" : "unreadable";
+});
+// A web-page report opened under /report/ goes to the page that can show it.
+if (storedKind.value === "page") {
+  await navigateTo(`/page-report/${encodeURIComponent(String(id))}`, {
+    redirectCode: 302,
+    replace: true,
+  });
+}
+const unreadable = computed(() => storedKind.value !== null && storedKind.value !== "document");
+// What the template renders: the fetched report only when it is a document
+// report. In every other case it is null and the "not available" state shows.
+// The two timestamps are made unambiguous on the way in (storedTimeToIso):
+// every component below that reads them then agrees with the server.
+const data = computed(() =>
+  storedKind.value === "document" && fetched.value
+    ? {
+        ...fetched.value,
+        createdAt: storedTimeToIso(fetched.value.createdAt),
+        expiresAt: storedTimeToIso(fetched.value.expiresAt),
+      }
+    : null,
 );
 
 // This page is server-rendered (the fetch above is awaited in setup), so a
@@ -402,6 +453,11 @@ if (import.meta.server) {
   const httpStatus = sharedReportErrorStatus(error.value);
   const event = httpStatus ? useRequestEvent() : undefined;
   if (httpStatus && event) setResponseStatus(event, httpStatus);
+  // A report that cannot be shown is "not found" to whoever asked for it.
+  if (!httpStatus && unreadable.value) {
+    const e = useRequestEvent();
+    if (e) setResponseStatus(e, 404);
+  }
 }
 
 // The filename is user-supplied. It is sanitised when the report is stored,
@@ -409,36 +465,22 @@ if (import.meta.server) {
 const headTitle = computed(() => {
   const name = data.value?.report?.filename;
   if (name) return `Accessibility report: ${name}`;
-  return error.value ? "Report not available" : "Accessibility report";
+  return error.value || unreadable.value ? "Report not available" : "Accessibility report";
 });
 useHead(() => sharedReportHead(headTitle.value, `${auditUrl}/report/${encodeURIComponent(id)}`));
 
-const errorMessage = computed(() => {
-  if (!error.value) return "";
-  const status = error.value.statusCode ?? error.value.status;
-  if (status === 410) return "This report link has expired.";
-  if (status === 404)
-    return "This report was not found. It may have been removed or the link may be incorrect.";
-  return "Unable to load this report. Please try again later.";
-});
+const errorMessage = computed(() =>
+  error.value ? sharedReportErrorMessage(error.value) : REPORT_UNREADABLE_MESSAGE,
+);
 
-// This page is rendered on the server and then again in the browser. A date
-// written in "whoever is running the code"'s time zone differs between the two
-// whenever the report was shared in the evening, US time — the server (UTC)
-// says the next day — and Vue reports the difference as a hydration mismatch.
-// So: UTC, and labelled as UTC, for the server render and the first browser
-// render; the reader's own time zone once the page has mounted.
+// UTC (and labelled as UTC) for the server render and the first browser
+// render; the reader's own time zone once the page has mounted. See
+// sharedReportDate for why.
 const hydrated = ref(false);
 onMounted(() => {
   hydrated.value = true;
 });
 function formatDate(dateStr: string): string {
-  const text = new Date(dateStr).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    ...(hydrated.value ? {} : { timeZone: "UTC" }),
-  });
-  return hydrated.value ? text : `${text} (UTC)`;
+  return sharedReportDate(dateStr, hydrated.value);
 }
 </script>

@@ -42,7 +42,11 @@
         data-testid="tech-executive-summary"
         class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] px-5 py-4 mb-6"
       >
-        <p class="text-sm font-semibold text-[var(--text-secondary)]">Executive summary</p>
+        <!-- A heading, not a bold paragraph: it titles the box (the report's
+             own toggle above is the <h2>). -->
+        <h3 class="text-sm font-semibold text-[var(--text-secondary)] tracking-normal">
+          Executive summary
+        </h3>
         <p class="text-xs text-[var(--text-secondary)] leading-relaxed mt-2">
           {{ result.executiveSummary }}
         </p>
@@ -94,8 +98,8 @@
             : 'border-[var(--border)] bg-[var(--surface-card)]'
         "
       >
-        <p
-          class="text-sm font-semibold"
+        <h3
+          class="text-sm font-semibold tracking-normal"
           :class="
             result.conformance.status === 'fail'
               ? 'text-[var(--status-error)]'
@@ -103,7 +107,7 @@
           "
         >
           {{ conformanceHeading(result.conformance, wcagVersion) }}
-        </p>
+        </h3>
         <p class="text-xs text-[var(--text-secondary)] leading-relaxed mt-2">
           {{ result.conformance.headline }}
         </p>

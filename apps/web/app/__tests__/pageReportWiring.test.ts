@@ -1,6 +1,7 @@
 import "./test-helpers";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ref, h, defineComponent, Suspense, type Ref } from "vue";
+import { ref, h, defineComponent, Suspense, createSSRApp, type Ref } from "vue";
+import { renderToString } from "vue/server-renderer";
 import { mount, flushPromises } from "@vue/test-utils";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -93,6 +94,18 @@ function mountPageReport() {
   return mount(Host);
 }
 
+// The page writes a date in UTC on its first render and in the reader's own
+// time zone once mounted. These tests read it after mount, so the expected
+// text is the day in whatever zone the suite runs in (it used to be the
+// literal "August 15, 2026", which is wrong east of UTC+2).
+function localDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
 async function mountSettled() {
   const wrapper = mountPageReport();
   await flushPromises();
@@ -171,7 +184,27 @@ describe("pages/page-report/[id].vue — rendered report", () => {
     const text = wrapper.text();
     expect(text).toContain("ICJIA | Example Research Article");
     expect(text).toContain("https://icjia.illinois.gov/researchhub/articles/example-report/");
-    expect(text).toContain("August 15, 2026");
+    expect(text).toContain(`Audited ${localDay(REPORT.audited)}`);
+  });
+
+  it("writes every date in UTC first, labelled, so the server and the browser agree", async () => {
+    // What the server sends: rendered to a string, where no mounted hook runs.
+    const html = await renderToString(
+      createSSRApp({ render: () => h(Suspense, null, { default: () => h(PageReportPage) }) }),
+    );
+    expect(html).toContain("Audited August 15, 2026 (UTC)");
+    expect(html).toContain("August 15, 2027 (UTC)");
+    // And in the browser, once mounted: the reader's own day, unlabelled.
+    const wrapper = mountPageReport();
+    await flushPromises();
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("(UTC)");
+    // And the page formats no date of its own: one helper, used by both
+    // shared-report pages.
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const src = readFileSync(path.resolve(here, "../pages/page-report/[id].vue"), "utf-8");
+    expect(src).not.toMatch(/toLocale(Date|Time)?String/);
+    expect(src).toMatch(/sharedReportDate\(dateStr, hydrated\.value\)/);
   });
 
   it("links to the audited page only because its URL is http(s)", async () => {
@@ -187,9 +220,14 @@ describe("pages/page-report/[id].vue — rendered report", () => {
     const chips = wrapper
       .find('[data-testid="severity-counts"]')
       .findAll('[role="listitem"]')
-      // Count and label are separate <p> elements inside each chip — read
+      // Count and label are separate block <span>s inside each chip — read
       // them individually (text() concatenates blocks without whitespace).
-      .map((chip) => chip.findAll("p").map((p) => p.text().trim()));
+      // Spans, not <p>: a paragraph holding only a large bold number is an
+      // unmarked heading to a checker (axe p-as-heading).
+      .map((chip) => {
+        expect(chip.findAll("p").length).toBe(0);
+        return chip.findAll("span").map((p) => p.text().trim());
+      });
     // One chip per axe impact bucket, zeros included, count rendered above
     // its label (the scoreboard-chip pattern used elsewhere in the app).
     expect(chips).toEqual([
@@ -230,7 +268,7 @@ describe("pages/page-report/[id].vue — rendered report", () => {
 
   it("shows when the link expires", async () => {
     const wrapper = await mountSettled();
-    expect(wrapper.text()).toContain("August 15, 2027");
+    expect(wrapper.text()).toContain(localDay(PAYLOAD.expiresAt));
   });
 
   it("renders a positive empty state when there are no violations", async () => {
@@ -328,7 +366,7 @@ describe("pages/page-report/[id].vue — head for an unlisted report", () => {
   it("names the audited page, is noindex, and carries its own canonical", async () => {
     await mountSettled();
     const head = lastHead!();
-    expect(head.title).toBe("Page audit — ICJIA | Example Research Article");
+    expect(head.title).toBe("Page audit — ICJIA | Example Research Article — Accessibility Audit");
     expect(head.meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
     expect(head.link).toEqual([
       { rel: "canonical", href: "https://audit.example.test/page-report/abc123def456" },
@@ -340,8 +378,59 @@ describe("pages/page-report/[id].vue — head for an unlisted report", () => {
     const wrapper = await mountSettled();
     expect(wrapper.find("h1").text()).toBe("Report Not Available");
     expect(wrapper.find("h2").exists()).toBe(false);
-    expect(lastHead!().title).toBe("Report not available");
+    expect(lastHead!().title).toBe("Report not available — Accessibility Audit");
     expect(lastHead!().meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
+  });
+
+  it("a mistyped link (the API answers 400) says the link may be incorrect", async () => {
+    fetchResult = { data: ref(null), pending: ref(false), error: ref({ statusCode: 400 }) };
+    const wrapper = await mountSettled();
+    expect(wrapper.find("h1").text()).toBe("Report Not Available");
+    expect(wrapper.text()).toContain("link may be incorrect");
+    expect(wrapper.text()).not.toContain("try again later");
+  });
+
+  it("a stored row that is not a page audit shows 'not available' instead of throwing", async () => {
+    for (const report of [{ url: 5 }, { ...REPORT, violations: [123] }, "text", null, []]) {
+      fetchResult = {
+        data: ref({ ...PAYLOAD, report }),
+        pending: ref(false),
+        error: ref(null),
+      };
+      const wrapper = await mountSettled();
+      expect(wrapper.find("h1").text()).toBe("Report Not Available");
+      expect(wrapper.text()).toContain("cannot be shown");
+      expect(wrapper.text()).not.toContain("undefined");
+      expect(lastHead!().title).toBe("Report not available — Accessibility Audit");
+    }
+  });
+
+  it("a document report opened here is sent to /report/<id>", async () => {
+    const navigateTo = vi.fn();
+    (globalThis as any).navigateTo = navigateTo;
+    fetchResult = {
+      data: ref({
+        ...PAYLOAD,
+        report: { filename: "a.pdf", overallScore: 80, grade: "B", pageCount: 2, categories: [] },
+      }),
+      pending: ref(false),
+      error: ref(null),
+    };
+    await mountSettled();
+    expect(navigateTo).toHaveBeenCalledWith("/report/abc123def456", {
+      redirectCode: 302,
+      replace: true,
+    });
+    (globalThis as any).navigateTo = () => {};
+  });
+
+  it("reads the API's zone-less timestamps as UTC before anything uses them", () => {
+    const src = readFileSync(
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../pages/page-report/[id].vue"),
+      "utf-8",
+    );
+    expect(src).toMatch(/createdAt: storedTimeToIso\(fetched\.value\.createdAt\)/);
+    expect(src).toMatch(/expiresAt: storedTimeToIso\(fetched\.value\.expiresAt\)/);
   });
 
   it("sets the real HTTP status on the server, and only there", () => {

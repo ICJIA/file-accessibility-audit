@@ -60,6 +60,19 @@ export function shareErrorMessage(err: unknown): string {
   return "The share link could not be created. Check your connection, then try again.";
 }
 
+/**
+ * The app's CSS without its @font-face rules.
+ *
+ * The site serves its typeface from /_fonts/… on its own origin. Those
+ * addresses are root-relative, so in a file opened from a disk or an email
+ * they point at nothing: every one is a failed request (and a console error)
+ * on each open. The export drops them and the font stack falls back to the
+ * reader's system fonts, which is what the fallbacks in main.css are for.
+ */
+export function withoutFontFaces(css: string): string {
+  return css.replace(/@font-face\s*\{[^{}]*\}\s*/g, "");
+}
+
 // ── Public composable ─────────────────────────────────────────────────────
 
 export function useReportExport() {
@@ -116,7 +129,43 @@ export function useReportExport() {
         /* cross-origin stylesheet — not readable; skip */
       }
     }
-    return out;
+    return withoutFontFaces(out);
+  }
+
+  /**
+   * Give the downloaded file ONE <h1>, the file's name, and no link that
+   * leads nowhere.
+   *
+   *   - On the upload page the only <h1> is the site name in the header, which
+   *     is not part of the report, so the file had no <h1> at all. The banner's
+   *     file-name line (`data-report-filename`) becomes the <h1>; any other
+   *     <h1> inside the report (the shared-report page has one) becomes a <p>
+   *     that looks the same.
+   *   - A same-page link ("Go to the fixes" → #action-plan) whose target is not
+   *     in the file becomes plain text.
+   */
+  function fixOutline(clone: HTMLElement): void {
+    const swap = (node: Element, tag: string) => {
+      const next = document.createElement(tag);
+      for (const attr of Array.from(node.attributes)) next.setAttribute(attr.name, attr.value);
+      while (node.firstChild) next.appendChild(node.firstChild);
+      node.replaceWith(next);
+      return next;
+    };
+    const name = clone.querySelector("[data-report-filename]");
+    if (name) {
+      clone.querySelectorAll("h1").forEach((h) => swap(h, "p"));
+      if (name.isConnected || clone.contains(name)) swap(name, "h1");
+    }
+    clone.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) => {
+      const id = (a.getAttribute("href") ?? "").slice(1);
+      const target = id ? clone.querySelector(`[id="${id.replace(/["\\]/g, "\\$&")}"]`) : null;
+      if (target) return;
+      const text = swap(a, "span");
+      text.removeAttribute("href");
+      text.removeAttribute("target");
+      text.removeAttribute("rel");
+    });
   }
 
   /**
@@ -133,7 +182,9 @@ export function useReportExport() {
    *   - disclosure state (aria-expanded / aria-controls / aria-pressed) is
    *     removed with the control that owned it — the content is simply there;
    *   - form controls are disabled, which also takes them out of the tab order;
-   *   - a tabindex that made a non-control focusable is removed.
+   *   - a tabindex that made a non-control focusable is removed, except on a
+   *     named scrolling box (role="region" or "group", or a list), which a
+   *     keyboard still needs to reach in order to scroll it.
    *
    * Links and native <details>/<summary> are left alone: they work unaided.
    *
@@ -196,6 +247,13 @@ export function useReportExport() {
       .forEach((n) => n.setAttribute("disabled", ""));
     clone.querySelectorAll<HTMLElement>("[tabindex]").forEach((n) => {
       if (/^(A|BUTTON|SUMMARY|INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) return;
+      // A labelled scrolling region keeps its place in the tab order: with no
+      // script it is still the only way a keyboard reaches what it scrolls.
+      // (A box of that kind is a region, a group or a list, and has a name.)
+      const role = n.getAttribute("role");
+      const named = n.hasAttribute("aria-label") || n.hasAttribute("aria-labelledby");
+      const box = role === "region" || role === "group" || (!role && /^(UL|OL)$/.test(n.tagName));
+      if (named && box) return;
       n.removeAttribute("tabindex");
     });
   }
@@ -253,6 +311,7 @@ export function useReportExport() {
 
       const clone = el.cloneNode(true) as HTMLElement;
       makeStatic(clone, el);
+      fixOutline(clone);
 
       const css = collectAppCss();
       const doc = `<!DOCTYPE html>
@@ -265,7 +324,10 @@ export function useReportExport() {
 <style>
   html { background: var(--surface-body, #0a0a0a); }
   body { margin: 0; padding: 32px 16px; background: var(--surface-body, #0a0a0a); color: var(--text-secondary, #e5e7eb); }
-  .report-export { max-width: 900px; margin: 0 auto; }
+  /* A long address or reference with no space in it wraps instead of making
+     the page scroll sideways (WCAG 1.4.10). */
+  .report-export { max-width: 900px; margin: 0 auto; overflow-wrap: anywhere; }
+  .report-export pre { white-space: pre-wrap; }
   [data-export-exclude] { display: none !important; }
   /* Exclusive-open action-plan accordion + the technical-report expander:
      the export is one static snapshot, so every plan step and the full

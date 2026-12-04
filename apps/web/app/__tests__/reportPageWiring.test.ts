@@ -178,7 +178,9 @@ describe("pages/report/[id].vue — head for an unlisted report", () => {
     mountSharedReportPage();
     await flushPromises();
     await flushPromises();
-    expect(lastHead!().title).toBe("Accessibility report: acme-benefits-guide.pdf");
+    expect(lastHead!().title).toBe(
+      "Accessibility report: acme-benefits-guide.pdf — Accessibility Audit",
+    );
   });
 
   it("is noindex, nofollow, with its own canonical — not the home page's", async () => {
@@ -207,7 +209,7 @@ describe("pages/report/[id].vue — head for an unlisted report", () => {
     await flushPromises();
     await flushPromises();
     // A string handed to useHead's `title`, never markup of our own making.
-    expect(lastHead!().title).toBe(`Accessibility report: ${hostile}`);
+    expect(lastHead!().title).toBe(`Accessibility report: ${hostile} — Accessibility Audit`);
     const src = readFileSync(resolve(__dirname, "../pages/report/[id].vue"), "utf-8");
     expect(src).not.toMatch(/v-html|innerHTML/);
   });
@@ -224,8 +226,100 @@ describe("pages/report/[id].vue — head for an unlisted report", () => {
     expect(wrapper.find("h1").text()).toBe("Report Not Available");
     expect(wrapper.find("h2").exists()).toBe(false);
     expect(wrapper.text()).toContain("expired");
-    expect(lastHead!().title).toBe("Report not available");
+    expect(lastHead!().title).toBe("Report not available — Accessibility Audit");
     expect(lastHead!().meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
+  });
+
+  it("a mistyped link (the API answers 400) says the link may be incorrect", async () => {
+    useFetchMock.mockImplementationOnce(async () => ({
+      data: ref(null) as any,
+      pending: ref(false),
+      error: ref({ statusCode: 400 }) as any,
+    }));
+    const wrapper = mountSharedReportPage();
+    await flushPromises();
+    await flushPromises();
+    expect(wrapper.find("h1").text()).toBe("Report Not Available");
+    expect(wrapper.text()).toContain("link may be incorrect");
+    expect(wrapper.text()).not.toContain("try again later");
+  });
+
+  // Rows saved before the v1.168 seal can hold any JSON. `findings: [123]`
+  // used to throw "f.startsWith is not a function" in the middle of the
+  // render: a 500 page showing the raw exception.
+  it("a malformed stored report shows 'not available' instead of throwing", async () => {
+    const malformed = [
+      { ...REPORT, categories: [{ ...(REPORT.categories as any[])[0], findings: [123] }] },
+      { ...REPORT, categories: "none" },
+      { ...REPORT, filename: 7 },
+      { ...REPORT, warnings: [{}] },
+      "just text",
+      null,
+    ];
+    for (const report of malformed) {
+      useFetchMock.mockImplementationOnce(async () => ({
+        data: ref({ ...PAYLOAD, report }) as any,
+        pending: ref(false),
+        error: ref(null),
+      }));
+      const wrapper = mountSharedReportPage();
+      await flushPromises();
+      await flushPromises();
+      expect(wrapper.find("h1").text()).toBe("Report Not Available");
+      expect(wrapper.text()).toContain("cannot be shown");
+      expect(wrapper.find("[data-report-content]").exists()).toBe(false);
+      expect(lastHead!().title).toBe("Report not available — Accessibility Audit");
+    }
+  });
+
+  // A web-page audit lives in the same table. Opened under /report/ it
+  // rendered "undefined pages ·" around an empty report.
+  it("a web-page audit opened here is sent to /page-report/<id>, and draws no report", async () => {
+    const navigateTo = vi.fn();
+    (globalThis as any).navigateTo = navigateTo;
+    useFetchMock.mockImplementationOnce(async () => ({
+      data: ref({
+        ...PAYLOAD,
+        report: { url: "https://example.test/", pageTitle: "A page", score: 90, grade: "A" },
+      }) as any,
+      pending: ref(false),
+      error: ref(null),
+    }));
+    const wrapper = mountSharedReportPage();
+    await flushPromises();
+    await flushPromises();
+    expect(navigateTo).toHaveBeenCalledWith("/page-report/shared-id-123", {
+      redirectCode: 302,
+      replace: true,
+    });
+    expect(wrapper.text()).not.toContain("undefined");
+    expect(wrapper.find("[data-report-content]").exists()).toBe(false);
+    (globalThis as any).navigateTo = () => {};
+  });
+
+  it("answers 404 on the server for a stored report it cannot show", () => {
+    const src = readFileSync(resolve(__dirname, "../pages/report/[id].vue"), "utf-8");
+    expect(src).toMatch(
+      /if \(!httpStatus && unreadable\.value\) \{[\s\S]{0,80}setResponseStatus\(e, 404\)/,
+    );
+  });
+
+  // The icon and label used to read colorMode directly: on a server-rendered
+  // report a reader on the light theme got the dark theme's icon and label.
+  it("the theme button follows the hydration-safe scheme, not colorMode directly", () => {
+    for (const page of ["report/[id].vue", "page-report/[id].vue"]) {
+      const src = readFileSync(resolve(__dirname, "../pages", page), "utf-8");
+      const template = src.slice(0, src.indexOf("<script setup"));
+      expect(template).not.toMatch(/colorMode\.value/);
+      expect(template).toMatch(/shownScheme === 'dark' \? 'Switch to light mode'/);
+      expect(src).toMatch(/scheme: shownScheme \}\s*=\s*useTokenColors\(\)/);
+    }
+  });
+
+  it("reads the API's zone-less timestamps as UTC before anything uses them", () => {
+    const src = readFileSync(resolve(__dirname, "../pages/report/[id].vue"), "utf-8");
+    expect(src).toMatch(/createdAt: storedTimeToIso\(fetched\.value\.createdAt\)/);
+    expect(src).toMatch(/expiresAt: storedTimeToIso\(fetched\.value\.expiresAt\)/);
   });
 
   it("sets the real HTTP status on the server, and only there", () => {

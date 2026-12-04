@@ -9,10 +9,12 @@
         class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]"
         aria-hidden="true"
       >
-        Your {{ items.length }} reports
+        {{ header.label }}
       </p>
-      <p class="text-xs text-[var(--text-secondary)]">
-        All {{ items.length }} files processed — select a file to read its report.
+      <!-- The real numbers: a batch of 25 with one failure has 24 reports,
+           and is not "all 25 processed" (utils/batchSummary.ts batchHeader). -->
+      <p class="text-xs text-[var(--text-secondary)]" data-testid="batch-header-line">
+        {{ header.line }}
       </p>
     </div>
 
@@ -138,6 +140,7 @@
 <script setup lang="ts">
 import AppTooltip from "~/components/AppTooltip.vue";
 import { useTokenColors } from "~/composables/useTokenColors";
+import { batchHeader } from "~/utils/batchSummary";
 
 interface SwitcherItem {
   id: string;
@@ -146,10 +149,12 @@ interface SwitcherItem {
   result: { grade: string; overallScore: number } | null;
 }
 
-defineProps<{
+const props = defineProps<{
   items: SwitcherItem[];
   activeIndex: number;
 }>();
+
+const header = computed(() => batchHeader(props.items));
 
 const emit = defineEmits<{ switch: [idx: number] }>();
 
