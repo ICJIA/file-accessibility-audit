@@ -349,7 +349,7 @@
                     categories — and the score counts only WCAG 2.1 Level A/AA criteria, the
                     standard named by
                     <a
-                      href="https://www.ada.gov/resources/title-ii-rule/"
+                      href="https://www.ada.gov/resources/2024-03-08-web-rule/"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="text-[var(--link)] hover:text-[var(--link-hover)]"
@@ -815,7 +815,7 @@ const referenceLinks = [
     label: "What's New in WCAG 2.2 (W3C)",
     url: "https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/",
   },
-  { label: "ADA Title II Final Rule (2024)", url: "https://www.ada.gov/resources/title-ii-rule/" },
+  { label: "ADA Title II Final Rule (2024)", url: "https://www.ada.gov/resources/2024-03-08-web-rule/" },
   {
     label: "Illinois IITAA 2.1 Standards",
     url: "https://doit.illinois.gov/initiatives/accessibility/iitaa/iitaa-2-1-standards.html",

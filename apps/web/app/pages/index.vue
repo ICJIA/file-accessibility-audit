@@ -778,7 +778,7 @@
               >
               A/AA — the standard
               <a
-                href="https://www.ada.gov/resources/title-ii-rule/"
+                href="https://www.ada.gov/resources/2024-03-08-web-rule/"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="font-semibold"

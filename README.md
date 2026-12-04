@@ -6,7 +6,7 @@
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
-A web tool that **audits** PDF, Word (.docx), PowerPoint (.pptx), and Excel (.xlsx) accessibility — and **(optionally) auto-remediates** PDFs — against [WCAG 2.1 AA](https://www.w3.org/WAI/WCAG21/quickref/) (the legal minimum under [IITAA 2.1 §E205.4](https://dhs.illinois.gov/accessibility/iitaa/iitaa-standards.html) and [ADA Title II](https://www.ada.gov/resources/title-ii-rule/)), and [Illinois IITAA 2.1](https://doit.illinois.gov/initiatives/accessibility.html) — all on infrastructure you control, with no AI and no per-document fees. WCAG 2.1 is the displayed standard; to display WCAG 2.2 instead set `WCAG_VERSION=2.2` and redeploy (API reverts on restart; web UI on rebuild).
+A web tool that **audits** PDF, Word (.docx), PowerPoint (.pptx), and Excel (.xlsx) accessibility — and **(optionally) auto-remediates** PDFs — against [WCAG 2.1 AA](https://www.w3.org/WAI/WCAG21/quickref/) (the legal minimum under [IITAA 2.1 §E205.4](https://dhs.illinois.gov/accessibility/iitaa/iitaa-standards.html) and [ADA Title II](https://www.ada.gov/resources/2024-03-08-web-rule/)), and [Illinois IITAA 2.1](https://doit.illinois.gov/initiatives/accessibility.html) — all on infrastructure you control, with no AI and no per-document fees. WCAG 2.1 is the displayed standard; to display WCAG 2.2 instead set `WCAG_VERSION=2.2` and redeploy (API reverts on restart; web UI on rebuild).
 
 ![The home page in dark mode. A top bar carries a small blue globe and the site name, ICJIA ACCESSIBILITY AUDIT, with links to "Can I trust this?", What's New, Technical, Data policy and FAQs, an About menu, a theme switch and a green "audit server online" light. Below, a large blue block holds the labels "Document accessibility check" and "WCAG 2.1 A/AA", the headline "Check your PDF, Word, PowerPoint, and Excel files for accessibility" in very large white type, a short paragraph naming WCAG 2.1, ADA Title II and IITAA 2.1 as links, and links to a sample report and to "What about WCAG 2.2?". To its right is the upload box, outlined with a thick dashed white line, reading "Drop PDF, Word, PowerPoint, or Excel files here — or click to browse — up to 25 files, max 25 MB each".](docs/images/home.png)
 
@@ -448,7 +448,7 @@ The plain-language version of all of this lives on the in-app [data-retention po
 
 ## Scoring Rubric
 
-Each document is assessed across named accessibility categories based on [WCAG 2.1](https://www.w3.org/WAI/WCAG21/quickref/) — the standard [ADA Title II](https://www.ada.gov/resources/title-ii-rule/) names — with the [WCAG 2.2](https://www.w3.org/WAI/WCAG22/quickref/) superset (a strict superset of 2.1) covered in the disclosure checklist. A category that doesn't apply (tables in a document with no tables) counts as **passing**; one the tool could not evaluate is excluded from the denominator. See [How a category that doesn't apply is counted](#how-a-category-that-doesnt-apply-is-counted).
+Each document is assessed across named accessibility categories based on [WCAG 2.1](https://www.w3.org/WAI/WCAG21/quickref/) — the standard [ADA Title II](https://www.ada.gov/resources/2024-03-08-web-rule/) names — with the [WCAG 2.2](https://www.w3.org/WAI/WCAG22/quickref/) superset (a strict superset of 2.1) covered in the disclosure checklist. A category that doesn't apply (tables in a document with no tables) counts as **passing**; one the tool could not evaluate is excluded from the denominator. See [How a category that doesn't apply is counted](#how-a-category-that-doesnt-apply-is-counted).
 
 ### One score, and a separate conformance verdict
 
@@ -596,7 +596,7 @@ Each category receives a severity based on its individual score:
 - [WCAG 2.1 Quick Reference](https://www.w3.org/WAI/WCAG21/quickref/) — the version the reports name
 - [WCAG 2.2 Quick Reference](https://www.w3.org/WAI/WCAG22/quickref/)
 - [What's New in WCAG 2.2 (W3C)](https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/)
-- [ADA Title II Final Rule (2024)](https://www.ada.gov/resources/title-ii-rule/)
+- [ADA Title II Final Rule (2024)](https://www.ada.gov/resources/2024-03-08-web-rule/)
 - [Illinois IITAA 2.1 Standards](https://doit.illinois.gov/initiatives/accessibility/iitaa/iitaa-2-1-standards.html)
 - [Section 508 Standards](https://www.section508.gov/manage/laws-and-policies/)
 - [PDF/UA (ISO 14289-1)](https://pdfa.org/resource/pdfua-in-a-nutshell/)

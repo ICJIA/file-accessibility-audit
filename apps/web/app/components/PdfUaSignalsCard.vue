@@ -95,7 +95,7 @@
         This tool scores against WCAG and reports the signals above; it does
         <strong>not</strong> run the full PDF/UA-1 conformance test.
         <a
-          href="https://pdfua.foundation/en/pac-download/"
+          href="https://pac.pdf-accessibility.org/en"
           target="_blank"
           rel="noopener noreferrer"
           class="underline decoration-dotted underline-offset-2 hover:text-sky-50"

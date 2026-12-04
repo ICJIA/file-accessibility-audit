@@ -78,7 +78,7 @@ const libraries = computed(() =>
       >
       success criteria and
       <a
-        href="https://www.ada.gov/resources/title-ii-rule/"
+        href="https://www.ada.gov/resources/2024-03-08-web-rule/"
         target="_blank"
         rel="noopener noreferrer"
         class="text-[var(--link)] hover:text-[var(--link-hover)]"

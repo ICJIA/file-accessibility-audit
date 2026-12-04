@@ -75,7 +75,7 @@ const PPTX_HELP = {
   },
   slideTitles: {
     label: "Microsoft: Title a slide",
-    url: "https://support.microsoft.com/en-us/office/title-a-slide-c5286802-495a-4b47-a844-c7d6ac1c8dd5",
+    url: "https://support.microsoft.com/en-us/office/title-a-slide-c5286802-495a-4b47-a8ae-212fb8a7dc74",
   },
   contrast: {
     label: "WebAIM: Contrast Checker",
