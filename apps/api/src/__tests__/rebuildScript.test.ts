@@ -210,6 +210,9 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
     writeFileSync(join(box, "running-sha"), `${v1}\n`);
     writeFileSync(join(box, "healthy-shas"), healthy.join("\n") + "\n");
     writeFileSync(join(box, "calls.log"), "");
+    rmSync(join(box, "public-down"), { force: true });
+    rmSync(join(box, "nginx-state"), { force: true });
+    rmSync(join(box, "nginx-logs"), { recursive: true, force: true });
     rmSync(join(box, "home"), { recursive: true, force: true });
     mkdirSync(join(box, "home"));
   }
@@ -227,6 +230,8 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
         REMEDIATION_ENABLED: "false",
         HEALTH_WAIT_SECONDS: "0",
         SMOKE_URL: "http://public.invalid",
+        SMOKE_WAIT_SECONDS: "0",
+        NGINX_LOG_DIR: join(box, "nginx-logs"),
         REBUILD_LOG_DIR: "",
         REBUILD_LOG_FILE: "",
         REBUILD_REEXECED: "",
@@ -285,6 +290,8 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
       "curl",
       [
         'url="${@: -1}"',
+        // "public-down": nothing answers at the public address (nginx stopped).
+        'case "$url" in http://127.0.0.1:*) ;; *) [ -f "$HARNESS/public-down" ] && { printf 000; exit 7; } ;; esac',
         'case "$url" in',
         "  http://127.0.0.1:*)",
         '    if grep -qx "$(cat "$HARNESS/running-sha")" "$HARNESS/healthy-shas"; then printf 200; else printf 500; fi ;;',
@@ -293,6 +300,9 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
         "esac",
       ].join("\n"),
     );
+
+    // systemctl: nginx is reported as whatever "nginx-state" says.
+    tool("systemctl", 'cat "$HARNESS/nginx-state" 2>/dev/null || echo active');
 
     const src = join(box, "src");
     mkdirSync(src);
@@ -360,6 +370,53 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
     expect(patch, out).toBeDefined();
     expect(readBox(`home/deploy-logs/${patch}`)).toContain("+// edited on the server");
     expect(out).toContain("M ecosystem.config.cjs");
+  }, 60_000);
+
+  // 2026-12-04: nginx had been stopped for six hours (it failed to restart
+  // after a nightly security upgrade). A rebuild printed five failed probes,
+  // the robots.txt advice and a version mismatch; none named nginx.
+  it("when nothing answers at the public address it names nginx, shows its last error, and skips the probes", () => {
+    reset([v1, v2]);
+    writeFileSync(join(box, "public-down"), "");
+    writeFileSync(join(box, "nginx-state"), "failed\n");
+    mkdirSync(join(box, "nginx-logs"));
+    writeFileSync(join(box, "nginx-logs/error.log"), "");
+    writeFileSync(
+      join(box, "nginx-logs/error.log.1"),
+      '2026/12/04 06:33:46 [emerg] 1#1: host not found in upstream "example.invalid" in /home/forge/other-site/headers.nginx:56\n',
+    );
+    const { status, out } = run();
+    expect(out).toContain("NOTHING IS ANSWERING AT http://public.invalid");
+    expect(out).toContain("nginx.service is: failed");
+    expect(out).toContain('host not found in upstream "example.invalid"');
+    expect(out).toContain("sudo systemctl start nginx");
+    expect(out).toContain("THE SITE IS DOWN FOR VISITORS");
+    // The advice that was printed that morning, and was wrong:
+    expect(out).not.toContain("robots.txt and/or favicon.ico");
+    expect(out).not.toContain("engine verapdf");
+    expect(out).not.toContain("app version ->");
+    expect(out).not.toMatch(/✗ (GET|HEAD) \//);
+    // The deploy itself still succeeded: the app is running.
+    expect(out).toContain("Deployed: the API and the web app both answer");
+    expect(status).toBe(0);
+    expect(head()).toBe(v2);
+  }, 60_000);
+
+  it("when nothing answers but nginx is running it points further out, not at nginx", () => {
+    reset([v1, v2]);
+    writeFileSync(join(box, "public-down"), "");
+    const { out } = run();
+    expect(out).toContain("nginx.service is: active");
+    expect(out).toContain("nginx is running, so look further out");
+    expect(out).not.toContain("sudo systemctl start nginx");
+  }, 60_000);
+
+  it("a healthy deploy prints none of the site-is-down advice", () => {
+    reset([v1, v2]);
+    const { out } = run();
+    expect(out).toContain("✓ GET /healthz -> 200");
+    expect(out).not.toContain("NOTHING IS ANSWERING");
+    expect(out).not.toContain("SITE IS DOWN");
   }, 60_000);
 
   it("a new version that fails its health gate is rolled back, and the run still fails", () => {

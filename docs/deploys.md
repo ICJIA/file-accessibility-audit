@@ -34,6 +34,7 @@ site is served from. In order:
 | PM2 restart | `pm2 restart ecosystem.config.cjs --update-env` (re-registers if the start command changed) | Stops; state uncertain; the banner names the snapshot. |
 | Health gate | `http://127.0.0.1:5103/api/health` and `http://127.0.0.1:5102/healthz` must each answer 200 within 90 s | **Automatic rollback** — next section. |
 | Smoke checks | Public URL, `/status`, `robots.txt`, veraPDF, and that the version the live site reports matches this checkout (printed as `✓ app version -> vX.Y.Z`) | Warnings only. The deploy has succeeded. |
+| Nothing answers at the public URL | (since 2026-12-04) No HTTP response at all: the script says so, prints `nginx.service`'s state and the last lines of its error log, and skips the smoke checks, which would mean nothing | Warning only: the app is running, nginx or the network in front of it is not. `docs/runbook.md` § 10 |
 
 Every run writes its full output to `~/deploy-logs/rebuild-<time>.log` (the
 newest 30 are kept).

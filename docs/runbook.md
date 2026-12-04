@@ -291,6 +291,31 @@ log is kept. What must hold:
   behind Cloudflare.
 - `client_max_body_size 1m;` inside `location /`. The pages take no uploads.
 
+### 6.1 nginx starts itself again (since 2026-12-04)
+
+nginx's own service file has `Restart=no`: if a start fails, it stays stopped.
+One file on the server changes that. It is not in this repository and Forge
+does not write it, so on a rebuilt server it is a step to redo:
+
+```bash
+sudo mkdir -p /etc/systemd/system/nginx.service.d
+printf '[Service]\nRestart=on-failure\nRestartSec=5s\n' \
+  | sudo tee /etc/systemd/system/nginx.service.d/restart.conf
+sudo systemctl daemon-reload
+systemctl show nginx -p Restart        # must print Restart=on-failure
+```
+
+Why it is there: on 2026-12-04 at 06:33 UTC the nightly security upgrade
+replaced OpenSSL and restarted nginx and the DNS resolver in the same command.
+nginx looked up a hostname in a `proxy_pass` line of ANOTHER site on this
+server, got no answer, and did not start. Every site on the server was
+unreachable for 6 h 45 min; both of this application's processes were healthy
+throughout, and `./rebuild.sh` could not help. See § 10, "…nothing answers at
+the public address".
+
+nginx reads every site on the server as one configuration. A line that cannot
+be loaded in any site's file stops all of them.
+
 ## 7. Monitoring
 
 | What | Where | Notes |
@@ -313,7 +338,7 @@ log is kept. What must hold:
 7. Put the database back, if there is one to put back:
    `./scripts/restore-db.sh <snapshot>` (see `docs/database-backups.md`).
    With no snapshot the API starts with an empty database.
-8. nginx (§ 6), TLS, DNS.
+8. nginx (§ 6, and the restart file in § 6.1), TLS, DNS.
 9. Add the Scheduler job (§ 5) and run it once by hand.
 10. Point the uptime monitor at the new server if the address changed.
 11. `./rebuild.sh` once, end to end, so the deploy path itself is known to
@@ -343,6 +368,35 @@ pm2 status                       # are both online? is the restart count climbin
 curl -s http://127.0.0.1:5103/api/health
 ./logs.sh errors                 # today's application errors
 ```
+
+### …nothing answers at the public address
+
+Signs: the browser waits and then gives up (no error page); the uptime monitor
+reports the site down; `pm2 status` shows both processes online and
+`curl http://127.0.0.1:5103/api/health` answers. `./rebuild.sh` ends with
+"NOTHING IS ANSWERING AT https://audit.icjia.app".
+
+The application is running. What is not answering is in front of it, and a
+rebuild will not change that.
+
+```bash
+systemctl is-active nginx                 # "failed" or "inactive": nginx is stopped
+cat /var/log/nginx/error.log.1 | tail -5  # why (readable without sudo once rotated)
+sudo tail -n 20 /var/log/nginx/error.log
+sudo nginx -t                             # will the configuration load now?
+sudo systemctl start nginx && systemctl is-active nginx
+```
+
+- `[emerg] host not found in upstream "…"`: nginx could not look up a hostname
+  when it started. If DNS works now (`getent hosts <name>`), starting nginx is
+  the whole fix. The line named may be in another site's file.
+- `nginx -t` fails on anything else: the file and line it names are the fault.
+  Correct that line (in Forge, for a site's own configuration) and start nginx.
+- nginx is `active` and still nothing answers: look further out — the
+  DigitalOcean firewall (ports 80 and 443), `sudo ufw status`, and the DNS
+  record for the site.
+- Afterwards, from a checkout: `pnpm prod-sentinels`.
+- Check that § 6.1's file is still there (`systemctl show nginx -p Restart`).
 
 ### …the disk is full
 

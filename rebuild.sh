@@ -1354,23 +1354,100 @@ _http_code() {
 echo ""
 printf "Waiting for %s to answer" "$SMOKE_URL"
 _ready=0
-for _i in $(seq 1 15); do
-  if [ "$(_http_code /healthz GET)" = "200" ]; then
+_wait_code="000"
+# By the clock, not by a count of tries: a request to a port that drops
+# packets takes the whole 20 s to fail, and fifteen of those was five minutes.
+_smoke_wait="${SMOKE_WAIT_SECONDS:-30}"
+_wait_start=$(date +%s)
+while :; do
+  _wait_code=$(_http_code /healthz GET)
+  if [ "$_wait_code" = "200" ]; then
     _ready=1
     echo " ready."
     break
   fi
+  [ $(($(date +%s) - _wait_start)) -lt "$_smoke_wait" ] || break
   printf "."
   sleep 2
 done
-if [ "$_ready" -eq 0 ]; then
+
+# ---------------------------------------------------------------------
+# Nothing answers at all (added 2026-12-04).
+#
+# 000 means no HTTP response: no connection, or no reply. With both
+# processes answering locally, that is nginx (stopped), the firewall or
+# DNS — never the build. On 2026-12-04 nginx had been stopped for six
+# hours: a nightly security upgrade restarted it together with the DNS
+# resolver, it could not look up a hostname in ANOTHER site's
+# configuration, and it did not start. A rebuild then printed five
+# failed probes, the robots.txt advice and a version mismatch, none of
+# which was the fault. So: say what is wrong, show what nginx says, and
+# skip the checks that cannot mean anything until the site answers.
+# ---------------------------------------------------------------------
+_public_down=0
+if [ "$_ready" -eq 0 ] && [ "$_wait_code" = "000" ]; then
+  _public_down=1
+  _nginx_state="unknown (systemctl is not available here)"
+  if command -v systemctl >/dev/null 2>&1; then
+    _nginx_state=$(systemctl is-active nginx 2>/dev/null || true)
+    [ -n "$_nginx_state" ] || _nginx_state="unknown"
+  fi
+  _nginx_log_dir="${NGINX_LOG_DIR:-/var/log/nginx}"
+  _nginx_last=""
+  for _f in "$_nginx_log_dir/error.log" "$_nginx_log_dir/error.log.1"; do
+    if [ -r "$_f" ] && [ -s "$_f" ]; then
+      _nginx_last=$(tail -n 3 "$_f" 2>/dev/null || true)
+      _nginx_last_file="$_f"
+      break
+    fi
+  done
   echo ""
-  echo "  (the public URL is still not answering after 30s although both"
-  echo "   processes answer locally — look at nginx / DNS / TLS; probing anyway)"
+  echo ""
+  echo "  ==============================================================="
+  echo "  NOTHING IS ANSWERING AT ${SMOKE_URL}"
+  echo ""
+  echo "  This is NOT the build and NOT the app: both processes answered"
+  echo "  their local health checks a moment ago. What is not answering"
+  echo "  is in front of them — nginx, the firewall or DNS."
+  echo ""
+  echo "  nginx.service is: ${_nginx_state}"
+  if [ -n "$_nginx_last" ]; then
+    echo ""
+    echo "  Last lines of ${_nginx_last_file}:"
+    printf '%s\n' "$_nginx_last" | sed 's/^/    /'
+  fi
+  echo ""
+  if [ "$_nginx_state" = "active" ]; then
+    echo "  nginx is running, so look further out: the DigitalOcean firewall"
+    echo "  (ports 80 and 443), 'sudo ufw status', and DNS for the site."
+  else
+    echo "  Start it (running this script again will not):"
+    echo ""
+    echo "      sudo systemctl start nginx && systemctl is-active nginx"
+    echo ""
+    echo "  If it will not start, the reason is the last line of:"
+    echo ""
+    echo "      sudo nginx -t"
+    echo "      sudo tail -n 20 ${_nginx_log_dir}/error.log"
+    echo ""
+    echo "  nginx reads every site on this server as ONE configuration, so"
+    echo "  the line at fault may be in another site's file, not this one's."
+  fi
+  echo ""
+  echo "  docs/runbook.md § 10, \"…nothing answers at the public address\"."
+  echo "  ==============================================================="
+elif [ "$_ready" -eq 0 ]; then
+  echo ""
+  echo "  (the public URL answers ${_wait_code}, not 200, after ${_smoke_wait}s although"
+  echo "   both processes answer locally — look at nginx / DNS / TLS; probing anyway)"
 fi
 
 echo ""
-echo "Post-deploy smoke checks against ${SMOKE_URL} ..."
+if [ "$_public_down" -eq 1 ]; then
+  echo "Post-deploy smoke checks against ${SMOKE_URL}: SKIPPED (nothing answers there)."
+else
+  echo "Post-deploy smoke checks against ${SMOKE_URL} ..."
+fi
 
 _probe() {
   # $1 = path, $2 = expected status, $3 = method (GET | HEAD)
@@ -1384,23 +1461,27 @@ _probe() {
 }
 
 _smoke_failed=0
-
-# The app itself. HEAD is checked explicitly because uptime monitors
-# send it by default and these routes 404'd it before v1.40.3.
-_probe /healthz 200 GET  || _smoke_failed=1
-_probe /status  200 GET  || _smoke_failed=1
-_probe /status  200 HEAD || _smoke_failed=1
-
-# Static files nginx is known to intercept. See the note below.
 _robots_ok=1
-_probe /robots.txt  200 GET || _robots_ok=0
-_probe /favicon.ico 200 GET || _robots_ok=0
+
+if [ "$_public_down" -eq 1 ]; then
+  _smoke_failed=1
+else
+  # The app itself. HEAD is checked explicitly because uptime monitors
+  # send it by default and these routes 404'd it before v1.40.3.
+  _probe /healthz 200 GET  || _smoke_failed=1
+  _probe /status  200 GET  || _smoke_failed=1
+  _probe /status  200 HEAD || _smoke_failed=1
+
+  # Static files nginx is known to intercept. See the note below.
+  _probe /robots.txt  200 GET || _robots_ok=0
+  _probe /favicon.ico 200 GET || _robots_ok=0
+fi
 
 if [ "$_robots_ok" -eq 0 ]; then
   cat <<'ROBOTS_HINT'
 
   ---------------------------------------------------------------
-  robots.txt and/or favicon.ico are 404ing.
+  robots.txt and/or favicon.ico are not being served (see the codes above).
 
   This is an nginx configuration issue, NOT a build problem — both
   files ARE present in apps/web/.output/public, and every other
@@ -1447,9 +1528,14 @@ fi
 # --max-time. Field order inside the object is not guaranteed, so grab
 # the whole {...} block and test for "ok":true inside it.
 # ---------------------------------------------------------------------
-_status_json=$(curl -s --max-time 60 "${SMOKE_URL}/status?format=json" 2>/dev/null || true)
+_status_json=""
+if [ "$_public_down" -eq 0 ]; then
+  _status_json=$(curl -s --max-time 60 "${SMOKE_URL}/status?format=json" 2>/dev/null || true)
+fi
 _verapdf_block=$(printf '%s' "$_status_json" | grep -o '"verapdf":{[^}]*}' || true)
-if printf '%s' "$_verapdf_block" | grep -q '"ok":true'; then
+if [ "$_public_down" -eq 1 ]; then
+  : # nothing answers; the block above has said so
+elif printf '%s' "$_verapdf_block" | grep -q '"ok":true'; then
   echo "  ✓ engine verapdf -> ${_verapdf_block}"
 else
   echo "  ✗ engine verapdf -> ${_verapdf_block:-no verapdf block in /status?format=json}"
@@ -1470,7 +1556,9 @@ fi
 # ---------------------------------------------------------------------
 _live_version=$(printf '%s' "$_status_json" | grep -o '"version":"[^"]*"' | head -n 1 | cut -d'"' -f4 || true)
 _repo_version=$(grep -m 1 '"version"' package.json 2>/dev/null | cut -d'"' -f4 || true)
-if [ -n "$_live_version" ] && [ "$_live_version" = "$_repo_version" ]; then
+if [ "$_public_down" -eq 1 ]; then
+  : # nothing answers; the block above has said so
+elif [ -n "$_live_version" ] && [ "$_live_version" = "$_repo_version" ]; then
   echo "  ✓ app version -> v${_live_version} (the live site matches this checkout)"
 else
   echo "  ✗ app version -> live: ${_live_version:-not reported}, this checkout: ${_repo_version:-unknown}"
@@ -1489,6 +1577,10 @@ if [ -n "$_predeploy_snapshot" ]; then
 fi
 if [ "$_smoke_failed" -eq 0 ]; then
   echo "✓ All post-deploy smoke checks passed."
+elif [ "$_public_down" -eq 1 ]; then
+  echo "WARNING: THE SITE IS DOWN FOR VISITORS. Nothing answers at"
+  echo "         ${SMOKE_URL} (nginx.service: ${_nginx_state})."
+  echo "         The app itself is running; see the box above for what to do."
 else
   echo "WARNING: one or more post-deploy smoke checks failed (see above). Both"
   echo "         processes are running and healthy locally, so these are routing"
