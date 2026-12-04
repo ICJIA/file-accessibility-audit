@@ -1,0 +1,40 @@
+name: Dependency audit
+
+# `pnpm audit --prod` once a week (2026-12-04). CI runs the same scan, but only
+# on a push — so an advisory published in a quiet week was not seen until the
+# next commit, whenever that was. A failure here means a production dependency
+# has a known advisory: see the dependency playbook before changing anything
+# (never `pnpm update -r`; use overrides).
+on:
+  schedule:
+    # Mondays 13:30 UTC, half an hour before the production sentinels.
+    - cron: "30 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Known advisories in production dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Same pinned actions and versions as ci.yml — change them together.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod

@@ -14,6 +14,11 @@ name: Production sentinels
 # every few minutes for "is it up"; this asks the slower question "is it
 # still right".
 #
+# Since 2026-12-04 the same three uploads also prove more: the third goes
+# through the job route the website uses, its result is saved and read back,
+# /status must report nothing degraded, and the site's certificate must have
+# more than 14 days left (nothing else watched its expiry).
+#
 # A failure means the live checker gave a different answer from the one that
 # passed CI. GitHub emails the repository's owner. Start with docs/runbook.md.
 on:
@@ -31,7 +36,7 @@ concurrency:
 
 jobs:
   sentinels:
-    name: Three known answers from the live site
+    name: Known answers, a saved report, the status verdict and the certificate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
