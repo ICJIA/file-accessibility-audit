@@ -51,6 +51,10 @@ _global.useState = <T>(key: string, init?: () => T): Ref<T> => {
   return _states.get(key) as Ref<T>;
 };
 _global.useAuditInProgress = () => _global.useState("audit-in-progress", () => false);
+// The page-level error Nuxt holds, null on an ordinary page. The default
+// layout reads it to decide whether the site name is the page's heading
+// (it is not on error.vue).
+_global.useError = () => _global.useState("nuxt-error", () => null);
 // Mirror the full runtimeConfig.public surface exposed in nuxt.config.ts so any
 // component mounted in tests gets defined values (not just the WCAG keys).
 // The app is dark by default, so tests get the dark palette — which is what
