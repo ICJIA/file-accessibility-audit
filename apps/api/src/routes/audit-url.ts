@@ -79,7 +79,8 @@ function getReportBaseUrl(): string {
   return isProduction ? DEPLOY.PRODUCTION_URL : DEPLOY.DEV_FRONTEND_URL;
 }
 
-function buildReportUrl(id: string): string {
+/** Exported for tests. */
+export function buildReportUrl(id: string): string {
   return `${getReportBaseUrl()}/report/${id}`;
 }
 
@@ -314,7 +315,8 @@ router.post("/audit-url", analyzeLimiter, async (req: Request, res: Response) =>
 // payload. As of v1.21.0 there is only one scoring profile; the
 // /api/audit-url response surfaces it under both `strict` and `practical`
 // keys for backward compatibility with existing fleet CSV consumers.
-function extractProfileScore(payload: any): { score: number | null; grade: string | null } {
+// Exported for tests.
+export function extractProfileScore(payload: any): { score: number | null; grade: string | null } {
   const profile = payload?.scoreProfiles?.strict;
   if (profile && typeof profile.overallScore === "number") {
     return {
