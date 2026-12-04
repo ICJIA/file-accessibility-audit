@@ -266,6 +266,10 @@ _print_skew_notice() {
 _on_exit() {
   _status=$?
   set +e  # a failure inside the banner must not truncate the banner
+  # Give the run lock back, whatever happened (see "One deploy at a time").
+  if [ -n "${_lock_dir:-}" ] && [ "$(cat "$_lock_dir/pid" 2>/dev/null)" = "$$" ]; then
+    rm -rf "$_lock_dir" 2>/dev/null
+  fi
   if [ "$_status" -eq 0 ]; then
     exit 0
   fi
@@ -701,6 +705,145 @@ fi
 # Deploy at a quiet time. An audit that fails during a deploy window is
 # most likely this, and succeeds on retry.
 # ---------------------------------------------------------------------
+# ---------------------------------------------------------------------
+# One deploy at a time, by the account that owns the checkout (2026-12-04).
+#
+# Nothing stopped two runs at once (an SSH run and Forge's "Deploy Now", or
+# two people). The second saw the first's parked web build, took it for an
+# interrupted run, and put it back UNDER the first run's `nuxt build`: the
+# site could restart onto an old or half-written web build beside the new
+# API, and the version check — which reads the API — would still pass.
+#
+# And nothing stopped a run as root, which leaves root-owned files in
+# node_modules, apps/web/.output and beside the database that the service's
+# own account can no longer replace, and starts a second PM2.
+#
+# The lock is a directory (mkdir either creates it or fails, in one step, on
+# every system) holding this run's process id. It is given back by the EXIT
+# trap. A lock whose process no longer exists is taken over, with a note.
+# The script restarts itself after the pull under the same process id, so
+# the second half recognises the lock as its own.
+# ---------------------------------------------------------------------
+_stage="lock"
+_checkout_owner=$(ls -ld . 2>/dev/null | awk '{print $3}')
+_me=$(id -un 2>/dev/null || true)
+if [ -n "$_checkout_owner" ] && [ -n "$_me" ] && [ "$_me" != "$_checkout_owner" ] \
+  && [ "${REBUILD_ALLOW_OTHER_USER:-}" != "1" ]; then
+  echo "ERROR: this checkout belongs to '$_checkout_owner' and you are '$_me'."
+  echo "  A deploy as another account (above all as root) leaves files the service"
+  echo "  cannot replace and starts a second PM2. Nothing has been changed."
+  echo "  Run it as $_checkout_owner:   sudo -iu $_checkout_owner   then   cd $(pwd) && ./rebuild.sh"
+  exit 1
+fi
+mkdir -p "$_state_dir" 2>/dev/null || true
+_lock_dir="$_state_dir/rebuild.lock.d"
+if ! mkdir "$_lock_dir" 2>/dev/null; then
+  _lock_pid=$(cat "$_lock_dir/pid" 2>/dev/null || true)
+  if [ "$_lock_pid" = "$$" ]; then
+    : # ours: the second half of this run, after the script restarted itself
+  elif [ -n "$_lock_pid" ] && kill -0 "$_lock_pid" 2>/dev/null; then
+    echo "ERROR: another deploy is running (process $_lock_pid, started $(cat "$_lock_dir/started" 2>/dev/null || echo 'at an unknown time'))."
+    echo "  Two at once can leave the site on a half-written web build. Nothing has"
+    echo "  been changed by THIS run. Wait for the other to finish:   ps -p $_lock_pid"
+    _lock_dir=""   # not ours: the EXIT trap must leave it alone
+    exit 1
+  else
+    echo "NOTE: found a deploy lock left by a run that is no longer running (process ${_lock_pid:-unknown}); taking it over."
+    rm -rf "$_lock_dir"
+    mkdir "$_lock_dir"
+  fi
+fi
+echo "$$" > "$_lock_dir/pid"
+date '+%Y-%m-%d %H:%M:%S %Z' > "$_lock_dir/started"
+_stage="preflight"
+
+# ---------------------------------------------------------------------
+# Database snapshot, before anything changes (2026-11-12; moved 2026-12-04).
+#
+# MOVED to before the pull. It used to be taken just before the restart,
+# minutes after `git pull` had put the new source on disk. In those minutes
+# anything that starts a fresh process from that source — a repair worker,
+# or PM2 restarting the API after a crash or its memory limit — could run
+# the new migrations on the live database, and the "before" snapshot then
+# held the migrated database: a failed deploy could not be undone from it.
+# A review reproduced it (a version-18 database became 19). The worker no
+# longer migrates (db/sqlite.ts), and the snapshot is now taken while the
+# old source is still the only source there is.
+#
+# The API applies its numbered migrations when it boots (db/sqlite.ts →
+# runMigrations), against the live database, and some of them are not
+# reversible (dropped columns, dropped tables). Until now nothing captured
+# the database first: a migration that went wrong on production data had no
+# way back except the previous night's backup, minus the day's rows.
+#
+# This reuses the nightly backup (scripts/backup-db.sh — SQLite's online
+# backup, integrity-checked, safe while the old API is still writing) with
+# two differences:
+#   - it writes to a `pre-deploy/` directory INSIDE the backups directory,
+#     so the two sets never rotate each other away (each rotation only ever
+#     lists its own directory), and the nightly job's last-backup.json —
+#     what /status reports on — is not touched;
+#   - it keeps the newest 3 (REBUILD_SNAPSHOT_KEEP), not 5 — and the nightly
+#     backup deletes any of them older than 5 days
+#     (BACKUP_SET_ASIDE_MAX_AGE_DAYS in scripts/backup-db.sh, 2026-11-30), so
+#     a pre-deploy snapshot never outlives the retention the data-retention
+#     policy publishes, however long it is until the next deploy.
+#
+# A failed snapshot ABORTS the deploy: restarting without one is exactly
+# the gamble this step removes. First deploy on a new server (no database
+# yet) has nothing to snapshot and says so. REBUILD_SKIP_DB_SNAPSHOT=1
+# skips the step for the operator who has decided to.
+# ---------------------------------------------------------------------
+if [ -n "${REBUILD_REEXECED:-}" ] && [ -n "${REBUILD_SNAPSHOT_DONE:-}" ]; then
+  # Second half of this run (the script restarted itself after the pull):
+  # the snapshot was taken in the first half.
+  _predeploy_snapshot="${REBUILD_PREDEPLOY_SNAPSHOT:-}"
+else
+  _stage="db-snapshot"
+  case "${DB_PATH:-}" in
+    "")  _db_file="apps/api/data/audit.db" ;;
+    /*)  _db_file="$DB_PATH" ;;
+    *)   _db_file="apps/api/$DB_PATH" ;;
+  esac
+  if [ "${REBUILD_SKIP_DB_SNAPSHOT:-}" = "1" ]; then
+    echo "Database snapshot: SKIPPED (REBUILD_SKIP_DB_SNAPSHOT=1) — restarting with no way back."
+  elif [ ! -f "$_db_file" ]; then
+    echo "Database snapshot: nothing to snapshot yet ($_db_file does not exist — first deploy)."
+  else
+    _snapshot_dir="${BACKUP_DIR:-$(dirname "$(pwd)")/backups}/pre-deploy"
+    echo "Snapshotting the database before the pull -> $_snapshot_dir"
+    # The snapshot's path is taken from what the backup itself reports (the
+    # JSON line backup-db.mjs prints on success) — never from "the newest name
+    # in the directory", which is a different file whenever two runs share a
+    # second or the clock has stepped backwards.
+    _snap_out=$(BACKUP_DIR="$_snapshot_dir" BACKUP_KEEP_COUNT="${REBUILD_SNAPSHOT_KEEP:-3}" \
+      bash scripts/backup-db.sh)
+    printf '%s\n' "$_snap_out"
+    _predeploy_snapshot=$(printf '%s\n' "$_snap_out" | node -e '
+      let text = "";
+      process.stdin.on("data", (d) => (text += d));
+      process.stdin.on("end", () => {
+        for (const line of text.split("\n")) {
+          if (!line.startsWith("{")) continue;
+          try {
+            const j = JSON.parse(line);
+            if (j.action === "backup" && typeof j.snapshotPath === "string") {
+              process.stdout.write(j.snapshotPath);
+              return;
+            }
+          } catch {}
+        }
+      });
+    ')
+    if [ -z "$_predeploy_snapshot" ] || [ ! -s "$_predeploy_snapshot" ]; then
+      echo "ERROR: the backup did not report a snapshot that exists (got: '${_predeploy_snapshot}')"
+      exit 1
+    fi
+    echo "✓ Snapshot taken before the pull: $_predeploy_snapshot"
+  fi
+fi
+_stage="preflight"
+
 echo "Pulling latest changes..."
 _stage="git-pull"
 if [ -z "$_pre_pull_sha" ]; then
@@ -773,6 +916,8 @@ if [ -z "${REBUILD_REEXECED:-}" ]; then
     echo "Pull moved HEAD ${_pre_pull_sha:0:12} -> ${_post_pull_sha:0:12}; re-running the updated script..."
     export REBUILD_REEXECED=1
     export REBUILD_PRE_PULL_SHA="$_pre_pull_sha"
+    export REBUILD_SNAPSHOT_DONE=1
+    export REBUILD_PREDEPLOY_SNAPSHOT="$_predeploy_snapshot"
     exec bash "$_self" "$@"
   fi
 fi
@@ -901,73 +1046,12 @@ else
 fi
 
 # ---------------------------------------------------------------------
-# Database snapshot, immediately before the restart (2026-11-12).
-#
-# The API applies its numbered migrations when it boots (db/sqlite.ts →
-# runMigrations), against the live database, and some of them are not
-# reversible (dropped columns, dropped tables). Until now nothing captured
-# the database first: a migration that went wrong on production data had no
-# way back except the previous night's backup, minus the day's rows.
-#
-# This reuses the nightly backup (scripts/backup-db.sh — SQLite's online
-# backup, integrity-checked, safe while the old API is still writing) with
-# two differences:
-#   - it writes to a `pre-deploy/` directory INSIDE the backups directory,
-#     so the two sets never rotate each other away (each rotation only ever
-#     lists its own directory), and the nightly job's last-backup.json —
-#     what /status reports on — is not touched;
-#   - it keeps the newest 3 (REBUILD_SNAPSHOT_KEEP), not 5 — and the nightly
-#     backup deletes any of them older than 5 days
-#     (BACKUP_SET_ASIDE_MAX_AGE_DAYS in scripts/backup-db.sh, 2026-11-30), so
-#     a pre-deploy snapshot never outlives the retention the data-retention
-#     policy publishes, however long it is until the next deploy.
-#
-# A failed snapshot ABORTS the deploy: restarting without one is exactly
-# the gamble this step removes. First deploy on a new server (no database
-# yet) has nothing to snapshot and says so. REBUILD_SKIP_DB_SNAPSHOT=1
-# skips the step for the operator who has decided to.
+# The database snapshot was taken BEFORE the pull (see "Database snapshot,
+# before anything changes" above). Said again here, where it used to be
+# taken, because this is the moment it matters.
 # ---------------------------------------------------------------------
-_stage="db-snapshot"
-case "${DB_PATH:-}" in
-  "")  _db_file="apps/api/data/audit.db" ;;
-  /*)  _db_file="$DB_PATH" ;;
-  *)   _db_file="apps/api/$DB_PATH" ;;
-esac
-if [ "${REBUILD_SKIP_DB_SNAPSHOT:-}" = "1" ]; then
-  echo "Database snapshot: SKIPPED (REBUILD_SKIP_DB_SNAPSHOT=1) — restarting with no way back."
-elif [ ! -f "$_db_file" ]; then
-  echo "Database snapshot: nothing to snapshot yet ($_db_file does not exist — first deploy)."
-else
-  _snapshot_dir="${BACKUP_DIR:-$(dirname "$(pwd)")/backups}/pre-deploy"
-  echo "Snapshotting the database before the restart -> $_snapshot_dir"
-  # The snapshot's path is taken from what the backup itself reports (the
-  # JSON line backup-db.mjs prints on success) — never from "the newest name
-  # in the directory", which is a different file whenever two runs share a
-  # second or the clock has stepped backwards.
-  _snap_out=$(BACKUP_DIR="$_snapshot_dir" BACKUP_KEEP_COUNT="${REBUILD_SNAPSHOT_KEEP:-3}" \
-    bash scripts/backup-db.sh)
-  printf '%s\n' "$_snap_out"
-  _predeploy_snapshot=$(printf '%s\n' "$_snap_out" | node -e '
-    let text = "";
-    process.stdin.on("data", (d) => (text += d));
-    process.stdin.on("end", () => {
-      for (const line of text.split("\n")) {
-        if (!line.startsWith("{")) continue;
-        try {
-          const j = JSON.parse(line);
-          if (j.action === "backup" && typeof j.snapshotPath === "string") {
-            process.stdout.write(j.snapshotPath);
-            return;
-          }
-        } catch {}
-      }
-    });
-  ')
-  if [ -z "$_predeploy_snapshot" ] || [ ! -s "$_predeploy_snapshot" ]; then
-    echo "ERROR: the backup did not report a snapshot that exists (got: '${_predeploy_snapshot}')"
-    exit 1
-  fi
-  echo "✓ Pre-restart snapshot: $_predeploy_snapshot"
+if [ -n "$_predeploy_snapshot" ]; then
+  echo "Database snapshot taken before the pull: $_predeploy_snapshot"
 fi
 
 # ---------------------------------------------------------------------
@@ -1233,8 +1317,48 @@ _api_ok=1
 _web_ok=1
 _wait_healthy "the API" "$API_HEALTH_URL" || _api_ok=0
 _wait_healthy "the web app" "$WEB_HEALTH_URL" || _web_ok=0
-if [ "$_api_ok" -eq 0 ] || [ "$_web_ok" -eq 0 ]; then
-  if [ "$_api_ok" -eq 0 ] && [ "$_web_ok" -eq 0 ]; then
+
+# ---------------------------------------------------------------------
+# "Answers" is not "can audit" (2026-12-04).
+#
+# Both checks above pass on the first HTTP 200, and /api/health is 200 for
+# as long as the process is up. Until something had asked /status, every
+# engine read "not yet checked", which does not count against the verdict —
+# so a new version on a server that had lost qpdf passed this gate, was
+# recorded as the last healthy deploy, and had its rollback build deleted.
+# A review reproduced it.
+#
+# So, once both answer: ask the API for /api/status (that runs the engine
+# checks; it can take some seconds the first time), then read the verdict
+# from /api/health. If it names the database or qpdf — the two things an
+# audit cannot run without — the new version is treated exactly like one
+# that did not answer: rolled back. Anything that cannot be read is NOT a
+# failure: this check only acts on an established one.
+# ---------------------------------------------------------------------
+_core_ok=1
+_core_bad=""
+if [ "$_api_ok" -eq 1 ] && [ "$_web_ok" -eq 1 ] && command -v curl > /dev/null 2>&1; then
+  printf "Checking that the new version can audit (database, qpdf)..."
+  curl -s -o /dev/null --max-time 90 "${API_HEALTH_URL%/health}/status" 2>/dev/null || true
+  _health_body=$(curl -s --max-time 15 "$API_HEALTH_URL" 2>/dev/null || true)
+  _degraded_list=$(printf '%s' "$_health_body" | grep -o '"degraded":\[[^]]*\]' || true)
+  for _core in database qpdf; do
+    case "$_degraded_list" in
+      *"\"$_core\""*) _core_bad="${_core_bad:+$_core_bad, }$_core" ;;
+    esac
+  done
+  if [ -n "$_core_bad" ]; then
+    _core_ok=0
+    echo " NO: not working: $_core_bad."
+  else
+    echo " yes."
+  fi
+fi
+
+if [ "$_api_ok" -eq 0 ] || [ "$_web_ok" -eq 0 ] || [ "$_core_ok" -eq 0 ]; then
+  if [ "$_core_ok" -eq 0 ]; then
+    _unhealthy_summary="The new version started but cannot audit: not working: $_core_bad (from $API_HEALTH_URL)."
+  elif [ "$_api_ok" -eq 0 ] && [ "$_web_ok" -eq 0 ]; then
     _unhealthy_summary="Neither the API nor the web app answered its local health check."
   elif [ "$_api_ok" -eq 0 ]; then
     _unhealthy_summary="The API did not answer $API_HEALTH_URL (the web app did answer)."
@@ -1408,12 +1532,24 @@ echo ""
 printf "Waiting for %s to answer" "$SMOKE_URL"
 _ready=0
 _wait_code="000"
+_wait_rc=0
+_wait_msg=""
 # By the clock, not by a count of tries: a request to a port that drops
 # packets takes the whole 20 s to fail, and fifteen of those was five minutes.
+# A value that is not a whole number of seconds is ignored, not passed to
+# `[` (where it printed "integer expression expected" in the middle of a line).
 _smoke_wait="${SMOKE_WAIT_SECONDS:-30}"
+case "$_smoke_wait" in
+  "" | *[!0-9]*) _smoke_wait=30 ;;
+esac
 _wait_start=$(date +%s)
+_curl_err_file="${TMPDIR:-/tmp}/rebuild-curl-err.$$"
 while :; do
-  _wait_code=$(_http_code /healthz GET)
+  # curl's own exit code and message are kept: "000" alone cannot tell a
+  # stopped nginx from an expired certificate or a name that does not resolve.
+  _wait_rc=0
+  _wait_code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "${SMOKE_URL}/healthz" 2> "$_curl_err_file") || _wait_rc=$?
+  [ -n "$_wait_code" ] || _wait_code="000"
   if [ "$_wait_code" = "200" ]; then
     _ready=1
     echo " ready."
@@ -1423,75 +1559,160 @@ while :; do
   printf "."
   sleep 2
 done
+_waited_s=$(($(date +%s) - _wait_start))
+_wait_msg=$(head -n 1 "$_curl_err_file" 2>/dev/null | cut -c1-200 || true)
+rm -f "$_curl_err_file" 2>/dev/null || true
 
 # ---------------------------------------------------------------------
-# Nothing answers at all (added 2026-12-04).
+# No answer from the public address (added 2026-12-04; reworked the same day
+# after a review).
 #
-# 000 means no HTTP response: no connection, or no reply. With both
-# processes answering locally, that is nginx (stopped), the firewall or
-# DNS — never the build. On 2026-12-04 nginx had been stopped for six
-# hours: a nightly security upgrade restarted it together with the DNS
-# resolver, it could not look up a hostname in ANOTHER site's
-# configuration, and it did not start. A rebuild then printed five
-# failed probes, the robots.txt advice and a version mismatch, none of
-# which was the fault. So: say what is wrong, show what nginx says, and
-# skip the checks that cannot mean anything until the site answers.
+# 000 means no HTTP response. With both processes answering locally that is
+# something in FRONT of them, never the build. On 2026-12-04 it was nginx,
+# stopped for six hours: a nightly security upgrade restarted it together
+# with the DNS resolver, it could not look up a hostname in ANOTHER site's
+# configuration, and it did not start. A rebuild then printed five failed
+# probes, the robots.txt advice and a version mismatch, none of which was
+# the fault.
+#
+# The first version of this box called every 000 "nginx, the firewall or
+# DNS". But 000 is also what curl reports for an expired or mismatched
+# certificate (exit 60: nginx is fine, visitors get a warning) and for a
+# name THIS server cannot look up (exit 6: visitors may be fine). So the box
+# now starts from what curl itself said, and only then looks at nginx.
+#
+# About nginx's error log: this account usually cannot read the current
+# error.log, and the rotated error.log.1 it CAN sometimes read may be days
+# old. Only [emerg]/[alert]/[crit] lines are shown (the lines that stop
+# nginx; ordinary [error] lines carry visitors' addresses), with the file's
+# own date, and a file that cannot be read is said to be unreadable.
 # ---------------------------------------------------------------------
+# The host name alone, whatever the scheme: for the commands printed below.
+_public_host="${SMOKE_URL#*://}"
+_public_host="${_public_host%%/*}"
 _public_down=0
+_public_why=""
+_nginx_state="not looked at"
 if [ "$_ready" -eq 0 ] && [ "$_wait_code" = "000" ]; then
   _public_down=1
-  _nginx_state="unknown (systemctl is not available here)"
+  case "$_wait_rc" in
+    6)              _public_why="dns" ;;
+    7)              _public_why="refused" ;;
+    28)             _public_why="timeout" ;;
+    35 | 51 | 58 | 59 | 60 | 77 | 83 | 90 | 91) _public_why="tls" ;;
+    *)              _public_why="other" ;;
+  esac
+
+  _nginx_state="unknown"
   if command -v systemctl >/dev/null 2>&1; then
     _nginx_state=$(systemctl is-active nginx 2>/dev/null || true)
     [ -n "$_nginx_state" ] || _nginx_state="unknown"
   fi
-  _nginx_log_dir="${NGINX_LOG_DIR:-/var/log/nginx}"
-  _nginx_last=""
-  for _f in "$_nginx_log_dir/error.log" "$_nginx_log_dir/error.log.1"; do
-    if [ -r "$_f" ] && [ -s "$_f" ]; then
-      _nginx_last=$(tail -n 3 "$_f" 2>/dev/null || true)
-      _nginx_last_file="$_f"
-      break
-    fi
-  done
+
   echo ""
   echo ""
   echo "  ==============================================================="
-  echo "  NOTHING IS ANSWERING AT ${SMOKE_URL}"
+  echo "  NO ANSWER FROM ${SMOKE_URL}  (waited ${_waited_s}s)"
   echo ""
-  echo "  This is NOT the build and NOT the app: both processes answered"
-  echo "  their local health checks a moment ago. What is not answering"
-  echo "  is in front of them — nginx, the firewall or DNS."
+  echo "  Both processes answered their local health checks a moment ago, so"
+  echo "  as far as this script can tell the build and the app are not the"
+  echo "  cause: what failed is between a visitor and them."
   echo ""
+  echo "  What curl said: ${_wait_msg:-nothing} (exit ${_wait_rc})"
   echo "  nginx.service is: ${_nginx_state}"
-  if [ -n "$_nginx_last" ]; then
-    echo ""
-    echo "  Last lines of ${_nginx_last_file}:"
-    printf '%s\n' "$_nginx_last" | sed 's/^/    /'
-  fi
   echo ""
-  if [ "$_nginx_state" = "active" ]; then
-    echo "  nginx is running, so look further out: the DigitalOcean firewall"
-    echo "  (ports 80 and 443), 'sudo ufw status', and DNS for the site."
-  else
-    echo "  Start it (running this script again will not):"
+  case "$_public_why" in
+    tls)
+      echo "  THE CERTIFICATE WAS REFUSED. nginx is answering; a visitor's browser"
+      echo "  shows a security warning instead of the site. Look at its dates:"
+      echo ""
+      echo "      echo | openssl s_client -connect ${_public_host}:443 -servername ${_public_host} 2>/dev/null | openssl x509 -noout -dates -subject"
+      echo ""
+      echo "  If it has expired, renew it in Forge (the site's SSL tab). Renewal"
+      echo "  ends by reloading nginx, which fails if any site's configuration"
+      echo "  does not load:   sudo nginx -t"
+      ;;
+    dns)
+      echo "  THIS SERVER COULD NOT LOOK UP THE SITE'S NAME. That says nothing"
+      echo "  about what visitors see — their lookups do not go through here."
+      echo "  Check from this server, then from somewhere else:"
+      echo ""
+      echo "      getent hosts ${_public_host}"
+      echo "      systemctl is-active systemd-resolved"
+      ;;
+    *)
+      case "$_nginx_state" in
+        active)
+          echo "  nginx is running, so look at what it is listening on and what"
+          echo "  answers there:"
+          echo ""
+          echo "      sudo ss -ltnp | grep -E ':(80|443)\\b'"
+          echo "      curl -v ${SMOKE_URL}/healthz"
+          echo "      getent hosts ${_public_host}"
+          echo ""
+          echo "  This request was made ON the server, so it never crossed the"
+          echo "  DigitalOcean firewall: that can only be tested from outside."
+          ;;
+        activating | reloading)
+          echo "  systemd is starting nginx again and again and it keeps failing."
+          echo "  Starting it by hand will not help until its configuration loads:"
+          echo ""
+          echo "      sudo nginx -t"
+          echo ""
+          echo "  nginx reads every site on this server as ONE configuration, so the"
+          echo "  line at fault may be in another site's file, not this one's."
+          ;;
+        unknown)
+          echo "  This script could not ask systemd about nginx here. Check that a"
+          echo "  web server is listening:   sudo ss -ltnp | grep -E ':(80|443)\\b'"
+          ;;
+        *)
+          echo "  nginx is not running. Start it (running this script again will not):"
+          echo ""
+          echo "      sudo systemctl start nginx && systemctl is-active nginx"
+          echo ""
+          echo "  If it will not start, the reason is the last line of:"
+          echo ""
+          echo "      sudo nginx -t"
+          echo ""
+          echo "  nginx reads every site on this server as ONE configuration, so the"
+          echo "  line at fault may be in another site's file, not this one's."
+          ;;
+      esac
+      ;;
+  esac
+
+  # nginx's own account of why it stopped, when this account may read it.
+  if [ "$_public_why" != "tls" ] && [ "$_public_why" != "dns" ]; then
+    _nginx_log_dir="${NGINX_LOG_DIR:-/var/log/nginx}"
     echo ""
-    echo "      sudo systemctl start nginx && systemctl is-active nginx"
-    echo ""
-    echo "  If it will not start, the reason is the last line of:"
-    echo ""
-    echo "      sudo nginx -t"
-    echo "      sudo tail -n 20 ${_nginx_log_dir}/error.log"
-    echo ""
-    echo "  nginx reads every site on this server as ONE configuration, so"
-    echo "  the line at fault may be in another site's file, not this one's."
+    for _f in "$_nginx_log_dir/error.log" "$_nginx_log_dir/error.log.1"; do
+      [ -e "$_f" ] || continue
+      if [ ! -r "$_f" ]; then
+        echo "  $_f cannot be read by this account. As root:"
+        echo "      sudo grep -E '\\[(emerg|alert|crit)\\]' $_f | tail -n 5"
+        continue
+      fi
+      _fatal=$(grep -E '\[(emerg|alert|crit)\]' "$_f" 2>/dev/null | tail -n 3 || true)
+      if [ -z "$_fatal" ]; then
+        echo "  $_f: no line that stops nginx ([emerg], [alert], [crit])."
+        continue
+      fi
+      _f_when=$(date -r "$_f" '+%Y-%m-%d %H:%M %Z' 2>/dev/null || echo "date unknown")
+      _f_old=""
+      if [ -z "$(find "$_f" -mmin -180 2>/dev/null)" ]; then
+        _f_old="  <- NOT RECENT: probably an earlier failure, not this one"
+      fi
+      echo "  $_f (last written ${_f_when})${_f_old}:"
+      printf '%s\n' "$_fatal" | cut -c1-300 | sed 's/^/    /'
+    done
   fi
   echo ""
   echo "  docs/runbook.md § 10, \"…nothing answers at the public address\"."
   echo "  ==============================================================="
 elif [ "$_ready" -eq 0 ]; then
   echo ""
-  echo "  (the public URL answers ${_wait_code}, not 200, after ${_smoke_wait}s although"
+  echo "  (the public URL answers ${_wait_code}, not 200, after ${_waited_s}s although"
   echo "   both processes answer locally — look at nginx / DNS / TLS; probing anyway)"
 fi
 
@@ -1626,7 +1847,7 @@ if [ -n "$_live_version" ]; then
   echo "  Version now live: v${_live_version}"
 fi
 if [ -n "$_predeploy_snapshot" ]; then
-  echo "  Pre-restart database snapshot: $_predeploy_snapshot"
+  echo "  Database snapshot (taken before the pull): $_predeploy_snapshot"
 fi
 if [ "$_pm2_save_ok" -eq 1 ]; then
   echo "  $_pm2_save_line"
@@ -1637,9 +1858,22 @@ fi
 if [ "$_smoke_failed" -eq 0 ]; then
   echo "✓ All post-deploy smoke checks passed."
 elif [ "$_public_down" -eq 1 ]; then
-  echo "WARNING: THE SITE IS DOWN FOR VISITORS. Nothing answers at"
-  echo "         ${SMOKE_URL} (nginx.service: ${_nginx_state})."
+  case "$_public_why" in
+    dns)
+      echo "WARNING: this server could not look up ${_public_host}, so the public"
+      echo "         checks were skipped. That does not show what visitors see."
+      ;;
+    tls)
+      echo "WARNING: THE SITE'S CERTIFICATE WAS REFUSED. Visitors get a security"
+      echo "         warning instead of ${SMOKE_URL}."
+      ;;
+    *)
+      echo "WARNING: THE SITE IS DOWN FOR VISITORS. Nothing answers at"
+      echo "         ${SMOKE_URL} (nginx.service: ${_nginx_state})."
+      ;;
+  esac
   echo "         The app itself is running; see the box above for what to do."
+  echo "         (This script still ends with status 0: the DEPLOY succeeded.)"
 else
   echo "WARNING: one or more post-deploy smoke checks failed (see above). Both"
   echo "         processes are running and healthy locally, so these are routing"

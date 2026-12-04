@@ -25,6 +25,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -212,6 +213,7 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
     writeFileSync(join(box, "calls.log"), "");
     rmSync(join(box, "public-down"), { force: true });
     rmSync(join(box, "pm2-save-fails"), { force: true });
+    rmSync(join(box, "core-down"), { force: true });
     rmSync(join(box, "nginx-state"), { force: true });
     rmSync(join(box, "nginx-logs"), { recursive: true, force: true });
     rmSync(join(box, "home"), { recursive: true, force: true });
@@ -232,6 +234,9 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
         HEALTH_WAIT_SECONDS: "0",
         SMOKE_URL: "http://public.invalid",
         SMOKE_WAIT_SECONDS: "0",
+        REBUILD_SNAPSHOT_DONE: "",
+        REBUILD_PREDEPLOY_SNAPSHOT: "",
+        REBUILD_ALLOW_OTHER_USER: "",
         NGINX_LOG_DIR: join(box, "nginx-logs"),
         REBUILD_LOG_DIR: "",
         REBUILD_LOG_FILE: "",
@@ -241,6 +246,8 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
         ...env,
       },
     });
+    if (process.env.REBUILD_TEST_DUMP)
+      writeFileSync(process.env.REBUILD_TEST_DUMP, `${res.stdout}${res.stderr}`);
     return { status: res.status, out: `${res.stdout}${res.stderr}` };
   }
 
@@ -293,8 +300,15 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
       "curl",
       [
         'url="${@: -1}"',
+        // A request whose body is thrown away and that asks for no status code
+        // prints nothing, as the real curl does.
+        'case " $* " in *" -o /dev/null "*) case " $* " in *" -w "*) ;; *) exit 0 ;; esac ;; esac',
         // "public-down": nothing answers at the public address (nginx stopped).
-        'case "$url" in http://127.0.0.1:*) ;; *) [ -f "$HARNESS/public-down" ] && { printf 000; exit 7; } ;; esac',
+        // The file holds curl's exit code and message: "7 curl: (7) Failed to connect…".
+        'case "$url" in http://127.0.0.1:*) ;; *) if [ -f "$HARNESS/public-down" ]; then read -r rc msg < "$HARNESS/public-down"; echo "${msg:-curl: (7) Failed to connect}" >&2; printf 000; exit "${rc:-7}"; fi ;; esac',
+        // "core-down": the new version answers but says qpdf is not working.
+        // Only for the request that reads the BODY of /api/health (no -w).
+        'case " $* " in *" -w "*) ;; *) case "$url" in */api/health) [ -f "$HARNESS/core-down" ] && grep -qx "$(cat "$HARNESS/running-sha")" "$HARNESS/core-down" && { printf \'{"status":"degraded","degraded":["qpdf","verapdf"]}\'; exit 0; } ;; esac ;; esac',
         'case "$url" in',
         "  http://127.0.0.1:*)",
         '    if grep -qx "$(cat "$HARNESS/running-sha")" "$HARNESS/healthy-shas"; then printf 200; else printf 500; fi ;;',
@@ -377,48 +391,137 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
 
   // 2026-12-04: nginx had been stopped for six hours (it failed to restart
   // after a nightly security upgrade). A rebuild printed five failed probes,
-  // the robots.txt advice and a version mismatch; none named nginx.
-  it("when nothing answers at the public address it names nginx, shows its last error, and skips the probes", () => {
+  // the robots.txt advice and a version mismatch; none named nginx. The first
+  // version of this box was then reviewed the same day: it called every "000"
+  // nginx-or-firewall, although curl reports 000 for a refused certificate
+  // and for a name this server cannot look up, and it could show a stale log.
+  const down = (rc: number, msg: string) =>
+    writeFileSync(join(box, "public-down"), `${rc} ${msg}\n`);
+  const EMERG =
+    '2026/12/04 06:33:46 [emerg] 1#1: host not found in upstream "example.invalid" in /home/forge/other-site/headers.nginx:56\n';
+
+  it("nginx stopped: says so, shows the line that stopped it, and skips the probes", () => {
     reset([v1, v2]);
-    writeFileSync(join(box, "public-down"), "");
+    down(7, "curl: (7) Failed to connect to public.invalid port 443");
     writeFileSync(join(box, "nginx-state"), "failed\n");
     mkdirSync(join(box, "nginx-logs"));
     writeFileSync(join(box, "nginx-logs/error.log"), "");
     writeFileSync(
       join(box, "nginx-logs/error.log.1"),
-      '2026/12/04 06:33:46 [emerg] 1#1: host not found in upstream "example.invalid" in /home/forge/other-site/headers.nginx:56\n',
+      "2026/12/04 06:30:00 [error] 1#1: *7 upstream timed out, client: 198.51.100.7, server: other.example\n" +
+        EMERG,
     );
     const { status, out } = run();
-    expect(out).toContain("NOTHING IS ANSWERING AT http://public.invalid");
+    expect(out).toContain("NO ANSWER FROM http://public.invalid");
+    expect(out).toContain(
+      "What curl said: curl: (7) Failed to connect to public.invalid port 443 (exit 7)",
+    );
     expect(out).toContain("nginx.service is: failed");
     expect(out).toContain('host not found in upstream "example.invalid"');
+    // An ordinary [error] line carries a visitor's address: never copied out.
+    expect(out).not.toContain("198.51.100.7");
     expect(out).toContain("sudo systemctl start nginx");
     expect(out).toContain("THE SITE IS DOWN FOR VISITORS");
+    expect(out).toContain("still ends with status 0");
     // The advice that was printed that morning, and was wrong:
     expect(out).not.toContain("robots.txt and/or favicon.ico");
     expect(out).not.toContain("engine verapdf");
     expect(out).not.toContain("app version ->");
     expect(out).not.toMatch(/✗ (GET|HEAD) \//);
+    expect(out).not.toContain("NOT RECENT");
     // The deploy itself still succeeded: the app is running.
     expect(out).toContain("Deployed: the API and the web app both answer");
     expect(status).toBe(0);
     expect(head()).toBe(v2);
   }, 60_000);
 
-  it("when nothing answers but nginx is running it points further out, not at nginx", () => {
+  it("nginx running but nothing answers: what to look at, and that the cloud firewall cannot be tested from here", () => {
     reset([v1, v2]);
-    writeFileSync(join(box, "public-down"), "");
+    down(28, "curl: (28) Connection timed out after 20001 milliseconds");
     const { out } = run();
     expect(out).toContain("nginx.service is: active");
-    expect(out).toContain("nginx is running, so look further out");
+    expect(out).toContain("sudo ss -ltnp");
+    expect(out).toContain("never crossed the");
     expect(out).not.toContain("sudo systemctl start nginx");
   }, 60_000);
 
-  it("a healthy deploy prints none of the site-is-down advice", () => {
+  it("a refused certificate is called that, not a stopped nginx", () => {
+    reset([v1, v2]);
+    down(60, "curl: (60) SSL certificate problem: certificate has expired");
+    writeFileSync(join(box, "nginx-state"), "active\n");
+    const { status, out } = run();
+    expect(out).toContain(
+      "What curl said: curl: (60) SSL certificate problem: certificate has expired (exit 60)",
+    );
+    expect(out).toContain("THE CERTIFICATE WAS REFUSED");
+    expect(out).toContain("openssl s_client -connect");
+    expect(out).toContain("THE SITE'S CERTIFICATE WAS REFUSED");
+    expect(out).not.toContain("sudo systemctl start nginx");
+    expect(out).not.toContain("THE SITE IS DOWN FOR VISITORS");
+    expect(status).toBe(0);
+  }, 60_000);
+
+  it("a name this server cannot look up is not reported as the site being down for visitors", () => {
+    reset([v1, v2]);
+    down(6, "curl: (6) Could not resolve host: public.invalid");
+    const { out } = run();
+    expect(out).toContain("THIS SERVER COULD NOT LOOK UP THE SITE'S NAME");
+    expect(out).toContain("getent hosts public.invalid");
+    expect(out).toContain("That does not show what visitors see");
+    expect(out).not.toContain("THE SITE IS DOWN FOR VISITORS");
+    expect(out).not.toContain("sudo systemctl start nginx");
+  }, 60_000);
+
+  it("nginx being restarted over and over by systemd: says to test the configuration, not to start it", () => {
+    reset([v1, v2]);
+    down(7, "curl: (7) Failed to connect");
+    writeFileSync(join(box, "nginx-state"), "activating\n");
+    const { out } = run();
+    expect(out).toContain("nginx.service is: activating");
+    expect(out).toContain("keeps failing");
+    expect(out).toContain("sudo nginx -t");
+    expect(out).not.toContain("sudo systemctl start nginx");
+  }, 60_000);
+
+  it.skipIf(process.getuid?.() === 0)(
+    "an error log it cannot read is said to be unreadable, and an old rotated one is marked as old",
+    () => {
+      reset([v1, v2]);
+      down(7, "curl: (7) Failed to connect");
+      writeFileSync(join(box, "nginx-state"), "failed\n");
+      mkdirSync(join(box, "nginx-logs"));
+      writeFileSync(
+        join(box, "nginx-logs/error.log"),
+        "today's reason, which this account may not read\n",
+      );
+      chmodSync(join(box, "nginx-logs/error.log"), 0o000);
+      writeFileSync(join(box, "nginx-logs/error.log.1"), EMERG);
+      const lastWeek = new Date(Date.now() - 7 * 86_400_000);
+      utimesSync(join(box, "nginx-logs/error.log.1"), lastWeek, lastWeek);
+      const { out } = run();
+      chmodSync(join(box, "nginx-logs/error.log"), 0o600);
+      expect(out).toMatch(/nginx-logs\/error\.log cannot be read by this account/);
+      expect(out).toContain("sudo grep -E");
+      expect(out).not.toContain("today's reason");
+      expect(out).toMatch(/error\.log\.1 \(last written [^)]+\)\s+<- NOT RECENT/);
+      expect(out).toContain('host not found in upstream "example.invalid"');
+    },
+    60_000,
+  );
+
+  it("a wait length that is not a number is ignored, without an error in the output", () => {
+    reset([v1, v2]);
+    const { status, out } = run([], { SMOKE_WAIT_SECONDS: "0s" });
+    expect(out).not.toContain("integer expression expected");
+    expect(out).toContain("✓ GET /healthz -> 200");
+    expect(status).toBe(0);
+  }, 60_000);
+
+  it("a healthy deploy prints none of the no-answer advice", () => {
     reset([v1, v2]);
     const { out } = run();
     expect(out).toContain("✓ GET /healthz -> 200");
-    expect(out).not.toContain("NOTHING IS ANSWERING");
+    expect(out).not.toContain("NO ANSWER FROM");
     expect(out).not.toContain("SITE IS DOWN");
   }, 60_000);
 
@@ -464,6 +567,100 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
     expect(run(["--check"]).out).toContain("PM2 saved list: current");
     execFileSync("touch", ["-t", "202601010000", join(box, "home/.pm2/dump.pm2")]);
     expect(run(["--check"]).out).toContain("PM2 saved list: OLDER than the last healthy deploy");
+  }, 60_000);
+
+  // 2026-12-04: /api/health is 200 while the process is up, and engines read
+  // "not yet checked" until /status was first asked for — so a version on a
+  // server without qpdf passed the gate.
+  it("a new version that answers but cannot audit (qpdf not working) is rolled back", () => {
+    reset([v1, v2]);
+    writeFileSync(join(box, "core-down"), `${v2}\n`); // only the NEW version reports it
+    const { status, out } = run();
+    expect(out).toContain(
+      "Checking that the new version can audit (database, qpdf)... NO: not working: qpdf.",
+    );
+    expect(out).toContain("The new version started but cannot audit: not working: qpdf");
+    expect(out).toContain("DEPLOY FAILED AND WAS ROLLED BACK.");
+    expect(status).toBe(1);
+    expect(head()).toBe(v1);
+    expect(readBox("home/deploy-logs/last-healthy-commit")).toBe(v1);
+    // A broken version is never the one PM2 is told to bring back.
+    expect(out).not.toContain("Saving PM2's process list");
+  }, 60_000);
+
+  it("a healthy deploy says it checked, and an unreadable health body is not a failure", () => {
+    reset([v1, v2]);
+    const { status, out } = run();
+    expect(out).toContain("Checking that the new version can audit (database, qpdf)... yes.");
+    expect(status).toBe(0);
+  }, 60_000);
+
+  it("refuses a second deploy while one is running, and leaves the first one's lock alone", () => {
+    reset([v1, v2]);
+    const lock = join(box, "home/deploy-logs/rebuild.lock.d");
+    mkdirSync(lock, { recursive: true });
+    writeFileSync(join(lock, "pid"), `${process.pid}\n`); // a process that IS running: this test
+    const { status, out } = run();
+    expect(status).toBe(1);
+    expect(out).toContain(`another deploy is running (process ${process.pid}`);
+    expect(out).not.toContain("Pulling latest changes");
+    expect(head()).toBe(v1);
+    expect(existsSync(lock)).toBe(true);
+  }, 60_000);
+
+  it("takes over a lock whose process is gone, and gives its own lock back at the end", () => {
+    reset([v1, v2]);
+    const lock = join(box, "home/deploy-logs/rebuild.lock.d");
+    mkdirSync(lock, { recursive: true });
+    writeFileSync(join(lock, "pid"), "999999999\n");
+    const { status, out } = run();
+    expect(out).toContain("found a deploy lock left by a run that is no longer running");
+    expect(status).toBe(0);
+    expect(head()).toBe(v2);
+    expect(existsSync(lock)).toBe(false);
+  }, 60_000);
+
+  it("a failed deploy gives its lock back too", () => {
+    reset([v1]);
+    const { status } = run();
+    expect(status).toBe(1);
+    expect(existsSync(join(box, "home/deploy-logs/rebuild.lock.d"))).toBe(false);
+  }, 60_000);
+
+  it("--check takes no lock", () => {
+    reset([v1]);
+    run(["--check"]);
+    expect(existsSync(join(box, "home/deploy-logs/rebuild.lock.d"))).toBe(false);
+  }, 60_000);
+
+  it("the database snapshot is taken before the pull, once, and named in the last lines", () => {
+    reset([v1, v2]);
+    // A database to snapshot, and a stand-in backup that writes a snapshot
+    // and reports it the way backup-db.mjs does.
+    mkdirSync(join(live, "apps/api/data"), { recursive: true });
+    writeFileSync(join(live, "apps/api/data/audit.db"), "db");
+    mkdirSync(join(live, "scripts"), { recursive: true });
+    writeFileSync(
+      join(live, "scripts/backup-db.sh"),
+      [
+        "#!/bin/bash",
+        'mkdir -p "$BACKUP_DIR"',
+        'f="$BACKUP_DIR/audit-rehearsal.db.gz"',
+        'echo snapshot > "$f"',
+        'printf \'{"action":"backup","snapshotPath":"%s"}\\n\' "$f"',
+      ].join("\n") + "\n",
+    );
+    const { status, out } = run([], { BACKUP_DIR: join(box, "home/backups"), DB_PATH: "" });
+    expect(status, out).toBe(0);
+    const snap = out.indexOf("Snapshotting the database before the pull");
+    const pull = out.indexOf("Pulling latest changes");
+    expect(snap).toBeGreaterThan(-1);
+    expect(snap).toBeLessThan(pull);
+    expect(out.match(/Snapshotting the database before the pull/g)).toHaveLength(1);
+    expect(out).toMatch(/Database snapshot \(taken before the pull\): .+/);
+    expect(existsSync(join(box, "home/backups/pre-deploy/audit-rehearsal.db.gz"))).toBe(true);
+    rmSync(join(live, "apps/api/data"), { recursive: true, force: true });
+    rmSync(join(live, "scripts"), { recursive: true, force: true });
   }, 60_000);
 
   it("a new version that fails its health gate is rolled back, and the run still fails", () => {
