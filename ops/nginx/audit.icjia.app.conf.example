@@ -151,10 +151,10 @@ server {
         # this line is what makes that true of the web server as well.
         proxy_request_buffering off;
 
-        # RECOMMENDED 2026-12-04 — add in Forge; NOT in the live file when this
-        # line was written. Without it nginx writes a response larger than its
-        # memory buffers (a saved report is 44 to 580 KB) to a temporary file
-        # under /var/lib/nginx while it sends it. With it, nothing is written.
+        # Live since 2026-12-04. Without it nginx writes a response larger than
+        # its memory buffers (a saved report is 44 to 580 KB) to a temporary
+        # file under /var/lib/nginx while it sends it. With it, nothing is
+        # written.
         proxy_max_temp_file_size 0;
 
         # At most 30 requests in progress per address; over that, "try again"
@@ -193,7 +193,7 @@ server {
         # restart (it starts a Java process).
         proxy_read_timeout 90s;
 
-        # RECOMMENDED 2026-12-04 — see the same line in `location /api/`.
+        # Live since 2026-12-04 — see the same line in `location /api/`.
         proxy_max_temp_file_size 0;
 
         # The web app sends this too; keep only the copy added above.

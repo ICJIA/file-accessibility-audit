@@ -309,13 +309,12 @@ log is kept. What must hold:
   site, whose DNS points straight here. Remove it if the site is ever put
   behind Cloudflare.
 - `client_max_body_size 1m;` inside `location /`. The pages take no uploads.
-- **To add in Forge (recommended 2026-12-04, not yet live when written):**
-  `proxy_max_temp_file_size 0;` in BOTH `location` blocks. Without it nginx
-  writes any response larger than its memory buffers — a saved report is 44 to
-  580 KB — to a temporary file under `/var/lib/nginx` while it sends it. With
-  it, nginx holds only what fits in memory and reads the rest from the app as
-  the visitor takes it. Then `sudo nginx -t && sudo service nginx reload`, and
-  update `ops/nginx/audit.icjia.app.conf.example` to say it is live.
+- `proxy_max_temp_file_size 0;` in BOTH `location` blocks (live since
+  2026-12-04; `sudo nginx -T | grep -c proxy_max_temp_file_size` prints 2).
+  Without it nginx writes any response larger than its memory buffers — a
+  saved report is 44 to 580 KB — to a temporary file under `/var/lib/nginx`
+  while it sends it. With it, nginx holds only what fits in memory and reads
+  the rest from the app as the visitor takes it.
 
 ### 6.1 nginx starts itself again (since 2026-12-04)
 

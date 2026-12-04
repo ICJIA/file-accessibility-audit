@@ -337,12 +337,11 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
       <li>
         <strong>The web server does not write uploads or repaired files to disk.</strong> It can
         hold a <em>report</em> in a temporary file of its own for the moment it takes to send it, if
-        the report is larger than its memory buffers; the setting that stops that is recommended in
-        the runbook and was not yet in place on 2026-12-04. A web server normally holds a large
-        upload or download in a temporary file of its own while it passes it along. Since 2026-11-24
-        this one is set to pass an upload straight to the application, and since tool v1.176.2 the
-        application tells it to pass a repaired PDF straight to the browser, so neither is written
-        anywhere by the web server.
+        the report is larger than its memory buffers; since 2026-12-04 it is set not to. A web
+        server normally holds a large upload or download in a temporary file of its own while it
+        passes it along. Since 2026-11-24 this one is set to pass an upload straight to the
+        application, and since tool v1.176.2 the application tells it to pass a repaired PDF
+        straight to the browser, so neither is written anywhere by the web server.
       </li>
     </ul>
 
