@@ -61,7 +61,10 @@
       grade and request tier. Its columns are those four and a number, so it can hold no file name,
       hash, date or identity. The statements are in
       <code class="text-xs font-mono">apps/api/src/db/lifetimeTotals.ts</code>, which that migration
-      runs.
+      runs. Re-checked 2026-12-04 (tool v1.192.1): migration 20 adds no table and no column. It adds
+      one index on saved reports (their fingerprint and the tool version that stored them), so that
+      the service can find the reports a newer version has replaced without reading any report (§
+      7).
     </p>
     <div
       class="overflow-x-auto mb-4"
