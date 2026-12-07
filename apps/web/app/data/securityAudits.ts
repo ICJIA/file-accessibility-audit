@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.193.0",
+    meta: "Reviewed <strong>2026-12-07</strong> &middot; scope: what an Excel report says about text boxes and faint text.",
+    body: [
+      {
+        kind: "p",
+        html: "A report on an Excel file now says where text that is too faint to read is: the sheet, the first eight cells, how many such cells there are, and the two colours. These are cell addresses and colours, never what a cell says. An empty text box left for people to type in is now called one, with the advice to use a cell instead; it used to be called a drawn shape, with the advice to mark it decorative. Both came from a real budget form whose grade (F) was right and whose report did not say enough to fix it. No grade changes. Nothing new is collected; the policy (section 8a) lists the cell addresses a saved report can now hold. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.192.2",
     meta: "Reviewed <strong>2026-12-07</strong> &middot; scope: what the browser tab keeps between page loads.",
     body: [

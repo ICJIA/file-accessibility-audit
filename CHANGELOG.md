@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.193.0] - 2026-12-07
+
+### Changed
+
+- **An Excel form: the box to type in, and the text nobody can see.** Two changes to what an Excel report says, from a real budget form that graded F (correctly). (1) A drawn shape with no text that carries Excel's name for a text box (`TextBox 1`) is reported as an empty text box left for people to type in: use a cell instead, and do not mark it decorative (`xlsx.alt_text.empty_text_boxes`; the place line says the same). It was described as 'a rectangle, line, arrow or other shape' with the advice to mark it decorative. (2) Text below the contrast minimum is placed: one line a sheet with the first eight cell addresses, how many such cells there are, and the two colours (`xlsx.color_contrast.where_text`, `where_more`; `OfficeLocation` gains kind `text`). It was reported as a count of cell styles. No count and no score moves. Traps 317–320 (invented data), 320 in all; ledger 440 rows. Data-retention policy v1.32. Announcement added.
+
+### Notes
+
+- Tests 6,728 across 383 files (API 3,746 · Web 2,778 · CLI 204).
+
 ## [1.192.2] - 2026-12-07
 
 ### Fixed
