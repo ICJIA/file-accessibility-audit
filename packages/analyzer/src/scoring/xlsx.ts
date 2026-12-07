@@ -4,7 +4,13 @@
  * file's imports need to change.
  */
 import { XLSX } from "#config";
-import { UNHEADERED_DATA_TABLE_SCORE, shareScore } from "@file-audit/shared";
+import {
+  MAX_PLACE_CELLS,
+  UNHEADERED_DATA_TABLE_SCORE,
+  officeAction,
+  officePlaceLine,
+  shareScore,
+} from "@file-audit/shared";
 import { classifyTitleShape } from "../titleShape.js";
 import type { CategoryResult, HelpLink } from "@file-audit/shared";
 import type { XlsxAnalysis } from "../xlsxService.js";
@@ -31,6 +37,7 @@ const imagePlace = (i: {
   sheet?: string;
   cell?: string;
   drawnShape?: boolean;
+  emptyTextBox?: boolean;
 }): OfficeLocation => ({
   kind: "image",
   ...(i.slide ? { slide: i.slide } : {}),
@@ -40,7 +47,62 @@ const imagePlace = (i: {
   ...(i.section ? { section: i.section } : {}),
   ...(i.location ? { part: i.location } : {}),
   ...(i.drawnShape ? { drawn: true } : {}),
+  ...(i.emptyTextBox ? { textBox: true } : {}),
 });
+
+/** How many sheets a contrast finding places one by one. */
+const MAX_CONTRAST_SHEETS = 25;
+
+/** "A1" before "B1" before "A2": the order a person reads a sheet in. */
+function cellOrder(a: string, b: string): number {
+  const at = (ref: string) => {
+    const m = /^([A-Z]+)(\d+)$/.exec(ref);
+    if (!m) return [0, 0];
+    let col = 0;
+    for (const ch of m[1]) col = col * 26 + (ch.charCodeAt(0) - 64);
+    return [Number(m[2]), col];
+  };
+  const [ra, ca] = at(a);
+  const [rb, cb] = at(b);
+  return ra - rb || ca - cb;
+}
+
+/**
+ * Where the text that fails contrast is (2026-12-07): one place a sheet, the
+ * first cells in reading order, how many there are, and the faintest pair of
+ * colours on that sheet. A budget form had 196 cells of white text on a white
+ * fill and the report gave a count of styles and nothing else. Addresses and
+ * colours only, never a cell's text. Never moves a score.
+ */
+export function contrastPlaces(failing: XlsxAnalysis["contrast"]["failing"]): OfficeLocation[] {
+  const sheets = new Map<
+    string,
+    { cells: Set<string>; count: number; ratio: number; fg: string; bg: string }
+  >();
+  for (const f of failing) {
+    for (const p of f.places ?? []) {
+      let s = sheets.get(p.sheet);
+      if (!s) {
+        s = { cells: new Set(), count: 0, ratio: f.ratio, fg: f.foreground, bg: f.background };
+        sheets.set(p.sheet, s);
+      }
+      for (const c of p.cells) s.cells.add(c);
+      s.count += p.count;
+      if (f.ratio < s.ratio) {
+        Object.assign(s, { ratio: f.ratio, fg: f.foreground, bg: f.background });
+      }
+    }
+  }
+  return [...sheets].map(([sheet, s]) => ({
+    kind: "text" as const,
+    sheet,
+    cells: [...s.cells].sort(cellOrder).slice(0, MAX_PLACE_CELLS),
+    count: s.count,
+    fg: s.fg,
+    bg: s.bg,
+    ratio: s.ratio,
+  }));
+}
 
 import { drawnShapeFinding } from "../ooxml.js";
 import { evaluateXlsxConformance } from "./conformance.js";
@@ -526,7 +588,20 @@ function scoreXlsxAltText(a: XlsxAnalysis): CategoryResult {
     findings.push(...officeWhereFindings("xlsx", "alt_text", missingAlt.map(imagePlace)));
     const placeholders = placeholderAltFinding(missingAlt);
     if (placeholders) findings.push(fd("xlsx.alt_text.placeholder_alt")(placeholders));
-    const drawnShapes = drawnShapeFinding(missingAlt, "Excel");
+    // An empty text box is told apart from other drawn shapes (2026-12-07):
+    // "mark it decorative" is the wrong advice for a box people must fill in.
+    const boxes = missingAlt.filter((i) => i.emptyTextBox).length;
+    if (boxes > 0) {
+      findings.push(
+        fd("xlsx.alt_text.empty_text_boxes", {
+          count: boxes,
+        })`${boxes} of them ${boxes === 1 ? "is an empty text box" : "are empty text boxes"} — a box drawn over the sheet with nothing typed in it. If people are meant to type in it (a narrative, a comment, an answer), it is the part of a form a keyboard or screen-reader user cannot reach: moving through the cells never lands on a floating box. Use a cell for the answer instead (merge cells, turn on Wrap Text, and put its label in the cell beside or above it). If the box is not needed, delete it. Do not mark a box people must fill in as decorative.`,
+      );
+    }
+    const drawnShapes = drawnShapeFinding(
+      missingAlt.filter((i) => !i.emptyTextBox),
+      "Excel",
+    );
     if (drawnShapes) findings.push(fd("xlsx.alt_text.drawn_shapes")(drawnShapes));
     const titleOnly = nonDec.filter((i) => i.titleOnly && !i.altText).length;
     if (titleOnly > 0) {
@@ -598,6 +673,22 @@ function scoreXlsxColorContrast(a: XlsxAnalysis): CategoryResult {
   // failing 100% of checked styles must not score anywhere near that.
   const score = Math.min(85, Math.round(((checkedRuns - failing.length) / checkedRuns) * 100));
   const worst = failing.reduce((x, y) => (x.ratio < y.ratio ? x : y));
+  const places = contrastPlaces(failing);
+  const where = [
+    ...places.slice(0, MAX_CONTRAST_SHEETS).map(
+      (loc) =>
+        fd("xlsx.color_contrast.where_text", {
+          office: loc,
+        })`Where: ${officePlaceLine(loc)}. ${officeAction(loc, "xlsx")}.`,
+    ),
+    ...(places.length > MAX_CONTRAST_SHEETS
+      ? [
+          fd("xlsx.color_contrast.where_more", {
+            count: places.length - MAX_CONTRAST_SHEETS,
+          })`And ${places.length - MAX_CONTRAST_SHEETS} more sheet(s) with cells like these.`,
+        ]
+      : []),
+  ];
   const findings = [
     fd("xlsx.color_contrast.below_minimum", {
       count: failing.length,
@@ -606,6 +697,7 @@ function scoreXlsxColorContrast(a: XlsxAnalysis): CategoryResult {
     fd(
       "xlsx.color_contrast.lowest_ratio",
     )`Lowest contrast ${worst.ratio}:1 (${worst.foreground} on ${worst.background}). Needs ≥4.5:1 (≥3:1 for large text).`,
+    ...where,
     ...unchecked,
   ];
   return xlsxCategory(

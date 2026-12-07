@@ -9,7 +9,8 @@
 export type OfficeFormat = "docx" | "pptx" | "xlsx";
 
 export interface OfficeLocation {
-  kind: "image" | "table" | "link";
+  /** "text": cells whose text is too faint to read (Excel, 2026-12-07). */
+  kind: "image" | "table" | "link" | "text";
   slide?: number;
   sheet?: string;
   cell?: string;
@@ -28,7 +29,20 @@ export interface OfficeLocation {
   url?: string;
   /** A drawn shape rather than a picture. */
   drawn?: boolean;
+  /** An empty text box, left for people to type in (Excel, 2026-12-07). */
+  textBox?: boolean;
+  /** For "text": the first cells that have the fault, in sheet order. */
+  cells?: string[];
+  /** For "text": how many cells on the sheet have it, the listed ones included. */
+  count?: number;
+  /** For "text": the faintest pair of colours among them, and its ratio. */
+  fg?: string;
+  bg?: string;
+  ratio?: number;
 }
+
+/** How many cell addresses one "text" place may list. */
+export const MAX_PLACE_CELLS = 8;
 
 const q = (s: string) => `“${s}”`;
 const cut = (s: string, max: number) => {
@@ -48,7 +62,12 @@ export function officePlaceLine(loc: OfficeLocation): string {
   if (loc.slide) parts.push(`Slide ${loc.slide}`);
   if (loc.sheet) parts.push(`Sheet ${q(cut(loc.sheet, 60))}`);
   if (loc.kind === "table" && loc.name && loc.sheet) parts.push(`Table ${q(cut(loc.name, 60))}`);
-  if (loc.range) parts.push(`cells ${loc.range}`);
+  if (loc.kind === "text" && loc.cells?.length) {
+    const rest = (loc.count ?? loc.cells.length) - loc.cells.length;
+    parts.push(
+      `${loc.cells.length === 1 && rest <= 0 ? "cell" : "cells"} ${loc.cells.join(", ")}${rest > 0 ? ` and ${rest.toLocaleString("en-US")} more` : ""}`,
+    );
+  } else if (loc.range) parts.push(`cells ${loc.range}`);
   else if (loc.cell) parts.push(`cell ${loc.cell}`);
   if (loc.section && !loc.part) parts.push(`Under the heading ${q(cut(loc.section, 80))}`);
   if (loc.kind === "table" && loc.n && loc.of)
@@ -65,6 +84,21 @@ export function officePlaceLine(loc: OfficeLocation): string {
 
 /** What to do there, in the program that made the file. */
 export function officeAction(loc: OfficeLocation, format: OfficeFormat): string {
+  if (loc.kind === "text") {
+    const pair =
+      loc.fg && loc.bg && loc.ratio !== undefined
+        ? `The text is ${loc.fg} on ${loc.bg}, a contrast of ${loc.ratio}:1. `
+        : "";
+    // Text in its background's own colour was put there to be hidden.
+    const hidden =
+      loc.ratio !== undefined && loc.ratio <= 1.05
+        ? ". If nobody is meant to use these cells, delete them: text in the same color as its background is hidden from people who see the sheet, and still read aloud by a screen reader"
+        : "";
+    return `${pair}Change the font color or the fill so the text can be read${hidden}`;
+  }
+  if (loc.kind === "image" && loc.textBox) {
+    return "An empty text box. If people are meant to type here, use a cell instead (merge cells and turn on Wrap Text): a person moving through the cells with a keyboard or a screen reader does not reach a floating box. If it is not needed, delete it. Do not mark a box people must fill in as decorative";
+  }
   if (loc.kind === "image") {
     return loc.drawn
       ? "A drawn shape: right-click it → View Alt Text → Mark as decorative, or describe it if it carries meaning"
@@ -86,7 +120,8 @@ export function officeAction(loc: OfficeLocation, format: OfficeFormat): string 
 export function officeLocation(v: unknown): OfficeLocation | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
-  if (o.kind !== "image" && o.kind !== "table" && o.kind !== "link") return null;
+  if (o.kind !== "image" && o.kind !== "table" && o.kind !== "link" && o.kind !== "text")
+    return null;
   const whole = (n: unknown) =>
     typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? n : undefined;
   const str = (s: unknown, max: number) =>
@@ -113,5 +148,26 @@ export function officeLocation(v: unknown): OfficeLocation | null {
   set("columns", whole(o.columns));
   set("url", str(o.url, 120));
   if (o.drawn === true) loc.drawn = true;
+  if (o.textBox === true) loc.textBox = true;
+  if (o.kind === "text") {
+    const cells = Array.isArray(o.cells)
+      ? o.cells
+          .filter((c): c is string => typeof c === "string" && /^[A-Z]{1,3}\d{1,7}$/.test(c))
+          .slice(0, MAX_PLACE_CELLS)
+      : [];
+    if (cells.length > 0) {
+      loc.cells = cells;
+      const count = whole(o.count);
+      if (count && count >= cells.length) loc.count = count;
+    }
+    const hex = (v: unknown) =>
+      typeof v === "string" && /^#[0-9A-Fa-f]{6}$/.test(v) ? v.toUpperCase() : undefined;
+    const [fg, bg] = [hex(o.fg), hex(o.bg)];
+    if (fg && bg && typeof o.ratio === "number" && o.ratio >= 1 && o.ratio <= 21) {
+      loc.fg = fg;
+      loc.bg = bg;
+      loc.ratio = Math.round(o.ratio * 100) / 100;
+    }
+  }
   return loc;
 }

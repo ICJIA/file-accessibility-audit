@@ -284,6 +284,21 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "excel-forms-2026-12-07",
+    badge: "New",
+    summary:
+      "An Excel report now says where text that is too faint to read is: the sheet and the cells. An empty text box left for people to type in is now called one, with the right fix.",
+    text: "An Excel report now says where text that is too faint to read is: the sheet and the cells. An empty text box left for people to type in is now called one, with the right fix. Both came from a real budget form. It had cells of white text on a white fill, to blank out parts of the form not in use: people who see the sheet see nothing there, and a screen reader reads every cell aloud. The report used to give only a count; it now names each sheet, the first cells, how many there are and the two colours. The form also had an empty text box under each label for the applicant to type in. The report used to call each one a drawn shape and suggest marking it decorative. It now says what it is and that a cell should take its place, because a person moving through the cells with a keyboard does not reach a floating box. No grade changes.",
+    linkText: "Check a document",
+    linkTo: "/",
+    linkExternal: false,
+    wcagRefs: [
+      { sc: "1.4.3", name: "Contrast (Minimum)", slug: "contrast-minimum" },
+      { sc: "1.1.1", name: "Non-text Content", slug: "non-text-content" },
+    ],
+    date: "December 7, 2026",
+  },
+  {
     id: "fresh-visit-2026-12-07",
     badge: "Fixed",
     summary:

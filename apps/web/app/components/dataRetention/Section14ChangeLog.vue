@@ -6,6 +6,13 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.32 · 2026-12-07</strong> — A report on an Excel file now says where text that is
+        too faint to read is: the sheet, the addresses of the first eight cells, how many such cells
+        there are, and the two colours. These are addresses and colours, never what a cell says, and
+        like everything else in a report they are kept only in a report someone chose to save or
+        share (§ 8a). Nothing new is collected.
+      </li>
+      <li>
         <strong>v1.31 · 2026-12-07</strong> — § 8 said the browser empties a tab&rsquo;s session
         storage when the tab closes. That is not always so: a browser keeps it so that it can reopen
         the tab, and a report from an earlier visit could be shown again in that browser. Nobody

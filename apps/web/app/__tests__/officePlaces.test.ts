@@ -24,6 +24,79 @@ const category = (id: string, ...details: any[]) => ({
   findingDetails: details,
 });
 
+describe("an Excel form (2026-12-07)", () => {
+  it("heads cells of faint text as groups of cells, and gives the colours", () => {
+    const w = officeToFix(
+      [
+        place("xlsx.color_contrast.where_text", {
+          kind: "text",
+          sheet: "Orchard Budget",
+          cells: ["C1", "D1", "C2"],
+          count: 12,
+          fg: "#FFFFFF",
+          bg: "#FFFFFF",
+          ratio: 1,
+        }),
+        {
+          code: "xlsx.color_contrast.where_more",
+          kind: "failure",
+          text: "And 2 more sheet(s) with cells like these.",
+        },
+      ],
+      "xlsx",
+    )!;
+    expect(w.kind).toBe("group of cells");
+    expect(w.items[0]!.place).toBe("Sheet “Orchard Budget” · cells C1, D1, C2 and 9 more");
+    expect(w.items[0]!.action).toMatch(/^The text is #FFFFFF on #FFFFFF, a contrast of 1:1\./);
+    expect(w.more).toBe("And 2 more sheet(s) with cells like these.");
+  });
+
+  it("says an empty text box is one, and not to mark it decorative", () => {
+    const w = officeToFix(
+      [
+        place("xlsx.alt_text.where_image", {
+          kind: "image",
+          sheet: "Orchard Costs",
+          cell: "A6",
+          name: "TextBox 1",
+          drawn: true,
+          textBox: true,
+        }),
+      ],
+      "xlsx",
+    )!;
+    expect(w.kind).toBe("image");
+    expect(w.items[0]!.action).toMatch(/^An empty text box\. .*use a cell instead/);
+    expect(w.items[0]!.action).not.toMatch(/Mark as decorative, or describe/);
+  });
+
+  it("reaches the fix list, the page and the printed plan", () => {
+    const steps = buildActionPlan(
+      [
+        category(
+          "color_contrast",
+          place("xlsx.color_contrast.where_text", {
+            kind: "text",
+            sheet: "Orchard Budget",
+            cells: ["C1"],
+            count: 1,
+          }),
+        ),
+      ],
+      "xlsx",
+      null,
+    );
+    const step = steps.find((s) => s.whereOffice)!;
+    expect(step.whereOffice?.kind).toBe("group of cells");
+    expect(step.whereOffice?.items[0]?.place).toBe("Sheet “Orchard Budget” · cell C1");
+    const box = mount(ActionPlan, { props: { steps } }).get('[data-testid="step-where-office"]');
+    expect(box.get("h4").text()).toBe("Where to find each group of cells");
+    expect(buildPrintablePlan({ steps, filename: "a.xlsx" } as any)).toContain(
+      "Where to find each group of cells",
+    );
+  });
+});
+
 describe("an Office place, as a person finds it", () => {
   it("reads the slide and name, and says what to do", () => {
     const w = officeToFix(

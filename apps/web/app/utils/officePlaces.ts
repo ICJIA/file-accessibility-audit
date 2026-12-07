@@ -21,15 +21,17 @@ export interface OfficePlace {
 }
 
 export interface OfficeToFix {
-  /** "image", "table" or "link": the box's heading. */
-  kind: OfficeLocation["kind"];
+  /** The noun in the box's heading, "Where to find each …": "image", "table",
+   *  "link", or "group of cells" for text that is too faint. */
+  kind: Exclude<OfficeLocation["kind"], "text"> | "group of cells";
   items: OfficePlace[];
   /** "And 12 more …", when the engine placed only the first ones. */
   more: string;
 }
 
-const PLACE = /^(docx|pptx|xlsx)\.(alt_text|table_markup|link_quality)\.where_(image|table|link)$/;
-const MORE = /^(docx|pptx|xlsx)\.(alt_text|table_markup|link_quality)\.where_more$/;
+const PLACE =
+  /^(docx|pptx|xlsx)\.(alt_text|table_markup|link_quality|color_contrast)\.where_(image|table|link|text)$/;
+const MORE = /^(docx|pptx|xlsx)\.(alt_text|table_markup|link_quality|color_contrast)\.where_more$/;
 
 /** Found by finding code: no report from before the codes has any. */
 export function officeToFix(
@@ -39,7 +41,7 @@ export function officeToFix(
   if (format !== "docx" && format !== "pptx" && format !== "xlsx") return null;
   if (!Array.isArray(findingDetails)) return null;
   const items: OfficePlace[] = [];
-  let kind: OfficeLocation["kind"] | null = null;
+  let kind: OfficeToFix["kind"] | null = null;
   let more = "";
   for (const raw of findingDetails as unknown[]) {
     const d = raw as Record<string, unknown> | null;
@@ -52,7 +54,7 @@ export function officeToFix(
     const loc = officeLocation(d.office);
     if (!loc) continue;
     if (items.length >= 50) continue;
-    kind ??= loc.kind;
+    kind ??= loc.kind === "text" ? "group of cells" : loc.kind;
     const place = officePlaceLine(loc);
     const action = officeAction(loc, format as OfficeFormat);
     items.push({

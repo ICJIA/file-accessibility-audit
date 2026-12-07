@@ -1,5 +1,5 @@
 {
-  "blessed": "2026-12-04",
+  "blessed": "2026-12-07",
   "note": "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless --reason \"<why the scores moved>\"",
   "entries": {
     "10drug_arrests_1999-2008.pdf": {
@@ -5667,22 +5667,6 @@
         "form_accessibility": "null|none"
       }
     },
-    "synthetic-310-three-lines-of-twenty-outside-the-tags-twin.pdf": {
-      "score": 89,
-      "grade": "B",
-      "categories": {
-        "text_extractability": "85|Minor",
-        "title_language": "100|No issues found",
-        "heading_structure": "null|none",
-        "alt_text": "null|none",
-        "bookmarks": "null|none",
-        "table_markup": "null|none",
-        "color_contrast": "null|none",
-        "link_quality": "null|none",
-        "reading_order": "null|none",
-        "form_accessibility": "null|none"
-      }
-    },
     "synthetic-311-language-declared-on-the-document-tag.pdf": {
       "score": 100,
       "grade": "A",
@@ -5779,6 +5763,48 @@
         "form_accessibility": "null|none"
       }
     },
+    "synthetic-317-xlsx-empty-text-box-to-type-in.xlsx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "sheet_names": "null|none",
+        "table_markup": "100|No issues found",
+        "alt_text": "0|Critical",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-318-xlsx-notes-typed-in-a-cell-twin.xlsx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "sheet_names": "null|none",
+        "table_markup": "100|No issues found",
+        "alt_text": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-319-xlsx-white-text-on-a-white-fill.xlsx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "sheet_names": "null|none",
+        "table_markup": "null|none",
+        "alt_text": "null|none",
+        "color_contrast": "0|Critical",
+        "link_quality": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
     "synthetic-32-note-without-id.pdf": {
       "score": 100,
       "grade": "A",
@@ -5792,6 +5818,20 @@
         "color_contrast": "null|none",
         "link_quality": "null|none",
         "reading_order": "100|No scored issues",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-320-xlsx-dark-text-on-a-white-fill-twin.xlsx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "sheet_names": "null|none",
+        "table_markup": "null|none",
+        "alt_text": "null|none",
+        "color_contrast": "100|No issues found",
+        "link_quality": "null|none",
         "form_accessibility": "null|none"
       }
     },

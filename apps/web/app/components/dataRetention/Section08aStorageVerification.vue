@@ -266,10 +266,11 @@ try {
         slide, or the sheet and cell; the heading the item sits under (heading text, already quoted
         above); and the name of each picture or shape that needs fixing as it appears in the
         program&rsquo;s Selection Pane, up to 60 characters &mdash; usually &ldquo;Picture 3&rdquo;,
-        but an author can rename an object, so it is listed here. For example, the alt-text check
-        quotes each image's alt text so a reader can judge it (<code class="text-xs font-mono"
-          >packages/analyzer/src/scoring/pdf.ts</code
-        >):
+        but an author can rename an object, so it is listed here. For text in an Excel file that is
+        too faint to read (since policy v1.32) it is the sheet, the addresses of up to eight of the
+        cells, how many such cells the sheet has, and the two colours: addresses and colours, never
+        what a cell says. For example, the alt-text check quotes each image's alt text so a reader
+        can judge it (<code class="text-xs font-mono">packages/analyzer/src/scoring/pdf.ts</code>):
       </p>
       <pre
         class="rounded-lg bg-[var(--surface-deep)] border border-[var(--border)] px-4 py-3 text-xs font-mono text-[var(--text-secondary)] overflow-x-auto mb-3"

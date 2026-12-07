@@ -125,6 +125,11 @@ export const XLSX_FINDING_CODES = defineFindingCodes({
     "Some of the undescribed images are drawn shapes with no text.",
     ["1.1.1"],
   ],
+  "xlsx.alt_text.empty_text_boxes": [
+    "failure",
+    "Some of the undescribed objects are empty text boxes left for people to type in.",
+    ["1.1.1"],
+  ],
   "xlsx.alt_text.title_only": [
     "failure",
     "Images have only the Title property filled, which screen readers do not read.",
@@ -149,6 +154,16 @@ export const XLSX_FINDING_CODES = defineFindingCodes({
   "xlsx.color_contrast.lowest_ratio": [
     "failure",
     "The lowest contrast ratio found, with its colors.",
+    ["1.4.3"],
+  ],
+  "xlsx.color_contrast.where_text": [
+    "failure",
+    "Cells on one sheet whose text is below the contrast minimum: where they are.",
+    ["1.4.3"],
+  ],
+  "xlsx.color_contrast.where_more": [
+    "failure",
+    "How many more sheets have such cells than are placed one by one.",
     ["1.4.3"],
   ],
 

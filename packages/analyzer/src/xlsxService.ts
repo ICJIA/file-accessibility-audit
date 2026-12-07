@@ -108,6 +108,10 @@ export interface XlsxAnalysis {
     /** A plain drawn shape with no text and no picture fill (2026-11-12) —
      *  see TEXTLESS_SHAPE_NEEDS_ALT in ooxml.ts. Absent on pictures. */
     drawnShape?: boolean;
+    /** A drawn shape with no text that Excel names a text box (2026-12-07):
+     *  an empty box left for people to type in. Counted exactly as any other
+     *  drawn shape; only the words of the finding differ. */
+    emptyTextBox?: boolean;
     /** Where it is (2026-12-03): the sheet, the cell its top-left corner is
      *  anchored at, and the name Excel shows in the Selection Pane. */
     sheet?: string;
@@ -138,6 +142,9 @@ export interface XlsxAnalysis {
       foreground: string;
       background: string;
       large: boolean;
+      /** The cells that use the style, by sheet (2026-12-07): the first few
+       *  cell addresses and how many there are in all. Never a cell's text. */
+      places?: Array<{ sheet: string; cells: string[]; count: number }>;
     }>;
   };
   /** Non-empty cells (value/inline-string/formula) across VISIBLE sheets —
@@ -423,7 +430,11 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
   // that names a table style — which paints header rows and bands behind
   // cells with no fill of their own — or on the open grid. See
   // collectSheetContent.
-  const tablePlacement: TablePlacement = { inStyledTable: new Set(), onGrid: new Set() };
+  const tablePlacement: TablePlacement = {
+    inStyledTable: new Set(),
+    onGrid: new Set(),
+    cells: new Map(),
+  };
   // Cross-sheet accumulators for the defined-table, drawing-REL, drawing-
   // object, and hyperlink caps (FIX C, + D1 pre-merge re-audit). Kept local
   // (not on XlsxAnalysis) so the analysis OUTPUT shape is unchanged for
@@ -676,6 +687,13 @@ async function collectSheetContent(
       const styleIndex = st !== undefined ? Number(st) : 0;
       if (none) {
         tablePlacement.onGrid.add(styleIndex);
+        notePlace(
+          tablePlacement,
+          styleIndex,
+          sheetName,
+          refs.get(cell) ?? attrOf(cell, "r"),
+          false,
+        );
         continue;
       }
       const at = everywhere ? null : rangeOfRef(refs.get(cell) ?? attrOf(cell, "r"));
@@ -686,6 +704,7 @@ async function collectSheetContent(
           (r) => at.col1 >= r.col1 && at.col1 <= r.col2 && at.row1 >= r.row1 && at.row1 <= r.row2,
         );
       (inside ? tablePlacement.inStyledTable : tablePlacement.onGrid).add(styleIndex);
+      notePlace(tablePlacement, styleIndex, sheetName, refs.get(cell) ?? attrOf(cell, "r"), inside);
     }
   }
 
@@ -779,9 +798,21 @@ async function collectSheetContent(
           if (textOf(obj).trim().length > 0) continue;
           const plain = !hasPictureFill(firstChild(obj, "spPr"));
           if (plain && !TEXTLESS_SHAPE_NEEDS_ALT) continue;
+          // AN EMPTY BOX LEFT TO TYPE IN (2026-12-07). A budget form put an
+          // empty text box under each "… Narrative:" label for applicants to
+          // fill in. Its shape carried no txBox mark, so it was counted (as it
+          // still is) and described as "a rectangle, line, arrow", with the
+          // advice to mark it decorative: the wrong fix for the one place a
+          // person is asked to write. The only sign left in the file is the
+          // name Excel gives a text box. It changes the words, not the count.
+          const box = plain && EMPTY_TEXT_BOX_NAME.test(attrOf(cNvPr, "name") ?? "");
           analysis.images.push(
             placed(
-              { ...drawingAltText(cNvPr), ...(plain ? { drawnShape: true } : {}) },
+              {
+                ...drawingAltText(cNvPr),
+                ...(plain ? { drawnShape: true } : {}),
+                ...(box ? { emptyTextBox: true } : {}),
+              },
               cNvPr,
               cell,
             ),
@@ -886,10 +917,56 @@ function groupIsOnlyText(group: PONode): boolean {
   return allText(group) && members > 0;
 }
 
+/** The name Excel gives a text box it inserts: "TextBox 1", "Text Box 4". */
+const EMPTY_TEXT_BOX_NAME = /^\s*text\s?box\b/i;
+
+/** How many cell addresses are kept for one style on one sheet. */
+const MAX_STYLE_CELLS_PER_SHEET = 12;
+/** How many sheets are kept for one style. */
+const MAX_STYLE_SHEETS = 64;
+
+interface StyleCells {
+  sheet: string;
+  /** Cells on the open grid: the first few addresses, and the count. */
+  grid: string[];
+  gridCount: number;
+  /** Cells inside a styled table, kept apart: a no-fill style is not judged
+   *  there. */
+  inside: string[];
+  insideCount: number;
+}
+
+/** Record that a cell with a value uses a style. Addresses only. */
+function notePlace(
+  placement: TablePlacement,
+  styleIndex: number,
+  sheet: string,
+  ref: string | undefined,
+  inside: boolean,
+): void {
+  const address = ref && /^[A-Z]{1,3}\d{1,7}$/.test(ref) ? ref : undefined;
+  let sheets = placement.cells.get(styleIndex);
+  if (!sheets) placement.cells.set(styleIndex, (sheets = []));
+  let entry = sheets.find((e) => e.sheet === sheet);
+  if (!entry) {
+    if (sheets.length >= MAX_STYLE_SHEETS) return;
+    sheets.push((entry = { sheet, grid: [], gridCount: 0, inside: [], insideCount: 0 }));
+  }
+  if (inside) {
+    entry.insideCount++;
+    if (address && entry.inside.length < MAX_STYLE_CELLS_PER_SHEET) entry.inside.push(address);
+  } else {
+    entry.gridCount++;
+    if (address && entry.grid.length < MAX_STYLE_CELLS_PER_SHEET) entry.grid.push(address);
+  }
+}
+
 /** cellXfs indices by where their non-empty cells sit on visible sheets: in
  *  the range of a defined table that names a table style, or on the open
  *  grid. A style can be in both. */
 interface TablePlacement {
+  /** Each applied style's cells, by sheet (2026-12-07). */
+  cells: Map<number, StyleCells[]>;
   inStyledTable: Set<number>;
   onGrid: Set<number>;
 }
@@ -1058,12 +1135,23 @@ async function collectStylesContrast(
     const ratio = contrastRatio(fg, bg);
     const min = large ? CONTRAST_MIN_LARGE : CONTRAST_MIN_NORMAL;
     if (ratio < min) {
+      // Where the style is used. A no-fill style was judged against the white
+      // grid, so only its cells on the grid are named; a style with its own
+      // fill is the same wherever it sits.
+      const places = (tablePlacement.cells.get(idx) ?? [])
+        .map((e) => ({
+          sheet: e.sheet,
+          cells: noFill ? e.grid : [...e.grid, ...e.inside].slice(0, MAX_STYLE_CELLS_PER_SHEET),
+          count: noFill ? e.gridCount : e.gridCount + e.insideCount,
+        }))
+        .filter((e) => e.count > 0);
       analysis.contrast.failing.push({
         text: `cell style #${idx}`,
         ratio: Math.round(ratio * 100) / 100,
         foreground: `#${fg}`,
         background: `#${bg}`,
         large,
+        ...(places.length > 0 ? { places } : {}),
       });
     }
   });

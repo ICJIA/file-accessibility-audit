@@ -562,9 +562,21 @@ function xlsx(
     /** false = rows and cells carry no r= reference — legal, positioned by
      *  order (2026-10-06). */
     cellRefs?: boolean;
+    /** A whole xl/styles.xml, with which cell gets which format (2026-12-07):
+     *  `styleOf` returns the cellXfs index for a cell address, or nothing for
+     *  the default. Takes the place of fontArgb. */
+    stylesXml?: string;
+    styleOf?: (ref: string) => number | undefined;
   } = {},
 ): Promise<Buffer> {
-  const styled = opts.fontArgb !== undefined;
+  const styled = opts.fontArgb !== undefined || opts.stylesXml !== undefined;
+  const styleAttr = (ref: string): string => {
+    if (opts.stylesXml !== undefined) {
+      const n = opts.styleOf?.(ref);
+      return n === undefined ? "" : ` s="${n}"`;
+    }
+    return opts.fontArgb !== undefined ? ' s="1"' : "";
+  };
   const files: Record<string, string> = {
     "[Content_Types].xml": `${XMLDECL}
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -599,7 +611,9 @@ ${sheets
 ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("\n")}${styled ? `\n<Relationship Id="rIdS1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` : ""}
 </Relationships>`,
   };
-  if (styled) {
+  if (opts.stylesXml !== undefined) {
+    files["xl/styles.xml"] = `${XMLDECL}\n${opts.stylesXml}`;
+  } else if (styled) {
     // Excel's own two leading fills (none, gray125) and default font, then the
     // one test format: the colored font on fill 0 — no fill at all.
     files["xl/styles.xml"] = `${XMLDECL}
@@ -610,7 +624,7 @@ ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const rows = s.rows
       .map(
         (r, ri) =>
-          `<row${refs ? ` r="${ri + 1}"` : ""}>${r.map((v, ci) => `<c${refs ? ` r="${String.fromCharCode(65 + ci)}${ri + 1}"` : ""}${styled ? ' s="1"' : ""} t="inlineStr"><is><t>${v}</t></is></c>`).join("")}</row>`,
+          `<row${refs ? ` r="${ri + 1}"` : ""}>${r.map((v, ci) => `<c${refs ? ` r="${String.fromCharCode(65 + ci)}${ri + 1}"` : ""}${styleAttr(`${String.fromCharCode(65 + ci)}${ri + 1}`)} t="inlineStr"><is><t>${v}</t></is></c>`).join("")}</row>`,
       )
       .join("");
     const links = s.links ?? [];
@@ -862,6 +876,30 @@ const accused = (r: AnalysisResult, category: string): boolean =>
     r as unknown as { conformance?: { failures?: Array<Record<string, unknown>> } }
   ).conformance?.failures?.some((f) => String(f.category ?? "") === category);
 const allFindings = (r: AnalysisResult) => r.categories.flatMap((c) => c.findings).join("\n");
+/** An empty text box as the budget form of 2026-12-07 had it: Excel's name
+ *  for a text box, a pale fill and an outline, a body with one empty
+ *  paragraph, and no txBox mark on the shape. */
+const EMPTY_TEXT_BOX = (row: number): string => {
+  const A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
+  return `<oneCellAnchor><from><col>0</col><colOff>9525</colOff><row>${row}</row><rowOff>0</rowOff></from><ext cx="6096000" cy="914400"/><sp macro="" textlink=""><nvSpPr><cNvPr id="2" name="TextBox 1"/><cNvSpPr/></nvSpPr><spPr><a:prstGeom ${A} prst="rect"><a:avLst/></a:prstGeom><a:solidFill ${A}><a:srgbClr val="DCE6F1"/></a:solidFill><a:ln ${A} w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></spPr><txBody><a:bodyPr ${A} wrap="square" anchor="t"/><a:lstStyle ${A}/><a:p ${A}><a:endParaRPr/></a:p></txBody></sp><clientData/></oneCellAnchor>`;
+};
+
+/** A styles part with three cell formats: 0 the default, 1 a font of the
+ *  given colour on a solid white fill, 2 a bold default font. */
+const FONT_ON_WHITE_FILL = (fontArgb: string): string =>
+  `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="${fontArgb}"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellXfs count="3"><xf fontId="0" fillId="0" borderId="0"/><xf fontId="1" fillId="2" borderId="0" applyFont="1" applyFill="1"/><xf fontId="2" fillId="0" borderId="0" applyFont="1"/></cellXfs></styleSheet>`;
+
+/** The orchard budget the two white-text traps share: three years across,
+ *  of which the last two columns (C and D) take the format under test. */
+const ORCHARD_BUDGET_ROWS = [
+  ["Cost", "Year 1", "Year 2", "Year 3"],
+  ["Saplings", "1,200", "0", "0"],
+  ["Ladders", "340", "0", "0"],
+  ["Netting", "275", "0", "0"],
+];
+const ORCHARD_BUDGET_STYLE = (ref: string): number | undefined =>
+  /^[CD]/.test(ref) ? 1 : /1$/.test(ref) ? 2 : undefined;
+
 /** The check the three undescribed-drawn-shape traps share (2026-11-12). */
 const drawnShapeFails = (r: AnalysisResult, route: RegExp): string | null => {
   const c = cat("alt_text")(r);
@@ -4241,10 +4279,135 @@ const SAMPLES: Sample[] = [
         : `graded ${r.overallScore}/${r.grade}, not 89/B`;
     },
   },
+  // ---- 2026-12-07: a budget form — the box to type in, and the hidden text ----
+  {
+    file: "synthetic-317-xlsx-empty-text-box-to-type-in.xlsx",
+    truth:
+      'A small cost sheet with the words "Notes on these costs:" and, under them, an empty text box for the person filling in the form to type into: Excel\'s own name for it ("TextBox 1"), a pale fill, an outline, nothing typed, and no mark on the shape that says it is a text box. A real budget form had seven of these, one under each narrative label. The checker counted them, correctly, and then described each as "a rectangle, line, arrow or other shape" and told the author to mark it decorative — the wrong fix for the one place a person is asked to write, and one that would hide the box from a screen reader for good. A person moving through the cells with a keyboard never lands on a floating box. The count and the score do not change: alt_text 0, WCAG 1.1.1 named. The words do: the finding and the place line must say it is an empty text box and that a cell should take its place, and must not offer the decorative mark as a way out.',
+    build: () =>
+      xlsx(
+        [
+          {
+            name: "Orchard Costs",
+            rows: [
+              ["Cost", "Amount"],
+              ["Saplings", "1,200"],
+              ["Ladders", "340"],
+              [],
+              ["Notes on these costs:"],
+            ],
+            table: { name: "Costs", ref: "A1:B3", headerRowCount: 1 },
+            shapes: EMPTY_TEXT_BOX(5),
+          },
+        ],
+        { title: "Orchard Cost Form" },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0) return `alt_text ${c?.score}, not 0 — the box was not counted`;
+      if (!hasCode(r, "alt_text", "xlsx.alt_text.empty_text_boxes"))
+        return "the finding does not say it is an empty text box";
+      if (hasCode(r, "alt_text", "xlsx.alt_text.drawn_shapes"))
+        return "the box was also described as a rectangle, line or arrow";
+      const where = linesOf(r, "alt_text", "xlsx.alt_text.where_image");
+      if (where.length !== 1) return `${where.length} place lines, not 1`;
+      const line = where[0]!;
+      if (!line.includes("Sheet “Orchard Costs”") || !line.includes("cell A6"))
+        return `the place line does not say where the box is: ${line}`;
+      if (!/use a cell instead/i.test(line)) return "the place line does not say to use a cell";
+      if (/Mark as decorative, or describe/.test(c.findings.join(" ")))
+        return "the author is told to mark a box people must fill in as decorative";
+      return names(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named against alt_text";
+    },
+  },
+  {
+    file: "synthetic-318-xlsx-notes-typed-in-a-cell-twin.xlsx",
+    truth:
+      "The same cost sheet with the fix made: the text box is gone and the notes go in a cell under the label. There is nothing drawn on the sheet, so there is no image to describe: alt_text does not apply, nothing is named against it, and the workbook grades 100/A.",
+    build: () =>
+      xlsx(
+        [
+          {
+            name: "Orchard Costs",
+            rows: [
+              ["Cost", "Amount"],
+              ["Saplings", "1,200"],
+              ["Ladders", "340"],
+              [],
+              ["Notes on these costs:"],
+              ["Ladders are replaced every third year."],
+            ],
+            table: { name: "Costs", ref: "A1:B3", headerRowCount: 1 },
+          },
+        ],
+        { title: "Orchard Cost Form" },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (c && c.score !== null) return `alt_text scored ${c.score} with nothing drawn`;
+      if (accused(r, "alt_text")) return "a criterion was named against alt_text";
+      return r.overallScore === 100 && r.grade === "A"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 100/A`;
+    },
+  },
+  {
+    file: "synthetic-319-xlsx-white-text-on-a-white-fill.xlsx",
+    truth:
+      'A three-year budget whose second and third years are not in use, "blanked" by setting their cells to white text on a white fill: the headings "Year 2" and "Year 3" and a column of zeros under each. A real budget form had 196 such cells on three sheets. Nobody looking at the sheet sees them; a screen reader reads every one aloud. The contrast is 1:1, a confirmed WCAG 1.4.3 failure, and the checker found it — and then reported "26 cell style(s) below the minimum" with no sheet and no cell, so the author had to hunt for text that cannot be seen. The score does not change (the one checked format fails: 0). The report must now name the sheet and the first cells, say how many there are, give the two colours, and say that such text is hidden from people who see the sheet and still read aloud.',
+    build: () =>
+      xlsx([{ name: "Orchard Budget", rows: ORCHARD_BUDGET_ROWS }], {
+        title: "Orchard Budget",
+        stylesXml: FONT_ON_WHITE_FILL("FFFFFFFF"),
+        styleOf: ORCHARD_BUDGET_STYLE,
+      }),
+    check: (r) => {
+      const c = cat("color_contrast")(r);
+      if (!c || c.score !== 0) return `color_contrast ${c?.score}, not 0`;
+      if (!/#FFFFFF on #FFFFFF/.test(c.findings.join(" "))) return "the colours are not named";
+      const where = linesOf(r, "color_contrast", "xlsx.color_contrast.where_text");
+      if (where.length !== 1) return `${where.length} place lines, not 1`;
+      const line = where[0]!;
+      if (!line.includes("Sheet “Orchard Budget” · cells C1, D1, C2, D2, C3, D3, C4, D4."))
+        return `the place line does not name the sheet and its eight cells: ${line}`;
+      if (!/hidden from people who see the sheet/.test(line))
+        return "the place line does not say the text is hidden from people who see the sheet";
+      if (/Year 2|Year 3/.test(line)) return "the place line quotes a cell's text";
+      return names(r, "1.4.3", "color_contrast")
+        ? null
+        : "1.4.3 was not named against color_contrast";
+    },
+  },
+  {
+    file: "synthetic-320-xlsx-dark-text-on-a-white-fill-twin.xlsx",
+    truth:
+      "The same budget with the two years in near-black (#1F1F1F) on the same white fill. The one checked format passes: color_contrast 100, no place line, nothing named against it, 100/A. It must never score below its white-on-white twin.",
+    build: () =>
+      xlsx([{ name: "Orchard Budget", rows: ORCHARD_BUDGET_ROWS }], {
+        title: "Orchard Budget",
+        stylesXml: FONT_ON_WHITE_FILL("FF1F1F1F"),
+        styleOf: ORCHARD_BUDGET_STYLE,
+      }),
+    check: (r) => {
+      const c = cat("color_contrast")(r);
+      if (!c || c.score !== 100) return `color_contrast ${c?.score}, not 100`;
+      if (hasCode(r, "color_contrast", "xlsx.color_contrast.where_text"))
+        return "a place line was written for text that passes";
+      if (accused(r, "color_contrast")) return "a criterion was named against color_contrast";
+      return r.overallScore === 100 && r.grade === "A"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 100/A`;
+    },
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-319-xlsx-white-text-on-a-white-fill.xlsx",
+    good: "synthetic-320-xlsx-dark-text-on-a-white-fill-twin.xlsx",
+    category: "color_contrast",
+  },
   {
     bad: "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx",
     good: "synthetic-314-docx-letterhead-line-above-the-first-heading.docx",
@@ -4428,6 +4591,22 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx": {
     label: "Word: a look-alike line after the first real heading — still scored",
     chip: "caught",
+  },
+  "synthetic-317-xlsx-empty-text-box-to-type-in.xlsx": {
+    label: "Excel: an empty text box people must type in — named as one, not as decoration",
+    chip: "bug",
+  },
+  "synthetic-318-xlsx-notes-typed-in-a-cell-twin.xlsx": {
+    label: "Excel: the same form with a cell to type in",
+    chip: "held",
+  },
+  "synthetic-319-xlsx-white-text-on-a-white-fill.xlsx": {
+    label: "Excel: white text on a white fill — the report names the sheet and cells",
+    chip: "bug",
+  },
+  "synthetic-320-xlsx-dark-text-on-a-white-fill-twin.xlsx": {
+    label: "Excel: the same budget in near-black on the white fill",
+    chip: "held",
   },
   "synthetic-312-docx-two-undescribed-pictures-in-one-group.docx": {
     label: "Word: two undescribed pictures in one group — each named, not both called the group",

@@ -1,6 +1,6 @@
 {
-  "count": 132,
-  "generated": "2026-12-04",
+  "count": 136,
+  "generated": "2026-12-07",
   "items": [
     {
       "file": "synthetic-101-docx-bold-fake-headings.docx",
@@ -663,6 +663,26 @@
       "file": "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx",
       "label": "Word: a look-alike line after the first real heading — still scored",
       "chip": "caught"
+    },
+    {
+      "file": "synthetic-317-xlsx-empty-text-box-to-type-in.xlsx",
+      "label": "Excel: an empty text box people must type in — named as one, not as decoration",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-318-xlsx-notes-typed-in-a-cell-twin.xlsx",
+      "label": "Excel: the same form with a cell to type in",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-319-xlsx-white-text-on-a-white-fill.xlsx",
+      "label": "Excel: white text on a white fill — the report names the sheet and cells",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-320-xlsx-dark-text-on-a-white-fill-twin.xlsx",
+      "label": "Excel: the same budget in near-black on the white fill",
+      "chip": "held"
     }
   ]
 }

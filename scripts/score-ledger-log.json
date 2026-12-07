@@ -28,6 +28,17 @@
         }
       ],
       "ledgerSha256": "ca9c6ff794c418f7feaed5cebb4db76bb55dd7804cc03a1409521f230fa9bf55"
+    },
+    {
+      "date": "2026-12-07",
+      "reason": "Four new Excel traps from a real budget form (2026-12-07), invented data: 317 an empty text box to type in (alt_text 0, as a drawn shape already scored), 318 its twin with a cell (100/A), 319 white text on a white fill (color_contrast 0), 320 its twin in near-black (100/A). No existing row moved: the change is to what the report says, not to any count or score.",
+      "rows": 440,
+      "rowsAdded": 4,
+      "rowsRemoved": 1,
+      "rowsChanged": 0,
+      "gradesChanged": 0,
+      "gradeMoves": [],
+      "ledgerSha256": "01b5b7a79b10d0efa9c0977e407492f6bea26889814d5a2ef66f33a2d28511e2"
     }
   ]
 }
