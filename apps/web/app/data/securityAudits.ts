@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.192.2",
+    meta: "Reviewed <strong>2026-12-07</strong> &middot; scope: what the browser tab keeps between page loads.",
+    body: [
+      {
+        kind: "p",
+        html: "A report you had finished with could appear again if you reopened a closed tab. The page keeps the report you are looking at in your own browser, in that one tab, so that a reload does not lose it, and a browser gives that back to a tab it reopens. It was shown only in your own browser: it was never sent anywhere, and nobody else could see it. Fixed: the page now removes it when the tab has been away from this site for more than one minute, whether it is one report or a whole batch. A reload, or a short look at the Status page, still keeps your report. To do this the tab keeps one more thing, the time you last left a page of this site, which the policy (section 8) now lists. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.192.1",
     meta: "Reviewed <strong>2026-12-04</strong> &middot; scope: saved-report retention, the sample report, and the three public descriptions of the service.",
     body: [

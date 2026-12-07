@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.192.2] - 2026-12-07
+
+### Fixed
+
+- **Every visit starts empty.** A report from an earlier visit could be shown again when a closed tab was reopened. The page keeps the current report (or a finished batch) in the tab's `sessionStorage` so a reload does not lose it, and a browser gives that store back to a tab it reopens or duplicates. The page now records the time it is left (`pagehide`) and, on each page load, removes the stored report, batch, earlier report and running-check reference when the tab has been away from the site for more than one minute, or when no leaving time was recorded (`BROWSER_SESSION.AWAY_LIMIT_MS` in `audit.config.ts`, `utils/visitFreshness.ts`, `plugins/visitFreshness.client.ts`). A reload or a short trip to the Status page keeps the report. Data-retention policy v1.31 corrects § 8, which said the browser empties the store when the tab closes, and lists the one new number the tab keeps. Announcement added.
+
+### Security
+
+- `minimatch` 11.0.8 → 11.0.10 by override (GHSA-3924-r96c-gp9w, low; build-time only, through nitropack).
+
+### Notes
+
+- Tests 6,712 across 382 files (API 3,733 · Web 2,775 · CLI 204).
+
 ## [1.192.1] - 2026-12-04
 
 ### Changed

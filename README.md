@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.192.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6705%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.192.2-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6712%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1383,7 +1383,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**6,705 tests** across 381 test files (API 3,735 · Web 2,766 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**6,712 tests** across 382 test files (API 3,733 · Web 2,775 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -2126,12 +2126,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.192.1 — 2026-12-04 · Two saved reports a document, a current sample, and pages checked against the code (saved-report retention, the sample report, and the three public descriptions of the service)
+### v1.192.2 — 2026-12-07 · Every visit starts empty (what the browser tab keeps between page loads)
 
-No new attack surface; one integrity point found and closed before release. The first form of the two-reports rule counted rows, and an automated review of that commit pointed out that anyone able to add a row for a document could push an older report out (`/api/bulk-from-inventory` added one per call). The rule now counts engine versions, which a caller cannot make up; several reports from one version are all kept; the bulk route reuses an existing report; page audits record their version, so requests arriving together cannot each add a 'version'. A report stored before versions were recorded counts as a version of its own: nothing can add one of those any more. Migration 20 adds an index so the sweep chooses without reading a report. The sample report was regenerated from the same public document with the neutral file name, no author and no seal. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,705 green. Lint, format check, typecheck and build are green; 6,705 tests pass.
+Privacy fix, found by the owner in use. The report kept in a tab's `sessionStorage` was restored by the browser with a reopened or duplicated tab, so a later user of the same browser profile could be shown an earlier report. It was never sent anywhere and no other visitor, origin or computer could read it; the server's storage is unchanged. Fixed: the store is emptied on any page load that follows more than one minute away from the site, and when no leaving time exists (duplicated tab, crash). A finished single report previously had no age limit at all. New client-side storage, disclosed in policy v1.31: one timestamp (`fa:left-at:v1`), per tab, sent nowhere. Verified in Chrome against a real upload: reload kept the report, a 3-second trip to /status kept it, 65 seconds away came back empty with nothing left in the store. The scan for this release first reported one low advisory, GHSA-3924-r96c-gp9w in `minimatch` 11.0.8, reached only at build time through nitropack; it is closed by an override to 11.0.10 (11.0.11 was published the same day and is inside the minimum release age). `pnpm audit --prod` after that: no known advisories in production dependencies. Lint, format check, typecheck and build are green; 6,712 tests pass.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.192.1 — 2026-12-04 · Two saved reports a document, a current sample, and pages checked against the code (saved-report retention, the sample report, and the three public descriptions of the service)
+
+No new attack surface; one integrity point found and closed before release. The first form of the two-reports rule counted rows, and an automated review of that commit pointed out that anyone able to add a row for a document could push an older report out (`/api/bulk-from-inventory` added one per call). The rule now counts engine versions, which a caller cannot make up; several reports from one version are all kept; the bulk route reuses an existing report; page audits record their version, so requests arriving together cannot each add a 'version'. A report stored before versions were recorded counts as a version of its own: nothing can add one of those any more. Migration 20 adds an index so the sweep chooses without reading a report. The sample report was regenerated from the same public document with the neutral file name, no author and no seal. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,705 green. Lint, format check, typecheck and build are green; 6,705 tests pass.
 
 ### v1.192.0 — 2026-12-04 · A full review from seven sides, and what it found (the whole service: grading, security, privacy, the website, the tests and operations)
 
