@@ -284,6 +284,18 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "fresh-visit-2026-12-07",
+    badge: "Fixed",
+    summary:
+      "Every visit now starts with an empty page. A report from an earlier visit is no longer shown again when a closed tab is reopened.",
+    text: "Every visit now starts with an empty page. A report from an earlier visit is no longer shown again when a closed tab is reopened. The page keeps the report you are looking at in your own browser, in that one tab, so that a reload does not lose it. A browser gives that back to a tab it reopens, so a report you had finished with could appear again later, in your browser only. Nobody else could see it. The page now removes it when the tab has been away from this site for more than one minute: one report or a whole batch. A reload, or a short look at the Status page, still keeps your report.",
+    linkText: "What your browser keeps",
+    linkTo: "/data-retention#stored",
+    linkExternal: false,
+    wcagRefs: [],
+    date: "December 7, 2026",
+  },
+  {
     id: "full-review-2026-12-04",
     badge: "Fixed",
     summary:
@@ -3728,6 +3740,31 @@ export const UPLOAD_GUARD = {
    * SAFE TO CHANGE: Yes — keep it at or above ANALYSIS.MAX_FILE_SIZE_MB.
    */
   MAX_HELD_BYTES_PER_CALLER: 75 * 1024 * 1024,
+} as const;
+
+// ---------------------------------------------------------------------------
+// WHAT A BROWSER TAB KEEPS
+// ---------------------------------------------------------------------------
+// What a visitor's own browser tab keeps between page loads (the current
+// report, a finished batch — apps/web/app/utils/auditSession.ts and its
+// neighbours). Nothing here concerns the server.
+// ---------------------------------------------------------------------------
+export const BROWSER_SESSION = {
+  /**
+   * How long a tab may be away from this site and still find its report when
+   * it comes back. A reload or a short look at the Status page is inside it;
+   * a tab that was closed and reopened later is not, and starts empty.
+   *
+   * Why (owner, 2026-12-07): a browser keeps a closed tab's session storage so
+   * it can reopen the tab, so a report from an earlier visit came back. "I
+   * want every visit to start fresh."
+   *
+   * SAFE TO CHANGE: Yes, but it is a decision — visitFreshness.test.ts writes
+   * the number out a second time. Longer shows old reports for longer;
+   * shorter loses the report of someone who reads the Status page and
+   * returns. apps/web/app/utils/visitFreshness.ts has the whole rule.
+   */
+  AWAY_LIMIT_MS: 60 * 1000,
 } as const;
 
 // ---------------------------------------------------------------------------

@@ -4,7 +4,7 @@
  *
  * Same bargain as utils/auditSession.ts, and the same kind of data: one
  * report's JSON in sessionStorage, per tab, never sent anywhere, cleared by
- * the browser when the tab closes and by the page on Reset. Guarded
+ * utils/visitFreshness.ts after a minute away and by the page on Reset. Guarded
  * throughout; a refused write only means the comparison does not survive a
  * reload.
  */

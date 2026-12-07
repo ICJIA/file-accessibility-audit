@@ -9,8 +9,10 @@
  * load) threw them away and the visitor had to upload the file again. This
  * module is the ~200 bytes of persistence that closes that gap.
  *
- * WHAT IS STORED, AND WHERE. sessionStorage, per tab, cleared by the browser
- * when the tab closes. Two shapes: a RUNNING audit (job id, bearer token,
+ * WHAT IS STORED, AND WHERE. sessionStorage, per tab. The browser does NOT
+ * reliably empty it when the tab closes (a reopened or duplicated tab gets it
+ * back), so utils/visitFreshness.ts empties it when the tab has been away for
+ * more than a minute. Two shapes: a RUNNING audit (job id, bearer token,
  * filename) and a FINISHED one (the report JSON, ~75-100 KB on real agency
  * documents). Nothing is sent anywhere — the server's own posture is
  * unchanged, and it still deletes a finished job the moment a page collects

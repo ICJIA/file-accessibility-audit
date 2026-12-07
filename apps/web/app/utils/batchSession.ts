@@ -2,8 +2,9 @@
  * Keeping a finished BATCH across a page load — the batch twin of
  * utils/auditSession.ts, and the same bargain.
  *
- * WHAT IS STORED, AND WHERE. sessionStorage: per tab, cleared by the browser
- * when the tab closes, never sent anywhere. The finished reports' JSON and
+ * WHAT IS STORED, AND WHERE. sessionStorage: per tab, never sent anywhere,
+ * emptied by utils/visitFreshness.ts when the tab has been away for more than
+ * a minute (the browser itself gives a reopened tab its store back). The finished reports' JSON and
  * each file's name and size — the same kind of thing auditSession already
  * keeps for a single report, for the same reason (the server keeps nothing,
  * so this tab is the only place the reports exist). No file contents: the

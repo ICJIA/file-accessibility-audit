@@ -175,9 +175,16 @@
       <p class="text-xs text-[var(--text-secondary)] mb-3">
         So that visiting the status page — or any other link — no longer throws away an audit in
         progress, this site now remembers the current audit in your browser&rsquo;s
-        <strong>session storage</strong>. That is a per-tab store the browser empties when the tab
-        closes. It is written by the page you are on, it is never sent anywhere, and no other
-        website can read it.
+        <strong>session storage</strong>. That is a store kept for one tab. It is written by the
+        page you are on, it is never sent anywhere, and no other website can read it.
+      </p>
+      <p class="text-xs text-[var(--text-secondary)] mb-3" data-testid="browser-storage-away-limit">
+        A browser does not always empty that store when a tab closes: it keeps it so that it can
+        reopen the tab (&ldquo;Reopen closed tab&rdquo;, or starting again where you left off), and
+        a duplicated tab starts with a copy. So this site empties it itself (since policy v1.31).
+        When a tab comes back to this site after more than one minute away, the audit data listed
+        below is removed before the page is shown, and the visit starts empty. A reload, or a short
+        look at another page, keeps the report.
       </p>
       <ul class="space-y-1.5 text-xs text-[var(--text-secondary)] list-disc list-inside">
         <li>
@@ -203,6 +210,11 @@
           happened, so the page can say so (listed here since 2026-11-30)
         </li>
         <li>
+          The time you last left a page of this site: one number, kept so the page can tell a reload
+          from a tab reopened later (new in policy v1.31). It is replaced each time you leave and
+          removed each time a page loads
+        </li>
+        <li>
           Two small preferences are kept in the browser&rsquo;s <strong>local storage</strong>,
           which — unlike session storage — outlasts the tab (listed here since 2026-11-30): the
           identifiers of the announcement banners you have dismissed, so they stay dismissed, and
@@ -217,12 +229,13 @@
           the audit data above, not for this text (new in policy v1.24)
         </li>
         <li>
-          Cleared when: the tab closes, you start another audit, you clear the results, or the app
-          is updated to a new version. The earlier report kept for a comparison is cleared when you
-          hide the comparison, check a file with a different name, close the tab, or the app is
-          updated. Separately, the page holds the most recent report in its own memory (not in the
-          store) until the tab closes or reloads; that is what lets &ldquo;reset, then upload the
-          fixed file&rdquo; show what changed
+          Cleared when: the tab has been away from this site for more than one minute, you start
+          another audit, you clear the results, or the app is updated to a new version. The earlier
+          report kept for a comparison is cleared when you hide the comparison, check a file with a
+          different name, stay away for more than one minute, or the app is updated. Separately, the
+          page holds the most recent report in its own memory (not in the store) until the tab
+          closes or reloads; that is what lets &ldquo;reset, then upload the fixed file&rdquo; show
+          what changed
         </li>
         <li>
           The uploaded file itself is never put there — it is not storable, and the server has

@@ -6,6 +6,16 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.31 · 2026-12-07</strong> — § 8 said the browser empties a tab&rsquo;s session
+        storage when the tab closes. That is not always so: a browser keeps it so that it can reopen
+        the tab, and a report from an earlier visit could be shown again in that browser. Nobody
+        else could see it; it never left the browser. Since tool v1.192.2 the site empties the store
+        itself when a tab comes back after more than one minute away: a single report, a whole
+        batch, the earlier report of a comparison and the identifier of a check still running. To do
+        that the tab keeps one more thing, the time it last left a page of this site, which § 8 now
+        lists. This keeps less, for a shorter time.
+      </li>
+      <li>
         <strong>v1.30 · 2026-12-04</strong> — Corrections after a privacy review that put marker
         text in test documents and then searched everything the service can write. (1) §§ 1, 2 and
         7a said an audit never writes to disk. A PDF's working copies are written to a private
