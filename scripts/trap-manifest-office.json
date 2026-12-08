@@ -1,5 +1,5 @@
 {
-  "count": 139,
+  "count": 140,
   "generated": "2026-12-08",
   "items": [
     {
@@ -692,6 +692,11 @@
     {
       "file": "synthetic-323-xlsx-marked-empty-text-box-that-draws-nothing.xlsx",
       "label": "Excel: an empty text box with no fill and no outline — nothing there, not counted",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-324-pptx-empty-text-box-that-draws-nothing.pptx",
+      "label": "PowerPoint: an empty text box with no fill and no outline — nothing there, not counted",
       "chip": "held"
     },
     {

@@ -4482,6 +4482,28 @@ const SAMPLES: Sample[] = [
     },
   },
   {
+    file: "synthetic-324-pptx-empty-text-box-that-draws-nothing.pptx",
+    truth:
+      "A slide with a title, a line of body text, and one leftover: a text box (Insert → Text Box) that somebody clicked into being and never typed in. It has no fill and no outline, as a new PowerPoint text box has, so it paints nothing: nobody who sees the slide can tell it is there. It is not an image and not a shape that needs a description, and a careful author would have no way to know it needed one. It must not be counted: alt_text does not apply, nothing is named against it, 100/A. This pins PowerPoint's rule that an empty text box which draws nothing is left out (the side of the rule nobody disputes; whether one WITH a fill or an outline should count, as in Excel since 2026-12-07, is a separate decision that has not been taken).",
+    build: () =>
+      pptx([
+        SLIDE_TITLE("Orchard Plan") +
+          SLIDE_BODY("Forty saplings go in along the north fence this spring.") +
+          SLIDE_TEXT_BOX(7, "", 838200, 4200000, 4000000, 600000).replace(
+            "<a:p></a:p>",
+            '<a:p><a:endParaRPr lang="en-US"/></a:p>',
+          ),
+      ]),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (c && c.score !== null) return `alt_text scored ${c.score} for a box that draws nothing`;
+      if (accused(r, "alt_text")) return "a criterion was named against alt_text";
+      return r.overallScore === 100 && r.grade === "A"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 100/A`;
+    },
+  },
+  {
     file: "synthetic-321-xlsx-white-text-in-hidden-columns-twin.xlsx",
     truth:
       "The white-on-white budget of synthetic-319 with the ordinary fix made: the two unused years are still there, still white on white, and their columns are hidden (Home → Format → Hide & Unhide). Text in a hidden column is shown to nobody, and Excel's own cell movement steps over it, so there is no text whose contrast anyone can judge — the rule the checker has always applied to a hidden sheet, and since 2026-12-07 (owner decision) to a hidden row or column. Until then hiding the columns did not clear the finding, and the report could only say 'delete them'. Nothing is checked and nothing is named: color_contrast is not a failure, no place line is written, and the workbook grades 100/A. It must never score below synthetic-319.",
@@ -4732,6 +4754,10 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
     label:
       "Excel: an empty text box with a fill, marked as a text box — counted like the rectangle it looks like",
     chip: "bug",
+  },
+  "synthetic-324-pptx-empty-text-box-that-draws-nothing.pptx": {
+    label: "PowerPoint: an empty text box with no fill and no outline — nothing there, not counted",
+    chip: "held",
   },
   "synthetic-323-xlsx-marked-empty-text-box-that-draws-nothing.xlsx": {
     label: "Excel: an empty text box with no fill and no outline — nothing there, not counted",

@@ -50,6 +50,17 @@
       "gradesChanged": 0,
       "gradeMoves": [],
       "ledgerSha256": "d361dd8688722b57566df4f03296578bf5cb2d013400b661bfc505265c725ae4"
+    },
+    {
+      "date": "2026-12-08",
+      "reason": "One trap row added: synthetic-324, a PowerPoint slide with an empty text box that has no fill and no outline (100/A). It pins the existing rule; no engine change and no existing row moved.",
+      "rows": 444,
+      "rowsAdded": 1,
+      "rowsRemoved": 0,
+      "rowsChanged": 0,
+      "gradesChanged": 0,
+      "gradeMoves": [],
+      "ledgerSha256": "4ba98e62f1257a46e9b7516ba85be1885398263442c1a8a106e50f648484eb7b"
     }
   ]
 }
