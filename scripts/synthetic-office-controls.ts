@@ -4484,7 +4484,7 @@ const SAMPLES: Sample[] = [
   {
     file: "synthetic-324-pptx-empty-text-box-that-draws-nothing.pptx",
     truth:
-      "A slide with a title, a line of body text, and one leftover: a text box (Insert → Text Box) that somebody clicked into being and never typed in. It has no fill and no outline, as a new PowerPoint text box has, so it paints nothing: nobody who sees the slide can tell it is there. It is not an image and not a shape that needs a description, and a careful author would have no way to know it needed one. It must not be counted: alt_text does not apply, nothing is named against it, 100/A. This pins PowerPoint's rule that an empty text box which draws nothing is left out (the side of the rule nobody disputes; whether one WITH a fill or an outline should count, as in Excel since 2026-12-07, is a separate decision that has not been taken).",
+      "A slide with a title, a line of body text, and one leftover: a text box (Insert → Text Box) that somebody clicked into being and never typed in. It has no fill and no outline, as a new PowerPoint text box has, so it paints nothing: nobody who sees the slide can tell it is there. It is not an image and not a shape that needs a description, and a careful author would have no way to know it needed one. It must not be counted: alt_text does not apply, nothing is named against it, 100/A. This pins the side of PowerPoint's rule that did not change on 2026-12-08: an empty text box which draws nothing is left out. Its twin with a fill and an outline is synthetic-325.",
     build: () =>
       pptx([
         SLIDE_TITLE("Orchard Plan") +
@@ -4501,6 +4501,36 @@ const SAMPLES: Sample[] = [
       return r.overallScore === 100 && r.grade === "A"
         ? null
         : `graded ${r.overallScore}/${r.grade}, not 100/A`;
+    },
+  },
+  {
+    file: "synthetic-325-pptx-empty-text-box-with-a-fill.pptx",
+    truth:
+      "The slide of synthetic-324 with one difference: the empty text box has a pale fill and a thin outline. Now everybody who sees the slide sees a box with nothing in it, and a screen reader finds an object with no text and no description — it cannot say what the box is or whether something is missing from it. Until 2026-12-08 PowerPoint's text-box mark alone kept such a box from being counted, while the identical box without the mark was counted as a drawn shape: two slides that look alike graded A and D. The rule is now what is on the slide (owner decision; Excel has worked this way since 2026-12-07): alt_text 0, WCAG 1.1.1 named, the report says it is an empty text box on slide 1 and gives the fixes — delete it, type in it, or mark it decorative.",
+    build: () =>
+      pptx([
+        SLIDE_TITLE("Orchard Plan") +
+          SLIDE_BODY("Forty saplings go in along the north fence this spring.") +
+          SLIDE_TEXT_BOX(7, "", 838200, 4200000, 4000000, 600000)
+            .replace("<a:p></a:p>", '<a:p><a:endParaRPr lang="en-US"/></a:p>')
+            .replace(
+              "<a:noFill/></p:spPr>",
+              '<a:solidFill><a:srgbClr val="DCE6F1"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></p:spPr>',
+            ),
+      ]),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0)
+        return `alt_text ${c?.score}, not 0 — the filled box was not counted`;
+      if (!hasCode(r, "alt_text", "pptx.alt_text.empty_text_boxes"))
+        return "the finding does not say it is an empty text box";
+      if (hasCode(r, "alt_text", "pptx.alt_text.drawn_shapes"))
+        return "the box was also described as a rectangle, line or arrow";
+      const where = linesOf(r, "alt_text", "pptx.alt_text.where_image");
+      if (where.length !== 1 || !/Slide 1/.test(where[0]!) || !where[0]!.includes("TextBox 7"))
+        return `the place line does not say where the box is: ${where.join(" | ")}`;
+      if (/use a cell/.test(where[0]!)) return "a slide was given Excel's advice";
+      return names(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named against alt_text";
     },
   },
   {
@@ -4539,6 +4569,11 @@ const SAMPLES: Sample[] = [
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-325-pptx-empty-text-box-with-a-fill.pptx",
+    good: "synthetic-324-pptx-empty-text-box-that-draws-nothing.pptx",
+    category: "alt_text",
+  },
   {
     bad: "synthetic-322-xlsx-marked-empty-text-box-with-a-fill.xlsx",
     good: "synthetic-323-xlsx-marked-empty-text-box-that-draws-nothing.xlsx",
@@ -4753,6 +4788,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   "synthetic-322-xlsx-marked-empty-text-box-with-a-fill.xlsx": {
     label:
       "Excel: an empty text box with a fill, marked as a text box — counted like the rectangle it looks like",
+    chip: "bug",
+  },
+  "synthetic-325-pptx-empty-text-box-with-a-fill.pptx": {
+    label:
+      "PowerPoint: an empty text box with a fill — counted like the rectangle it looks like, with its own fix",
     chip: "bug",
   },
   "synthetic-324-pptx-empty-text-box-that-draws-nothing.pptx": {

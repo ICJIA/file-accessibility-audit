@@ -41,6 +41,7 @@ const imagePlace = (i: {
   sheet?: string;
   cell?: string;
   drawnShape?: boolean;
+  emptyTextBox?: boolean;
 }): OfficeLocation => ({
   kind: "image",
   ...(i.slide ? { slide: i.slide } : {}),
@@ -50,6 +51,7 @@ const imagePlace = (i: {
   ...(i.section ? { section: i.section } : {}),
   ...(i.location ? { part: i.location } : {}),
   ...(i.drawnShape ? { drawn: true } : {}),
+  ...(i.emptyTextBox ? { textBox: true } : {}),
 });
 
 import { drawnShapeFinding } from "../ooxml.js";
@@ -486,7 +488,20 @@ function scorePptxAltText(a: PptxAnalysis): CategoryResult {
     findings.push(...officeWhereFindings("pptx", "alt_text", missing.map(imagePlace)));
     const placeholders = placeholderAltFinding(missing);
     if (placeholders) findings.push(fd("pptx.alt_text.placeholder_alt")(placeholders));
-    const drawnShapes = drawnShapeFinding(missing, "PowerPoint");
+    // An empty text box is told apart from other drawn shapes (2026-12-08):
+    // the usual fix is to type in it or delete it, not to describe it.
+    const boxes = missing.filter((i) => i.emptyTextBox).length;
+    if (boxes > 0) {
+      findings.push(
+        fd("pptx.alt_text.empty_text_boxes", {
+          count: boxes,
+        })`${boxes} of them ${boxes === 1 ? "is an empty text box" : "are empty text boxes"} — a box with a fill or an outline and nothing typed in it. People who see the slide see a box; a screen reader finds an object with no text and no description, and cannot tell its user what it is or whether something is missing. If it is left over, delete it: click its edge and press Delete (Home → Arrange → Selection Pane lists every object on the slide and shows the ones that are hard to click). If text belongs in it, type the text. If the box is only there to be looked at (a panel, a frame, a colored band), right-click its edge → View Alt Text → Mark as decorative. If it is a space for people to write in on a printed handout, describe it instead, for example "Space to write your answer".`,
+      );
+    }
+    const drawnShapes = drawnShapeFinding(
+      missing.filter((i) => !i.emptyTextBox),
+      "PowerPoint",
+    );
     if (drawnShapes) findings.push(fd("pptx.alt_text.drawn_shapes")(drawnShapes));
   }
   return pptxCategory(

@@ -1114,3 +1114,32 @@ export const EXCEL_INDEXED_PALETTE: readonly string[] = [
   "000000",
   "FFFFFF",
 ];
+
+/**
+ * Does a shape paint anything of its own: a fill, or an outline? Read from
+ * what the shape says (spPr), and where it says nothing, from the theme
+ * style it points at (a fillRef or lnRef whose idx is above 0). An effect
+ * alone (a shadow) is not counted.
+ */
+export function drawsSomething(sp: PONode): boolean {
+  const spPr = firstChild(sp, "spPr");
+  const style = firstChild(sp, "style");
+  const styleIdx = (ref: string): boolean => {
+    const el = style ? firstChild(style, ref) : undefined;
+    const idx = el ? Number(attrOf(el, "idx")) : 0;
+    return Number.isFinite(idx) && idx > 0;
+  };
+  const FILLS = ["solidFill", "gradFill", "pattFill", "blipFill"];
+  const painted = (el: PONode | undefined): boolean | null => {
+    if (!el) return null;
+    if (firstChild(el, "noFill")) return false;
+    return FILLS.some((f) => firstChild(el, f)) ? true : null;
+  };
+  const fill = painted(spPr) ?? styleIdx("fillRef");
+  const ln = spPr ? firstChild(spPr, "ln") : undefined;
+  const line = painted(ln) ?? styleIdx("lnRef");
+  return fill || line;
+}
+
+/** The name Excel gives a text box it inserts: "TextBox 1", "Text Box 4". */
+export const EMPTY_TEXT_BOX_NAME = /^\s*text\s?box\b/i;

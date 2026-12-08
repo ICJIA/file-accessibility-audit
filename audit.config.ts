@@ -284,6 +284,18 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "pptx-empty-text-box-2026-12-08",
+    badge: "Changed",
+    summary:
+      "On a PowerPoint slide, an empty text box with a fill or an outline now counts as an object with no description. The report says where it is and how to fix it.",
+    text: "On a PowerPoint slide, an empty text box with a fill or an outline now counts as an object with no description. The report says where it is and how to fix it. People who see the slide see a box; a screen reader finds an object with no text and no description. The fix is usually to delete the box, to type in it, or to mark it as decorative. An empty text box with no fill and no outline paints nothing and is still left out. Excel has worked this way since December 7. A deck checked again may grade differently, and the report says why.",
+    linkText: "Check a document",
+    linkTo: "/",
+    linkExternal: false,
+    wcagRefs: [{ sc: "1.1.1", name: "Non-text Content", slug: "non-text-content" }],
+    date: "December 8, 2026",
+  },
+  {
     id: "excel-hidden-and-boxes-2026-12-07",
     badge: "Changed",
     summary:

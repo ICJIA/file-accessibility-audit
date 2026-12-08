@@ -1,5 +1,5 @@
 {
-  "count": 140,
+  "count": 141,
   "generated": "2026-12-08",
   "items": [
     {
@@ -698,6 +698,11 @@
       "file": "synthetic-324-pptx-empty-text-box-that-draws-nothing.pptx",
       "label": "PowerPoint: an empty text box with no fill and no outline — nothing there, not counted",
       "chip": "held"
+    },
+    {
+      "file": "synthetic-325-pptx-empty-text-box-with-a-fill.pptx",
+      "label": "PowerPoint: an empty text box with a fill — counted like the rectangle it looks like, with its own fix",
+      "chip": "bug"
     },
     {
       "file": "synthetic-321-xlsx-white-text-in-hidden-columns-twin.xlsx",

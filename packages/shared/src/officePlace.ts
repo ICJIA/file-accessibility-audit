@@ -96,6 +96,9 @@ export function officeAction(loc: OfficeLocation, format: OfficeFormat): string 
         : "";
     return `${pair}Change the font color or the fill so the text can be read${hidden}`;
   }
+  if (loc.kind === "image" && loc.textBox && format === "pptx") {
+    return "An empty text box with a fill or an outline. If it is left over, click its edge and press Delete. If text belongs in it, type the text. If it is only there to be looked at, right-click its edge → View Alt Text → Mark as decorative";
+  }
   if (loc.kind === "image" && loc.textBox) {
     return "An empty text box. If people are meant to type here, use a cell instead (merge cells and turn on Wrap Text): a person moving through the cells with a keyboard or a screen reader does not reach a floating box. If it is not needed, delete it. Do not mark a box people must fill in as decorative";
   }

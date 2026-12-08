@@ -143,6 +143,11 @@ export const PPTX_FINDING_CODES = defineFindingCodes({
     "Some of the undescribed images are drawn shapes with no text.",
     ["1.1.1"],
   ],
+  "pptx.alt_text.empty_text_boxes": [
+    "failure",
+    "Some of the undescribed objects are empty text boxes with a fill or an outline.",
+    ["1.1.1"],
+  ],
 
   // Reading order
   "pptx.reading_order.not_assessed_no_titled_slides": [

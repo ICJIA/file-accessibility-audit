@@ -42,6 +42,8 @@ import {
   relationshipIdsOf,
   resolveRelTarget,
   TEXTLESS_SHAPE_NEEDS_ALT,
+  drawsSomething,
+  EMPTY_TEXT_BOX_NAME,
   hasPictureFill,
 } from "./ooxml.js";
 
@@ -92,6 +94,9 @@ export interface PptxAnalysis {
     /** A plain drawn shape with no text and no picture fill (2026-11-12) —
      *  see TEXTLESS_SHAPE_NEEDS_ALT in ooxml.ts. Absent on pictures. */
     drawnShape?: boolean;
+    /** A drawn shape that is an empty text box (2026-12-08): marked as one,
+     *  or carrying PowerPoint's name for one, with a fill or an outline. */
+    emptyTextBox?: boolean;
     /** Where it is (2026-12-03): the slide, and the name PowerPoint shows in
      *  the Selection Pane. For "Where to fix it" only. */
     slide?: number;
@@ -1594,11 +1599,22 @@ function shapeImageProps(sp: PONode): PONode | null {
   const nvPr = firstChild(nv, "nvPr");
   if (nvPr && firstChild(nvPr, "ph")) return null; // an (empty) placeholder
   if (xsdBoolean(attrOf(cNvPr, "hidden")) === true) return null; // not drawn
-  const cNvSpPr = firstChild(nv, "cNvSpPr");
-  if (cNvSpPr && xsdBoolean(attrOf(cNvSpPr, "txBox")) === true) return null; // an empty text box draws nothing
   if (textOf(sp).trim().length > 0) return null; // text is text
+  // An empty text box that draws nothing — no fill, no outline — is not there
+  // for anyone. One that draws something looks exactly like a rectangle and is
+  // counted like one (owner decision 2026-12-08, as Excel since 2026-12-07).
+  // Until then a marked box was never counted, so of two slides that look
+  // alike one was told its box needed a description and the other nothing.
+  if (isMarkedTextBox(sp) && !drawsSomething(sp)) return null;
   if (!hasPictureFill(firstChild(sp, "spPr")) && !TEXTLESS_SHAPE_NEEDS_ALT) return null;
   return cNvPr;
+}
+
+/** Does the shape carry the mark PowerPoint puts on a text box it inserts? */
+function isMarkedTextBox(sp: PONode): boolean {
+  const nv = firstChild(sp, "nvSpPr");
+  const cNvSpPr = nv ? firstChild(nv, "cNvSpPr") : undefined;
+  return !!cNvSpPr && xsdBoolean(attrOf(cNvSpPr, "txBox")) === true;
 }
 
 /** An object's name as the Selection Pane shows it, cut for a report. */
@@ -1638,8 +1654,21 @@ function collectSlideContent(
     const cNvPr = isConnector ? connectorProps(shape) : shapeImageProps(shape);
     if (!cNvPr) continue;
     const plain = isConnector || !hasPictureFill(firstChild(shape, "spPr"));
+    // An empty text box is told apart from other drawn shapes: its fix is
+    // to type in it or delete it, not to describe it.
+    const box =
+      plain &&
+      !isConnector &&
+      (isMarkedTextBox(shape) || EMPTY_TEXT_BOX_NAME.test(attrOf(cNvPr, "name") ?? ""));
     analysis.images.push(
-      named({ ...drawingAltText(cNvPr), ...(plain ? { drawnShape: true } : {}) }, cNvPr),
+      named(
+        {
+          ...drawingAltText(cNvPr),
+          ...(plain ? { drawnShape: true } : {}),
+          ...(box ? { emptyTextBox: true } : {}),
+        },
+        cNvPr,
+      ),
     );
   }
   for (const pic of standalonePics) {

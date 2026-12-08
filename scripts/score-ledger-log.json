@@ -61,6 +61,17 @@
       "gradesChanged": 0,
       "gradeMoves": [],
       "ledgerSha256": "4ba98e62f1257a46e9b7516ba85be1885398263442c1a8a106e50f648484eb7b"
+    },
+    {
+      "date": "2026-12-08",
+      "reason": "Owner decision of 2026-12-08: PowerPoint follows Excel — an empty text box that carries the txBox mark counts when it draws a fill or an outline. One trap row added (325, 69/D or as scored). No existing row moved: the nine real control decks hold 130 text boxes, 8 empty, none with a fill or outline.",
+      "rows": 445,
+      "rowsAdded": 1,
+      "rowsRemoved": 0,
+      "rowsChanged": 0,
+      "gradesChanged": 0,
+      "gradeMoves": [],
+      "ledgerSha256": "b54fc6058bbfee28f0d58b1c14cc50093ee24feb51a9f96b66a988aa8575e00c"
     }
   ]
 }
