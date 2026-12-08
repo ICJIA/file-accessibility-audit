@@ -56,6 +56,17 @@ describe("contrast leaves out text in hidden rows and columns", () => {
     expect(a.contrast.checkedRuns).toBe(1); // the dark text in column A
     expect(c.score).toBe(100);
     expect(where).toHaveLength(0);
+    // Many entries that overlap, run past Excel's last column or make no
+    // sense are read in one pass and give the same answer (the lookup must
+    // not cost entries × cells: a file may write as many as it likes).
+    const many =
+      Array.from({ length: 20000 }, () => '<col min="3" max="4" hidden="1"/>').join("") +
+      '<col min="4" max="99999" hidden="1"/><col min="9" max="2" hidden="1"/><col min="0" max="1" hidden="1"/><col min="20000" max="20001" hidden="1"/>';
+    const started = Date.now();
+    const crowded = await contrast(await book({ colsXml: `<cols>${many}</cols>` }));
+    expect(crowded.a.contrast.failing).toHaveLength(0);
+    expect(crowded.a.contrast.checkedRuns).toBe(1); // column A is still shown
+    expect(Date.now() - started).toBeLessThan(5000);
   });
 
   it("names only the cells still shown when one of the two columns is hidden", async () => {

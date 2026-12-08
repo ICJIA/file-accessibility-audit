@@ -361,26 +361,43 @@ function collectAppliedCellStyles(
  * still content everywhere else.
  */
 export function cellsNotShown(sheetRoot: PONode, refs: Map<PONode, string>): Set<PONode> {
+  const known = NOT_SHOWN.get(sheetRoot);
+  if (known) return known;
   const out = new Set<PONode>();
+  NOT_SHOWN.set(sheetRoot, out);
   const sheetData = firstChild(sheetRoot, "sheetData");
   if (!sheetData) return out;
   const zero = (v: string | undefined) => v !== undefined && v.trim() !== "" && Number(v) === 0;
-  const hiddenCols: Array<[number, number]> = [];
+  // One slot a column, filled in a single pass however many <col> entries a
+  // file writes and however they overlap: the work is the number of entries
+  // plus the number of cells, never one multiplied by the other (a file can
+  // write as many <col> entries as it likes).
+  const edges = new Int32Array(MAX_COLUMNS + 2);
+  let anyHiddenCol = false;
   for (const cols of childrenOf(sheetRoot)) {
     if (tagOf(cols) !== "cols") continue;
     for (const col of childrenOf(cols)) {
       if (tagOf(col) !== "col") continue;
       if (xsdBoolean(attrOf(col, "hidden")) !== true && !zero(attrOf(col, "width"))) continue;
       const [min, max] = [Number(attrOf(col, "min")), Number(attrOf(col, "max"))];
-      if (Number.isInteger(min) && Number.isInteger(max) && min >= 1 && max >= min) {
-        hiddenCols.push([min, max]);
-      }
+      if (!Number.isInteger(min) || !Number.isInteger(max)) continue;
+      if (min < 1 || max < min || min > MAX_COLUMNS) continue;
+      edges[min]!++;
+      edges[Math.min(max, MAX_COLUMNS) + 1]!--;
+      anyHiddenCol = true;
+    }
+  }
+  const hiddenCol = new Uint8Array(MAX_COLUMNS + 1);
+  if (anyHiddenCol) {
+    for (let n = 1, open = 0; n <= MAX_COLUMNS; n++) {
+      open += edges[n]!;
+      if (open > 0) hiddenCol[n] = 1;
     }
   }
   for (const rowEl of childrenOf(sheetData)) {
     if (tagOf(rowEl) !== "row") continue;
     const rowHidden = xsdBoolean(attrOf(rowEl, "hidden")) === true || zero(attrOf(rowEl, "ht"));
-    if (!rowHidden && hiddenCols.length === 0) continue;
+    if (!rowHidden && !anyHiddenCol) continue;
     for (const cell of childrenOf(rowEl)) {
       if (tagOf(cell) !== "c") continue;
       if (rowHidden) {
@@ -390,11 +407,16 @@ export function cellsNotShown(sheetRoot: PONode, refs: Map<PONode, string>): Set
       const m = /^([A-Z]+)\d+$/.exec(refs.get(cell) ?? "");
       if (!m) continue;
       const n = colToNumber(m[1]!);
-      if (hiddenCols.some(([min, max]) => n >= min && n <= max)) out.add(cell);
+      if (n <= MAX_COLUMNS && hiddenCol[n] === 1) out.add(cell);
     }
   }
   return out;
 }
+
+/** Excel's last column, XFD. */
+const MAX_COLUMNS = 16384;
+/** A sheet's hidden cells are worked out once, however often they are asked for. */
+const NOT_SHOWN = new WeakMap<PONode, Set<PONode>>();
 
 export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
   let zip: JSZip;
