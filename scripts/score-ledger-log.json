@@ -39,6 +39,17 @@
       "gradesChanged": 0,
       "gradeMoves": [],
       "ledgerSha256": "01b5b7a79b10d0efa9c0977e407492f6bea26889814d5a2ef66f33a2d28511e2"
+    },
+    {
+      "date": "2026-12-08",
+      "reason": "Two owner decisions of 2026-12-07 for Excel: contrast leaves out cells in hidden rows and columns; an empty text box that carries the txBox mark counts when it draws a fill or an outline. Three trap rows added (321 hidden-columns twin 100/A, 322 marked box with a fill 69/D, 323 marked box that draws nothing 100/A). No existing row moved under either rule.",
+      "rows": 443,
+      "rowsAdded": 3,
+      "rowsRemoved": 0,
+      "rowsChanged": 0,
+      "gradesChanged": 0,
+      "gradeMoves": [],
+      "ledgerSha256": "d361dd8688722b57566df4f03296578bf5cb2d013400b661bfc505265c725ae4"
     }
   ]
 }

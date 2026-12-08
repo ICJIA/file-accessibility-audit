@@ -334,12 +334,66 @@ export function countCellsAnyDepth(sheetRoot: PONode): number {
  * finding. A cell with no explicit `s` attribute uses style index 0 (Excel's
  * default "Normal" style).
  */
-function collectAppliedCellStyles(sheetRoot: PONode, applied: Set<number>): void {
+function collectAppliedCellStyles(
+  sheetRoot: PONode,
+  applied: Set<number>,
+  notShown: Set<PONode>,
+): void {
   for (const c of descendants(sheetRoot, "c")) {
-    if (!cellHasValue(c)) continue;
+    if (!cellHasValue(c) || notShown.has(c)) continue;
     const s = attrOf(c, "s");
     applied.add(s !== undefined ? Number(s) : 0);
   }
+}
+
+/**
+ * The cells of a sheet that are in a hidden row or a hidden column (owner
+ * decision, 2026-12-07). Contrast is about text a person can see: such a cell
+ * is not displayed, and Excel's own cell movement steps over it, so its
+ * colours are judged by nobody. A hidden SHEET has always been left out for
+ * the same reason. A real budget form blanked its unused years with white
+ * text on a white fill; hiding those columns is the ordinary fix, and until
+ * now it did not clear the finding.
+ *
+ * Hidden means the hidden mark (which a filter and a collapsed outline also
+ * write), or no size at all: a column of width 0, a row of height 0. A
+ * narrow column is still shown. Used for contrast only — a hidden cell is
+ * still content everywhere else.
+ */
+export function cellsNotShown(sheetRoot: PONode, refs: Map<PONode, string>): Set<PONode> {
+  const out = new Set<PONode>();
+  const sheetData = firstChild(sheetRoot, "sheetData");
+  if (!sheetData) return out;
+  const zero = (v: string | undefined) => v !== undefined && v.trim() !== "" && Number(v) === 0;
+  const hiddenCols: Array<[number, number]> = [];
+  for (const cols of childrenOf(sheetRoot)) {
+    if (tagOf(cols) !== "cols") continue;
+    for (const col of childrenOf(cols)) {
+      if (tagOf(col) !== "col") continue;
+      if (xsdBoolean(attrOf(col, "hidden")) !== true && !zero(attrOf(col, "width"))) continue;
+      const [min, max] = [Number(attrOf(col, "min")), Number(attrOf(col, "max"))];
+      if (Number.isInteger(min) && Number.isInteger(max) && min >= 1 && max >= min) {
+        hiddenCols.push([min, max]);
+      }
+    }
+  }
+  for (const rowEl of childrenOf(sheetData)) {
+    if (tagOf(rowEl) !== "row") continue;
+    const rowHidden = xsdBoolean(attrOf(rowEl, "hidden")) === true || zero(attrOf(rowEl, "ht"));
+    if (!rowHidden && hiddenCols.length === 0) continue;
+    for (const cell of childrenOf(rowEl)) {
+      if (tagOf(cell) !== "c") continue;
+      if (rowHidden) {
+        out.add(cell);
+        continue;
+      }
+      const m = /^([A-Z]+)\d+$/.exec(refs.get(cell) ?? "");
+      if (!m) continue;
+      const n = colToNumber(m[1]!);
+      if (hiddenCols.some(([min, max]) => n >= min && n <= max)) out.add(cell);
+    }
+  }
+  return out;
 }
 
 export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
@@ -501,9 +555,10 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
     let firstData: { row: number | null; col: number | null } = { row: null, col: null };
     if (!hidden && sheetRoot) {
       const refs = cellReferences(sheetRoot);
-      collectAppliedCellStyles(sheetRoot, appliedStyleIndices);
+      const notShown = cellsNotShown(sheetRoot, refs);
+      collectAppliedCellStyles(sheetRoot, appliedStyleIndices, notShown);
       if (firstChild(sheetRoot, "picture")) {
-        collectAppliedCellStyles(sheetRoot, pictureSheetStyleIndices);
+        collectAppliedCellStyles(sheetRoot, pictureSheetStyleIndices, notShown);
       }
       analysis.totalCellsWithValue += countValueCells(sheetRoot);
       firstData = firstDataCell(sheetRoot, refs);
@@ -681,8 +736,10 @@ async function collectSheetContent(
   if (sheetRoot) {
     const everywhere = styledTableAnywhere || styledTableRanges.length > 64;
     const none = !everywhere && styledTableRanges.length === 0;
+    // Where a style's cells are, for contrast: only the cells that are shown.
+    const notShown = cellsNotShown(sheetRoot, refs);
     for (const cell of descendants(sheetRoot, "c")) {
-      if (!cellHasValue(cell)) continue;
+      if (!cellHasValue(cell) || notShown.has(cell)) continue;
       const st = attrOf(cell, "s");
       const styleIndex = st !== undefined ? Number(st) : 0;
       if (none) {
@@ -794,8 +851,15 @@ async function collectSheetContent(
           // Not drawn at all: a hidden object (the stand-in Excel writes for
           // a form control) or an empty text box.
           if (xsdBoolean(attrOf(cNvPr, "hidden")) === true) continue;
-          if (cNvSpPr && xsdBoolean(attrOf(cNvSpPr, "txBox")) === true) continue;
           if (textOf(obj).trim().length > 0) continue;
+          // An empty text box that draws nothing — no fill, no outline — is
+          // not there for anyone. One that draws something looks exactly
+          // like a rectangle, and is what a form uses for a box to type in:
+          // it is counted like the rectangle (owner decision, 2026-12-07).
+          // Until then a marked box was never counted, so of two forms that
+          // look alike one graded F and the other D.
+          const marked = !!cNvSpPr && xsdBoolean(attrOf(cNvSpPr, "txBox")) === true;
+          if (marked && !drawsSomething(obj)) continue;
           const plain = !hasPictureFill(firstChild(obj, "spPr"));
           if (plain && !TEXTLESS_SHAPE_NEEDS_ALT) continue;
           // AN EMPTY BOX LEFT TO TYPE IN (2026-12-07). A budget form put an
@@ -805,7 +869,7 @@ async function collectSheetContent(
           // advice to mark it decorative: the wrong fix for the one place a
           // person is asked to write. The only sign left in the file is the
           // name Excel gives a text box. It changes the words, not the count.
-          const box = plain && EMPTY_TEXT_BOX_NAME.test(attrOf(cNvPr, "name") ?? "");
+          const box = plain && (marked || EMPTY_TEXT_BOX_NAME.test(attrOf(cNvPr, "name") ?? ""));
           analysis.images.push(
             placed(
               {
@@ -915,6 +979,32 @@ function groupIsOnlyText(group: PONode): boolean {
     return true;
   };
   return allText(group) && members > 0;
+}
+
+/**
+ * Does a shape paint anything of its own: a fill, or an outline? Read from
+ * what the shape says (spPr), and where it says nothing, from the theme
+ * style it points at (a fillRef or lnRef whose idx is above 0). An effect
+ * alone (a shadow) is not counted.
+ */
+export function drawsSomething(sp: PONode): boolean {
+  const spPr = firstChild(sp, "spPr");
+  const style = firstChild(sp, "style");
+  const styleIdx = (ref: string): boolean => {
+    const el = style ? firstChild(style, ref) : undefined;
+    const idx = el ? Number(attrOf(el, "idx")) : 0;
+    return Number.isFinite(idx) && idx > 0;
+  };
+  const FILLS = ["solidFill", "gradFill", "pattFill", "blipFill"];
+  const painted = (el: PONode | undefined): boolean | null => {
+    if (!el) return null;
+    if (firstChild(el, "noFill")) return false;
+    return FILLS.some((f) => firstChild(el, f)) ? true : null;
+  };
+  const fill = painted(spPr) ?? styleIdx("fillRef");
+  const ln = spPr ? firstChild(spPr, "ln") : undefined;
+  const line = painted(ln) ?? styleIdx("lnRef");
+  return fill || line;
 }
 
 /** The name Excel gives a text box it inserts: "TextBox 1", "Text Box 4". */

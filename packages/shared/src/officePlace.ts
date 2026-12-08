@@ -92,7 +92,7 @@ export function officeAction(loc: OfficeLocation, format: OfficeFormat): string 
     // Text in its background's own colour was put there to be hidden.
     const hidden =
       loc.ratio !== undefined && loc.ratio <= 1.05
-        ? ". If nobody is meant to use these cells, delete them: text in the same color as its background is hidden from people who see the sheet, and still read aloud by a screen reader"
+        ? ". If nobody is meant to use these cells, hide their rows or columns, or delete them: text in the same color as its background is hidden from people who see the sheet, and still read aloud by a screen reader"
         : "";
     return `${pair}Change the font color or the fill so the text can be read${hidden}`;
   }

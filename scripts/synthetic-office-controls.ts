@@ -549,6 +549,8 @@ function xlsx(
     /** Raw anchors appended to the sheet's drawing part (2026-11-12) — drawn
      *  shapes, written in the part's default namespace. */
     shapes?: string;
+    /** Raw <cols>…</cols>, before the rows (2026-12-07) — hidden columns. */
+    colsXml?: string;
   }[],
   opts: {
     title?: string | null;
@@ -634,7 +636,7 @@ ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     // relationship, so the rels part is what makes the table real; <tableParts>
     // is emitted too because that is what Excel writes.
     files[`xl/worksheets/sheet${i + 1}.xml`] = `${XMLDECL}
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${rows}</sheetData>${links.length ? `<hyperlinks>${links.map((l, k) => `<hyperlink ref="${l.ref}" r:id="rIdL${k + 1}"/>`).join("")}</hyperlinks>` : ""}${hasDrawing ? '<drawing r:id="rIdD1"/>' : ""}${s.table ? `<tableParts count="1"><tablePart r:id="rIdT1"/></tableParts>` : ""}</worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${s.colsXml ?? ""}<sheetData>${rows}</sheetData>${links.length ? `<hyperlinks>${links.map((l, k) => `<hyperlink ref="${l.ref}" r:id="rIdL${k + 1}"/>`).join("")}</hyperlinks>` : ""}${hasDrawing ? '<drawing r:id="rIdD1"/>' : ""}${s.table ? `<tableParts count="1"><tablePart r:id="rIdT1"/></tableParts>` : ""}</worksheet>`;
     if (hasDrawing) {
       files[`xl/drawings/drawing${i + 1}.xml`] = `${XMLDECL}
 <wsDr xmlns="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing">${pictures
@@ -879,8 +881,21 @@ const allFindings = (r: AnalysisResult) => r.categories.flatMap((c) => c.finding
 /** An empty text box as the budget form of 2026-12-07 had it: Excel's name
  *  for a text box, a pale fill and an outline, a body with one empty
  *  paragraph, and no txBox mark on the shape. */
-const EMPTY_TEXT_BOX = (row: number): string => {
+const EMPTY_TEXT_BOX = (
+  row: number,
+  opts: { name?: string; marked?: boolean; drawn?: boolean } = {},
+): string => {
   const A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
+  if (opts.marked) {
+    // The same box as Excel marks one it inserts as a text box (txBox="1"),
+    // under a name that says nothing; `drawn: false` gives it no fill and no
+    // outline, so it paints nothing at all.
+    const paint =
+      opts.drawn === false
+        ? `<a:noFill ${A}/><a:ln ${A}><a:noFill/></a:ln>`
+        : `<a:solidFill ${A}><a:srgbClr val="DCE6F1"/></a:solidFill><a:ln ${A} w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>`;
+    return `<oneCellAnchor><from><col>0</col><colOff>9525</colOff><row>${row}</row><rowOff>0</rowOff></from><ext cx="6096000" cy="914400"/><sp macro="" textlink=""><nvSpPr><cNvPr id="2" name="${opts.name ?? "Notes"}"/><cNvSpPr txBox="1"/></nvSpPr><spPr><a:prstGeom ${A} prst="rect"><a:avLst/></a:prstGeom>${paint}</spPr><txBody><a:bodyPr ${A} wrap="square" anchor="t"/><a:lstStyle ${A}/><a:p ${A}><a:endParaRPr/></a:p></txBody></sp><clientData/></oneCellAnchor>`;
+  }
   return `<oneCellAnchor><from><col>0</col><colOff>9525</colOff><row>${row}</row><rowOff>0</rowOff></from><ext cx="6096000" cy="914400"/><sp macro="" textlink=""><nvSpPr><cNvPr id="2" name="TextBox 1"/><cNvSpPr/></nvSpPr><spPr><a:prstGeom ${A} prst="rect"><a:avLst/></a:prstGeom><a:solidFill ${A}><a:srgbClr val="DCE6F1"/></a:solidFill><a:ln ${A} w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></spPr><txBody><a:bodyPr ${A} wrap="square" anchor="t"/><a:lstStyle ${A}/><a:p ${A}><a:endParaRPr/></a:p></txBody></sp><clientData/></oneCellAnchor>`;
 };
 
@@ -4399,10 +4414,119 @@ const SAMPLES: Sample[] = [
         : `graded ${r.overallScore}/${r.grade}, not 100/A`;
     },
   },
+  {
+    file: "synthetic-322-xlsx-marked-empty-text-box-with-a-fill.xlsx",
+    truth:
+      "The cost form of synthetic-317 again, with one difference inside the file: the empty box under 'Notes on these costs:' carries the mark Excel puts on a text box (txBox), and a name that says nothing ('Notes'). On the sheet it is the same pale box with an outline. Until 2026-12-07 a marked text box with nothing typed in it was never counted, on the reasoning that an empty text box draws nothing — true of one with no fill and no outline, not of this one. So of two forms that look exactly alike, one graded F for its boxes and the other was told nothing. A box that draws a fill or an outline is now counted whichever way the file marks it (owner decision): alt_text 0, WCAG 1.1.1 named, and the report says it is an empty text box.",
+    build: () =>
+      xlsx(
+        [
+          {
+            name: "Orchard Costs",
+            rows: [
+              ["Cost", "Amount"],
+              ["Saplings", "1,200"],
+              ["Ladders", "340"],
+              [],
+              ["Notes on these costs:"],
+            ],
+            table: { name: "Costs", ref: "A1:B3", headerRowCount: 1 },
+            shapes: EMPTY_TEXT_BOX(5, { marked: true }),
+          },
+        ],
+        { title: "Orchard Cost Form" },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (!c || c.score !== 0)
+        return `alt_text ${c?.score}, not 0 — the marked box was not counted`;
+      if (!hasCode(r, "alt_text", "xlsx.alt_text.empty_text_boxes"))
+        return "the finding does not say it is an empty text box";
+      if (hasCode(r, "alt_text", "xlsx.alt_text.drawn_shapes"))
+        return "the box was also described as a rectangle, line or arrow";
+      const where = linesOf(r, "alt_text", "xlsx.alt_text.where_image");
+      if (where.length !== 1 || !where[0]!.includes("cell A6 · Notes"))
+        return `the place line does not say where the box is: ${where.join(" | ")}`;
+      return names(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named against alt_text";
+    },
+  },
+  {
+    file: "synthetic-323-xlsx-marked-empty-text-box-that-draws-nothing.xlsx",
+    truth:
+      "The other side of synthetic-322: the same marked, empty text box with no fill and no outline. Nothing is painted, nobody can see it, and it is the leftover every workbook that ever had a text box moved or emptied carries. It is not an image and not a box anyone is asked to fill in. It must stay uncounted: alt_text does not apply, nothing is named against it, 100/A.",
+    build: () =>
+      xlsx(
+        [
+          {
+            name: "Orchard Costs",
+            rows: [
+              ["Cost", "Amount"],
+              ["Saplings", "1,200"],
+              ["Ladders", "340"],
+              [],
+              ["Notes on these costs:"],
+            ],
+            table: { name: "Costs", ref: "A1:B3", headerRowCount: 1 },
+            shapes: EMPTY_TEXT_BOX(5, { marked: true, drawn: false }),
+          },
+        ],
+        { title: "Orchard Cost Form" },
+      ),
+    check: (r) => {
+      const c = cat("alt_text")(r);
+      if (c && c.score !== null) return `alt_text scored ${c.score} for a box that draws nothing`;
+      if (accused(r, "alt_text")) return "a criterion was named against alt_text";
+      return r.overallScore === 100 && r.grade === "A"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 100/A`;
+    },
+  },
+  {
+    file: "synthetic-321-xlsx-white-text-in-hidden-columns-twin.xlsx",
+    truth:
+      "The white-on-white budget of synthetic-319 with the ordinary fix made: the two unused years are still there, still white on white, and their columns are hidden (Home → Format → Hide & Unhide). Text in a hidden column is shown to nobody, and Excel's own cell movement steps over it, so there is no text whose contrast anyone can judge — the rule the checker has always applied to a hidden sheet, and since 2026-12-07 (owner decision) to a hidden row or column. Until then hiding the columns did not clear the finding, and the report could only say 'delete them'. Nothing is checked and nothing is named: color_contrast is not a failure, no place line is written, and the workbook grades 100/A. It must never score below synthetic-319.",
+    build: () =>
+      xlsx(
+        [
+          {
+            name: "Orchard Budget",
+            rows: ORCHARD_BUDGET_ROWS,
+            colsXml:
+              '<cols><col min="3" max="4" width="9.140625" hidden="1" customWidth="1"/></cols>',
+          },
+        ],
+        {
+          title: "Orchard Budget",
+          stylesXml: FONT_ON_WHITE_FILL("FFFFFFFF"),
+          styleOf: ORCHARD_BUDGET_STYLE,
+        },
+      ),
+    check: (r) => {
+      const c = cat("color_contrast")(r);
+      if (c && c.score !== null && c.score !== 100)
+        return `color_contrast ${c.score} for text in hidden columns`;
+      if (hasCode(r, "color_contrast", "xlsx.color_contrast.where_text"))
+        return "a place line was written for cells nobody is shown";
+      if (accused(r, "color_contrast")) return "a criterion was named against color_contrast";
+      return r.overallScore === 100 && r.grade === "A"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 100/A`;
+    },
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-322-xlsx-marked-empty-text-box-with-a-fill.xlsx",
+    good: "synthetic-323-xlsx-marked-empty-text-box-that-draws-nothing.xlsx",
+    category: "alt_text",
+  },
+  {
+    bad: "synthetic-319-xlsx-white-text-on-a-white-fill.xlsx",
+    good: "synthetic-321-xlsx-white-text-in-hidden-columns-twin.xlsx",
+    category: "color_contrast",
+  },
   {
     bad: "synthetic-319-xlsx-white-text-on-a-white-fill.xlsx",
     good: "synthetic-320-xlsx-dark-text-on-a-white-fill-twin.xlsx",
@@ -4603,6 +4727,19 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   "synthetic-319-xlsx-white-text-on-a-white-fill.xlsx": {
     label: "Excel: white text on a white fill — the report names the sheet and cells",
     chip: "bug",
+  },
+  "synthetic-322-xlsx-marked-empty-text-box-with-a-fill.xlsx": {
+    label:
+      "Excel: an empty text box with a fill, marked as a text box — counted like the rectangle it looks like",
+    chip: "bug",
+  },
+  "synthetic-323-xlsx-marked-empty-text-box-that-draws-nothing.xlsx": {
+    label: "Excel: an empty text box with no fill and no outline — nothing there, not counted",
+    chip: "held",
+  },
+  "synthetic-321-xlsx-white-text-in-hidden-columns-twin.xlsx": {
+    label: "Excel: the same white text with its columns hidden — shown to nobody, not a failure",
+    chip: "held",
   },
   "synthetic-320-xlsx-dark-text-on-a-white-fill-twin.xlsx": {
     label: "Excel: the same budget in near-black on the white fill",

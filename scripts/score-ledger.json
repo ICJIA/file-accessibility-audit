@@ -1,5 +1,5 @@
 {
-  "blessed": "2026-12-07",
+  "blessed": "2026-12-08",
   "note": "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless --reason \"<why the scores moved>\"",
   "entries": {
     "10drug_arrests_1999-2008.pdf": {
@@ -5831,6 +5831,48 @@
         "table_markup": "null|none",
         "alt_text": "null|none",
         "color_contrast": "100|No issues found",
+        "link_quality": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-321-xlsx-white-text-in-hidden-columns-twin.xlsx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "sheet_names": "null|none",
+        "table_markup": "null|none",
+        "alt_text": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-322-xlsx-marked-empty-text-box-with-a-fill.xlsx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "sheet_names": "null|none",
+        "table_markup": "100|No issues found",
+        "alt_text": "0|Critical",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-323-xlsx-marked-empty-text-box-that-draws-nothing.xlsx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "sheet_names": "null|none",
+        "table_markup": "100|No issues found",
+        "alt_text": "null|none",
+        "color_contrast": "null|none",
         "link_quality": "null|none",
         "form_accessibility": "null|none"
       }

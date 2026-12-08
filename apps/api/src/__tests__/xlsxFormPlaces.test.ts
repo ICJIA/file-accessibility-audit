@@ -97,9 +97,56 @@ describe("an empty text box left for people to type in", () => {
     expect(category(rect, "alt_text").score).toBe(0);
     expect(box.overallScore).toBe(rect.overallScore);
     expect(box.grade).toBe(rect.grade);
-    // A box that carries Excel's text-box mark is still not counted at all,
-    // as before this change.
+    // A box that carries Excel's text-box mark and draws nothing is not
+    // counted (see the next group for one that draws something).
     expect((await form(shape("TextBox 1", { txBox: true }))).a.images).toHaveLength(0);
+  });
+});
+
+describe("an empty text box that carries Excel's text-box mark (owner decision, 2026-12-07)", () => {
+  /** A marked text box, empty, with whatever is drawn in `spPr` and `style`. */
+  const marked = (spPr: string, style = "") =>
+    `<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>5</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="6096000" cy="914400"/><xdr:sp><xdr:nvSpPr><xdr:cNvPr id="2" name="Notes"/><xdr:cNvSpPr txBox="1"/></xdr:nvSpPr><xdr:spPr><a:prstGeom ${A} prst="rect"/>${spPr}</xdr:spPr>${style}<xdr:txBody><a:bodyPr ${A}/><a:p ${A}><a:endParaRPr/></a:p></xdr:txBody></xdr:sp><xdr:clientData/></xdr:oneCellAnchor>`;
+  const FILL = `<a:solidFill ${A}><a:srgbClr val="DCE6F1"/></a:solidFill>`;
+  const LINE = `<a:ln ${A} w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>`;
+  const NO_FILL = `<a:noFill ${A}/>`;
+  const NO_LINE = `<a:ln ${A}><a:noFill/></a:ln>`;
+  const style = (fill: number, line: number) =>
+    `<xdr:style><a:lnRef ${A} idx="${line}"><a:schemeClr val="accent1"/></a:lnRef><a:fillRef ${A} idx="${fill}"><a:schemeClr val="accent1"/></a:fillRef><a:effectRef ${A} idx="0"><a:schemeClr val="accent1"/></a:effectRef><a:fontRef ${A} idx="minor"><a:schemeClr val="dk1"/></a:fontRef></xdr:style>`;
+
+  it("counts when something is drawn: a fill, an outline, or either from the shape's style", async () => {
+    for (const [what, xml] of [
+      ["a fill", marked(FILL + NO_LINE)],
+      ["an outline", marked(NO_FILL + LINE)],
+      ["both", marked(FILL + LINE)],
+      ["a style fill", marked("", style(1, 0))],
+      ["a style outline", marked("", style(0, 1))],
+    ] as const) {
+      const { a, r } = await form(xml);
+      expect(a.images, what).toHaveLength(1);
+      expect(a.images[0], what).toMatchObject({ drawnShape: true, emptyTextBox: true });
+      expect(category(r, "alt_text").score, what).toBe(0);
+      expect(codes(r, "alt_text"), what).toContain("xlsx.alt_text.empty_text_boxes");
+    }
+  });
+
+  it("is still not counted when nothing is drawn", async () => {
+    for (const [what, xml] of [
+      ["nothing set", marked("")],
+      ["no fill, no outline", marked(NO_FILL + NO_LINE)],
+      ["a style that paints nothing", marked("", style(0, 0))],
+      ["a style switched off on the shape", marked(NO_FILL + NO_LINE, style(1, 1))],
+    ] as const) {
+      expect((await form(xml)).a.images, what).toHaveLength(0);
+    }
+  });
+
+  it("is text, not a box to fill in, once something is typed in it", async () => {
+    const typed = marked(FILL + LINE).replace(
+      "<a:endParaRPr/>",
+      "<a:r><a:t>Ladders are replaced every third year.</a:t></a:r>",
+    );
+    expect((await form(typed)).a.images).toHaveLength(0);
   });
 });
 

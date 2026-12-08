@@ -72,6 +72,10 @@ export interface SheetOpts {
   /** Raw XML appended inside the <worksheet> after the standard blocks —
    *  e.g. <controls>/<oleObjects> for the v1.95.0 form-control census. */
   rawSheetExtra?: string;
+  /** Attributes for a row, by row number: e.g. { 3: 'hidden="1"' } (2026-12-07). */
+  rowAttrs?: Record<number, string>;
+  /** Raw <cols>…</cols>, written before <sheetData> as Excel writes it. */
+  colsXml?: string;
 }
 
 export interface BuildXlsxOpts {
@@ -126,7 +130,7 @@ function renderCell(c: NonNullable<SheetOpts["cells"]>[number]): string {
 
 /** Renders <sheetData/> (empty, the historical default) or a populated
  *  <sheetData> with cells grouped into <row> elements by ref row number. */
-function renderSheetData(cells: SheetOpts["cells"]): string {
+function renderSheetData(cells: SheetOpts["cells"], rowAttrs?: SheetOpts["rowAttrs"]): string {
   if (!cells?.length) return "<sheetData/>";
   const byRow = new Map<number, string[]>();
   for (const c of cells) {
@@ -137,7 +141,10 @@ function renderSheetData(cells: SheetOpts["cells"]): string {
   }
   const rows = [...byRow.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([row, cellsXml]) => `<row r="${row}">${cellsXml.join("")}</row>`)
+    .map(
+      ([row, cellsXml]) =>
+        `<row r="${row}"${rowAttrs?.[row] ? ` ${rowAttrs[row]}` : ""}>${cellsXml.join("")}</row>`,
+    )
     .join("");
   return `<sheetData>${rows}</sheetData>`;
 }
@@ -336,7 +343,7 @@ export async function buildXlsx(opts: BuildXlsxOpts): Promise<Buffer> {
     } else {
       zip.file(
         `xl/worksheets/sheet${i + 1}.xml`,
-        `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ${R}>${dim}${renderSheetData(s.cells)}${merges}${links}${s.rawSheetExtra ?? ""}</worksheet>`,
+        `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ${R}>${dim}${s.colsXml ?? ""}${renderSheetData(s.cells, s.rowAttrs)}${merges}${links}${s.rawSheetExtra ?? ""}</worksheet>`,
       );
       if (rels.length) {
         zip.file(

@@ -284,6 +284,21 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "excel-hidden-and-boxes-2026-12-07",
+    badge: "Changed",
+    summary:
+      "Two Excel rules changed. Text in a hidden row or column no longer counts against contrast, and an empty text box with a fill or an outline now always counts.",
+    text: "Two Excel rules changed. Text in a hidden row or column no longer counts against contrast, and an empty text box with a fill or an outline now always counts. The first: text in a hidden row or column is shown to nobody, so there is nothing whose contrast a person could judge. Hiding the unused parts of a form is now a fix the checker accepts, as it always has for a hidden sheet. The second: an empty text box used to be counted or not according to a mark inside the file that nobody can see, so two forms that look alike could get different grades. A box that draws a fill or an outline now counts, like the rectangle it looks like; one that draws nothing is still left out. A workbook checked again may grade differently, and the report says why.",
+    linkText: "Check a document",
+    linkTo: "/",
+    linkExternal: false,
+    wcagRefs: [
+      { sc: "1.4.3", name: "Contrast (Minimum)", slug: "contrast-minimum" },
+      { sc: "1.1.1", name: "Non-text Content", slug: "non-text-content" },
+    ],
+    date: "December 7, 2026",
+  },
+  {
     id: "excel-forms-2026-12-07",
     badge: "New",
     summary:

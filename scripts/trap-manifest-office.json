@@ -1,6 +1,6 @@
 {
-  "count": 136,
-  "generated": "2026-12-07",
+  "count": 139,
+  "generated": "2026-12-08",
   "items": [
     {
       "file": "synthetic-101-docx-bold-fake-headings.docx",
@@ -682,6 +682,21 @@
     {
       "file": "synthetic-320-xlsx-dark-text-on-a-white-fill-twin.xlsx",
       "label": "Excel: the same budget in near-black on the white fill",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-322-xlsx-marked-empty-text-box-with-a-fill.xlsx",
+      "label": "Excel: an empty text box with a fill, marked as a text box — counted like the rectangle it looks like",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-323-xlsx-marked-empty-text-box-that-draws-nothing.xlsx",
+      "label": "Excel: an empty text box with no fill and no outline — nothing there, not counted",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-321-xlsx-white-text-in-hidden-columns-twin.xlsx",
+      "label": "Excel: the same white text with its columns hidden — shown to nobody, not a failure",
       "chip": "held"
     }
   ]
