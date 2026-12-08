@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.195.0] - 2026-12-08
+
+### Changed
+
+- **PowerPoint: the empty text box with a fill.** PowerPoint follows Excel (owner decision, 2026-12-08). A shape carrying PowerPoint's `txBox` mark with nothing typed in it was never counted, while the identical box without the mark was counted as a drawn shape: two slides that look alike graded A and D (measured with a trap built for it). An empty text box that draws a fill or an outline, on the shape or from its theme style, now counts as an object with no description; one that draws nothing is still left out. The report names it (`pptx.alt_text.empty_text_boxes`) and gives the fixes: delete it, type in it, mark it decorative, or describe a space meant for writing; the place line gives the slide and the Selection Pane name. `drawsSomething` moves to `ooxml.ts`, shared by both formats. Traps 324–325 (invented data), 325 in all; ledger 445 rows, no existing row moved (the nine real control decks hold 130 text boxes, 8 of them empty, none with a fill or an outline). Announcement added.
+
+### Notes
+
+- Tests 6,745 across 385 files (API 3,763 · Web 2,778 · CLI 204).
+
 ## [1.194.0] - 2026-12-07
 
 ### Changed

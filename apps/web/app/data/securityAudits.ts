@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.195.0",
+    meta: "Reviewed <strong>2026-12-08</strong> &middot; scope: one PowerPoint scoring rule: empty text boxes with a fill or an outline.",
+    body: [
+      {
+        kind: "p",
+        html: "On a PowerPoint slide, an empty text box with a fill or an outline now counts as an object a screen reader cannot identify, and the report says where it is and how to fix it: delete it, type in it, or mark it as decorative. Before, whether it counted depended on a mark inside the file that nobody can see. An empty text box with no fill and no outline shows nothing and is still left out. A deck checked again may grade differently. Nothing new is collected or stored. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.194.0",
     meta: "Reviewed <strong>2026-12-07</strong> &middot; scope: two Excel scoring rules: hidden rows and columns in contrast, and empty text boxes.",
     body: [
