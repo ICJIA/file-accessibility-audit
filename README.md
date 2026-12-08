@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.193.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6728%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.194.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6739%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1383,7 +1383,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**6,728 tests** across 383 test files (API 3,746 · Web 2,778 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**6,739 tests** across 384 test files (API 3,757 · Web 2,778 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -2126,12 +2126,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.193.0 — 2026-12-07 · An Excel form: the box to type in, and the text nobody can see (what an Excel report says about text boxes and faint text)
+### v1.194.0 — 2026-12-07 · Excel: hidden rows and columns, and the empty text box (two Excel scoring rules: hidden rows and columns in contrast, and empty text boxes)
 
-No new attack surface: no route, input or storage changed. A saved report can now hold, for an Excel file, the addresses of up to eight cells a sheet and two colour values where text fails contrast; addresses and colours only, never a cell's text (a trap asserts it), and `officeLocation()` narrows each field when a stored report is read back (cell-address pattern, at most eight, hex colours, ratio 1–21). The reader keeps at most 12 addresses a sheet and 64 sheets a style. Policy v1.32 lists the addresses. `pnpm audit --prod`: no known advisories in production dependencies. The four new traps fail against the previous engine (317 and 319) and pass against this one, at the same grades. Lint, format check, typecheck and build are green; 6,728 tests pass.
+No new attack surface: no route, input, storage or dependency changed. The two rules read attributes the workbook parser already held (`<col>`, `<row>`, `spPr`, `style`) inside the existing child process and its limits; nothing new is kept in a report. `pnpm audit --prod`: no known advisories in production dependencies. A review of the commit before it was pushed found that the hidden-column lookup compared every cell with every `<col>` entry, which a crafted workbook could have made slow; it is fixed in this release, before any deploy: the entries are read in one pass into one slot a column (16,384), and a test feeds it 20,000 overlapping entries. Traps 321 and 322 fail against the previous engine and pass against this one. Lint, format check, typecheck and build are green; 6,739 tests pass.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.193.0 — 2026-12-07 · An Excel form: the box to type in, and the text nobody can see (what an Excel report says about text boxes and faint text)
+
+No new attack surface: no route, input or storage changed. A saved report can now hold, for an Excel file, the addresses of up to eight cells a sheet and two colour values where text fails contrast; addresses and colours only, never a cell's text (a trap asserts it), and `officeLocation()` narrows each field when a stored report is read back (cell-address pattern, at most eight, hex colours, ratio 1–21). The reader keeps at most 12 addresses a sheet and 64 sheets a style. Policy v1.32 lists the addresses. `pnpm audit --prod`: no known advisories in production dependencies. The four new traps fail against the previous engine (317 and 319) and pass against this one, at the same grades. Lint, format check, typecheck and build are green; 6,728 tests pass.
 
 ### v1.192.2 — 2026-12-07 · Every visit starts empty (what the browser tab keeps between page loads)
 

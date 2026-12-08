@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.194.0] - 2026-12-07
+
+### Changed
+
+- **Excel: hidden rows and columns, and the empty text box.** Two Excel scoring rules, both decided by the tool's owner on 2026-12-07 after the budget-form review. (1) Contrast leaves out a cell in a hidden row or a hidden column (the hidden mark, a column of width 0, a row of height 0): it is shown to nobody, as a hidden sheet's cells never were judged (`cellsNotShown`). Hiding the unused part of a form now clears a contrast finding, and the advice for white-on-white text says 'hide their rows or columns, or delete them'. Contrast only; a hidden cell is still content everywhere else. (2) An empty text box that carries Excel's `txBox` mark was never counted, so two forms that look alike could grade F and D. One that draws a fill or an outline, on the shape or from its theme style, is now counted like the rectangle it looks like (`drawsSomething`); one that draws nothing is still left out. PowerPoint is not changed. Traps 321–323 (invented data), 323 in all; ledger 443 rows, no existing row moved. Announcement added.
+
+### Notes
+
+- Tests 6,739 across 384 files (API 3,757 · Web 2,778 · CLI 204).
+
 ## [1.193.0] - 2026-12-07
 
 ### Changed

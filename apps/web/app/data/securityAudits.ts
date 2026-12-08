@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.194.0",
+    meta: "Reviewed <strong>2026-12-07</strong> &middot; scope: two Excel scoring rules: hidden rows and columns in contrast, and empty text boxes.",
+    body: [
+      {
+        kind: "p",
+        html: "Two rules for Excel files changed. Text in a hidden row or column no longer counts against contrast, because nobody is shown it; hiding the unused part of a form is now a fix the checker accepts. And an empty text box with a fill or an outline now always counts as something a screen reader user cannot identify, whichever way the file marks it; before, two forms that looked the same could get different grades. A workbook checked again may grade differently. Nothing new is collected or stored. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.193.0",
     meta: "Reviewed <strong>2026-12-07</strong> &middot; scope: what an Excel report says about text boxes and faint text.",
     body: [
