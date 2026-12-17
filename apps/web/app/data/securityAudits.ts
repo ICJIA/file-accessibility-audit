@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.198.0",
+    meta: "Reviewed <strong>2026-12-17</strong> &middot; scope: report wording, the printed pages, and the removal of an unused scoring table.",
+    body: [
+      {
+        kind: "p",
+        html: "This release changes words and layout. It stores nothing new and sends nothing new. A report with nothing to fix no longer says the document is ready to publish; it says the automated checks were passed and a person still needs to check it. The rules that decide a grade did not change, and no grade moves. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.197.0",
     meta: "Reviewed <strong>2026-12-17</strong> &middot; scope: the tour on real reports, the copy-link button, and the new technical section.",
     body: [

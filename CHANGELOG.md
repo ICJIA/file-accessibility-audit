@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.198.0] - 2026-12-17
+
+### Changed
+
+- **Reports that say what was checked, in plainer words.** A report with nothing blocking reads "Passed the automated checks" (or "Only minor issues found") and that a person still needs to check the document; it used to say "Excellent — ready to publish" on the same page that says a person must look first. The remediation result, printed plan, banner and exports use the same words; the JSON export's `publication.readyToPublish` field is unchanged. The views are called Simple and Technical, and "Export Results" is "Download". A plan with a required Minor fix says "Minor" means smaller, not optional. The Simple view counts in fixes only; the count of failing criteria and categories is in the technical report. Word and Excel reports no longer say "No form fields were detected" when the file has them, and the reason a check was not made now fits the file type. The printable steps and the personal checklist list the WCAG 2.2 criteria that apply, outside the grade. The weights of the scoring profile retired in v1.21 are removed, and `pnpm verify-controls` checks nine rules that hold today. No score moves.
+
+### Notes
+
+- Tests 6,780 across 388 files (API 3,765 · Web 2,811 · CLI 204).
+
 ## [1.197.0] - 2026-12-17
 
 ### Changed
