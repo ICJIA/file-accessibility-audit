@@ -16,7 +16,10 @@
       </h2>
 
       <template v-if="steps.length">
-        <p class="text-sm text-[var(--text-secondary)] mt-3" :class="timeTotal ? 'mb-1' : 'mb-5'">
+        <p
+          class="text-sm text-[var(--text-secondary)] mt-3"
+          :class="timeTotal || hasRequiredMinor ? 'mb-1' : 'mb-5'"
+        >
           {{ subtitle }}
         </p>
         <!-- "Minor" beside "Required by WCAG 2.1" read as optional. Shown only
@@ -25,7 +28,8 @@
         <p
           v-if="hasRequiredMinor"
           data-testid="minor-note"
-          class="text-sm font-semibold text-[var(--text-heading)] mb-3"
+          class="text-sm font-semibold text-[var(--text-heading)]"
+          :class="timeTotal ? 'mb-1' : 'mb-5'"
         >
           “Minor” means smaller, not optional.
         </p>

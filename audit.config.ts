@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "plain-report-2026-12-17",
+    badge: "Changed",
+    summary:
+      "Reports are easier to read. A document with nothing to fix now says it passed the automated checks and that a person still needs to check it, instead of “ready to publish”.",
+    text: "Reports are easier to read. A document with nothing to fix now says it passed the automated checks and that a person still needs to check it, instead of “ready to publish”. The two ways to read a report are called Simple and Technical, and the button for saving one says Download. The Simple view counts in fixes only; the WCAG criteria are in the technical report. A required fix that is small is marked “Minor”, and the report now says that Minor means smaller, not optional. Word and Excel reports no longer say there are no form fields when there are. Advice about checks the tool did not make now fits the kind of file. The printed steps and the personal checklist now list the WCAG 2.2 criteria that apply, which are not part of the grade. No grade changes.",
+    linkText: "See a sample report",
+    linkTo: "/sample-report",
+    linkExternal: false,
+    date: "December 17, 2026",
+  },
+  {
     id: "report-tour-2026-12-17",
     badge: "New",
     summary:
