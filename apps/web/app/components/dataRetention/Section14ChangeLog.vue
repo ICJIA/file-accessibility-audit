@@ -6,6 +6,13 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.34 · 2026-12-17</strong> — The guided tour now runs on a visitor&rsquo;s own
+        report, not only on the sample, so the count of started tours covers both. It still says
+        only that a tour was started, and on which kind of page: the home page, a shared report
+        (never which one) or the sample. Nothing about the report or the document is sent (§§ 7, 8a,
+        9). Tool v1.197.0.
+      </li>
+      <li>
         <strong>v1.33 · 2026-12-17</strong> — One new count. When someone starts the guided tour of
         the sample report, their browser tells ICJIA's own cookie-free analytics server that the
         tour was started, in the same way as a page view and with the same limits: no cookie, no

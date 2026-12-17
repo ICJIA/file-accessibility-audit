@@ -287,11 +287,11 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
-    id: "sample-report-tour-2026-12-17",
+    id: "report-tour-2026-12-17",
     badge: "New",
     summary:
-      "The sample report now has a guided tour. Six short stops show how to read a report, from the grade to what a person still has to check.",
-    text: "The sample report now has a guided tour. Six short stops show how to read a report, from the grade to what a person still has to check. Open the sample report and choose “Show me around”. The tour never starts by itself, works from the keyboard, and can be left at any point. Your own reports carry a link to it, which opens in a new tab so that your results stay where they are.",
+      "Every report now has a guided tour, and so does the sample report. A few short stops show how to read it, from the grade to what a person still has to check.",
+    text: "Every report now has a guided tour, and so does the sample report. A few short stops show how to read it, from the grade to what a person still has to check. After checking a file, choose “Take a tour of this report” near the top: the tour runs on your own results, and a part your report does not have is left out. It never starts by itself, works from the keyboard, and can be left at any point.",
     textLinks: [{ phrase: "sample report", to: "/sample-report" }],
     linkText: "Take the tour",
     linkTo: "/sample-report?tour=start",

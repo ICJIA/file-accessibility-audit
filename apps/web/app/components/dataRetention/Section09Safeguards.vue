@@ -33,9 +33,9 @@
         <code class="text-xs font-mono">/report</code>,
         <code class="text-xs font-mono">/page-report</code>) and query strings are never sent — and
         nothing about an uploaded document is ever included. Besides page views it counts one thing:
-        that someone started the guided tour of the sample report (tool v1.196.1+), with none of the
-        steps they took in it. The browser's Content-Security-Policy allows that single external
-        origin and no other (§ 7, § 8).
+        that someone started the guided tour of a report (tool v1.196.1+), with none of the steps
+        they took in it. The browser's Content-Security-Policy allows that single external origin
+        and no other (§ 7, § 8).
       </li>
       <li>
         <strong>Email that can go to one place only</strong>: issue reports and feature requests are

@@ -4,10 +4,10 @@
       ref="opener"
       type="button"
       class="pk-btn"
-      data-testid="sample-tour-start"
+      data-testid="report-tour-start"
       @click="begin"
     >
-      Show me around
+      <slot>Show me around</slot>
     </button>
 
     <Teleport v-if="tour.open.value && frame" to="body">
@@ -15,8 +15,8 @@
            on the page itself, so it scrolls with what it frames, and its very
            wide shadow is the dimming. Nothing in the report is touched. -->
       <div
-        class="sample-tour-frame print-hide"
-        data-testid="sample-tour-frame"
+        class="report-tour-frame print-hide"
+        data-testid="report-tour-frame"
         aria-hidden="true"
         :style="frame"
       />
@@ -27,7 +27,7 @@
       modal
       :reference="tour.reference.value"
       :content="content"
-      :ui="{ content: 'sample-tour-content print-hide' }"
+      :ui="{ content: 'report-tour-content print-hide' }"
       @update:open="(open: boolean) => !open && close()"
     >
       <template #content>
@@ -40,34 +40,34 @@
           ref="card"
           role="group"
           tabindex="-1"
-          class="sample-tour-card"
-          data-testid="sample-tour-card"
-          aria-labelledby="sample-tour-title sample-tour-count"
-          aria-describedby="sample-tour-body"
+          class="report-tour-card"
+          data-testid="report-tour-card"
+          aria-labelledby="report-tour-title report-tour-count"
+          aria-describedby="report-tour-body"
           @keydown.shift.tab.self.prevent="toLastButton"
         >
           <div class="flex items-center justify-between gap-4">
-            <h2 id="sample-tour-title" class="sample-tour-title">{{ step.title }}</h2>
-            <p id="sample-tour-count" class="sample-tour-count">
+            <h2 id="report-tour-title" class="report-tour-title">{{ step.title }}</h2>
+            <p id="report-tour-count" class="report-tour-count">
               <span class="sr-only">Stop {{ tour.index.value + 1 }} of {{ tour.total.value }}</span>
               <span aria-hidden="true">{{ tour.index.value + 1 }} / {{ tour.total.value }}</span>
             </p>
           </div>
-          <p id="sample-tour-body" class="sample-tour-body">{{ step.body }}</p>
+          <p id="report-tour-body" class="report-tour-body">{{ step.body }}</p>
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <button type="button" class="sample-tour-btn" @click="close">Skip tour</button>
+            <button type="button" class="report-tour-btn" @click="close">Skip tour</button>
             <div class="ml-auto flex gap-2">
               <button
                 v-if="tour.hasPrev.value"
                 type="button"
-                class="sample-tour-btn sample-tour-btn-back"
+                class="report-tour-btn report-tour-btn-back"
                 @click="tour.prev()"
               >
                 <span aria-hidden="true">←</span> Back
               </button>
               <button
                 type="button"
-                class="sample-tour-btn sample-tour-btn-next"
+                class="report-tour-btn report-tour-btn-next"
                 @click="tour.hasNext.value ? tour.next() : finish()"
               >
                 <template v-if="tour.hasNext.value"
@@ -85,8 +85,9 @@
 
 <script setup lang="ts">
 /**
- * The guided tour of the sample report. It starts from its own button, or from
- * a link on a real report that asks for it (TOUR_HREF) — never by itself.
+ * The guided tour of the report on this page, the reader's own or the sample.
+ * It starts from its own button, and on the sample page also from a link that
+ * asks for it (`autostart` + TOUR_HREF) — never by itself.
  *
  * Nuxt UI's useTour keeps the steps and the popover keeps the card beside the
  * section, holds focus inside it and closes on Escape or a click outside. The
@@ -96,7 +97,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { useTour } from "@nuxt/ui/composables/useTour";
 import { countTourStart } from "~/utils/analyticsEvent";
 import { scrollBehavior } from "~/utils/motion";
-import { SAMPLE_TOUR_STEPS, TOUR_QUERY, type SampleTourStep } from "~/utils/sampleTour";
+import { REPORT_TOUR_STEPS, TOUR_QUERY, type ReportTourStep } from "~/utils/reportTour";
+
+const props = defineProps<{
+  /** Start when the address asks for it. The sample page only. */
+  autostart?: boolean;
+}>();
 
 /** Space kept between the framed section and the top of the window. */
 const TOP_GAP = 24;
@@ -107,10 +113,10 @@ const opener = ref<HTMLButtonElement | null>(null);
 const card = ref<HTMLElement | null>(null);
 const frame = ref<Record<string, string> | null>(null);
 const wide = ref(true);
-const steps = shallowRef<Array<SampleTourStep & { target: () => Element | object | null }>>([]);
+const steps = shallowRef<Array<ReportTourStep & { target: () => Element | object | null }>>([]);
 
 /** The part of the report a stop frames, at this width. */
-const sectionOf = (s: SampleTourStep) =>
+const sectionOf = (s: ReportTourStep) =>
   document.querySelector<HTMLElement>((!wide.value && s.narrowSelector) || s.selector);
 const current = () => (step.value ? sectionOf(step.value) : null);
 
@@ -126,12 +132,24 @@ const windowBottom = {
 
 // Scrolling is done here: useTour's own glides even under reduced motion.
 const tour = useTour(steps as any, { scrollIntoView: false });
-const step = computed(() => tour.current.value as SampleTourStep | undefined);
+const step = computed(() => tour.current.value as ReportTourStep | undefined);
+
+/** Room a card under its section needs: the tallest card, its gaps and a margin. */
+const CARD_ROOM = 290;
+/** The card sits at the bottom of the window: always on a narrow screen, and on
+ *  a wide one when the section is too tall to leave room under it. A real
+ *  report's answer is taller than the sample's, and the card fell off the
+ *  screen. */
+const docked = (s?: ReportTourStep) =>
+  !wide.value ||
+  (s?.side === "bottom" &&
+    (sectionOf(s)?.offsetHeight ?? 0) + TOP_GAP + CARD_ROOM > window.innerHeight);
 
 const content = computed(() => ({
-  side: wide.value ? step.value?.side : ("top" as const),
-  align: wide.value && step.value?.side !== "bottom" ? ("start" as const) : ("center" as const),
-  sideOffset: wide.value ? 20 : 12,
+  side: docked(step.value) ? ("top" as const) : step.value?.side,
+  align:
+    docked(step.value) || step.value?.side === "bottom" ? ("center" as const) : ("start" as const),
+  sideOffset: docked(step.value) ? 12 : 20,
   collisionPadding: 12,
   onOpenAutoFocus: (e: Event) => {
     e.preventDefault();
@@ -169,9 +187,9 @@ function placeFrame() {
 
 function begin() {
   // A stop whose section is not in this report is left out, not shown empty.
-  steps.value = SAMPLE_TOUR_STEPS.filter((s) => sectionOf(s)).map((s) => ({
+  steps.value = REPORT_TOUR_STEPS.filter((s) => sectionOf(s)).map((s) => ({
     ...s,
-    target: () => (wide.value ? sectionOf(s) : windowBottom),
+    target: () => (docked(s) ? windowBottom : sectionOf(s)),
   }));
   if (!steps.value.length) return;
   tour.start(0);
@@ -221,7 +239,7 @@ watch([tour.open, tour.index], async ([open]) => {
 // (it is opened from outside), so the name is set here: without it a screen
 // reader announces a dialog and nothing more.
 watch(card, (el) =>
-  el?.closest('[role="dialog"]')?.setAttribute("aria-labelledby", "sample-tour-title"),
+  el?.closest('[role="dialog"]')?.setAttribute("aria-labelledby", "report-tour-title"),
 );
 
 let media: MediaQueryList | null = null;
@@ -239,7 +257,7 @@ onMounted(() => {
     resized.observe(document.body);
   }
   const url = new URL(window.location.href);
-  if (url.searchParams.get(TOUR_QUERY) === "start") {
+  if (props.autostart && url.searchParams.get(TOUR_QUERY) === "start") {
     // Taken out of the address, so a reload or a shared link does not start it.
     url.searchParams.delete(TOUR_QUERY);
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
@@ -255,7 +273,7 @@ onBeforeUnmount(() => {
 <!-- Not scoped: the card and the frame are drawn at the end of the body. The
      round corners need !important to win over the square ones in main.css. -->
 <style>
-.sample-tour-frame {
+.report-tour-frame {
   position: absolute;
   z-index: 60;
   pointer-events: none;
@@ -267,9 +285,9 @@ onBeforeUnmount(() => {
     0 0 0 300vmax rgb(0 0 0 / 0.6);
   /* Three pulses, then still: nothing moves for longer than five seconds
      (WCAG 2.2.2). main.css stops it outright under reduced motion. */
-  animation: sample-tour-pulse 1.2s ease-in-out 3;
+  animation: report-tour-pulse 1.2s ease-in-out 3;
 }
-@keyframes sample-tour-pulse {
+@keyframes report-tour-pulse {
   50% {
     border-color: #f2cb7a;
     box-shadow:
@@ -278,7 +296,7 @@ onBeforeUnmount(() => {
       0 0 0 300vmax rgb(0 0 0 / 0.6);
   }
 }
-.sample-tour-content {
+.report-tour-content {
   z-index: 70;
   width: 440px;
   max-width: var(--reka-popover-content-available-width, calc(100vw - 24px));
@@ -296,18 +314,18 @@ onBeforeUnmount(() => {
     0 24px 64px rgb(0 0 0 / 0.5);
   --tw-ring-shadow: 0 0 #0000;
 }
-.sample-tour-card {
+.report-tour-card {
   padding: 20px 24px;
   outline: none;
 }
-.sample-tour-title {
+.report-tour-title {
   margin: 0;
   font-size: 1.125rem;
   line-height: 1.5rem;
   font-weight: 700;
   color: var(--tour-ink);
 }
-.sample-tour-count {
+.report-tour-count {
   flex-shrink: 0;
   margin: 0;
   padding: 4px 12px;
@@ -318,13 +336,13 @@ onBeforeUnmount(() => {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.sample-tour-body {
+.report-tour-body {
   margin: 14px 0 20px;
   font-size: 1rem;
   line-height: 1.6;
   color: var(--tour-ink);
 }
-.sample-tour-btn {
+.report-tour-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -338,21 +356,21 @@ onBeforeUnmount(() => {
   font-weight: 700;
   cursor: pointer;
 }
-.sample-tour-btn:hover,
-.sample-tour-btn-back {
+.report-tour-btn:hover,
+.report-tour-btn-back {
   background: color-mix(in srgb, var(--tour-ink) 13%, transparent);
 }
-.sample-tour-btn-back:hover {
+.report-tour-btn-back:hover {
   background: color-mix(in srgb, var(--tour-ink) 22%, transparent);
 }
-.sample-tour-btn-next {
+.report-tour-btn-next {
   background: var(--tour-ink);
   color: #fff;
 }
-.sample-tour-btn-next:hover {
+.report-tour-btn-next:hover {
   background: #453611;
 }
-.sample-tour-btn:focus-visible {
+.report-tour-btn:focus-visible {
   outline: 2px solid var(--tour-ink);
   outline-offset: 2px;
 }

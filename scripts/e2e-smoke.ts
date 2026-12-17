@@ -19,8 +19,8 @@
  *   3. runs axe-core (WCAG 2.0 + 2.1, levels A and AA) on `/`, on the result
  *      view, and on /trust, /data-retention, /technical-details,
  *      /announcements, /wcag-2-2 and /status — any violation fails the run.
- *   4. takes the sample report's guided tour by keyboard at two widths, with
- *      axe at every stop.
+ *   4. takes the guided tour, on the uploaded report and on the sample, by
+ *      keyboard at two widths, with axe at every stop.
  *
  * NO NEW DEPENDENCY: puppeteer and @axe-core/puppeteer are already
  * dependencies of apps/api (the web-page audit service). They are resolved
@@ -57,9 +57,9 @@ const HOOKS = {
   resultsHeading: '[data-testid="results-heading"]',
   gradeLabel: '[data-testid="grade-label"]',
   jsonDownload: '[data-export="json"]',
-  tourStart: '[data-testid="sample-tour-start"]',
-  tourFrame: '[data-testid="sample-tour-frame"]',
-  tourCard: '[data-testid="sample-tour-card"]',
+  tourStart: '[data-testid="report-tour-start"]',
+  tourFrame: '[data-testid="report-tour-frame"]',
+  tourCard: '[data-testid="report-tour-card"]',
 };
 
 /** Pages checked with axe after the upload flow. */
@@ -227,6 +227,56 @@ interface AxeViolation {
   nodes: { target: unknown[] }[];
 }
 
+/** Takes the guided tour of the report on the page, by keyboard: axe at every
+ *  stop, every card inside the window, focus back on its button at the end. */
+async function takeTour(page: any, where: string, atLeast: number): Promise<void> {
+  await page.focus(HOOKS.tourStart);
+  await page.keyboard.press("Enter");
+  let stop = 0;
+  let total = 0;
+  const outside: number[] = [];
+  do {
+    await new Promise((r) => setTimeout(r, 1_500));
+    const at = await page.evaluate((sel: string) => {
+      const card = document.querySelector(sel);
+      const r = card?.getBoundingClientRect();
+      const n = card?.querySelector(".sr-only")?.textContent?.match(/Stop (\d+) of (\d+)/);
+      return {
+        stop: Number(n?.[1] ?? 0),
+        total: Number(n?.[2] ?? 0),
+        inside:
+          !!r && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth,
+      };
+    }, HOOKS.tourCard);
+    // The stop it should be on, not merely some stop: a key that did
+    // nothing would otherwise check the first card again and again.
+    if (at.stop !== stop + 1) break;
+    stop = at.stop;
+    total = at.total;
+    if (!at.inside) outside.push(stop);
+    await axeCheck(page, `the tour of ${where}, stop ${stop}`);
+    // Shift+Tab from the card wraps to its last button: Next, then Finish.
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("Tab");
+    await page.keyboard.up("Shift");
+    await page.keyboard.press("Enter");
+  } while (stop < total);
+  await new Promise((r) => setTimeout(r, 800));
+  const ended = await page.evaluate(
+    (card: string, start: string) =>
+      !document.querySelector(card) && document.activeElement?.matches(start) === true,
+    HOOKS.tourCard,
+    HOOKS.tourStart,
+  );
+  const what = `the tour of ${where}: every stop by keyboard, then focus back on its button`;
+  if (stop === total && total >= atLeast && ended && !outside.length) pass(what);
+  else
+    fail(
+      what,
+      `reached ${stop} of ${total}; ended properly: ${ended}; outside the window: ${outside.join(", ") || "none"}`,
+    );
+}
+
 async function axeCheck(page: any, label: string): Promise<void> {
   const results = await new AxePuppeteer(page).withTags(AXE_TAGS).analyze();
   const violations = results.violations as AxeViolation[];
@@ -335,8 +385,19 @@ async function main(): Promise<void> {
       }
       // Only when there IS a result view: checking the bare landing page a
       // second time and calling it "the result view" would be a false pass.
-      if (graded) await axeCheck(page, "/ (the result view)");
-      else fail("axe: / (the result view)", "not checked — no result was shown");
+      if (graded) {
+        await axeCheck(page, "/ (the result view)");
+        // The same report, its own tour. Its top part is taller than the
+        // sample's, which once put the first card below the window.
+        for (const [width, height] of [
+          [1280, 720],
+          [375, 667],
+        ] as const) {
+          await page.setViewport({ width, height });
+          await takeTour(page, `an uploaded report at ${width}px`, 4);
+        }
+        await page.setViewport({ width: 1280, height: 900 });
+      } else fail("axe: / (the result view)", "not checked — no result was shown");
     }
 
     // --- 4. the other pages ---
@@ -349,39 +410,11 @@ async function main(): Promise<void> {
       await axeCheck(page, route);
     }
 
-    // --- 5. the sample report's guided tour: every stop, by keyboard ---
+    // --- 5. the guided tour on the sample: every stop, by keyboard ---
     for (const width of [1280, 375]) {
       await page.setViewport({ width, height: 800 });
       await page.goto(`${base}/sample-report`, { waitUntil: "networkidle2", timeout: 60_000 });
-      await page.focus(HOOKS.tourStart);
-      await page.keyboard.press("Enter");
-      let stop = 0;
-      for (; stop < 6; stop++) {
-        await new Promise((r) => setTimeout(r, 1_500));
-        const at = await page.evaluate(
-          (card: string) => document.querySelector(card)?.textContent ?? "",
-          HOOKS.tourCard,
-        );
-        // The stop it should be on, not merely some stop: a key that did
-        // nothing would otherwise check the first card six times.
-        if (!at.includes(`Stop ${stop + 1} of 6`)) break;
-        await axeCheck(page, `the tour at ${width}px, stop ${stop + 1}`);
-        // Shift+Tab from the card wraps to its last button: Next, then Finish.
-        await page.keyboard.down("Shift");
-        await page.keyboard.press("Tab");
-        await page.keyboard.up("Shift");
-        await page.keyboard.press("Enter");
-      }
-      await new Promise((r) => setTimeout(r, 800));
-      const ended = await page.evaluate(
-        (card: string, start: string) =>
-          !document.querySelector(card) && document.activeElement?.matches(start) === true,
-        HOOKS.tourCard,
-        HOOKS.tourStart,
-      );
-      const what = `the tour at ${width}px: 6 stops by keyboard, then focus back on its button`;
-      if (stop === 6 && ended) pass(what);
-      else fail(what, `reached ${stop} stop(s); ended properly: ${ended}`);
+      await takeTour(page, `the sample at ${width}px`, 6);
     }
 
     // From a link inside the site Nuxt scrolls the new page to the top, after the

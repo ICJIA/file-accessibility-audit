@@ -17,8 +17,8 @@
   <!-- report-wrap: long unbroken text quoted from the document wraps here,
        whichever page shows the report (main.css; WCAG 1.4.10). -->
   <div class="@container report-wrap">
-    <!-- 1 · The answer. The data-tour hooks are the stops of the sample
-         report's guided tour (utils/sampleTour.ts). -->
+    <!-- 1 · The answer. The data-tour hooks are the stops of the
+         guided tour (utils/reportTour.ts). -->
     <div data-tour="answer" class="@5xl:grid @5xl:grid-cols-12 @5xl:gap-x-12 mb-10">
       <ReportGradeHero
         part="block"
@@ -73,24 +73,17 @@
                Export. -->
           <slot name="actions" />
         </div>
-        <!-- A quiet way to the sample report's guided tour. In a new tab: the
-             results on the home page are not saved anywhere, and leaving the
-             page could lose them. -->
-        <p
-          v-if="tourLink && hasCategories"
-          class="print-hide text-sm text-[var(--text-secondary)]"
-          data-testid="report-tour-link"
+        <!-- The tour runs on THIS report (owner, 2026-12-17): a link to the
+             sample's tour showed people somebody else's results. -->
+        <div
+          v-if="tour && hasCategories"
+          class="print-hide flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[var(--text-secondary)]"
+          data-testid="report-tour"
           data-export-exclude
         >
-          New to this report?
-          <a
-            :href="TOUR_HREF"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
-            >Take a short tour of a sample (opens in a new tab)</a
-          >
-        </p>
+          <span>New to this report?</span>
+          <ReportTour>Take a tour of this report</ReportTour>
+        </div>
       </div>
     </div>
 
@@ -356,7 +349,7 @@ import TechnicalReport from "~/components/TechnicalReport.vue";
 import { buildActionPlan, publicationVerdict } from "~/utils/actionPlan";
 import { failingCategoryIds } from "~/utils/publicationStatus";
 import { categoriesForScoringMode } from "~/utils/scoringProfiles";
-import { TOUR_HREF } from "~/utils/sampleTour";
+import ReportTour from "~/components/ReportTour.vue";
 import { useWcag } from "~/composables/useWcag";
 import type { CategoryResult } from "@file-audit/shared";
 
@@ -367,9 +360,9 @@ const props = defineProps<{
   verapdfUrl?: string;
   /** The shared row's createdAt on /report/[id]; absent for a live analysis. */
   analyzedAt?: string | null;
-  /** Offer the guided tour of the sample report. Real reports set it; the
-   *  sample itself has the tour's own button. */
-  tourLink?: boolean;
+  /** Offer the guided tour of this report. The sample page has its own
+   *  button for it, in the banner above the report. */
+  tour?: boolean;
 }>();
 
 const wcag = useWcag();

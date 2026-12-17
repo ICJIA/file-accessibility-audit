@@ -21,7 +21,7 @@ import { pageTitle } from "~/utils/pageTitle";
 import { shallowRef } from "vue";
 import ReportVisualView from "~/components/ReportVisualView.vue";
 import ReportFileBanner from "~/components/ReportFileBanner.vue";
-import SampleReportTour from "~/components/SampleReportTour.vue";
+import ReportTour from "~/components/ReportTour.vue";
 
 definePageMeta({
   middleware: [],
@@ -86,7 +86,7 @@ try {
         yours behind it.
       </p>
       <div class="mt-3 flex flex-wrap items-center gap-3">
-        <SampleReportTour v-if="sample" />
+        <ReportTour v-if="sample" autostart />
         <NuxtLink
           to="/"
           data-testid="sample-cta-top"
