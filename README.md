@@ -989,6 +989,10 @@ Nothing new is stored on the server: both reports are already in the browser, an
 
 **Guided tour.** "Take a tour of this report" near the top of every report (Visual view), and "Show me around" on the sample, walk through the report on the page in up to six stops: the answer, what the grade counts, the fixes in order, where to find each one, where the points went, and what a person still has to check. A stop whose section the report does not have is left out. It never starts by itself; only the sample can be opened with it running (`/sample-report?tour=start`, the What's New link). It is keyboard-operable, holds still under reduced motion, and keeps its card at the bottom of the window on narrow screens and wherever there is no room beside the section. `pnpm e2e` takes the whole tour by keyboard, on an uploaded report and on the sample, with axe at every stop. Steps: `apps/web/app/utils/reportTour.ts`; component: `ReportTour.vue`, on Nuxt UI's own `useTour` (no new dependency). Starting it sends one named event to ICJIA's Plausible, `Guided tour started` (`utils/analyticsEvent.ts`; data policy v1.34): no steps, no finish, never which report. Plausible shows it once a goal with that exact name exists in the site's settings.
 
+## Sharing a Report
+
+A report has a link only when somebody asks for one. "Copy link to this report", near the top of every result, saves the report and copies its `/report/<id>` address in one press; the Share block at the foot of the page does the same and adds email. The sentence beside the button says, before the press, that the report is saved and who can read it. Links are not made automatically (owner's decision, 2026-12-17): every check would then be stored for a year, with its file name and the short quotes a report holds, readable by anyone with the link.
+
 ## Report Exports
 
 Reports can be downloaded in four formats, all with links back to [audit.icjia.app](https://audit.icjia.app):
@@ -1784,7 +1788,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 | `analyzeJobRetry.test.ts` | 18 | Job polling tolerates transient failures, stops when the page abandons it, and never shows an empty error box. |
 | `batchProgressA11y.test.ts` | 5 | Batch progress gives every state in words, and drop-zone validation errors announce themselves. |
 | `batchRun.test.ts` | 3 | `runBatch`: every file runs, two at a time, with results and errors recorded; cancel stops new work and marks the rest cancelled; a stale run never touches a newer one. |
-| `indexReview.test.ts` | 17 | The audit page under the 2026-11-12 review: a reset mid-batch, batch completion, and a failed audit that always says something. |
+| `indexReview.test.ts` | 21 | The audit page under the 2026-11-12 review: a reset mid-batch, batch completion, and a failed audit that always says something.; the copy-link button near the top says what it does before the press, saves once, and is the only control to report its outcome |
 | `publicationStatus.test.ts` | 21 | The publication verdict agrees on every surface — report, printable plan and JSON export. |
 | `remediationDownload.test.ts` | 10 | Remediated-PDF download: availability, the file name from `Content-Disposition`, and the fetch itself. |
 | `securityPolicy.test.ts` | 6 | `security.txt` (RFC 9116) exists with its required fields, has not expired and names no mailbox; `SECURITY.md` routes reports to private vulnerability reporting. |
@@ -1802,6 +1806,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 | `sampleReport.test.ts` | 11 | `/sample-report` and its bundled result: a current-shape engine result with a mid-range grade, a neutral filename and no author; the page says first that it is a sample, renders grade, score and plan, makes no API call, and has no repair or share control |
 | `linkPhrases.test.ts` | 3 | Links inside an announcement's text: the first appearance of a phrase only, no text lost, and every phrase an announcement links is really in its texts |
 | `reportTour.test.ts` | 9 | The guided tour of a report: every stop has a section to point at, it never starts by itself, it goes forward, back and to the end, its dialog has a name, a link to the sample starts it once, a start is counted once with nothing about the steps or which report, and on a reader's own report it runs on that report and leaves out what it does not have |
+| `notTrustedSection.test.ts` | 3 | "What This Service Does Not Trust" in Technical Details: it says the service is not a zero trust architecture, and the checks it names are still in the code |
 | `fixProgress.test.ts` | 8 | The "Fix progress" count (`utils/fixProgress.ts`): "N of M scored checks passed", with checks that did not apply or could not be assessed named separately and never counted as passed |
 | `sharedReportHead.test.ts` | 16 | Shared-report pages' head (`utils/sharedReportHead.ts`): 404 and 410 passed through as the real status, `noindex`, canonical and `og:url` pointing at the report itself, one title everywhere |
 | `technicalHeadingOutline.test.ts` | 4 | `TechnicalExplainer`'s heading outline: opens with its own `<h2>`, never descends more than one level at a time, and is valid on `/technical-details` under the page's `<h1>` |

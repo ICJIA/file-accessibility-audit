@@ -220,6 +220,15 @@
                plan could not find the control that shows it. -->
           <div v-if="viewMode !== 'visual'" class="mb-6">
             <ReportViewToggle :model-value="viewMode" @update:model-value="switchView" />
+            <ReportCopyLink
+              class="mt-4"
+              :url="shareStartedAtTop ? shareUrl : null"
+              :sharing="sharing"
+              :copied="shareAutoCopied"
+              :error="shareStartedAtTop ? shareError : null"
+              :expiry-days="shareExpiryDays"
+              @copy="copyLinkAtTop"
+            />
           </div>
 
           <!-- VISUAL VIEW -->
@@ -256,6 +265,16 @@
                   Export Results
                 </button>
               </div>
+              <!-- Beside the group, not in it: a full-width row inside it would push
+                   the group off the "See the fixes" line. -->
+              <ReportCopyLink
+                :url="shareStartedAtTop ? shareUrl : null"
+                :sharing="sharing"
+                :copied="shareAutoCopied"
+                :error="shareStartedAtTop ? shareError : null"
+                :expiry-days="shareExpiryDays"
+                @copy="copyLinkAtTop"
+              />
             </template>
             <!-- Before and after, as a block beside the standards block. When
                  this upload re-checks a file the comparison is the news, and
@@ -510,7 +529,7 @@
                  it has to announce itself. Focus stays on the button, which
                  is still here to try again. -->
                 <p
-                  v-if="shareError"
+                  v-if="shareError && !shareStartedAtTop"
                   role="alert"
                   data-testid="share-error"
                   class="text-xs text-[var(--status-error)] mt-2"
@@ -526,7 +545,7 @@
                      (some do, once a network request has intervened), it says
                      that instead, and the Copy button beside the field works. -->
                 <p
-                  role="status"
+                  :role="shareStartedAtTop ? undefined : 'status'"
                   data-testid="share-copy-status"
                   class="text-sm font-semibold"
                   :class="
@@ -1895,8 +1914,25 @@ const shareAutoCopied = ref(false);
 const shareUrlInputRef = ref<HTMLInputElement | null>(null);
 const shareCreateRef = ref<HTMLElement | null>(null);
 
+// Which of the two controls was pressed: the button near the top of the report
+// or the Share block at its foot. Only that one speaks, so a screen reader
+// hears the outcome once.
+const shareStartedAtTop = ref(false);
+
+/** The button near the top. It stays where it is, so focus stays on it. */
+async function copyLinkAtTop() {
+  if (!result.value) return;
+  shareStartedAtTop.value = true;
+  if (!shareUrl.value) {
+    shareAutoCopied.value = false;
+    if (!(await shareReport(result.value))) return;
+  }
+  shareAutoCopied.value = await copyShareUrl();
+}
+
 async function handleShare() {
   if (!result.value) return;
+  shareStartedAtTop.value = false;
   // Posted exactly as received from the API (seal included) — see
   // useReportExport.shareReport.
   const startedFrom = document.activeElement;
@@ -1932,6 +1968,7 @@ async function copyShareUrl(): Promise<boolean> {
     await navigator.clipboard.writeText(shareUrl.value);
   } catch {
     // Fallback for non-secure contexts or denied permissions
+    const focused = document.activeElement as HTMLElement | null;
     const textarea = document.createElement("textarea");
     textarea.value = shareUrl.value;
     textarea.style.position = "fixed";
@@ -1944,6 +1981,8 @@ async function copyShareUrl(): Promise<boolean> {
       ok = false;
     }
     document.body.removeChild(textarea);
+    // select() took focus, and it goes nowhere when the textarea is removed.
+    focused?.focus?.({ preventScroll: true });
   }
   if (!ok) return false;
   shareAutoCopied.value = true;

@@ -7,6 +7,7 @@ import { useReportExport } from "../composables/useReportExport";
 import { useReportView } from "../composables/useReportView";
 import IndexPage from "../pages/index.vue";
 import DropZone from "../components/DropZone.vue";
+import ReportCopyLink from "../components/ReportCopyLink.vue";
 import BatchProgress from "../components/BatchProgress.vue";
 import BatchFileSwitcher from "../components/BatchFileSwitcher.vue";
 
@@ -38,10 +39,11 @@ function mountIndex(resetSignal = ref(0)) {
     attachTo: document.body,
     global: {
       provide: { resetSignal },
-      components: { DropZone, UButton, BatchProgress },
+      components: { DropZone, UButton, BatchProgress, ReportCopyLink },
       stubs: {
         UButton: false,
         BatchProgress: false,
+        ReportCopyLink: false,
         ProcessingOverlay: true,
         AnnouncementBanner: true,
         RemediateButton: true,
@@ -604,6 +606,84 @@ describe("index.vue — follow-up (G, H, I, J)", () => {
     vi.useRealTimers();
     expect(wrapper.find('[role="alert"]').exists()).toBe(true);
     expect(sessionStorage.getItem("fa:audit-session:v1")).toBeNull();
+    wrapper.unmount();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// "Copy link to this report", near the top (owner, 2026-12-17). Driven in the
+// Detailed view, where it is not inside a stubbed report.
+// ---------------------------------------------------------------------------
+describe("index.vue — the copy-link button near the top", () => {
+  const saves = () => fetchMock.mock.calls.filter((c) => c[0] === "/api/reports").length;
+  const clipboard = (writeText: (t: string) => Promise<void>) =>
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+
+  async function detailed(id: string) {
+    const wrapper = mountIndex();
+    await analyzeSingle(wrapper, report());
+    (wrapper.vm as any).switchView("detailed");
+    await nextTick();
+    fetchMock.mockImplementation(async (url: string) => (url === "/api/reports" ? { id } : {}));
+    return wrapper;
+  }
+  const status = (w: ReturnType<typeof mountIndex>) => w.get('[data-testid="copy-link-status"]');
+  const press = async (w: ReturnType<typeof mountIndex>) => {
+    await button(w, "Copy link to this report").trigger("click");
+    await flushPromises();
+    await nextTick();
+  };
+
+  it("says what it does before the press, and saves nothing until then", async () => {
+    const wrapper = await detailed("rid-top");
+    expect(saves()).toBe(0);
+    const b = button(wrapper, "Copy link to this report");
+    expect(wrapper.get(`#${b.attributes("aria-describedby")}`).text()).toMatch(
+      /^Saves this report\. Anyone with the link can read it for \d+ days\.$/,
+    );
+    expect(status(wrapper).text()).toBe("");
+    wrapper.unmount();
+  });
+
+  it("one press saves once and copies; pressing again copies without saving again", async () => {
+    const written: string[] = [];
+    clipboard(async (t) => void written.push(t));
+    const wrapper = await detailed("rid-top");
+    button(wrapper, "Copy link to this report").element.focus();
+    await press(wrapper);
+    expect(written).toEqual([expect.stringContaining("/report/rid-top")]);
+    expect(status(wrapper).text()).toContain("Link copied.");
+    // Focus stays on the button, and only this control announces.
+    expect(document.activeElement).toBe(button(wrapper, "Copy link to this report").element);
+    expect(wrapper.get('[data-testid="share-copy-status"]').attributes("role")).toBeUndefined();
+    await press(wrapper);
+    expect(written).toHaveLength(2);
+    expect(saves()).toBe(1);
+    wrapper.unmount();
+  });
+
+  it("when the browser refuses the copy, it says to press again", async () => {
+    clipboard(async () => {
+      throw new Error("NotAllowedError");
+    });
+    (document as any).execCommand = () => false;
+    const wrapper = await detailed("rid-refused");
+    button(wrapper, "Copy link to this report").element.focus();
+    await press(wrapper);
+    // The fallback copy uses a hidden textarea; focus comes back from it.
+    expect(document.activeElement).toBe(button(wrapper, "Copy link to this report").element);
+    expect(status(wrapper).text()).toBe("Link ready. Press again to copy it.");
+    wrapper.unmount();
+  });
+
+  it("a failed save is reported here, and only here", async () => {
+    const wrapper = await detailed("x");
+    fetchMock.mockImplementation(async () => {
+      throw new Error("network");
+    });
+    await press(wrapper);
+    expect(status(wrapper).text()).not.toBe("");
+    expect(wrapper.find('[data-testid="share-error"]').exists()).toBe(false);
     wrapper.unmount();
   });
 });

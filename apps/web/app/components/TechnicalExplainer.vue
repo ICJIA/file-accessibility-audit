@@ -2650,9 +2650,9 @@ pm2 restart ecosystem.config.cjs</pre>
           </li>
         </ul>
         <p class="text-[var(--text-muted)] mb-2">
-          <strong>Shared reports:</strong> When you click "Share Report," the analysis
-          <em>results only</em> — scores, category findings, grade, metadata (title, author, page
-          count) — are saved to a
+          <strong>Shared reports:</strong> When you press "Copy link to this report" or "Copy
+          shareable link", the analysis <em>results only</em> — scores, category findings, grade,
+          metadata (title, author, page count) — are saved to a
           <strong>SQLite database file on the same DigitalOcean droplet</strong>. Specifically:
         </p>
         <ul class="space-y-1.5 text-xs text-[var(--text-muted)]">

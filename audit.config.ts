@@ -291,7 +291,7 @@ export const ANNOUNCEMENTS = [
     badge: "New",
     summary:
       "Every report now has a guided tour, and so does the sample report. A few short stops show how to read it, from the grade to what a person still has to check.",
-    text: "Every report now has a guided tour, and so does the sample report. A few short stops show how to read it, from the grade to what a person still has to check. After checking a file, choose “Take a tour of this report” near the top: the tour runs on your own results, and a part your report does not have is left out. It never starts by itself, works from the keyboard, and can be left at any point.",
+    text: "Every report now has a guided tour, and so does the sample report. A few short stops show how to read it, from the grade to what a person still has to check. After checking a file, choose “Take a tour of this report” near the top: the tour runs on your own results, and a part your report does not have is left out. It never starts by itself, works from the keyboard, and can be left at any point. Also new: “Copy link to this report”, near the top, saves your report and copies a link you can send. Nothing is saved until you press it. And the technical details now list what this service does not trust.",
     textLinks: [{ phrase: "sample report", to: "/sample-report" }],
     linkText: "Take the tour",
     linkTo: "/sample-report?tour=start",
