@@ -15,7 +15,7 @@ import {
   pageBox,
   imagePlaceWords,
 } from "@file-audit/shared";
-import type { CategoryResult, ImageLocation, ScoringMode } from "@file-audit/shared";
+import type { CategoryResult, ImageLocation, WeightedProfile } from "@file-audit/shared";
 import type { QpdfResult, TableAnalysis } from "../qpdfService.js";
 import type { PdfjsResult } from "../pdfjsService.js";
 import { detectLanguageMismatch, LANGUAGE_NAMES } from "../languagePlausibility.js";
@@ -190,7 +190,7 @@ function computePdfUaSignals(qpdf: QpdfResult, pdfjs: PdfjsResult): PdfUaSignals
 function buildCategories(
   qpdf: QpdfResult,
   pdfjs: PdfjsResult,
-  mode: ScoringMode,
+  mode: WeightedProfile,
 ): CategoryResult[] {
   const categories: CategoryResult[] = [];
 
@@ -219,7 +219,7 @@ function buildCategories(
   return categories;
 }
 
-function applyProfileWeights(categories: CategoryResult[], mode: ScoringMode): void {
+function applyProfileWeights(categories: CategoryResult[], mode: WeightedProfile): void {
   const weights = SCORING_PROFILES[mode].weights;
   for (const category of categories) {
     const profileWeight = weights[category.id as keyof typeof weights];

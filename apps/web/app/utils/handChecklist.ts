@@ -15,6 +15,12 @@
  */
 import type { ManualCheck } from "~/utils/manualReview";
 import { escapeHtml } from "~/utils/escapeHtml";
+import {
+  BEYOND_WCAG_21_LABEL,
+  BEYOND_WCAG_21_NOTE,
+  beyondWcag21,
+  type BeyondWcag21Criterion,
+} from "~/utils/beyondWcag21";
 
 export interface HandChecklistOptions {
   filename: string;
@@ -22,6 +28,9 @@ export interface HandChecklistOptions {
   fileTypeLabel?: string | null;
   manualChecks?: Array<ManualCheck & { label: string }>;
   notAssessed?: Array<{ sc: string; name: string; level: string; reason?: unknown }>;
+  /** The WCAG 2.2-only notes, from beyondWcag21(). In a list of their own,
+   *  and in no count: they are not part of WCAG 2.1. */
+  beyond21?: BeyondWcag21Criterion[];
   appName?: string;
   reportUrl?: string | null;
   generatedAt?: Date;
@@ -96,14 +105,17 @@ export function buildHandChecklist(input: HandChecklistOptions): string {
   // belongs with the things the tool did not check, never under "passed".
   const checks = (o.manualChecks ?? []).filter((c) => c.tone !== "caution").map(manual);
   const cautions = (o.manualChecks ?? []).filter((c) => c.tone === "caution").map(manual);
-  const criteria = (o.notAssessed ?? []).map((c) => {
+  const criterion = (c: { sc: string; name: string; level: string; reason?: unknown }) => {
     const reason = typeof c.reason === "string" ? c.reason : "";
     return box(
       `c${++n}`,
-      `<span class="what">WCAG ${escapeHtml(c.sc)} ${escapeHtml(c.name)} (Level ${escapeHtml(c.level)})</span>` +
+      `<span class="what">WCAG ${escapeHtml(c.sc)} ${escapeHtml(c.name)}${c.level ? ` (Level ${escapeHtml(c.level)})` : ""}</span>` +
         (reason ? `<span class="look">${escapeHtml(reason)}</span>` : ""),
     );
-  });
+  };
+  const criteria = (o.notAssessed ?? []).map(criterion);
+  // After the others, so the boxes are numbered in the order they are read.
+  const beyond = beyondWcag21({ notAssessedBeyond21: input.beyond21 }).map(criterion);
   const unchecked = [...cautions, ...criteria];
 
   const total = checks.length + unchecked.length;
@@ -135,6 +147,11 @@ ${
     : ""
 }
 ${unchecked.length ? `<h2>Not checked by the tool at all</h2><ol>${unchecked.join("")}</ol>` : ""}
+${
+  beyond.length
+    ? `<h2>${escapeHtml(BEYOND_WCAG_21_LABEL)}</h2><p class="sub">${escapeHtml(BEYOND_WCAG_21_NOTE)}</p><ol>${beyond.join("")}</ol>`
+    : ""
+}
 ${
   total === 0
     ? `<p>The report lists no checks for a person on this document. A person should still read it through once before it is published.</p>`

@@ -22,7 +22,12 @@ import {
   type OfficeFormat,
   type OfficeLocation,
 } from "@file-audit/shared";
-import type { CategoryResult, ScoreProfileResult, ScoringMode } from "@file-audit/shared";
+import type {
+  CategoryResult,
+  ScoreProfileResult,
+  ScoringMode,
+  WeightedProfile,
+} from "@file-audit/shared";
 import type { AdobeParityResult } from "./adobeParity.js";
 import type { TableAnalysis } from "../qpdfStructTree.js";
 import type { TableRegion } from "../pdfjsService.js";
@@ -584,7 +589,7 @@ export function applyWcagCriteria(categories: CategoryResult[]): void {
 export function aggregateScore(
   categories: CategoryResult[],
   isScanned: boolean,
-  mode: ScoringMode,
+  mode: WeightedProfile,
   conformance: ConformanceVerdict,
   noun: string = "PDF",
 ): {

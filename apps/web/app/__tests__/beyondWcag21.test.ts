@@ -7,8 +7,8 @@
  * criteria. The engine now sends them as `conformance.notAssessedBeyond21`.
  * These tests hold three things on every surface that lists the not-checked
  * criteria — the Visual view's check-by-hand panel, the Detailed view's
- * verdict panel, the technical report, and the Text, Markdown and HTML
- * exports:
+ * verdict panel, the technical report, the Text, Markdown and HTML exports,
+ * and the two printables (2026-12-17):
  *
  *   1. the two notes are shown, under a label that says they are WCAG 2.2
  *      criteria and not part of the WCAG 2.1 grade, each one linked;
@@ -16,10 +16,11 @@
  *   3. a report without the field renders exactly as it did before.
  */
 import "./test-helpers";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import ManualReviewCard from "../components/ManualReviewCard.vue";
 import ScoreCard from "../components/ScoreCard.vue";
+import PrintPlanButton from "../components/PrintPlanButton.vue";
 import TechnicalReport from "../components/TechnicalReport.vue";
 import { buildMarkdown, buildHtml, buildText } from "../composables/useReportExport";
 import { BEYOND_WCAG_21_LABEL, BEYOND_WCAG_21_NOTE, beyondWcag21 } from "../utils/beyondWcag21";
@@ -288,6 +289,73 @@ describe("exports — Text, Markdown, HTML", () => {
       const empty = result(false) as Record<string, any>;
       empty.conformance.notAssessedBeyond21 = [];
       expect(build(empty as never, branding)).toBe(without);
+    }
+  });
+});
+
+// Driven through the buttons a reader presses: the list could be built right
+// and never handed over.
+describe("the printable action steps and the personal checklist", () => {
+  async function printed(which: "print-plan" | "print-checklist", r: unknown): Promise<Document> {
+    let html = "";
+    const realBlob = globalThis.Blob;
+    const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
+    const url = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+    vi.stubGlobal(
+      "Blob",
+      class extends realBlob {
+        constructor(parts: BlobPart[], o?: BlobPropertyBag) {
+          super(parts, o);
+          html = String(parts[0]);
+        }
+      },
+    );
+    try {
+      const w = mount(PrintPlanButton, { props: { result: r as never } });
+      await w.get(`[data-testid="${which}"]`).trigger("click");
+      w.unmount();
+    } finally {
+      vi.stubGlobal("Blob", realBlob);
+      open.mockRestore();
+      url.mockRestore();
+    }
+    expect(html).toContain("<!doctype html>");
+    return new DOMParser().parseFromString(html, "text/html");
+  }
+  const heading = (d: Document) =>
+    [...d.querySelectorAll("h2")].find((h) => h.textContent === BEYOND_WCAG_21_LABEL);
+  const listAfter = (h: Element) => {
+    expect(h.nextElementSibling?.textContent).toBe(BEYOND_WCAG_21_NOTE);
+    return [...h.nextElementSibling!.nextElementSibling!.querySelectorAll("li")];
+  };
+
+  it("action steps: the notes under their own heading, each one linked", async () => {
+    const rows = listAfter(heading(await printed("print-plan", result(true)))!);
+    expect(rows.map((r) => r.querySelector("a")?.getAttribute("href"))).toEqual(
+      BEYOND.map((b) => b.url),
+    );
+    expect(rows[0]!.textContent).toContain("2.5.8 Target Size (Minimum)");
+  });
+
+  it("checklist: a labelled box for each, outside the number of checks to make", async () => {
+    const d = await printed("print-checklist", result(true));
+    const rows = listAfter(heading(d)!);
+    expect(rows).toHaveLength(2);
+    for (const r of rows) {
+      const box = r.querySelector('input[type="checkbox"]')!;
+      expect(d.querySelectorAll(`#${box.id}`)).toHaveLength(1);
+      expect(r.querySelector(`label[for="${box.id}"]`)?.textContent).toMatch(/WCAG \d\.\d\.\d/);
+    }
+    const boxes = d.querySelectorAll('input[type="checkbox"]').length;
+    expect(d.querySelector(".how")?.textContent).toContain(`These ${boxes - 2} item`);
+  });
+
+  it("an unsafe address is not printed, and an older report prints without the heading", async () => {
+    const bad = result(true);
+    bad.conformance.notAssessedBeyond21 = [{ ...BEYOND[0]!, url: "javascript:alert(1)" }];
+    for (const which of ["print-plan", "print-checklist"] as const) {
+      expect((await printed(which, bad)).documentElement.outerHTML).not.toContain("javascript:");
+      expect(heading(await printed(which, result(false)))).toBeUndefined();
     }
   });
 });

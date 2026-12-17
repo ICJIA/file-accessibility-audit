@@ -77,6 +77,7 @@
 import { computed, useId } from "vue";
 import { buildPrintablePlan, openPrintablePlan } from "~/utils/printablePlan";
 import { buildHandChecklist } from "~/utils/handChecklist";
+import { beyondWcag21 } from "~/utils/beyondWcag21";
 import { manualChecks, withVeraContrast } from "~/utils/manualReview";
 import { buildActionPlan, publicationVerdict } from "~/utils/actionPlan";
 import { useWcag } from "~/composables/useWcag";
@@ -176,6 +177,8 @@ const notAssessed = computed(() =>
       ?.wcagVerdict ?? null,
   ),
 );
+// Printed under their own heading, and in no count (utils/beyondWcag21.ts).
+const beyond21 = computed(() => beyondWcag21(props.result?.conformance));
 // evaluateBestPractices narrows `unknown` itself and never throws (a
 // page-audit row, a null result, or a forged stored report all resolve to
 // an empty list) — see bestPractices/types.ts's own doctrine comment.
@@ -208,6 +211,7 @@ function openChecklist(): void {
       fileTypeLabel: props.result?.fileType ? fileTypeLabel(props.result.fileType) : null,
       manualChecks: checks.value,
       notAssessed: notAssessed.value,
+      beyond21: beyond21.value,
       reportUrl:
         props.showUrl !== false && typeof window !== "undefined" ? window.location.href : null,
     }),
@@ -279,6 +283,7 @@ function openPlan(): void {
           : bestPracticeBacklog(props.result, undefined, { analyzedAt: props.analyzedAt }),
       manualChecks: checks.value,
       notAssessed: notAssessed.value,
+      beyond21: beyond21.value,
       reportUrl:
         props.showUrl !== false && typeof window !== "undefined" ? window.location.href : null,
       heading: props.heading,

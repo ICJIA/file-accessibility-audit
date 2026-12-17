@@ -2,7 +2,7 @@
  * scripts/verify-controls.ts
  *
  * One-off verification harness. Runs the production PDF-analysis pipeline
- * against both fixtures in `controls/` and prints a structured report:
+ * against the before-and-after pair in `controls/` and prints a structured report:
  *
  *   pnpm tsx scripts/verify-controls.ts
  *
@@ -115,37 +115,25 @@ async function main(): Promise<void> {
     console.log(`${BOLD}── ${label}: ${r.filename}${RESET}`);
     console.log(`  ${DIM}pages:${RESET} ${r.pageCount}   ${DIM}isScanned:${RESET} ${r.isScanned}`);
     console.log(
-      `  ${DIM}Strict overall:${RESET}    ${r.scoreProfiles.strict.overallScore}/100 (${r.scoreProfiles.strict.grade})   ${DIM}origin:${RESET} ${(r.scoreProfiles.strict as any).origin ?? "—"}`,
-    );
-    console.log(
-      `  ${DIM}Practical overall:${RESET} ${r.scoreProfiles.remediation.overallScore}/100 (${r.scoreProfiles.remediation.grade})   ${DIM}origin:${RESET} ${(r.scoreProfiles.remediation as any).origin ?? "—"}`,
+      `  ${DIM}Overall:${RESET} ${r.scoreProfiles.strict.overallScore}/100 (${r.scoreProfiles.strict.grade})`,
     );
     if (r.warnings.length > 0) {
       console.log(`  ${YELLOW}warnings:${RESET}`);
       for (const w of r.warnings) console.log(`    - ${w}`);
     }
     console.log();
-    printCategoryTable("Strict categories", r.scoreProfiles.strict.categories);
-    console.log();
-    printCategoryTable("Practical categories", r.scoreProfiles.remediation.categories);
+    printCategoryTable("Categories", r.scoreProfiles.strict.categories);
     console.log();
   }
 
   // --- Comparative delta --------------------------------------------------
   console.log(`${BOLD}── Comparative Delta (baseline → remediated)${RESET}`);
-  console.log(`  ${DIM}${padRight("category", 22)}${padRight("strict", 22)}practical${RESET}`);
+  console.log(`  ${DIM}${padRight("category", 22)}score${RESET}`);
   const categoryIds = baseline.scoreProfiles.strict.categories.map((c) => c.id);
   for (const id of categoryIds) {
     const bStrict = categoryById(baseline.scoreProfiles.strict.categories, id);
     const rStrict = categoryById(remediated.scoreProfiles.strict.categories, id);
-    const bPrac = categoryById(baseline.scoreProfiles.remediation.categories, id);
-    const rPrac = categoryById(remediated.scoreProfiles.remediation.categories, id);
-    console.log(
-      `  ${padRight(id, 22)}${padRight(
-        fmtDelta(bStrict?.score ?? null, rStrict?.score ?? null),
-        22,
-      )}${fmtDelta(bPrac?.score ?? null, rPrac?.score ?? null)}`,
-    );
+    console.log(`  ${padRight(id, 22)}${fmtDelta(bStrict?.score ?? null, rStrict?.score ?? null)}`);
   }
   console.log();
 
@@ -166,24 +154,15 @@ async function main(): Promise<void> {
       : `warnings: ${allWarnings.join(" | ")}`,
   );
 
-  // 2. origin-tags
-  const bOriginStrict = (baseline.scoreProfiles.strict as any).origin;
-  const bOriginPrac = (baseline.scoreProfiles.remediation as any).origin;
-  const rOriginStrict = (remediated.scoreProfiles.strict as any).origin;
-  const rOriginPrac = (remediated.scoreProfiles.remediation as any).origin;
-  const expectedStrictOrigin = "icjia.iitaa.wcag21";
-  const expectedPracOrigin = "developer-extension.pdfua";
-  const originsOk =
-    bOriginStrict === expectedStrictOrigin &&
-    rOriginStrict === expectedStrictOrigin &&
-    bOriginPrac === expectedPracOrigin &&
-    rOriginPrac === expectedPracOrigin;
+  // 2. one-profile: the second ("Practical") profile was retired in v1.21.
+  //    Its slot is still sent, holding the same result, for older consumers.
+  const sameProfile = [baseline, remediated].every(
+    (r) => JSON.stringify(r.scoreProfiles.remediation) === JSON.stringify(r.scoreProfiles.strict),
+  );
   inv(
-    "origin-tags",
-    originsOk,
-    originsOk
-      ? `strict=${expectedStrictOrigin}, remediation=${expectedPracOrigin}`
-      : `got strict=${bOriginStrict}/${rOriginStrict}, remediation=${bOriginPrac}/${rOriginPrac}`,
+    "one-profile",
+    sameProfile,
+    sameProfile ? "the retired slot repeats the strict result" : "the two slots disagree",
   );
 
   // 3. scores-in-range
@@ -194,14 +173,6 @@ async function main(): Promise<void> {
   ] as const) {
     for (const c of r.scoreProfiles.strict.categories) {
       allScores.push({ file, profile: "strict", cat: c.id, score: c.score });
-    }
-    for (const c of r.scoreProfiles.remediation.categories) {
-      allScores.push({
-        file,
-        profile: "practical",
-        cat: c.id,
-        score: c.score,
-      });
     }
   }
   const outOfRange = allScores.filter(
@@ -227,12 +198,6 @@ async function main(): Promise<void> {
         mismatches.push(`${file}/strict/${c.id}: got ${c.weight}, expected ${expected}`);
       }
     }
-    for (const c of r.scoreProfiles.remediation.categories) {
-      const expected = (SCORING_PROFILES.remediation.weights as Record<string, number>)[c.id];
-      if (expected === undefined || Math.abs(expected - c.weight) > 1e-9) {
-        mismatches.push(`${file}/practical/${c.id}: got ${c.weight}, expected ${expected}`);
-      }
-    }
   }
   inv(
     "weights-match-config",
@@ -245,11 +210,9 @@ async function main(): Promise<void> {
   // Helper for per-category invariants.
   const bStrictCats = baseline.scoreProfiles.strict.categories;
   const rStrictCats = remediated.scoreProfiles.strict.categories;
-  const bPracCats = baseline.scoreProfiles.remediation.categories;
-  const rPracCats = remediated.scoreProfiles.remediation.categories;
 
-  // 5. bookmarks-improved (practical is the meaningful comparison; in Strict,
-  //    short docs may be N/A — these are 37-page docs so bookmarks apply).
+  // 5. bookmarks-improved (short documents may be N/A; these have 37 pages, so
+  //    bookmarks apply).
   const bBookStrict = categoryById(bStrictCats, "bookmarks")?.score ?? null;
   const rBookStrict = categoryById(rStrictCats, "bookmarks")?.score ?? null;
   const bookImproved =
@@ -295,35 +258,23 @@ async function main(): Promise<void> {
     `strict: ${fmtScore(bTblStrict)} → ${fmtScore(rTblStrict)}  (expected < 70 on both)`,
   );
 
-  // 9. pdf-ua-strict-na
-  const bPuaStrict = categoryById(bStrictCats, "pdf_ua_compliance")?.score ?? null;
-  const rPuaStrict = categoryById(rStrictCats, "pdf_ua_compliance")?.score ?? null;
-  const puaStrictNa = bPuaStrict === null && rPuaStrict === null;
-  inv(
-    "pdf-ua-strict-na",
-    puaStrictNa,
-    `strict: ${fmtScore(bPuaStrict)} / ${fmtScore(rPuaStrict)} (expected null / null)`,
-  );
-
-  // 10. pdf-ua-practical-scored
-  const bPuaPrac = categoryById(bPracCats, "pdf_ua_compliance")?.score ?? null;
-  const rPuaPrac = categoryById(rPracCats, "pdf_ua_compliance")?.score ?? null;
-  const puaPracScored = bPuaPrac !== null && rPuaPrac !== null;
-  inv(
-    "pdf-ua-practical-scored",
-    puaPracScored,
-    `practical: ${fmtScore(bPuaPrac)} / ${fmtScore(rPuaPrac)} (expected numbers)`,
-  );
-
-  // 11. categories-count
-  const strictCount = bStrictCats.length;
-  const pracCount = bPracCats.length;
-  const countOk =
-    strictCount === 11 && pracCount === 11 && rStrictCats.length === 11 && rPracCats.length === 11;
+  // 9. categories-count: every weighted category, once, and nothing unknown.
+  //    PDF/UA is reported, never scored, so it must not be among them.
+  const weights = SCORING_PROFILES.strict.weights as Record<string, number>;
+  const weighted = Object.keys(weights).filter((id) => weights[id]! > 0);
+  const countOk = [bStrictCats, rStrictCats].every((cats) => {
+    const ids = cats.map((c) => c.id as string);
+    return (
+      new Set(ids).size === ids.length &&
+      weighted.every((id) => ids.includes(id)) &&
+      ids.every((id) => id in weights) &&
+      !ids.includes("pdf_ua_compliance")
+    );
+  });
   inv(
     "categories-count",
     countOk,
-    `strict=${strictCount}/${rStrictCats.length}, practical=${pracCount}/${rPracCats.length} (expected 11/11/11/11)`,
+    `${bStrictCats.length} / ${rStrictCats.length} categories, ${weighted.length} of them weighted`,
   );
 
   // --- Print invariants ---------------------------------------------------

@@ -69,30 +69,6 @@ export const SCORING_PROFILES = {
       reading_order: 0.1,
     },
   },
-
-  remediation: {
-    label: "Practical readiness score (WCAG + PDF/UA)",
-    // WCAG-based with an added PDF/UA Compliance Signals category.
-    // Weights and partial-credit floors below are judgment calls built
-    // into this tool, not a vendor standard.
-    origin: "wcag.pdfua.practical",
-    originLabel: "WCAG + PDF/UA signals",
-    description:
-      "WCAG-based scoring methodology with different category weights than Strict and an added PDF/UA Compliance Signals category (MarkInfo, tab order, PDF/UA identifiers, list/table legality). Applies partial-credit floors on heading and table structure. PDF/UA is referenced in IITAA §504.2.2 for authoring-tool export capability, while §E205.4 frames final-document accessibility through WCAG 2.1. Diagnostic only — not a WCAG, ADA, ITTAA, PDF/UA, or Matterhorn conformance claim.",
-    weights: {
-      text_extractability: 0.175,
-      title_language: 0.13,
-      heading_structure: 0.13,
-      alt_text: 0.13,
-      pdf_ua_compliance: 0.095,
-      bookmarks: 0.085,
-      table_markup: 0.085,
-      color_contrast: 0.045,
-      link_quality: 0.045,
-      reading_order: 0.04,
-      form_accessibility: 0.04,
-    },
-  },
 } as const;
 
 export const SCORING_WEIGHTS = SCORING_PROFILES.strict.weights;
@@ -290,7 +266,13 @@ export const WCAG_CATEGORY_MAP: Record<
 // was previously hand-copied across the web app)
 // ---------------------------------------------------------------------------
 
-export type ScoringMode = keyof typeof SCORING_PROFILES;
+/** The profiles that have weights: only "strict". */
+export type WeightedProfile = keyof typeof SCORING_PROFILES;
+
+/** The profile slots a report can carry. "remediation" was a second profile,
+ *  retired in v1.21: the engine still sends its slot, repeating "strict", and
+ *  reports stored before then hold its own scores. */
+export type ScoringMode = WeightedProfile | "remediation";
 
 /** Grade letter → hex color, derived from GRADE_THRESHOLDS. */
 export const GRADE_COLORS: Record<string, string> = Object.fromEntries(

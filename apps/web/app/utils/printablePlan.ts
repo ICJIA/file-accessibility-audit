@@ -23,6 +23,12 @@
  * Every interpolated value passes through escapeHtml — the plan carries
  * document-derived strings (findings quote alt text, link labels, titles).
  */
+import {
+  BEYOND_WCAG_21_LABEL,
+  BEYOND_WCAG_21_NOTE,
+  beyondWcag21,
+  type BeyondWcag21Criterion,
+} from "~/utils/beyondWcag21";
 import { escapeHtml } from "~/utils/escapeHtml";
 import { planTimeTotal } from "~/utils/fixTime";
 import { FIX_STEPS_VERSION_NOTE } from "~/utils/fixStepVersions";
@@ -57,6 +63,9 @@ export interface PrintablePlanOptions {
    *  Understanding-page address; it is safeHttpUrl-guarded before rendering
    *  (on the shared page this arrives from attacker-controlled stored JSON). */
   notAssessed?: Array<{ sc: string; name: string; level: string; url?: string }>;
+  /** The WCAG 2.2-only notes, from beyondWcag21(). In a list of their own,
+   *  and in no count: they are not part of WCAG 2.1. */
+  beyond21?: BeyondWcag21Criterion[];
   /** Understanding-page URL builder (useWcag().understandingUrl). When given,
    *  every criterion in the fix steps links to its W3C page — clickable in
    *  the browser tab, and printed in full by the print stylesheet's
@@ -427,26 +436,37 @@ export function buildPrintablePlan(o: PrintablePlanOptions): string {
       `</ul>`
     : "";
 
+  const criterionRow = (n: {
+    sc: string;
+    name: string;
+    level: string;
+    url?: string;
+    reason?: unknown;
+  }): string => {
+    const rawReason = n.reason;
+    const reason = typeof rawReason === "string" ? ` — <em>${escapeHtml(rawReason)}</em>` : "";
+    const inner = `<code>WCAG ${escapeHtml(n.sc)}</code> ${escapeHtml(n.name)}${n.level ? ` (Level ${escapeHtml(n.level)})` : ""}${reason}`;
+    // The server sends each criterion's Understanding URL; on the
+    // shared page it arrives from attacker-controlled stored JSON, so
+    // a non-http(s) address is dropped rather than linked or printed.
+    const safe = safeHttpUrl(n.url);
+    return `<li>${safe ? `<a href="${escapeHtml(safe)}">${inner}</a>` : inner}</li>`;
+  };
   const na = (o.notAssessed ?? []).length
     ? `<h2>Not checked by this tool at all</h2>` +
       `<p class="sub">These were not machine-checked by this audit — each row says why, and ` +
       `some (contrast among them) other tools do measure. They are not failures — they are ` +
       `simply unexamined here.</p>` +
       `<ul class="na">` +
-      (o.notAssessed ?? [])
-        .map((n) => {
-          const rawReason = (n as unknown as { reason?: unknown }).reason;
-          const reason =
-            typeof rawReason === "string" ? ` — <em>${escapeHtml(rawReason)}</em>` : "";
-          const inner = `<code>WCAG ${escapeHtml(n.sc)}</code> ${escapeHtml(n.name)} (Level ${escapeHtml(n.level)})${reason}`;
-          // The server sends each criterion's Understanding URL; on the
-          // shared page it arrives from attacker-controlled stored JSON, so
-          // a non-http(s) address is dropped rather than linked or printed.
-          const safe = safeHttpUrl(n.url);
-          return `<li>${safe ? `<a href="${escapeHtml(safe)}">${inner}</a>` : inner}</li>`;
-        })
-        .join("") +
+      (o.notAssessed ?? []).map(criterionRow).join("") +
       `</ul>`
+    : "";
+
+  const beyond21 = beyondWcag21({ notAssessedBeyond21: o.beyond21 });
+  const beyond = beyond21.length
+    ? `<h2>${escapeHtml(BEYOND_WCAG_21_LABEL)}</h2>` +
+      `<p class="sub">${escapeHtml(BEYOND_WCAG_21_NOTE)}</p>` +
+      `<ul class="na">${beyond21.map(criterionRow).join("")}</ul>`
     : "";
 
   return `<!doctype html>
@@ -492,6 +512,7 @@ ${steps}
 ${practices}
 ${checks}
 ${na}
+${beyond}
 </main>
 <footer>
 No automated audit can tell you a document is accessible — it can only tell you where it definitely
