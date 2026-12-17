@@ -264,7 +264,7 @@ may share this PM2.
 | --- | --- |
 | Deploy script | `cd /home/forge/audit.icjia.app/file-accessibility-audit && ./rebuild.sh` — **check on the server** what the Forge deploy script actually contains |
 | Quick deploy (deploy on push) | Expected to be off — deploys are run by hand. **Check on the server.** If it is on, every push to `main` deploys |
-| Scheduler | One job: `/home/forge/audit.icjia.app/file-accessibility-audit/scripts/backup-db.sh`, user `forge`, nightly (`0 0 * * *`). No output redirect |
+| Scheduler | Two jobs. One: `/home/forge/audit.icjia.app/file-accessibility-audit/scripts/backup-db.sh`, user `forge`, nightly (`0 0 * * *`). No output redirect. A second: `…/scripts/check-nginx-config.sh`, user `root`, hourly (`0 * * * *`), no redirect (§ 6.2) |
 | nginx | Edited in Forge. Reference copy: `ops/nginx/audit.icjia.app.conf.example` |
 | TLS | Let's Encrypt, renewed by Forge |
 
@@ -340,6 +340,34 @@ the public address".
 
 nginx reads every site on the server as one configuration. A line that cannot
 be loaded in any site's file stops all of them.
+
+### 6.2 A check that the configuration still loads (since 2026-12-17)
+
+A line that does not load changes nothing while nginx is running: a reload is
+refused and the old copy keeps serving. The outage comes at the next full
+restart. On 2026-12-17 two duplicate lines (`resolver`, `resolver_timeout`) in
+another site's `/etc/nginx/forge-conf/<id>/site.conf` sat unnoticed for three
+hours, then nginx was restarted and every site was down until both lines were
+commented out.
+
+`scripts/check-nginx-config.sh` runs `nginx -t` and sends an email when it
+fails: once at the first failure, once a day while it lasts, and once when it
+passes again. It uses the three `RESEND_API_KEY` / `REPORT_FROM` / `REPORT_TO`
+values already in `/etc/environment` (§ 3). The message holds nginx's own
+error lines, the host name and the time.
+
+It is a Forge Scheduler job (§ 5) that runs as **root**, because `nginx -t`
+reads every site's certificate keys. On a rebuilt server it is a step to redo.
+To try it by hand:
+
+```bash
+cd /home/forge/audit.icjia.app/file-accessibility-audit
+sudo scripts/check-nginx-config.sh --test-mail   # one test message arrives
+sudo scripts/check-nginx-config.sh               # "nginx's configuration loads"
+```
+
+If no message arrives, the script says which of the three values is missing;
+Forge's own notice for a failed job (exit status 1) is then the only alert.
 
 ## 7. Monitoring
 

@@ -242,6 +242,8 @@ releases (write a short "no new findings; release covered X" entry).
 │   │                         keeps the 5 newest snapshots, on-server —
 │   │                         see docs/database-backups.md)
 │   ├── restore-db.sh         verify-first restore for those snapshots
+│   ├── check-nginx-config.sh hourly `nginx -t` with an email when it fails
+│   │                         (Forge Scheduler, root — docs/runbook.md § 6.2)
 │   ├── release.ts            `pnpm release` — see § Versioning, docs/releasing.md
 │   └── e2e-smoke.ts          `pnpm e2e` — browser upload + axe on the app's own pages
 ├── ops/nginx/                copy of the live reverse-proxy config (nothing reads it)
@@ -453,7 +455,10 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
 - nginx is shared with three other sites and reads all of them as ONE
   configuration: a line that does not load in any site's file stops this one
   (the outage of 2026-12-04). `/etc/systemd/system/nginx.service.d/restart.conf`
-  makes systemd retry a failed start (`docs/runbook.md` § 6.1).
+  makes systemd retry a failed start (`docs/runbook.md` § 6.1). It happened
+  again on 2026-12-17 (duplicate lines in another site's Forge file);
+  `scripts/check-nginx-config.sh` now tests the configuration every hour and
+  emails when it stops loading (§ 6.2).
 - Deploy via `./rebuild.sh` on the droplet — preflight checks for
   node, pnpm, pm2, qpdf, Java (if remediation enabled), veraPDF
   (optional). `./rebuild.sh --check` runs the preflight alone and
