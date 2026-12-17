@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.197.0] - 2026-12-17
+
+### Changed
+
+- **The tour runs on your own report, and a link to copy at the top.** "Take a tour of this report" now walks through the report on the page. Real reports used to link to the sample's tour in a new tab, which showed people somebody else's results. A stop whose section the report does not have is left out, and the card docks at the bottom of the window where there is no room under its section (a real report's top part is taller than the sample's). "Copy link to this report", near the top, saves the report and copies its link in one press; nothing is saved until then, and the sentence beside the button says so. Focus no longer gets lost when the browser refuses the clipboard. Technical Details has a new section, "What This Service Does Not Trust", which also says the service is not a zero trust architecture. Data policy v1.34. No score moves.
+
+### Notes
+
+- Tests 6,766 across 388 files (API 3,765 · Web 2,797 · CLI 204).
+
 ## [1.196.1] - 2026-12-17
 
 ### Changed

@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.197.0",
+    meta: "Reviewed <strong>2026-12-17</strong> &middot; scope: the tour on real reports, the copy-link button, and the new technical section.",
+    body: [
+      {
+        kind: "p",
+        html: "A report still has a link only when somebody asks for one. The new button near the top of a report saves it and copies the link in one press, and says so before it is pressed. The count of started tours now covers tours of people's own reports; it never says which report. The technical details now list what this service checks instead of trusting, and say plainly that it is not a zero trust architecture. No grade changes. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.196.1",
     meta: "Reviewed <strong>2026-12-17</strong> &middot; scope: the tour's cards, the count of started tours, and the What's New link.",
     body: [

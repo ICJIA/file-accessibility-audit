@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.196.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6758%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.197.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6766%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1389,7 +1389,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**6,758 tests** across 387 test files (API 3,765 · Web 2,789 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**6,766 tests** across 388 test files (API 3,765 · Web 2,797 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -2135,12 +2135,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.196.1 — 2026-12-17 · Tour cards that stand out, and a count of started tours (the tour's cards, the count of started tours, and the What's New link)
+### v1.197.0 — 2026-12-17 · The tour runs on your own report, and a link to copy at the top (the tour on real reports, the copy-link button, and the new technical section)
 
-One new outbound signal, from the visitor's browser to the analytics server the Content-Security-Policy already allows: the event name `Guided tour started` and `/sample-report`. The address is written in the code, never read from the page's, so no query can travel with it; `sampleTour.test.ts` pins the whole payload. No route, input, storage or dependency changed. Data policy v1.33 discloses it. This replaces what v1.196.0 said: that starting the tour is not recorded. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,758 green. Lint, format, typecheck and build green.
+No new route, input, storage or dependency. The copy button uses the existing sealed `POST /api/reports`, only on a press; making a link for every check was considered and declined, because each would store the file name and quoted text for a year. The tour event sends `analyticsPagePath`, so a shared report counts as `/report` and its id never leaves the page (`reportTour.test.ts`). "What This Service Does Not Trust" was checked against the code point by point, and `notTrustedSection.test.ts` ties it there. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,766 green. Lint, format, typecheck and build green.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.196.1 — 2026-12-17 · Tour cards that stand out, and a count of started tours (the tour's cards, the count of started tours, and the What's New link)
+
+One new outbound signal, from the visitor's browser to the analytics server the Content-Security-Policy already allows: the event name `Guided tour started` and `/sample-report`. The address is written in the code, never read from the page's, so no query can travel with it; `sampleTour.test.ts` pins the whole payload. No route, input, storage or dependency changed. Data policy v1.33 discloses it. This replaces what v1.196.0 said: that starting the tour is not recorded. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,758 green. Lint, format, typecheck and build green.
 
 ### v1.196.0 — 2026-12-17 · A guided tour of the sample report (a guided tour of the sample report)
 
