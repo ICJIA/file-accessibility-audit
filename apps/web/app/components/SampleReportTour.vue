@@ -282,8 +282,11 @@ onBeforeUnmount(() => {
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
   padding: 0;
-  background: var(--surface-raised);
-  border: 1px solid var(--border-hover);
+  /* The frame's gold, in both themes: in the page's own surface color the card
+     was lost against the dimmed page and had to be looked for at every stop. */
+  --tour-ink: #1a1405;
+  background: #ffd978;
+  border: 2px solid var(--tour-ink);
   border-radius: 12px !important;
   box-shadow:
     0 2px 6px rgb(0 0 0 / 0.18),
@@ -299,15 +302,15 @@ onBeforeUnmount(() => {
   font-size: 1.125rem;
   line-height: 1.5rem;
   font-weight: 700;
-  color: var(--text-heading);
+  color: var(--tour-ink);
 }
 .sample-tour-count {
   flex-shrink: 0;
   margin: 0;
   padding: 4px 12px;
   border-radius: 999px !important;
-  background: color-mix(in srgb, var(--text-heading) 13%, transparent);
-  color: var(--text-heading);
+  background: color-mix(in srgb, var(--tour-ink) 13%, transparent);
+  color: var(--tour-ink);
   font-size: 0.8125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -316,7 +319,7 @@ onBeforeUnmount(() => {
   margin: 14px 0 20px;
   font-size: 1rem;
   line-height: 1.6;
-  color: var(--text-secondary);
+  color: var(--tour-ink);
 }
 .sample-tour-btn {
   display: inline-flex;
@@ -327,27 +330,27 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: 6px !important;
   background: transparent;
-  color: var(--text-heading);
+  color: var(--tour-ink);
   font-size: 0.9375rem;
   font-weight: 700;
   cursor: pointer;
 }
 .sample-tour-btn:hover,
 .sample-tour-btn-back {
-  background: color-mix(in srgb, var(--text-heading) 13%, transparent);
+  background: color-mix(in srgb, var(--tour-ink) 13%, transparent);
 }
 .sample-tour-btn-back:hover {
-  background: color-mix(in srgb, var(--text-heading) 22%, transparent);
+  background: color-mix(in srgb, var(--tour-ink) 22%, transparent);
 }
 .sample-tour-btn-next {
-  background: var(--brand);
-  color: var(--brand-ink);
+  background: var(--tour-ink);
+  color: #fff;
 }
 .sample-tour-btn-next:hover {
-  background: var(--color-cobalt-600);
+  background: #453611;
 }
 .sample-tour-btn:focus-visible {
-  outline: 2px solid var(--link);
+  outline: 2px solid var(--tour-ink);
   outline-offset: 2px;
 }
 </style>
