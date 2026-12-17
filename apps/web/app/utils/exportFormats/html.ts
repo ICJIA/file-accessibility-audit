@@ -11,7 +11,7 @@ import type { TablesToFix } from "~/utils/tablePlaces";
 import type { OfficeToFix } from "~/utils/officePlaces";
 import { escapeHtml } from "~/utils/escapeHtml";
 import { BEYOND_WCAG_21_LABEL, BEYOND_WCAG_21_NOTE, beyondWcag21 } from "~/utils/beyondWcag21";
-import { naReason } from "~/utils/modeDivergence";
+import { naReasonFor } from "~/utils/modeDivergence";
 import { BANNER_EYEBROW, bannerMetaLine, fileTypeLabel } from "~/utils/reportBanner";
 import { buildActionPlan, publicationVerdict } from "~/utils/actionPlan";
 import { FIX_STEPS_VERSION_NOTE } from "~/utils/fixStepVersions";
@@ -163,7 +163,7 @@ export function buildHtml(result: ReportResult, branding: BrandingInfo): string 
       naCats
         .map((cat) => {
           const naLabel = cat.notAssessed ? "Not assessed" : "Not applicable";
-          const reason = naReason(cat.id, cat.notAssessed);
+          const reason = naReasonFor(cat, result.fileType);
           return `<tr>
       <td style="padding:8px 12px;border-bottom:1px solid #222;color:#888">${escapeHtml(cat.label)}<div style="font-size:11px;color:#666;margin-top:2px">${escapeHtml(reason)}</div></td>
       <td style="padding:8px 12px;border-bottom:1px solid #222;text-align:center;color:#888;font-size:12px">${escapeHtml(naLabel)}</td>

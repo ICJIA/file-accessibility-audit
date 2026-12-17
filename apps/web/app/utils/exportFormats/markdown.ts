@@ -3,7 +3,7 @@
  * (Task F5). Pure function: no DOM, no Vue, no side effects.
  */
 import { bannerMetaLine } from "~/utils/reportBanner";
-import { naReason } from "~/utils/modeDivergence";
+import { naReasonFor } from "~/utils/modeDivergence";
 import { BEYOND_WCAG_21_LABEL, BEYOND_WCAG_21_NOTE, beyondWcag21 } from "~/utils/beyondWcag21";
 import { safeHttpUrl } from "@file-audit/shared";
 import {
@@ -229,7 +229,7 @@ export function buildMarkdown(result: ReportResult, branding: BrandingInfo): str
     lines.push("");
     for (const cat of mdNa) {
       const naLabel = cat.notAssessed ? "Not assessed" : "Not applicable";
-      lines.push(`- **${md(cat.label)}** — ${naLabel}: ${naReason(cat.id, cat.notAssessed)}`);
+      lines.push(`- **${md(cat.label)}** — ${naLabel}: ${naReasonFor(cat, result.fileType)}`);
     }
     lines.push("");
   }

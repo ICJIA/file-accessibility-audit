@@ -119,8 +119,8 @@ describe("ActionPlan", () => {
         steps: [step(1, "a", "Critical"), step(2, "b", "Critical"), step(3, "c", "Minor")],
       },
     });
-    expect(w.text()).toContain("3 fixes, in order.");
-    expect(w.text()).toContain("№ 1–2 block publication");
+    expect(w.text()).toContain("3 fixes, the most serious first.");
+    expect(w.text()).toContain("Start with fixes 1–2, which are critical");
   });
 
   it("empty plan hands off to the manual-review list instead of dumping SC numbers", () => {

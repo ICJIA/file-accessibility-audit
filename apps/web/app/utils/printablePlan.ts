@@ -454,9 +454,8 @@ export function buildPrintablePlan(o: PrintablePlanOptions): string {
   };
   const na = (o.notAssessed ?? []).length
     ? `<h2>Not checked by this tool at all</h2>` +
-      `<p class="sub">These were not machine-checked by this audit — each row says why, and ` +
-      `some (contrast among them) other tools do measure. They are not failures — they are ` +
-      `simply unexamined here.</p>` +
+      `<p class="sub">These were not machine-checked by this audit — each row says why. ` +
+      `They are not failures: nobody has looked at them yet.</p>` +
       `<ul class="na">` +
       (o.notAssessed ?? []).map(criterionRow).join("") +
       `</ul>`

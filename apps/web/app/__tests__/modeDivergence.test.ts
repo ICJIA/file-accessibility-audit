@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { naReason } from "../utils/modeDivergence";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { naReason, naReasonFor } from "../utils/modeDivergence";
 
 // ---------------------------------------------------------------------------
 // naReason supplies the accessible tooltip/footnote text shown for a blank
@@ -29,9 +31,8 @@ describe("naReason: color_contrast — scoped to PDF, plain-language lead for a 
     expect(reason).toContain("WebAIM's Contrast Checker");
   });
 
-  it("does not claim Office formats need manual Acrobat contrast review — they're machine-checked", () => {
-    expect(reason).toContain("Word, PowerPoint, and Excel");
-    expect(reason).toMatch(/contrast is checked automatically/i);
+  it("says nothing about Word, PowerPoint or Excel — this is the PDF wording", () => {
+    expect(reason).not.toMatch(/Word|PowerPoint|Excel/);
   });
 });
 
@@ -50,8 +51,8 @@ describe("naReason: reading_order — plain-language PDF lead (no undefined MCID
     expect(reason).toContain("PAC");
   });
 
-  it("keeps the Word-specific explanation instead of only Acrobat/PAC", () => {
-    expect(reason).toContain("Word");
+  it("says nothing about Word", () => {
+    expect(reason).not.toContain("Word");
   });
 });
 
@@ -129,5 +130,55 @@ describe("naReason: heading_structure — says why, instead of the generic fallb
 
   it("is written for every format — it does not call the file a PDF or name PDF tags", () => {
     expect(reason).not.toMatch(/\bPDF\b|H1|Acrobat/);
+  });
+});
+
+// 2026-12-17: a Word report told its reader to open Acrobat, and a Word file
+// full of form fields was said to have none.
+describe("naReasonFor: the reason fits the file", () => {
+  const form = (fileType: string, findings: string[]) =>
+    naReasonFor({ id: "form_accessibility", notAssessed: true, findings }, fileType);
+
+  it("Office reasons never send the reader to a PDF tool, or to another Office app", () => {
+    const apps: Record<string, string> = { docx: "Word", pptx: "PowerPoint", xlsx: "Excel" };
+    for (const [type, app] of Object.entries(apps))
+      for (const id of ["reading_order", "color_contrast", "form_accessibility"]) {
+        const reason = naReasonFor({ id, notAssessed: true, findings: [] }, type);
+        expect(reason, `${type} ${id}`).not.toMatch(/Acrobat|PAC\b|PDF/);
+        for (const other of Object.values(apps).filter((a) => a !== app))
+          expect(reason, `${type} ${id}`).not.toContain(other);
+      }
+  });
+
+  it("a Word or Excel file WITH form fields is never said to have none", () => {
+    for (const [type, finding] of [
+      [
+        "docx",
+        "3 content control(s) and 0 legacy form field(s) were detected. Whether each is labeled and reachable is not automatically assessed",
+      ],
+      ["xlsx", "2 legacy form/OLE control(s) were detected on visible sheets. Their labels"],
+    ] as const) {
+      expect(form(type, [finding])).toMatch(/has form fields, and this tool does not check them/);
+    }
+    expect(form("docx", ["No form controls were detected in the document body"])).toMatch(
+      /^No form fields were found/,
+    );
+    // PowerPoint files are not searched, so nothing is claimed about them.
+    expect(form("pptx", [])).toMatch(/does not look for form fields/);
+  });
+
+  it("the engine still words its findings the way this reads them", () => {
+    const src = (f: string) =>
+      readFileSync(resolve(process.cwd(), `../../packages/analyzer/src/scoring/${f}.ts`), "utf8");
+    expect(src("docx")).toMatch(/content control\(s\) and .* legacy form field\(s\) were detected/);
+    expect(src("xlsx")).toMatch(/legacy form\/OLE control\(s\) were detected/);
+  });
+
+  it("a PDF, or a report too old to name its type, keeps the PDF wording", () => {
+    for (const type of ["pdf", undefined, null])
+      expect(naReasonFor({ id: "reading_order", notAssessed: true }, type)).toBe(
+        naReason("reading_order", true),
+      );
+    expect(naReasonFor({ id: "form_accessibility", findings: "x" }, "docx")).toMatch(/^No form/);
   });
 });

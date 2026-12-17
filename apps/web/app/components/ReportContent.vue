@@ -60,7 +60,12 @@
               {{ cat.score }}
             </td>
             <td v-else class="text-center px-2 sm:px-3 py-2.5 font-mono">
-              <NaCell :cat-id="cat.id" :not-assessed="cat.notAssessed" />
+              <NaCell
+                :cat-id="cat.id"
+                :not-assessed="cat.notAssessed"
+                :findings="cat.findings"
+                :file-type="result.fileType"
+              />
             </td>
             <!-- No per-category letter since 2026-09-01: it was read as the
                  DOCUMENT's grade. The score keeps the band colour; the
@@ -97,7 +102,12 @@
               {{ cat.label }}
             </td>
             <td class="text-center px-3 py-2.5 font-mono text-[var(--text-muted)]">
-              <NaCell :cat-id="cat.id" :not-assessed="cat.notAssessed" />
+              <NaCell
+                :cat-id="cat.id"
+                :not-assessed="cat.notAssessed"
+                :findings="cat.findings"
+                :file-type="result.fileType"
+              />
             </td>
             <!-- One cell per column: a fourth cell here ran past the three
                  headers (axe td-has-header, 2026-12-03). -->

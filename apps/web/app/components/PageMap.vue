@@ -31,9 +31,11 @@ const style = computed(() => {
   const top = Math.min(Math.max((t + b) / 2 - h / 2, 0), 1 - h);
   return { left: pct(left), top: pct(top), width: pct(w), height: pct(h) };
 });
+// The word is about 27 of the drawing's 88 pixels wide and 11 of its 114 tall.
+// In a smaller mark it broke in two and spilled out (2026-12-17).
 const roomForWord = computed(() => {
   const [l, t, r, b] = props.box;
-  return r - l >= 0.25 && b - t >= 0.08;
+  return r - l >= 0.34 && b - t >= 0.11;
 });
 </script>
 

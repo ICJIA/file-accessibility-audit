@@ -727,7 +727,7 @@ describe("the plan reconciles fixes to criteria when one fix clears two (v1.139.
       },
     });
     expect(w.text()).toMatch(/Together they clear all 3 failing WCAG 2\.1 criteria/);
-    expect(w.text()).toMatch(/fix № 2 clears more than one/);
+    expect(w.text()).toMatch(/fix 2 clears more than one/);
   });
 });
 

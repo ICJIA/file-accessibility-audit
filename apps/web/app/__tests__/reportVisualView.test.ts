@@ -98,7 +98,7 @@ describe("ReportVisualView", () => {
   it("builds plan steps from the result (Critical first)", () => {
     const w = mount(ReportVisualView, { props: { result } });
     expect(w.text()).toContain("Make the text readable by screen readers");
-    expect(w.text()).toContain("2 fixes, in order.");
+    expect(w.text()).toContain("2 fixes, the most serious first.");
   });
 
   it("wires failure-mode plan copy through: unembedded fonts on a tagged PDF get the font step", () => {

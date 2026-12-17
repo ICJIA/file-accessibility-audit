@@ -86,9 +86,13 @@
           >PDF/UA best practice — extra credit:</span
         >
         {{ " " }}<span class="text-[var(--text-secondary)]">{{ pdfUaVerdictLine }}</span
-        >. The PDF industry's own standard (ISO 14289), checked by veraPDF. Where one of its rules
-        overlaps WCAG 2.1, your grade already counts this tool's own check of that point; the PDF/UA
-        verdict itself is extra credit.
+        >.
+        <template v-if="isOffice"> It is a standard for PDF files only.{{ " " }}</template>
+        <template v-else>
+          The PDF industry's own standard (ISO 14289), checked by veraPDF. Where one of its rules
+          overlaps WCAG 2.1, your grade already counts this tool's own check of that point; the
+          PDF/UA verdict itself is extra credit.
+        </template>
         <strong class="font-semibold text-[var(--text-secondary)]"
           >Not counted in your score.</strong
         >
@@ -229,8 +233,9 @@ const lawVerdict = computed(() => {
 
 /** Never overstates: silence from veraPDF is reported as not-checked, and a
  *  non-PDF is told plainly that the standard does not apply to it. */
+const isOffice = computed(() => !!props.fileType && props.fileType !== "pdf");
 const pdfUaVerdictLine = computed(() => {
-  if (props.fileType && props.fileType !== "pdf") {
+  if (isOffice.value) {
     return "Does not apply to this file type";
   }
   const v = props.pdfUaVerdict;

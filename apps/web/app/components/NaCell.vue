@@ -23,7 +23,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { naReason } from "~/utils/modeDivergence";
+import { naReasonFor } from "~/utils/modeDivergence";
 
 const props = defineProps<{
   catId: string;
@@ -35,9 +35,18 @@ const props = defineProps<{
    * has no tables / forms / links / etc.
    */
   notAssessed?: boolean;
+  /** Read only to tell a file WITH form fields from one without. */
+  findings?: string[];
+  /** The reasons differ by format. */
+  fileType?: string | null;
 }>();
 
 const label = computed(() => (props.notAssessed ? "Not assessed" : "Not applicable"));
-const reason = computed(() => naReason(props.catId, props.notAssessed));
+const reason = computed(() =>
+  naReasonFor(
+    { id: props.catId, notAssessed: props.notAssessed, findings: props.findings },
+    props.fileType,
+  ),
+);
 const tooltipId = computed(() => `na-tooltip-${props.catId}`);
 </script>

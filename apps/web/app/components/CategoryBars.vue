@@ -5,7 +5,9 @@
     </h2>
 
     <p class="mt-3 text-sm text-[var(--text-secondary)] leading-relaxed">
-      Each category is scored out of 100. The ones with something to fix come first.
+      Each category is scored out of 100.<template v-if="ordered.some(isFlagged)">
+        {{ " " }}The ones with something to fix come first.</template
+      >
     </p>
 
     <ul class="mt-5 list-none m-0 p-0" role="list">
@@ -102,7 +104,7 @@
           >
         </h4>
         <p class="mt-1 text-xs text-[var(--text-muted)] leading-relaxed">
-          {{ naReason(cat.id, cat.notAssessed) }}
+          {{ naReasonFor(cat, fileType) }}
         </p>
       </div>
     </div>
@@ -114,7 +116,7 @@ import { useTokenColors } from "~/composables/useTokenColors";
 import { computed } from "vue";
 // Theme-aware: the dark palette fails AA on the light theme. See useTokenColors.
 const { severityColor } = useTokenColors();
-import { naReason } from "~/utils/modeDivergence";
+import { naReasonFor } from "~/utils/modeDivergence";
 
 interface BarCategory {
   id: string;
@@ -123,10 +125,14 @@ interface BarCategory {
   grade: string | null;
   severity: string | null;
   notAssessed?: boolean;
+  /** Read only to tell a file WITH form fields from one without. */
+  findings?: string[];
 }
 
 const props = defineProps<{
   categories: BarCategory[];
+  /** The reasons for an unscored category differ by format. */
+  fileType?: string | null;
   /** Category id → the number of the action-plan step that fixes it, so a bar
    *  can point at its fix. Absent = no links. */
   stepRanks?: Record<string, number>;

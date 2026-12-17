@@ -8,7 +8,12 @@
        two explanatory panels — while every piece keeps the same props and
        the same computed values. Without `part` it renders all three, in
        order, as it always has. -->
-  <div class="text-center @5xl:text-left" :class="part === 'block' ? 'h-full' : ''">
+  <div
+    :class="[
+      part === 'verdict' ? 'text-left' : 'text-center @5xl:text-left',
+      part === 'block' ? 'h-full' : '',
+    ]"
+  >
     <div
       v-if="!part || part === 'block'"
       data-testid="grade-block"
@@ -82,7 +87,8 @@
       <p
         v-if="scopeNote"
         data-testid="format-scope-note"
-        class="mt-2 @5xl:mt-3 mx-auto @5xl:mx-0 max-w-xl text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed"
+        class="mt-2 @5xl:mt-3 max-w-xl text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed"
+        :class="part === 'verdict' ? '' : 'mx-auto @5xl:mx-0'"
       >
         {{ scopeNote }}
       </p>
@@ -247,7 +253,7 @@ const barWidth = computed(() => progress.value.barPercent);
 const progressNote = computed(() => {
   const reason = scoreCapReason(props.overallScore, props.categories);
   if (!reason) {
-    // "Fix the steps below" is wrong on a document with no steps — which is
+    // Telling a reader to make the fixes is wrong on a document with no steps — which is
     // exactly the report an author is most likely to read closely.
     if (progress.value.nothingFailed) {
       // Every category at 100 is not "every check passed" when the WCAG gate
@@ -257,7 +263,7 @@ const progressNote = computed(() => {
         "Every automated check passed. See what still needs a human below."
       );
     }
-    return "Fix the steps below and re-upload to watch this rise.";
+    return "Make the fixes in the plan, then re-upload to watch this rise.";
   }
   const n = progress.value.failed;
   return (

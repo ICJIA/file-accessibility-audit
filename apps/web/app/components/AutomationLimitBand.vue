@@ -116,13 +116,12 @@
         </p>
         <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
           <template v-if="linkManualReview"
-            >Start the human half at
+            >Start with
             <a
               href="#manual-review-h"
               class="font-semibold underline text-[var(--link)] hover:text-[var(--link-hover)]"
               >Still worth checking by hand</a
-            >
-            below.</template
+            >.</template
           >
           <template v-else
             >Have a person confirm the human half before this document ships.</template

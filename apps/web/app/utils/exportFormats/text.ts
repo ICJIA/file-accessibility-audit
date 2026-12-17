@@ -8,7 +8,7 @@
  * Same content, zero dependencies.
  */
 import { bannerMetaLine } from "~/utils/reportBanner";
-import { naReason } from "~/utils/modeDivergence";
+import { naReasonFor } from "~/utils/modeDivergence";
 import { BEYOND_WCAG_21_LABEL, BEYOND_WCAG_21_NOTE, beyondWcag21 } from "~/utils/beyondWcag21";
 import { safeHttpUrl } from "@file-audit/shared";
 import {
@@ -153,7 +153,7 @@ export function buildText(result: ReportResult, branding: BrandingInfo): string 
     out.push("Not Included in Scoring:");
     for (const cat of txtNa) {
       const naLabel = cat.notAssessed ? "Not assessed" : "Not applicable";
-      out.push(`  - ${cat.label} (${naLabel}): ${naReason(cat.id, cat.notAssessed)}`);
+      out.push(`  - ${cat.label} (${naLabel}): ${naReasonFor(cat, result.fileType)}`);
     }
     out.push("");
   }

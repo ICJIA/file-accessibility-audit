@@ -159,11 +159,11 @@ describe("Where to fix it, for images, in the plan", () => {
 
 describe("PageMap", () => {
   it("marks the picture's part of the page, hidden from screen readers", () => {
-    const w = mount(PageMap, { props: { box: [0.05, 0.05, 0.35, 0.2] } });
+    const w = mount(PageMap, { props: { box: [0.05, 0.05, 0.45, 0.2] } });
     expect(w.attributes("aria-hidden")).toBe("true");
     const hit = w.get(".page-map-hit").attributes("style") ?? "";
     expect(hit).toContain("left: 5%");
-    expect(hit).toContain("width: 30%");
+    expect(hit).toContain("width: 40%");
     expect(w.text()).toBe("Here");
   });
 
@@ -173,5 +173,13 @@ describe("PageMap", () => {
     expect(hit).toContain("width: 6%");
     expect(hit).toContain("left: 94%");
     expect(w.text()).toBe("");
+  });
+
+  it("leaves the word out of a mark too small to hold it", () => {
+    for (const box of [
+      [0.05, 0.3, 0.35, 0.45],
+      [0.05, 0.3, 0.9, 0.39],
+    ] as const)
+      expect(mount(PageMap, { props: { box: [...box] } }).text()).toBe("");
   });
 });

@@ -190,6 +190,7 @@
         <CategoryBars
           :categories="displayedCategories"
           :step-ranks="stepRanks"
+          :file-type="result.fileType"
           data-tour="points"
           class="mb-8"
         />

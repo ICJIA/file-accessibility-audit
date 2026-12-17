@@ -5,19 +5,59 @@
 // or could not evaluate the category; false/undefined = the category is
 // genuinely not applicable to this document.
 //
-// The reading-order and contrast reasons say "this document", not "this PDF":
-// both render on Word, PowerPoint, and Excel reports too, where calling the
-// file a PDF is simply wrong to the person reading it. (Observed on a .docx
-// report while verifying the grade cap.) Each sentence already carries its
-// format-specific guidance in a later clause; naReason has no fileType
-// parameter, and threading one through its six call sites is a larger change
-// than this correction warrants.
+// Each reason is written for ONE file type (2026-12-17). They used to carry
+// every format's advice in one paragraph, so a Word report opened with
+// Acrobat's Order panel and a PDF report explained Excel's color palette.
+// A report with no file type is a PDF: the only format there was then.
+type NaCategory = {
+  id: string;
+  notAssessed?: boolean;
+  findings?: unknown;
+};
+
+const OFFICE: Record<string, { app: string; noun: string }> = {
+  docx: { app: "Word", noun: "document" },
+  pptx: { app: "PowerPoint", noun: "presentation" },
+  xlsx: { app: "Excel", noun: "workbook" },
+};
+
+/** The reason for a category on a report of this file type. */
+export function naReasonFor(cat: NaCategory, fileType?: string | null): string {
+  const office = OFFICE[fileType ?? ""];
+  if (cat.id === "form_accessibility" && office) {
+    // The engine looks for form fields in Word and Excel files and says what
+    // it found. PowerPoint files are not searched at all. "None were
+    // detected" was shown for all of them, also for a file full of fields.
+    const found =
+      Array.isArray(cat.findings) &&
+      cat.findings.some(
+        (f) => typeof f === "string" && /control\(s\).* detected/.test(f) && !/^No /.test(f),
+      );
+    if (found)
+      return `This ${office.noun} has form fields, and this tool does not check them. Run ${office.app}'s own Accessibility Checker, then try each field with the keyboard and a screen reader: every field should be reachable and announce what it is for.`;
+    if (fileType === "pptx")
+      return "This tool does not look for form fields in PowerPoint files. If this presentation has any, check that each one can be reached with the keyboard and has a label.";
+    return `No form fields were found in this ${office.noun}, so there is nothing to check here.`;
+  }
+  if (cat.id === "reading_order" && office) {
+    if (fileType === "docx")
+      return "Word text is normally read from top to bottom, so it is usually in the right order. Text boxes, floating pictures and other objects placed around the text can be read out of turn: if this document has any, check them yourself in Word.";
+    if (fileType === "pptx")
+      return "Reading order was not checked for this presentation. In PowerPoint, open the Accessibility pane's Reading Order and confirm each slide is read in the order you would read it aloud.";
+    return "Reading order was not checked for this workbook. Read each sheet from left to right and top to bottom, and confirm it makes sense in that order.";
+  }
+  if (cat.id === "color_contrast" && office)
+    return `Color contrast could not be checked in this ${office.noun}: no text and background colors could be read together. Colors that come from a style, or are set to automatic, cannot always be worked out. Look for pale text yourself, or test two colors with WebAIM's Contrast Checker (webaim.org/resources/contrastchecker).`;
+  return naReason(cat.id, cat.notAssessed);
+}
+
+/** The PDF wording, and the wording that is the same for every format. */
 export function naReason(categoryId: string, notAssessed?: boolean): string {
   if (categoryId === "reading_order") {
-    return "Reading order wasn't checked for this document — check it yourself before publishing, using Acrobat's Order panel (or the free PAC tool) to confirm the page reads in the same order a sighted reader would follow it. (This document didn't have enough shared structure information for the automated logical-vs-visual order check to reach a verdict.) For Word documents, reading order is not automatically verified for floating objects, text boxes, or wrapped images — review those manually in the source file.";
+    return "Reading order wasn't checked for this document, because its tags (the hidden labels a screen reader goes by) do not say enough about order. Check it yourself before publishing: Acrobat's Order panel, or the free PAC tool, shows whether the pages are read in the order you would read them.";
   }
   if (categoryId === "color_contrast") {
-    return "Color contrast wasn't checked for this document — check it yourself before publishing, using Acrobat's Accessibility Checker or WebAIM's Contrast Checker (webaim.org/resources/contrastchecker). (Rendered-PDF contrast analysis isn't implemented yet, so this category is always blank for PDF files.) For Word, PowerPoint, and Excel files, contrast is checked automatically wherever a resolvable color pair is set — explicit colors, theme-based colors, and Excel's legacy indexed palette all resolve; this category is blank here because no resolvable pair was found (colors inherited from a named style, or set to automatic, cannot be resolved) — review those manually.";
+    return "Color contrast wasn't checked for this document: this tool does not check it in PDFs. Check it yourself before publishing, using Acrobat's Accessibility Checker or WebAIM's Contrast Checker (webaim.org/resources/contrastchecker).";
   }
   if (categoryId === "alt_text") {
     if (notAssessed) {

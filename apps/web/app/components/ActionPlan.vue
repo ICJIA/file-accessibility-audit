@@ -12,7 +12,7 @@
          would make the component a fragment.) -->
     <template v-if="part !== 'extras'">
       <h2 id="action-plan-title" class="pk-display text-4xl sm:text-5xl text-[var(--text-heading)]">
-        What to fix, in order
+        {{ steps.length ? "What to fix, in order" : "What to fix" }}
       </h2>
 
       <template v-if="steps.length">
@@ -859,11 +859,11 @@ const anyEstimates = computed(() => props.steps.some((s) => s.estimate));
 const subtitle = computed(() => {
   const n = props.steps.length;
   const c = props.steps.filter((s) => s.severity === "Critical").length;
-  const base = `${n} ${n === 1 ? "fix" : "fixes"}, in order.`;
+  const base = n === 1 ? "1 fix." : `${n} fixes, the most serious first.`;
   const start =
-    c === 0
+    c === 0 || c === n
       ? `${base} Re-upload the fixed file to verify.`
-      : `${base} ${c === 1 ? "№ 1 blocks" : `№ 1–${c} block`} publication — start there, then re-upload to verify.`;
+      : `${base} Start with ${c === 1 ? "fix 1, which is critical" : `fixes 1–${c}, which are critical`}, then re-upload to verify.`;
   // Reconcile the arithmetic a reader will do anyway: the verdict strip says
   // "N criteria failing", and the plan may hold MORE steps than that,
   // because some scored fixes are recommendations rather than criterion
@@ -884,7 +884,7 @@ const subtitle = computed(() => {
     req > 0 && critCount > req
       ? ` Together they clear all ${critCount} failing WCAG 2.1 criteria — ${
           multiSteps.length === 1
-            ? `fix № ${multiSteps[0]!.rank} clears more than one`
+            ? `fix ${multiSteps[0]!.rank} clears more than one`
             : "some fixes clear more than one"
         }.`
       : "";
