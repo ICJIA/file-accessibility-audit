@@ -13,6 +13,7 @@ import {
   failingCategoryIds,
   publicationStatus,
   type PublicationStatus,
+  verdictHeadline,
 } from "~/utils/publicationStatus";
 
 export interface HelpLink {
@@ -274,9 +275,7 @@ export function exportPlan(result: ReportResult): ExportPlan {
     hasCategories: categories.length > 0,
     verdictLabel: !categories.length
       ? adjective
-      : status.tone === "critical"
-        ? status.verdictText
-        : `${adjective} — ${status.verdictText}`,
+      : verdictHeadline(adjective, { text: status.verdictText, tone: status.tone }),
     required: (step) => (status.conformanceKnown ? failing.has(step.categoryId) : null),
     emptySentence: status.mayClaimPass
       ? "Nothing to fix — this document passes all automated checks."

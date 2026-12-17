@@ -65,7 +65,7 @@ describe("ReportActionBanner", () => {
       props: { categories: [cat("Minor"), cat("Pass")] },
     });
     expect(wrapper.text()).toBe(
-      "1 minor issue found. Optional fixes — this document passes Illinois accessibility.",
+      "1 minor issue found. Fixing it is recommended, and a person still needs to check this document before it is published.",
     );
     expect(wrapper.classes()).toContain("minor");
   });
@@ -75,7 +75,7 @@ describe("ReportActionBanner", () => {
       props: { categories: [cat("Minor"), cat("Minor")] },
     });
     expect(wrapper.text()).toBe(
-      "2 minor issues found. Optional fixes — this document passes Illinois accessibility.",
+      "2 minor issues found. Fixing them is recommended, and a person still needs to check this document before it is published.",
     );
   });
 
@@ -84,7 +84,7 @@ describe("ReportActionBanner", () => {
       props: { categories: [cat("Pass"), cat("Pass"), cat("Pass")] },
     });
     expect(wrapper.text()).toBe(
-      `This document passes Illinois IITAA 2.1 + WCAG ${WCAG.VERSION} AA accessibility checks.`,
+      `This document passed the automated Illinois IITAA 2.1 + WCAG ${WCAG.VERSION} AA checks. A person still needs to check it before it is published.`,
     );
     expect(wrapper.classes()).toContain("pass");
   });
@@ -99,7 +99,7 @@ describe("ReportActionBanner", () => {
       props: { categories: [cat("Pass"), cat("Pass")], fileType: "docx" },
     });
     expect(wrapper.text()).toBe(
-      `This document passes Illinois IITAA 2.1 + WCAG ${WCAG.VERSION} AA accessibility checks.`,
+      `This document passed the automated Illinois IITAA 2.1 + WCAG ${WCAG.VERSION} AA checks. A person still needs to check it before it is published.`,
     );
     expect(wrapper.text()).not.toContain("PDF");
   });

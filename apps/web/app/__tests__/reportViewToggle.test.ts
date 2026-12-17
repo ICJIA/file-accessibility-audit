@@ -77,8 +77,9 @@ describe("ReportViewToggle", () => {
 
   it("labels both options in plain words", () => {
     const w = mount(ReportViewToggle, { props: { modelValue: "visual" } });
-    expect(w.text()).toContain("Visual");
-    expect(w.text()).toContain("Detailed");
+    expect(w.text()).toContain("Simple");
+    expect(w.text()).toContain("Technical");
+    expect(w.text()).not.toMatch(/Visual|Detailed/);
   });
 });
 

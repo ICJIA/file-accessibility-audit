@@ -39,7 +39,7 @@
         @click="$emit('update:modelValue', opt.mode)"
       >
         <span :class="iconClass(opt.mode)" aria-hidden="true">
-          <!-- Numbered-steps glyph for Visual, dense-rows glyph for Detailed:
+          <!-- Numbered-steps glyph for Simple, dense-rows glyph for Technical:
                the shapes say what each view is before the words are read. -->
           <svg
             v-if="opt.mode === 'visual'"
@@ -101,15 +101,18 @@ import type { ReportViewMode } from "~/composables/useReportView";
 const props = defineProps<{ modelValue: ReportViewMode; compact?: boolean }>();
 defineEmits<{ (e: "update:modelValue", v: ReportViewMode): void }>();
 
+// The words on the buttons are "Simple" and "Technical" (owner, 2026-12-17:
+// "Visual / Detailed" did not say who each one is for). The modes keep their
+// names in the code: `visual` and `detailed`.
 const options: Array<{ mode: ReportViewMode; title: string; blurb: string }> = [
   {
     mode: "visual",
-    title: "Visual",
+    title: "Simple",
     blurb: "Your grade, then a numbered plan — one fix at a time, in plain language.",
   },
   {
     mode: "detailed",
-    title: "Detailed",
+    title: "Technical",
     blurb: "The full technical report: every finding, WCAG criteria and evidence.",
   },
 ];

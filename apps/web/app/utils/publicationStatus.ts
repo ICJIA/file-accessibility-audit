@@ -17,7 +17,10 @@
  *   2. a confirmed WCAG 2.1 failure blocks publication        (NEW)
  *   3. a Moderate category: fixing is recommended             (as before)
  *   4. the gate could not reach a verdict: never a pass       (NEW)
- *   5. otherwise the document may be called ready             (as before)
+ *   5. otherwise it passed the AUTOMATED checks, and a person still has to
+ *      check it. Never "ready to publish" (owner, 2026-12-17): the same report
+ *      says further down that a person must look first, and a reader who stops
+ *      at the headline would not see that.
  *
  * A payload with NO conformance block at all (a report stored before the gate
  * existed) keeps the severity-only answer: there is nothing to contradict.
@@ -54,7 +57,7 @@ export interface PublicationStatus {
   /** The payload carries a conformance block at all. */
   conformanceKnown: boolean;
   /** The ONLY condition under which a surface may say passes / ready /
-   *  optional / nothing to fix. */
+   *  nothing to fix — always of the automated checks, never of the document. */
   mayClaimPass: boolean;
   /** Anything at all for the author to fix. */
   hasFixes: boolean;
@@ -94,6 +97,9 @@ function requirementSentenceFor(n: number): string {
   if (n <= 0) return "WCAG 2.1 requirements are not met";
   return `${n} WCAG 2.1 requirement${n === 1 ? " is" : "s are"} not met`;
 }
+
+/** The second half of every passing verdict. */
+export const PERSON_STILL_CHECKS = "a person still needs to check it before it is published";
 
 export function publicationStatus(
   categories: Array<{ severity?: string | null }> | null | undefined,
@@ -164,8 +170,23 @@ export function publicationStatus(
     state: tally.minor > 0 ? "minor" : "clean",
     tone: "ok",
     mayClaimPass: true,
-    verdictText: "ready to publish",
+    // With a Minor category a check did find something, so "passed" would
+    // contradict the count of checks beside it.
+    verdictText: `${tally.minor > 0 ? "Only minor issues found" : "Passed the automated checks"} — ${PERSON_STILL_CHECKS}`,
   };
+}
+
+/**
+ * The verdict as a headline. The grade's adjective leads only when the verdict
+ * is neither a blocker nor a pass ("Almost there — fix recommended before
+ * publishing"). A pass leads with what passed, so the largest words on the page
+ * are not "Excellent" about a document nobody has looked at yet.
+ */
+export function verdictHeadline(
+  adjective: string,
+  verdict: { text: string; tone: VerdictTone },
+): string {
+  return verdict.tone === "moderate" ? `${adjective} — ${verdict.text}` : verdict.text;
 }
 
 export const UNDETERMINED_SENTENCE =
@@ -262,12 +283,12 @@ export function publicationBanner(
     case "minor":
       return {
         class: "minor",
-        text: `${t.minor} minor ${t.minor === 1 ? "issue" : "issues"} found. Optional fixes — this document passes Illinois accessibility.`,
+        text: `${t.minor} minor ${t.minor === 1 ? "issue" : "issues"} found. Fixing ${t.minor === 1 ? "it" : "them"} is recommended, and a person still needs to check this document before it is published.`,
       };
     default:
       return {
         class: "pass",
-        text: `This document passes Illinois IITAA 2.1 + WCAG ${wcagVersion} AA accessibility checks.`,
+        text: `This document passed the automated Illinois IITAA 2.1 + WCAG ${wcagVersion} AA checks. A person still needs to check it before it is published.`,
       };
   }
 }

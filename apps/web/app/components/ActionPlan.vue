@@ -19,6 +19,16 @@
         <p class="text-sm text-[var(--text-secondary)] mt-3" :class="timeTotal ? 'mb-1' : 'mb-5'">
           {{ subtitle }}
         </p>
+        <!-- "Minor" beside "Required by WCAG 2.1" read as optional. Shown only
+             when a required fix is Minor: a Minor fix that is only recommended
+             really is one the author may leave. -->
+        <p
+          v-if="hasRequiredMinor"
+          data-testid="minor-note"
+          class="text-sm font-semibold text-[var(--text-heading)] mb-3"
+        >
+          “Minor” means smaller, not optional.
+        </p>
         <!-- The estimate exists to correct "accessibility takes forever" — so it
            must never overclaim in the other direction: the total renders only
            when every step has a summable upper bound, and the sentence names
@@ -844,6 +854,10 @@ function isRequiredStep(s: { categoryId: string }): boolean {
 }
 const requiredCount = computed(() => props.steps.filter((s) => isRequiredStep(s)).length);
 
+const hasRequiredMinor = computed(() =>
+  props.steps.some((s) => s.severity === "Minor" && isRequiredStep(s)),
+);
+
 /** The shared publish decision — the steps already carry their severities,
  *  so the plan needs no second copy of the categories to ask it. */
 const pubStatus = computed(() => publicationStatus(props.steps, props.conformance));
@@ -864,31 +878,14 @@ const subtitle = computed(() => {
     c === 0 || c === n
       ? `${base} Re-upload the fixed file to verify.`
       : `${base} Start with ${c === 1 ? "fix 1, which is critical" : `fixes 1–${c}, which are critical`}, then re-upload to verify.`;
-  // Reconcile the arithmetic a reader will do anyway: the verdict strip says
-  // "N criteria failing", and the plan may hold MORE steps than that,
-  // because some scored fixes are recommendations rather than criterion
-  // failures. Say so, or the two numbers read as a contradiction.
+  // Say which fixes are required and which are recommended. How many criteria
+  // they cover is in the technical report (owner, 2026-12-17): on this page
+  // the only unit is the fix.
   if (!props.conformance || n === 0) return start;
   const req = requiredCount.value;
   const rec = n - req;
-  // One fix can clear MORE than one failing criterion (the title-and-language
-  // step clears 2.4.2 and 3.1.1 at once), so the criteria count above the
-  // plan can exceed the step count. Say so, or "6 criteria failing" over
-  // "5 fixes" reads as a lost fix.
-  const failures = props.conformance.failures ?? [];
-  const critCount = failures.length;
-  const multiSteps = props.steps.filter(
-    (st) => failures.filter((f) => f.category === st.categoryId).length > 1,
-  );
-  const criteriaBridge =
-    req > 0 && critCount > req
-      ? ` Together they clear all ${critCount} failing WCAG 2.1 criteria — ${
-          multiSteps.length === 1
-            ? `fix ${multiSteps[0]!.rank} clears more than one`
-            : "some fixes clear more than one"
-        }.`
-      : "";
-  if (rec === 0) return `${start}${criteriaBridge}`;
+  const critCount = (props.conformance.failures ?? []).length;
+  if (rec === 0) return start;
   // "No WCAG 2.1 criterion is failing" is a claim about the whole document:
   // only make it when the gate itself says so — not when it failed something
   // outside these steps, and not when it reached no verdict at all.
@@ -898,7 +895,7 @@ const subtitle = computed(() => {
   if (req === 0) {
     return `${start} No WCAG 2.1 criterion is failing — ${n === 1 ? "this fix is" : "these fixes are"} recommended: ${n === 1 ? "it raises" : "they raise"} your score and ${n === 1 ? "helps" : "help"} real readers.`;
   }
-  return `${start} ${req} of the ${n} clear WCAG 2.1 criterion failures; the other ${rec} ${rec === 1 ? "is" : "are"} recommended — ${rec === 1 ? "it raises" : "they raise"} your score and ${rec === 1 ? "helps" : "help"} real readers, but ${rec === 1 ? "is not a WCAG 2.1 failure" : "are not WCAG 2.1 failures"}.${criteriaBridge}`;
+  return `${start} ${req} of the ${n} ${req === 1 ? "is" : "are"} needed to meet WCAG 2.1; the other ${rec} ${rec === 1 ? "is" : "are"} recommended — ${rec === 1 ? "it raises" : "they raise"} your score and ${rec === 1 ? "helps" : "help"} real readers, but ${rec === 1 ? "is not a WCAG 2.1 failure" : "are not WCAG 2.1 failures"}.`;
 });
 
 function sevIcon(s: PlanSeverity): string {

@@ -50,11 +50,15 @@ describe("ReportGradeHero", () => {
     expect(w.text()).toContain("Almost there — fix recommended before publishing");
   });
 
-  it("clean report reads 'ready to publish'", () => {
+  it("clean report leads with what passed, never with the adjective or a publish claim", () => {
     const w = mount(ReportGradeHero, {
       props: { grade: "A", overallScore: 98, categories: [sev("Pass")] },
     });
-    expect(w.text()).toContain("Excellent — ready to publish");
+    const label = w.find('[data-testid="grade-label"]').text();
+    expect(label).toBe(
+      "Passed the automated checks — a person still needs to check it before it is published",
+    );
+    expect(w.text()).not.toMatch(/ready to publish/i);
   });
 
   it("NO publication clause when categories are absent (URL page-audit reports)", () => {

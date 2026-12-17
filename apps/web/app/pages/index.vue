@@ -167,10 +167,10 @@
               </svg>
             </span>
             <span class="text-sm sm:text-base font-semibold text-[var(--text-heading)]"
-              >Export Results</span
+              >Download</span
             >
             <span class="text-xs text-[var(--text-muted)] text-center"
-              >Jump to download &amp; share options</span
+              >Go to the file types and sharing options</span
             >
           </button>
         </div>
@@ -262,7 +262,7 @@
                   @update:model-value="switchView"
                 />
                 <button type="button" class="pk-btn pk-btn-brand" @click="scrollToExport">
-                  Export Results
+                  Download
                 </button>
               </div>
               <!-- Beside the group, not in it: a full-width row inside it would push

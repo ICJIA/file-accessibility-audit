@@ -809,14 +809,14 @@
       <div>
         <h3 class="font-semibold text-[var(--text-heading)] mb-2">How a report is presented</h3>
         <p class="text-[var(--text-muted)] mb-3">
-          Every report opens in the <strong>Visual view</strong>: the grade, then a numbered action
+          Every report opens in the <strong>Simple view</strong>: the grade, then a numbered action
           plan that walks through one fix at a time in plain language, with instructions for both
-          the source document and Adobe Acrobat. The <strong>Detailed view</strong> holds the
+          the source document and Adobe Acrobat. The <strong>Technical view</strong> holds the
           complete technical report — every finding, the WCAG criteria each maps to, the evidence
           behind it, PDF/UA signals and methodology. The chooser sits above every report and the
           choice is <em>not</em> remembered between reports: the stepper is written for document
           authors, so it is what greets everyone, every time, including people who prefer the
-          detailed view and know where the toggle is.
+          technical view and know where the toggle is.
         </p>
         <p class="text-[var(--text-muted)] mb-3">
           <strong

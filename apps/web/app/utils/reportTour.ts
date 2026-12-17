@@ -35,7 +35,7 @@ export const REPORT_TOUR_STEPS: ReportTourStep[] = [
     selector: '[data-tour="answer"]',
     narrowSelector: '[data-tour="verdict"]',
     title: "Start with the answer",
-    body: "The grade, and in plain words whether the document is ready to publish. Under it: how many problems there are, and how serious.",
+    body: "The grade, and in plain words what the automated checks found. Under it: how many problems there are, and how serious.",
     side: "bottom",
   },
   {

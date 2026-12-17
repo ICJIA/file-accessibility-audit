@@ -96,6 +96,7 @@
       <div class="grid gap-6 @5xl:gap-8 @5xl:grid-cols-5">
         <TwoStandardsStrip
           :conformance="result.conformance"
+          :required-fixes="{ total: requiredFixes, likely: likelyFixes }"
           :wcag-version="wcag.version"
           :file-type="result.fileType"
           :pdf-ua-verdict="result.pdfUaVerdict"
@@ -126,16 +127,6 @@
           </p>
         </div>
       </div>
-      <!-- The one sentence that ties the counts on this page together: the
-           fixes (the unit used everywhere else) to the criteria and categories
-           the verdict strip names. -->
-      <p
-        v-if="countsLine"
-        data-testid="counts-line"
-        class="mt-4 text-base text-[var(--text-secondary)]"
-      >
-        {{ countsLine }}
-      </p>
     </div>
 
     <div
@@ -324,6 +315,7 @@
         :result="result"
         :verapdf-url="verapdfUrl"
         :wcag-version="wcag.version"
+        :counts-line="countsLine"
         class="mt-6 mb-10"
       />
 
@@ -374,6 +366,17 @@ const requiredFixes = computed(() => {
   const failing = failingCategoryIds(props.result.conformance);
   return planSteps.value.filter((st) => failing.has(st.categoryId)).length;
 });
+// Of those, the steps that rest only on findings marked "likely".
+const likelyFixes = computed(() => {
+  const failures: unknown = props.result.conformance?.failures;
+  if (!Array.isArray(failures)) return 0;
+  const failing = failingCategoryIds(props.result.conformance);
+  const confirmed = new Set(
+    failures.filter((f) => f && f.likely !== true).map((f) => f.category as unknown),
+  );
+  return planSteps.value.filter((st) => failing.has(st.categoryId) && !confirmed.has(st.categoryId))
+    .length;
+});
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** What stands between this file and publication, in plain words. Only when
  *  something blocks publication; otherwise the verdict sentence stands as it
@@ -391,7 +394,8 @@ const plainVerdict = computed<string | null>(() => {
     (more > 0 ? ` ${more} more recommended.` : "")
   );
 });
-/** "These 4 fixes cover 3 failing WCAG 2.1 criteria in 4 categories." */
+/** Ties the fixes to the criteria and categories, for the technical report:
+ *  "These 4 fixes cover 3 failing WCAG 2.1 criteria in 4 categories." */
 const countsLine = computed<string | null>(() => {
   const needed = requiredFixes.value;
   const failures: unknown = props.result.conformance?.failures;

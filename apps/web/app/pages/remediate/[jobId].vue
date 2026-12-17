@@ -1070,7 +1070,8 @@ function labelForEvent(name: string): string {
               class="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-emerald-200 leading-relaxed"
             >
               <strong class="text-emerald-100"
-                >✓ {{ afterGrade ? `Grade ${afterGrade} — ` : "" }}ready to publish.</strong
+                >✓ {{ capitalizeFirst(publishVerdict.text)
+                }}{{ afterGrade ? ` — grade ${afterGrade}` : "" }}.</strong
               >
               No critical or moderate issues remain.
             </div>

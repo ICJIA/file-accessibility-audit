@@ -76,7 +76,7 @@
         ><template v-else-if="labelRest"
           ><span class="sr-only"> — </span
           ><span
-            class="block font-bold tracking-tight text-[var(--text-heading)]"
+            class="block first-letter:uppercase font-bold tracking-tight text-[var(--text-heading)]"
             :class="part === 'verdict' ? 'mt-4 text-xl sm:text-2xl leading-snug' : 'text-base'"
             >{{ labelRest }}</span
           ></template
@@ -166,7 +166,11 @@ import { fixProgress } from "~/utils/fixProgress";
 const { gradeColor, severityColor } = useTokenColors();
 import { gradeLabel } from "~/utils/exportFormats/shared";
 import { publicationVerdict } from "~/utils/actionPlan";
-import { allChecksPassedCaveat, publicationStatus } from "~/utils/publicationStatus";
+import {
+  allChecksPassedCaveat,
+  publicationStatus,
+  verdictHeadline,
+} from "~/utils/publicationStatus";
 
 const props = defineProps<{
   grade: string;
@@ -213,11 +217,12 @@ const verdict = computed(() => publicationVerdict(props.categories, props.confor
 // publication the blocker leads on its own ("Not ready to publish — 2 critical
 // issues"): pairing it with the grade adjective produced sentences like
 // "Excellent — not ready to publish", because the grade is a weighted average
-// and the verdict is a severity tally. The grade letter above is unaffected.
+// and the verdict is a severity tally. A pass leads with what passed, for the
+// same reason (verdictHeadline). The grade letter above is unaffected.
 const label = computed(() => {
   if (!hasCategories.value) return gradeLabel(props.grade);
   const v = verdict.value;
-  return v.tone === "critical" ? v.text : `${gradeLabel(props.grade)} — ${v.text}`;
+  return verdictHeadline(gradeLabel(props.grade), v);
 });
 
 // The grade's adjective at the foot of the block — see the template note.

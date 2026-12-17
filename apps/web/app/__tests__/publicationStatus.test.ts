@@ -41,6 +41,8 @@ const branding: BrandingInfo = {
 
 const PASS_CLAIMS = [
   /(?<!not )(?<!not confirmed )ready to publish/i,
+  /passed the automated/i,
+  /only minor issues found/i,
   /passes Illinois/i,
   /Optional fixes/i,
   /Every scored category passed/i,
@@ -200,15 +202,27 @@ describe("publication verdict — every surface agrees", () => {
 
   it("the same document WITHOUT the failure keeps its pass on every surface", () => {
     const s = surfaces(minorNoFailure());
-    expect(s.banner).toContain("Optional fixes — this document passes Illinois accessibility.");
-    expect(s.hero).toBe("Excellent — ready to publish");
-    expect(s.printable).toBe("ready to publish");
-    expect(s.remediationPage).toBe("ready to publish");
-    expect(s.html).toContain("Excellent — ready to publish");
-    expect(s.text).toContain("Verdict:       Excellent — ready to publish");
-    expect(s.markdown).toContain("**Verdict:** Excellent — ready to publish");
+    const passed =
+      "Only minor issues found — a person still needs to check it before it is published";
+    expect(s.banner).toContain("a person still needs to check this document");
+    expect(s.hero).toBe(passed);
+    expect(s.printable).toBe(passed);
+    expect(s.remediationPage).toBe(passed);
+    expect(s.html).toContain(passed);
+    expect(s.text).toContain(`Verdict:       ${passed}`);
+    expect(s.markdown).toContain(`**Verdict:** ${passed}`);
     expect(s.json.publication.readyToPublish).toBe(true);
     expect(s.scoreCard).toContain("Every scored category passed");
+  });
+
+  // Owner, 2026-12-17: the headline said "ready to publish" on the same page
+  // that says a person has to look at the document first.
+  it("no surface of a passing report calls the document itself ready or optional to fix", () => {
+    for (const make of [minorNoFailure, legacy]) {
+      for (const [name, text] of Object.entries(textOf(surfaces(make())))) {
+        expect(text, name).not.toMatch(/ready to publish|passes Illinois|Optional fixes/i);
+      }
+    }
   });
 
   it("an incomplete WCAG check is never a pass either", () => {
@@ -226,7 +240,9 @@ describe("publication verdict — every surface agrees", () => {
 
   it("a stored report with no conformance block falls back to the severity answer", () => {
     const s = surfaces(legacy());
-    expect(s.hero).toBe("Excellent — ready to publish");
+    expect(s.hero).toBe(
+      "Only minor issues found — a person still needs to check it before it is published",
+    );
     expect(s.banner).toContain("1 minor issue found.");
     expect(s.json.publication.readyToPublish).toBe(true);
   });

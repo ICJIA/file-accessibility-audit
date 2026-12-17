@@ -73,14 +73,16 @@ describe("publishVerdictFor — the same answer the audit report gives", () => {
     expect(v.text).toBe("fix recommended before publishing");
   });
 
-  it("is READY with only Minor findings — the case that was contradicting itself", () => {
+  it("is not blocked with only Minor findings — the case that was contradicting itself", () => {
     // The reported file: grade B, three Minor, nothing worse. The audit page
     // called this publishable; the remediation page did not.
     const v = publishVerdictFor({
       categories: [cat("Minor"), cat("Minor"), cat("Minor"), cat("No issues found")],
     });
     expect(v.tone).toBe("ok");
-    expect(v.text).toBe("ready to publish");
+    expect(v.text).toBe(
+      "Only minor issues found — a person still needs to check it before it is published",
+    );
     expect(isPublishReady({ categories: [cat("Minor")] })).toBe(true);
   });
 
@@ -90,7 +92,7 @@ describe("publishVerdictFor — the same answer the audit report gives", () => {
 });
 
 describe("FAILS CLOSED when the audit cannot be read", () => {
-  // publicationVerdict on an empty list returns "ready to publish", because
+  // publicationVerdict on an empty list returns a pass, because
   // nothing is wrong when nothing is known. Correct for a clean report and
   // dangerous here: it would tell someone a file is publishable because we
   // failed to assess it. The old `grade === "A"` gate got this right by

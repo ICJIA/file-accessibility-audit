@@ -16,7 +16,7 @@ import { BANNER_EYEBROW, bannerMetaLine, fileTypeLabel } from "~/utils/reportBan
 import { buildActionPlan, publicationVerdict } from "~/utils/actionPlan";
 import { FIX_STEPS_VERSION_NOTE } from "~/utils/fixStepVersions";
 import { tallySeverity } from "~/utils/severityTally";
-import { emptyPlanSentence, publicationStatus } from "~/utils/publicationStatus";
+import { emptyPlanSentence, publicationStatus, verdictHeadline } from "~/utils/publicationStatus";
 import { gradeColor, severityColor, safeHttpUrl } from "@file-audit/shared";
 import {
   type ReportResult,
@@ -270,7 +270,7 @@ export function buildHtml(result: ReportResult, branding: BrandingInfo): string 
     const v = publicationVerdict(planCats, result.conformance);
     return v.tone === "critical"
       ? { label: v.text, color: sc("Critical") }
-      : { label: `${gradeLabel(result.grade)} — ${v.text}`, color: gc(result.grade) };
+      : { label: verdictHeadline(gradeLabel(result.grade), v), color: gc(result.grade) };
   })();
 
   const tally = tallySeverity(planCats);

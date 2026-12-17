@@ -437,9 +437,7 @@ describe("the action plan labels legal work and separates the optional (v1.132.0
     expect(reco.exists()).toBe(true);
     expect(reco.text()).toMatch(/RECOMMENDED/);
     // And the subtitle reconciles the arithmetic the reader will do anyway.
-    expect(w.text()).toMatch(
-      /1 of the 2 clear WCAG 2\.1 criterion failures; the other 1 is recommended/,
-    );
+    expect(w.text()).toMatch(/1 of the 2 is needed to meet WCAG 2\.1/);
   });
 
   it("shows NO chip without a conformance verdict — never assert what cannot be verified", () => {
@@ -698,8 +696,8 @@ describe("per-rule fix routes in the veraPDF list (v1.134.0)", () => {
   });
 });
 
-describe("the plan reconciles fixes to criteria when one fix clears two (v1.139.1)", () => {
-  it("says the fixes together clear all criteria, naming the double-clearing fix", () => {
+describe("the plan counts in fixes only; criteria are in the technical report", () => {
+  it("one fix that clears two criteria adds no second count to the plan", () => {
     const mk = (rank: number, categoryId: string, severity: "Critical" | "Moderate") => ({
       rank,
       categoryId,
@@ -726,8 +724,47 @@ describe("the plan reconciles fixes to criteria when one fix clears two (v1.139.
         conformance,
       },
     });
-    expect(w.text()).toMatch(/Together they clear all 3 failing WCAG 2\.1 criteria/);
-    expect(w.text()).toMatch(/fix 2 clears more than one/);
+    expect(w.text()).toContain("2 fixes, the most serious first.");
+    expect(w.text()).not.toMatch(/criteria|criterion/i);
+  });
+});
+
+describe('"Minor" beside "Required by WCAG 2.1" must not read as optional', () => {
+  const plan = (severity: "Critical" | "Minor", failing: boolean) =>
+    mount(ActionPlan, {
+      props: {
+        steps: [
+          {
+            rank: 1,
+            categoryId: "alt_text",
+            title: "Describe your images",
+            why: "x",
+            severity,
+            wcagRefs: [],
+            routes: [],
+            detailAnchor: "#cat-alt_text",
+          },
+        ],
+        conformance: {
+          status: failing ? "fail" : "no-automated-failures",
+          failures: failing
+            ? [{ sc: "1.1.1", name: "", level: "A", category: "alt_text", issue: "", url: "" }]
+            : [],
+          notAssessed: [],
+          headline: "",
+        } as never,
+      },
+    });
+
+  it("says so when a required fix is Minor", () => {
+    expect(plan("Minor", true).find('[data-testid="minor-note"]').text()).toBe(
+      "“Minor” means smaller, not optional.",
+    );
+  });
+
+  it("says nothing when the Minor fix is only recommended, or nothing is Minor", () => {
+    expect(plan("Minor", false).find('[data-testid="minor-note"]').exists()).toBe(false);
+    expect(plan("Critical", true).find('[data-testid="minor-note"]').exists()).toBe(false);
   });
 });
 

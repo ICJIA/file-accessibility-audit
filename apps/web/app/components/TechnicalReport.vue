@@ -111,6 +111,14 @@
         <p class="text-xs text-[var(--text-secondary)] leading-relaxed mt-2">
           {{ result.conformance.headline }}
         </p>
+        <!-- The fixes above, tied to the criteria and categories listed here. -->
+        <p
+          v-if="countsLine"
+          data-testid="counts-line"
+          class="text-xs text-[var(--text-secondary)] leading-relaxed mt-2"
+        >
+          {{ countsLine }}
+        </p>
         <ul
           v-if="result.conformance.failures?.length"
           class="mt-3 space-y-1.5 list-none pl-0"
@@ -223,6 +231,8 @@ const props = defineProps<{
   result: any;
   verapdfUrl?: string;
   wcagVersion: string;
+  /** "These 4 fixes cover 3 failing WCAG 2.1 criteria in 4 categories." */
+  countsLine?: string | null;
 }>();
 
 const open = defineModel<boolean>("open", { default: false });

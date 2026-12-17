@@ -101,6 +101,24 @@ describe("ReportVisualView", () => {
     expect(w.text()).toContain("2 fixes, the most serious first.");
   });
 
+  it("the verdict strip counts fixes; the criteria count is in the technical report", () => {
+    const w = mount(ReportVisualView, { props: { result } });
+    expect(w.find('[data-testid="law-verdict"]').text()).toContain("1 fix needed to meet WCAG 2.1");
+    expect(w.text()).not.toMatch(/criteri(on|a) failing/i);
+    const line = w.find('[data-testid="counts-line"]');
+    expect(line.text()).toBe("This fix covers 1 failing WCAG 2.1 criterion in 1 category.");
+    expect(w.find("#technical-report").element.contains(line.element)).toBe(true);
+  });
+
+  it("a fix that rests only on a likely finding says so in the strip", () => {
+    const failures = [{ ...result.conformance.failures[0]!, likely: true }];
+    const likely = { ...result, conformance: { ...result.conformance, failures } };
+    const w = mount(ReportVisualView, { props: { result: likely } });
+    expect(w.find('[data-testid="law-verdict"]').text()).toContain(
+      "1 fix needed to meet WCAG 2.1 — likely, please verify",
+    );
+  });
+
   it("wires failure-mode plan copy through: unembedded fonts on a tagged PDF get the font step", () => {
     // The ARI-fact-sheet shape (2026-08-15): text extracts, tags present,
     // fonts unembedded → Minor. The step must NOT read as the scanned-

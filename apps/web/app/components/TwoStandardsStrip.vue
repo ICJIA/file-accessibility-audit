@@ -110,6 +110,11 @@ import type { ConformanceVerdict } from "~/utils/exportFormats/shared";
 
 const props = withDefaults(
   defineProps<{
+    /** How many of the plan's steps are needed to meet WCAG 2.1, and how many
+     *  of those rest only on a "likely" finding. Given on the Simple view,
+     *  where the verdict then counts FIXES, the unit the rest of that page
+     *  uses (owner, 2026-12-17). Absent elsewhere: the verdict counts criteria. */
+    requiredFixes?: { total: number; likely: number } | null;
     /** Level of the verdict heading. 2 on the report pages (under the h1);
      *  the remediation page nests the strip inside its own sections. */
     headingLevel?: 2 | 3 | 4;
@@ -174,6 +179,16 @@ const lawVerdict = computed(() => {
     // A fail status with nothing listed (forged or truncated stored report)
     // still fails — without inventing a count.
     if (!failures.length) return "WCAG 2.1 requirements not met";
+    const fixes = props.requiredFixes;
+    if (fixes && fixes.total > 0) {
+      const likely =
+        fixes.likely === 0
+          ? ""
+          : fixes.likely >= fixes.total
+            ? " — likely, please verify"
+            : ` (${fixes.likely} likely — please verify)`;
+      return `${fixes.total} ${fixes.total === 1 ? "fix" : "fixes"} needed to meet WCAG 2.1${likely}`;
+    }
     // DISTINCT criteria, not failure entries: 1.3.1 failing in headings AND
     // tables is one criterion twice, and a reader who counts the listed
     // criteria must land on this number (2026-09-01: "4 criteria failing"

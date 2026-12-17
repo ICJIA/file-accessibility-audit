@@ -829,15 +829,19 @@ describe("publicationVerdict", () => {
     });
   });
 
-  it("minor only / clean / malformed → ready to publish", () => {
-    for (const input of [
-      [cat("a", "A", "Minor")],
-      [cat("a", "A", "Pass")],
-      [],
-      null,
-      "junk" as unknown as null,
-    ]) {
-      expect(publicationVerdict(input)).toEqual({ text: "ready to publish", tone: "ok" });
+  it("minor only → says so, and that a person still has to check", () => {
+    expect(publicationVerdict([cat("a", "A", "Minor")])).toEqual({
+      text: "Only minor issues found — a person still needs to check it before it is published",
+      tone: "ok",
+    });
+  });
+
+  it("clean / malformed → passed the automated checks, never 'ready to publish'", () => {
+    for (const input of [[cat("a", "A", "Pass")], [], null, "junk" as unknown as null]) {
+      expect(publicationVerdict(input)).toEqual({
+        text: "Passed the automated checks — a person still needs to check it before it is published",
+        tone: "ok",
+      });
     }
   });
 });
