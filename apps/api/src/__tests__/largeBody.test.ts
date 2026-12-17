@@ -44,16 +44,26 @@ afterAll(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-/** Send headers and part of a body, and never finish. */
+/** Send headers and part of a body, and never finish. Resolves once the server
+ *  has dealt with it: it answered, or it counts the body as arriving. A fixed
+ *  60 ms was too short on a busy machine (2026-12-17). */
 const unfinished = (path: string, ip: string, extra = ""): Promise<{ answer: () => string }> =>
   new Promise((done) => {
     let got = "";
+    const before = arriving();
     const s = net.connect(port, "127.0.0.1", () => {
       s.write(
         `POST ${path} HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: ${ip}\r\n` +
           `Content-Type: application/json\r\nContent-Length: 1000000\r\n${extra}\r\n"${"a".repeat(1000)}`,
       );
-      setTimeout(() => done({ answer: () => got }), 60);
+      const started = Date.now();
+      const look = () => {
+        const waited = Date.now() - started;
+        const settled = got !== "" || arriving() > before;
+        if ((settled && waited >= 60) || waited > 5_000) done({ answer: () => got });
+        else setTimeout(look, 10);
+      };
+      look();
     });
     s.on("data", (d) => (got += d));
     s.on("error", () => {});
