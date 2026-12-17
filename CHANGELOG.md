@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.198.1] - 2026-12-17
+
+### Changed
+
+- **The contrast note moves below the fixes.** In the Simple view, the note saying whether the grade includes color contrast stood between the verdict and the fixes, and on a phone it pushed the fixes further down. It is now beside the score's explanation, under "Where the points went". The words are unchanged, and the Technical view is unchanged. No score moves.
+
+### Notes
+
+- Tests 6,781 across 388 files (API 3,765 · Web 2,812 · CLI 204).
+
 ## [1.198.0] - 2026-12-17
 
 ### Changed
