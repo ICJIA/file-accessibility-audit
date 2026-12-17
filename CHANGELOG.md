@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.196.1] - 2026-12-17
+
+### Changed
+
+- **Tour cards that stand out, and a count of started tours.** The cards of the sample report's guided tour are gold, the color of the frame they belong to, with dark text and a dark Next button, in both themes. In the page's own surface color they blended into the dimmed page and had to be looked for at every stop. Starting the tour, from its button or from a link, now sends one event to ICJIA's self-hosted Plausible, `Guided tour started`, with the plain page address: no steps, no finish (data policy v1.33, §§ 7, 8a, 9). "Sample report" in the What's New text is a link, in the banner and in the archive (`textLinks` in `audit.config.ts`). No score moves.
+
+### Notes
+
+- Tests 6,758 across 387 files (API 3,765 · Web 2,789 · CLI 204).
+
 ## [1.196.0] - 2026-12-17
 
 ### Added

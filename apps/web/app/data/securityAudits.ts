@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.196.1",
+    meta: "Reviewed <strong>2026-12-17</strong> &middot; scope: the tour's cards, the count of started tours, and the What's New link.",
+    body: [
+      {
+        kind: "p",
+        html: "When someone starts the guided tour of the sample report, ICJIA's own cookie-free visit counter now records that a tour was started. It records nothing about who, which steps were read or whether the tour was finished, and nothing about any document. The version before this one did not count it. The data policy (v1.33) describes the new count. The tour's cards also have a new color, so that they are easier to find. No grade changes. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.196.0",
     meta: "Reviewed <strong>2026-12-17</strong> &middot; scope: a guided tour of the sample report.",
     body: [
