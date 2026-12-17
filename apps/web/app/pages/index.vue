@@ -225,6 +225,7 @@
           <!-- VISUAL VIEW -->
           <ReportVisualView
             v-if="viewMode === 'visual'"
+            tour-link
             :result="result"
             :verapdf-url="String(runtimeConfig.public.verapdfUrl ?? '')"
           >

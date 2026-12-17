@@ -21,6 +21,7 @@ import { pageTitle } from "~/utils/pageTitle";
 import { shallowRef } from "vue";
 import ReportVisualView from "~/components/ReportVisualView.vue";
 import ReportFileBanner from "~/components/ReportFileBanner.vue";
+import SampleReportTour from "~/components/SampleReportTour.vue";
 
 definePageMeta({ middleware: [], wide: true });
 
@@ -78,14 +79,15 @@ try {
         has to check. Repair, sharing and downloads are turned off here because there is no file of
         yours behind it.
       </p>
-      <p class="mt-3">
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        <SampleReportTour v-if="sample" />
         <NuxtLink
           to="/"
           data-testid="sample-cta-top"
           class="inline-block rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-cobalt-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)]"
           >Check your own document</NuxtLink
         >
-      </p>
+      </div>
     </div>
 
     <template v-if="sample">

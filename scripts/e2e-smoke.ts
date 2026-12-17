@@ -19,6 +19,8 @@
  *   3. runs axe-core (WCAG 2.0 + 2.1, levels A and AA) on `/`, on the result
  *      view, and on /trust, /data-retention, /technical-details,
  *      /announcements, /wcag-2-2 and /status — any violation fails the run.
+ *   4. takes the sample report's guided tour by keyboard at two widths, with
+ *      axe at every stop.
  *
  * NO NEW DEPENDENCY: puppeteer and @axe-core/puppeteer are already
  * dependencies of apps/api (the web-page audit service). They are resolved
@@ -55,6 +57,8 @@ const HOOKS = {
   resultsHeading: '[data-testid="results-heading"]',
   gradeLabel: '[data-testid="grade-label"]',
   jsonDownload: '[data-export="json"]',
+  tourStart: '[data-testid="sample-tour-start"]',
+  tourCard: '[data-testid="sample-tour-card"]',
 };
 
 /** Pages checked with axe after the upload flow. */
@@ -342,6 +346,41 @@ async function main(): Promise<void> {
         continue;
       }
       await axeCheck(page, route);
+    }
+
+    // --- 5. the sample report's guided tour: every stop, by keyboard ---
+    for (const width of [1280, 375]) {
+      await page.setViewport({ width, height: 800 });
+      await page.goto(`${base}/sample-report`, { waitUntil: "networkidle2", timeout: 60_000 });
+      await page.focus(HOOKS.tourStart);
+      await page.keyboard.press("Enter");
+      let stop = 0;
+      for (; stop < 6; stop++) {
+        await new Promise((r) => setTimeout(r, 1_500));
+        const at = await page.evaluate(
+          (card: string) => document.querySelector(card)?.textContent ?? "",
+          HOOKS.tourCard,
+        );
+        // The stop it should be on, not merely some stop: a key that did
+        // nothing would otherwise check the first card six times.
+        if (!at.includes(`Stop ${stop + 1} of 6`)) break;
+        await axeCheck(page, `the tour at ${width}px, stop ${stop + 1}`);
+        // Shift+Tab from the card wraps to its last button: Next, then Finish.
+        await page.keyboard.down("Shift");
+        await page.keyboard.press("Tab");
+        await page.keyboard.up("Shift");
+        await page.keyboard.press("Enter");
+      }
+      await new Promise((r) => setTimeout(r, 800));
+      const ended = await page.evaluate(
+        (card: string, start: string) =>
+          !document.querySelector(card) && document.activeElement?.matches(start) === true,
+        HOOKS.tourCard,
+        HOOKS.tourStart,
+      );
+      const what = `the tour at ${width}px: 6 stops by keyboard, then focus back on its button`;
+      if (stop === 6 && ended) pass(what);
+      else fail(what, `reached ${stop} stop(s); ended properly: ${ended}`);
     }
 
     if (pageErrors.length === 0) pass("no uncaught script errors on any page");

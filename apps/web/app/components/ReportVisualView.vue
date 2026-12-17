@@ -17,8 +17,9 @@
   <!-- report-wrap: long unbroken text quoted from the document wraps here,
        whichever page shows the report (main.css; WCAG 1.4.10). -->
   <div class="@container report-wrap">
-    <!-- 1 · The answer -->
-    <div class="@5xl:grid @5xl:grid-cols-12 @5xl:gap-x-12 mb-10">
+    <!-- 1 · The answer. The data-tour hooks are the stops of the sample
+         report's guided tour (utils/sampleTour.ts). -->
+    <div data-tour="answer" class="@5xl:grid @5xl:grid-cols-12 @5xl:gap-x-12 mb-10">
       <ReportGradeHero
         part="block"
         :grade="displayedGrade"
@@ -30,7 +31,7 @@
         :wcag-version="wcag.version"
         class="mb-6 @5xl:mb-0 @5xl:col-span-4"
       />
-      <div class="@5xl:col-span-8 min-w-0 flex flex-col justify-between gap-8">
+      <div data-tour="verdict" class="@5xl:col-span-8 min-w-0 flex flex-col justify-between gap-8">
         <div>
           <!-- The file this report is about: the hosting page passes its
                filename banner here, in its compact form. -->
@@ -72,6 +73,24 @@
                Export. -->
           <slot name="actions" />
         </div>
+        <!-- A quiet way to the sample report's guided tour. In a new tab: the
+             results on the home page are not saved anywhere, and leaving the
+             page could lose them. -->
+        <p
+          v-if="tourLink && hasCategories"
+          class="print-hide text-sm text-[var(--text-secondary)]"
+          data-testid="report-tour-link"
+          data-export-exclude
+        >
+          New to this report?
+          <a
+            :href="TOUR_HREF"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+            >Take a short tour of a sample (opens in a new tab)</a
+          >
+        </p>
       </div>
     </div>
 
@@ -88,6 +107,7 @@
           :file-type="result.fileType"
           :pdf-ua-verdict="result.pdfUaVerdict"
           :analyzed-at="analyzedAt"
+          data-tour="counts"
           class="@5xl:col-span-3"
         />
         <!-- The limit of automated checking, said beside the verdict so the
@@ -174,7 +194,12 @@
       <div class="@5xl:col-span-4 min-w-0 mt-12 @5xl:mt-0">
         <!-- Where the points went: problems first, each linked to its fix,
              and under it the meter that explains the number. -->
-        <CategoryBars :categories="displayedCategories" :step-ranks="stepRanks" class="mb-8" />
+        <CategoryBars
+          :categories="displayedCategories"
+          :step-ranks="stepRanks"
+          data-tour="points"
+          class="mb-8"
+        />
         <ReportGradeHero
           part="progress"
           :grade="displayedGrade"
@@ -206,6 +231,7 @@
           :conformance="result.conformance"
           :file-type="result.fileType"
           :wcag-verdict="result.wcagVerdict"
+          data-tour="by-hand"
           class="@5xl:col-span-7 mb-6 @5xl:mb-0"
         />
         <ReportGradeHero
@@ -330,6 +356,7 @@ import TechnicalReport from "~/components/TechnicalReport.vue";
 import { buildActionPlan, publicationVerdict } from "~/utils/actionPlan";
 import { failingCategoryIds } from "~/utils/publicationStatus";
 import { categoriesForScoringMode } from "~/utils/scoringProfiles";
+import { TOUR_HREF } from "~/utils/sampleTour";
 import { useWcag } from "~/composables/useWcag";
 import type { CategoryResult } from "@file-audit/shared";
 
@@ -340,6 +367,9 @@ const props = defineProps<{
   verapdfUrl?: string;
   /** The shared row's createdAt on /report/[id]; absent for a live analysis. */
   analyzedAt?: string | null;
+  /** Offer the guided tour of the sample report. Real reports set it; the
+   *  sample itself has the tour's own button. */
+  tourLink?: boolean;
 }>();
 
 const wcag = useWcag();

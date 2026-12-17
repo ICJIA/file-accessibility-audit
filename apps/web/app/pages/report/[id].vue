@@ -114,6 +114,7 @@
           <!-- VISUAL VIEW -->
           <ReportVisualView
             v-if="viewMode === 'visual'"
+            tour-link
             :result="data.report"
             :analyzed-at="data.createdAt"
             :verapdf-url="String(config.public.verapdfUrl ?? '')"

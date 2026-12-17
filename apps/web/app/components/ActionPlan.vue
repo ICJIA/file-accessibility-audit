@@ -146,6 +146,7 @@
               <div
                 v-if="step.where"
                 data-testid="step-where"
+                data-tour="where"
                 class="mb-4 border-l-4 border-l-[#dc2626] bg-[var(--surface-card)] px-4 py-3"
               >
                 <h4 class="m-0 text-base font-bold text-[var(--text-heading)]">Where to fix it</h4>
@@ -195,6 +196,7 @@
               <div
                 v-if="step.whereOffice"
                 data-testid="step-where-office"
+                data-tour="where"
                 class="mb-4 border-l-4 border-l-[#dc2626] bg-[var(--surface-card)] px-4 py-3"
               >
                 <h4 class="m-0 text-base font-bold text-[var(--text-heading)]">
@@ -239,6 +241,7 @@
               <div
                 v-if="step.whereTables"
                 data-testid="step-where-tables"
+                data-tour="where"
                 class="mb-4 border-l-4 border-l-[#dc2626] bg-[var(--surface-card)] px-4 py-3"
               >
                 <h4 class="m-0 text-base font-bold text-[var(--text-heading)]">
@@ -273,6 +276,7 @@
               <div
                 v-if="step.whereImages"
                 data-testid="step-where-images"
+                data-tour="where"
                 class="mb-4 border-l-4 border-l-[#dc2626] bg-[var(--surface-card)] px-4 py-3"
               >
                 <h4 class="m-0 text-base font-bold text-[var(--text-heading)]">
