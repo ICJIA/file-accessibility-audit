@@ -411,8 +411,9 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
               visits with ICJIA's self-hosted, cookie-free Plausible (§ 7): the visitor's browser
               reports the page address (generalized since 2026-08-15 — per-file repair,
               shared-report, and web-page-audit report pages count only as their base routes, and
-              query strings are never sent) directly to ICJIA's own analytics server — never audit
-              data, never document content — and no commercial provider receives anything
+              query strings are never sent), and since tool v1.196.1 that the sample report&rsquo;s
+              guided tour was started, directly to ICJIA's own analytics server — never audit data,
+              never document content — and no commercial provider receives anything
             </td>
           </tr>
           <tr class="border-b border-[var(--border)]/40">

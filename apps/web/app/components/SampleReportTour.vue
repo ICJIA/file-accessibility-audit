@@ -94,6 +94,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useTour } from "@nuxt/ui/composables/useTour";
+import { countTourStart } from "~/utils/analyticsEvent";
 import { scrollBehavior } from "~/utils/motion";
 import { SAMPLE_TOUR_STEPS, TOUR_QUERY, type SampleTourStep } from "~/utils/sampleTour";
 
@@ -172,7 +173,9 @@ function begin() {
     ...s,
     target: () => (wide.value ? sectionOf(s) : windowBottom),
   }));
-  if (steps.value.length) tour.start(0);
+  if (!steps.value.length) return;
+  tour.start(0);
+  countTourStart();
 }
 
 /** Shift+Tab from a new card goes round to its last button, as Tab goes to its

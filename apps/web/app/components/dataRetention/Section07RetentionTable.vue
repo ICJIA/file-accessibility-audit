@@ -460,8 +460,9 @@
               <td class="px-4 py-3 font-medium">
                 Page-view analytics (self-hosted Plausible — outside this application; per view:
                 page URL, referrer, browser and operating-system family, device type,
-                country/region. Never a cookie, never a stored IP address or user-agent, never
-                anything about an uploaded document; see § 8, § 9)
+                country/region; and, since policy v1.33, that someone started the sample
+                report&rsquo;s guided tour. Never a cookie, never a stored IP address or user-agent,
+                never anything about an uploaded document; see § 8, § 9)
               </td>
               <td class="px-4 py-3">
                 ICJIA's own Plausible server (<code class="font-mono">plausible.icjia.cloud</code>,

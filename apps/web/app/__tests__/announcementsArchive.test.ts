@@ -105,7 +105,7 @@ describe("announcement archive: consistency with the banner", () => {
     // so the archive must render `item.text` raw and must never reach for the
     // summarizer. If it ever did, "Read the full update" would lead to the
     // same truncated paragraph the visitor just read.
-    expect(page).toContain("{{ item.text }}");
+    expect(page).toContain("linkPhrases(item.text,");
     expect(page).not.toContain("summarizeAnnouncement");
     expect(banner).toContain("summarizeAnnouncement");
   });

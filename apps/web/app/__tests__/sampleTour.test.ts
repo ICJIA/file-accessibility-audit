@@ -11,6 +11,7 @@ import { defineComponent, h } from "vue";
 import ReportVisualView from "../components/ReportVisualView.vue";
 import SampleReportTour from "../components/SampleReportTour.vue";
 import sample from "../data/sampleReport.json";
+import { TOUR_STARTED_EVENT } from "../utils/analyticsEvent";
 import { SAMPLE_TOUR_STEPS, TOUR_HREF } from "../utils/sampleTour";
 
 const UPopover = {
@@ -82,6 +83,20 @@ describe("the sample report's guided tour", () => {
     }
     expect(card().exists()).toBe(false);
     expect(w.find('[data-testid="sample-tour-frame"]').exists()).toBe(false);
+  });
+
+  it("counts a start once: the name and the plain page, not the steps", async () => {
+    const plausible = vi.fn();
+    vi.stubGlobal("plausible", plausible);
+    window.history.replaceState(null, "", TOUR_HREF);
+    await mountTour();
+    await flushPromises();
+    await click("Next");
+    await click("Skip tour");
+    vi.unstubAllGlobals();
+    expect(plausible.mock.calls).toEqual([
+      [TOUR_STARTED_EVENT, { u: `${window.location.origin}/sample-report` }],
+    ]);
   });
 
   it("gives its dialog a name, and can be skipped", async () => {

@@ -249,6 +249,9 @@ export const WCAG_22_NEW_AA = [
 //             was written. Plain language, no version numbers.
 //   text    — the full story, shown whole on the /announcements archive.
 //
+// `textLinks` (optional) turns words of either text into a link to a page of
+// this site: the first place each phrase appears.
+//
 // AnnouncementBanner.test.ts fails the build when the newest entry's banner
 // text breaks the rule. An older entry without a `summary` falls back to the
 // first ANNOUNCEMENT_BANNER_SENTENCES sentences of its `text` (see below), so
@@ -289,6 +292,7 @@ export const ANNOUNCEMENTS = [
     summary:
       "The sample report now has a guided tour. Six short stops show how to read a report, from the grade to what a person still has to check.",
     text: "The sample report now has a guided tour. Six short stops show how to read a report, from the grade to what a person still has to check. Open the sample report and choose “Show me around”. The tour never starts by itself, works from the keyboard, and can be left at any point. Your own reports carry a link to it, which opens in a new tab so that your results stay where they are.",
+    textLinks: [{ phrase: "sample report", to: "/sample-report" }],
     linkText: "Take the tour",
     linkTo: "/sample-report?tour=start",
     linkExternal: false,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { linkPhrases } from "~/utils/linkPhrases";
 import { pageTitle } from "~/utils/pageTitle";
 // Archive of every landing-page announcement, newest first.
 //
@@ -17,6 +18,8 @@ interface Announcement {
   linkTo?: string;
   linkExternal?: boolean;
   date?: string;
+  /** Words in the text to show as links to pages of this site. */
+  textLinks?: Array<{ phrase: string; to: string }>;
   requiresWcagVersion?: string | null;
   /** WCAG criteria this entry names, rendered as links to the rules. */
   wcagRefs?: Array<{ sc: string; name: string; slug: string }>;
@@ -76,7 +79,14 @@ useHead({
           >
         </div>
         <p class="text-sm text-[var(--text-secondary)] leading-relaxed">
-          {{ item.text }}
+          <template v-for="(part, i) in linkPhrases(item.text, item.textLinks)" :key="i"
+            ><NuxtLink
+              v-if="part.to"
+              :to="part.to"
+              class="font-semibold underline text-[var(--link)] hover:text-[var(--link-hover)]"
+              >{{ part.text }}</NuxtLink
+            ><template v-else>{{ part.text }}</template></template
+          >{{ " " }}<!-- one space before the link, whatever the line breaks here -->
           <!-- `external` matters for server routes such as /status: without it
                the Vue router has no match and renders its own 404. -->
           <NuxtLink

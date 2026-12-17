@@ -34,7 +34,14 @@
            the full text pushed the tool itself off the first screen. The cut
            is at a sentence boundary and /announcements has the whole thing —
            see summarizeAnnouncement. -->
-      {{ summary.text }}
+      <template v-for="(part, i) in linkPhrases(summary.text, current.textLinks)" :key="i"
+        ><NuxtLink
+          v-if="part.to"
+          :to="part.to"
+          class="font-semibold underline text-[var(--link)] hover:text-[var(--link-hover)]"
+          >{{ part.text }}</NuxtLink
+        ><template v-else>{{ part.text }}</template></template
+      >{{ " " }}<!-- one space before the link, whatever the line breaks here -->
       <template v-if="summary.truncated">
         <!-- Rendered only when something was actually cut, so the link never
              promises more text than exists. Deliberately NOT an in-place
@@ -119,6 +126,7 @@
 // mounted in plain vitest, which applies the `~` alias but not Nuxt's
 // auto-imports, so an auto-imported helper would be undefined under test.
 import { summarizeAnnouncement } from "~/utils/announcementSummary";
+import { linkPhrases } from "~/utils/linkPhrases";
 
 const STORAGE_KEY = "a11y-audit:dismissed-announcements";
 
@@ -135,6 +143,8 @@ const announcements = (pub.announcements ?? []) as Array<{
   /** Set true when linkTo is a server route rather than a Vue page. */
   linkExternal?: boolean;
   date?: string;
+  /** Words in the text to show as links to pages of this site. */
+  textLinks?: Array<{ phrase: string; to: string }>;
   requiresWcagVersion?: string | null;
   /** WCAG criteria this entry names, rendered as links to the rules. */
   wcagRefs?: Array<{ sc: string; name: string; slug: string }>;

@@ -6,6 +6,13 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.33 · 2026-12-17</strong> — One new count. When someone starts the guided tour of
+        the sample report, their browser tells ICJIA's own cookie-free analytics server that the
+        tour was started, in the same way as a page view and with the same limits: no cookie, no
+        stored IP address, nothing about a document. Which steps were read, and whether the tour was
+        finished, is not recorded (§§ 7, 8a, 9). Tool v1.196.1.
+      </li>
+      <li>
         <strong>v1.32 · 2026-12-07</strong> — A report on an Excel file now says where text that is
         too faint to read is: the sheet, the addresses of the first eight cells, how many such cells
         there are, and the two colours. These are addresses and colours, never what a cell says, and
