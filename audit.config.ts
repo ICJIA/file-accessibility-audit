@@ -284,6 +284,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "sample-report-tour-2026-12-17",
+    badge: "New",
+    summary:
+      "The sample report now has a guided tour. Six short stops show how to read a report, from the grade to what a person still has to check.",
+    text: "The sample report now has a guided tour. Six short stops show how to read a report, from the grade to what a person still has to check. Open the sample report and choose “Show me around”. The tour never starts by itself, works from the keyboard, and can be left at any point. Your own reports carry a link to it, which opens in a new tab so that your results stay where they are.",
+    linkText: "Take the tour",
+    linkTo: "/sample-report?tour=start",
+    linkExternal: false,
+    date: "December 17, 2026",
+  },
+  {
     id: "pptx-empty-text-box-2026-12-08",
     badge: "Changed",
     summary:
