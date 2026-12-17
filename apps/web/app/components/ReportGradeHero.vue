@@ -84,11 +84,13 @@
       </component>
       <!-- What this format's grade covers (user decision 2026-11-18): the same
          content can grade differently by format, so say why beside the letter. -->
+      <!-- Not under the verdict headline in the Simple view (owner,
+           2026-12-17): on a phone it stood between the answer and the fixes.
+           There it is shown with the score's explanation (part "progress"). -->
       <p
-        v-if="scopeNote"
+        v-if="scopeNote && part !== 'verdict'"
         data-testid="format-scope-note"
-        class="mt-2 @5xl:mt-3 max-w-xl text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed"
-        :class="part === 'verdict' ? '' : 'mx-auto @5xl:mx-0'"
+        class="mt-2 @5xl:mt-3 max-w-xl mx-auto @5xl:mx-0 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed"
       >
         {{ scopeNote }}
       </p>
@@ -115,6 +117,13 @@
          called wrong. What the panel now has to explain is not the letter but
          the NUMBER — why it stalls below the raw average until a blocking
          finding is fixed. -->
+      <p
+        v-if="scopeNote && part === 'progress'"
+        data-testid="format-scope-note"
+        class="mb-4 text-sm text-[var(--text-secondary)] leading-relaxed"
+      >
+        {{ scopeNote }}
+      </p>
       <div
         v-if="part !== 'band'"
         :class="part === 'progress' ? '' : 'mt-5'"

@@ -110,6 +110,13 @@ describe("ReportVisualView", () => {
     expect(w.find("#technical-report").element.contains(line.element)).toBe(true);
   });
 
+  it("the contrast note comes after the plan, once, not between the answer and the fixes", () => {
+    const html = mount(ReportVisualView, { props: { result } }).html();
+    const note = html.indexOf('data-testid="format-scope-note"');
+    expect(note).toBeGreaterThan(html.indexOf('id="action-plan-title"'));
+    expect(html.lastIndexOf('data-testid="format-scope-note"')).toBe(note);
+  });
+
   it("a fix that rests only on a likely finding says so in the strip", () => {
     const failures = [{ ...result.conformance.failures[0]!, likely: true }];
     const likely = { ...result, conformance: { ...result.conformance, failures } };
