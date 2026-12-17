@@ -23,7 +23,13 @@ import ReportVisualView from "~/components/ReportVisualView.vue";
 import ReportFileBanner from "~/components/ReportFileBanner.vue";
 import SampleReportTour from "~/components/SampleReportTour.vue";
 
-definePageMeta({ middleware: [], wide: true });
+definePageMeta({
+  middleware: [],
+  wide: true,
+  // A link that asks for the tour (the What's New banner) scrolls to its first
+  // stop. Nuxt's own scroll to the top of a new page comes later and would undo it.
+  scrollToTop: (to) => to.query.tour !== "start",
+});
 
 const runtimeConfig = useRuntimeConfig();
 const siteUrl = String(runtimeConfig.public.siteUrl ?? "");

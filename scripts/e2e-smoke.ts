@@ -58,6 +58,7 @@ const HOOKS = {
   gradeLabel: '[data-testid="grade-label"]',
   jsonDownload: '[data-export="json"]',
   tourStart: '[data-testid="sample-tour-start"]',
+  tourFrame: '[data-testid="sample-tour-frame"]',
   tourCard: '[data-testid="sample-tour-card"]',
 };
 
@@ -381,6 +382,26 @@ async function main(): Promise<void> {
       const what = `the tour at ${width}px: 6 stops by keyboard, then focus back on its button`;
       if (stop === 6 && ended) pass(what);
       else fail(what, `reached ${stop} stop(s); ended properly: ${ended}`);
+    }
+
+    // From a link inside the site Nuxt scrolls the new page to the top, after the
+    // tour has scrolled to its first stop unless the page says otherwise.
+    for (const width of [1280, 375]) {
+      await page.setViewport({ width, height: 800 });
+      await page.goto(`${base}/announcements`, { waitUntil: "networkidle2", timeout: 60_000 });
+      const clicked = await page.evaluate(() => {
+        const a = document.querySelector<HTMLAnchorElement>('a[href="/sample-report?tour=start"]');
+        a?.click();
+        return Boolean(a);
+      });
+      await new Promise((r) => setTimeout(r, 4_000));
+      const top = await page.evaluate(
+        (f: string) => document.querySelector(f)?.getBoundingClientRect().top ?? null,
+        HOOKS.tourFrame,
+      );
+      const what = `the tour at ${width}px, started from a link in the site, is at its first stop`;
+      if (clicked && top !== null && top >= 0 && top < 60) pass(what);
+      else fail(what, `link found: ${clicked}; the frame is ${top} px from the top`);
     }
 
     if (pageErrors.length === 0) pass("no uncaught script errors on any page");

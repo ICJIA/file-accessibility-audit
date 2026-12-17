@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.196.0",
+    meta: "Reviewed <strong>2026-12-17</strong> &middot; scope: a guided tour of the sample report.",
+    body: [
+      {
+        kind: "p",
+        html: "The sample report has a guided tour that shows how to read a report. It runs entirely in the browser: nothing is collected, sent or stored, not even whether someone has taken it. The link to it on a real report opens a new tab and does not pass on the address of that report. No grade changes. The dependency scan for this release found one moderate issue, counted twice, in a tool used to build the site; it was updated to the fixed version, and the scan run again found no known vulnerabilities.",
+      },
+    ],
+  },
+  {
     version: "v1.195.0",
     meta: "Reviewed <strong>2026-12-08</strong> &middot; scope: one PowerPoint scoring rule: empty text boxes with a fill or an outline.",
     body: [

@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.196.0] - 2026-12-17
+
+### Added
+
+- **A guided tour of the sample report.** "Show me around" on `/sample-report` walks through the report in six stops: the answer, what the grade counts, the fixes in order, where to find each one, where the points went, and what a person still has to check. It never starts by itself. Real reports (Visual view) carry a quiet link to it that opens the sample in a new tab with the tour running (`/sample-report?tour=start`); the link is left out of exports and print. The card sits beside the framed section on a wide screen and at the bottom of the window under 1024 px. It is operable by keyboard, returns focus when it ends, holds still under reduced motion and follows the light/dark switch. Built on Nuxt UI's own `useTour`: no new dependency. `pnpm e2e` takes the whole tour by keyboard at two widths with axe at every stop. No score moves. Announcement added.
+
+### Security
+
+- **`semver` updated to 6.3.2 and 7.8.6** (GHSA-rfgr-cjwv-66j6, moderate: a crafted version range can stall its parser). Only build and install tooling uses it. Two lines in `pnpm-workspace.yaml`; nothing else in the lockfile moved.
+
+### Notes
+
+- Tests 6,754 across 386 files (API 3,765 · Web 2,785 · CLI 204).
+
 ## [1.195.0] - 2026-12-08
 
 ### Changed
