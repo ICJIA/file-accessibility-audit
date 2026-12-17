@@ -2519,6 +2519,87 @@ pm2 restart ecosystem.config.cjs</pre>
         </div>
       </div>
 
+      <!-- What is checked rather than believed (2026-12-17). Each point was read
+           against the code: pdfRunner / ooxmlRunner + childSpawnEnv, reportSeal,
+           remediate routes + verifyDownloadToken, remediationGuard, urlPolicy +
+           safeFetch, db/sqlite.ts. Not called "zero trust": the last paragraph
+           says why, and notTrustedSection.test.ts keeps it there. -->
+      <div id="not-trusted" class="scroll-mt-8">
+        <h3 class="font-semibold text-[var(--text-heading)] mb-2">
+          What This Service Does Not Trust
+        </h3>
+        <p class="text-[var(--text-muted)] mb-3">
+          Anyone can use this tool without signing in, so it checks what reaches it instead of
+          assuming it is safe:
+        </p>
+        <ul class="space-y-1.5 text-xs text-[var(--text-muted)] mb-3">
+          <li class="flex gap-2">
+            <span class="text-[var(--text-muted)]">•</span
+            ><span
+              ><strong>The document you upload.</strong> A file can be built to crash or stall the
+              program that opens it. Each one is opened in a separate process with a time limit and
+              a memory limit, and that process is stopped if it goes past either. It is started
+              without the service&rsquo;s passwords and keys in its settings.</span
+            >
+          </li>
+          <li class="flex gap-2">
+            <span class="text-[var(--text-muted)]">•</span
+            ><span
+              ><strong>A result sent back to be shared.</strong> Sharing a report sends the result
+              from your browser to the server. The server signed that result when it made it, and
+              checks the signature before saving. If a score, a finding or any other part was
+              changed, the report is refused.</span
+            >
+          </li>
+          <li class="flex gap-2">
+            <span class="text-[var(--text-muted)]">•</span
+            ><span
+              ><strong>A request about a repaired file.</strong> Seeing the progress of a repair,
+              its record or the repaired PDF takes that job&rsquo;s own key, checked on every
+              request. The database keeps only a fingerprint of the key (a SHA-256 hash), so the key
+              cannot be read from it. A wrong key and a job that does not exist get the same
+              answer.</span
+            >
+          </li>
+          <li class="flex gap-2">
+            <span class="text-[var(--text-muted)]">•</span
+            ><span
+              ><strong>Its own repair.</strong> A repaired PDF is checked again from the start. If
+              the repair made anything worse, the file is not offered.</span
+            >
+          </li>
+          <li class="flex gap-2">
+            <span class="text-[var(--text-muted)]">•</span
+            ><span
+              ><strong>A web address.</strong> Other ICJIA tools can ask for a document to be
+              checked by its address. Without the service key those tools hold, only sites on an
+              approved list are fetched. With or without it, the address must lead to the public
+              internet, and every redirect is checked again.</span
+            >
+          </li>
+          <li class="flex gap-2">
+            <span class="text-[var(--text-muted)]">•</span
+            ><span
+              ><strong>Its own database, with more than it needs.</strong> There are no accounts, so
+              there are no passwords to steal, and no column for a visitor&rsquo;s name, email
+              address or IP address. File names are kept, and a file name can name a person. Only
+              the service&rsquo;s own account on the server can open the database file.</span
+            >
+          </li>
+        </ul>
+        <p class="text-[var(--text-muted)]">
+          <strong>This is not a &ldquo;zero trust&rdquo; architecture</strong>, and we do not claim
+          one. That term (<a
+            href="https://csrc.nist.gov/pubs/sp/800/207/final"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-[var(--link)] hover:text-[var(--link-hover)] underline"
+            >NIST SP 800-207</a
+          >) means that every user and device proves who it is on every request. This tool
+          deliberately does not ask who you are, and it does trust the server it runs on.
+        </p>
+      </div>
+
       <!-- Security / privacy -->
       <div>
         <h3 class="font-semibold text-[var(--text-heading)] mb-2">Privacy &amp; Security</h3>
