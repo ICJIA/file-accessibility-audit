@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "security-record-2026-12-18",
+    badge: "Changed",
+    summary:
+      "The security record is easier to read: the 42 security reviews and fixes are listed first, and every other release follows. The home page describes the tool in plainer words.",
+    text: "The security record is easier to read: the 42 security reviews and fixes are listed first, and every other release follows. The home page describes the tool in plainer words. The data policy now shows the newest security entry and links to the full record, so that page is about a third of its former size; no entry was removed or reworded. On the home page, the optional PDF repair is described as a first step, because most files still need a person to finish them. On a report, the PDF/UA line now gives the number of rules first.",
+    linkText: "See the security reviews",
+    linkTo: "/security",
+    linkExternal: false,
+    date: "December 18, 2026",
+  },
+  {
     id: "plain-report-2026-12-17",
     badge: "Changed",
     summary:
