@@ -1,5 +1,5 @@
 import "./test-helpers";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { mount } from "@vue/test-utils";
@@ -32,9 +32,14 @@ const source = readFileSync(resolve(__dirname, "../data/securityAudits.ts"), "ut
 const shippingVersion = (): string =>
   JSON.parse(readFileSync(resolve(__dirname, "../../package.json"), "utf-8")).version;
 
+// The technical entries: docs/security-reviews/, one file per 20 minor
+// versions. They were a README section until 2026-12-18.
 const readmeHistory = (): string => {
-  const readme = readFileSync(resolve(__dirname, "../../../../README.md"), "utf-8");
-  return readme.slice(readme.indexOf("### Review history"));
+  const dir = resolve(__dirname, "../../../../docs/security-reviews");
+  return readdirSync(dir)
+    .filter((n) => /^v\d+\.\d+-v\d+\.\d+\.md$/.test(n))
+    .map((n) => readFileSync(resolve(dir, n), "utf-8"))
+    .join("\n");
 };
 
 const rank = (v: string): number => v.split(".").reduce((acc, n) => acc * 1000 + Number(n), 0);
@@ -169,7 +174,7 @@ describe("the history stays a history", () => {
     expect(SECURITY_AUDIT_ENTRIES.map((e) => e.version)).toContain(`v${shippingVersion()}`);
   });
 
-  it("has a README § Security entry for the version being shipped", () => {
+  it("has a technical entry (docs/security-reviews) for the version being shipped", () => {
     // The technical-framed half of the same record (step 3). It drifted the
     // same way and for the same reason, so it is held to the same rule.
     expect(readmeHistory()).toContain(`### v${shippingVersion()} —`);
@@ -197,7 +202,7 @@ describe("the record has no gaps", () => {
     expect(releases.filter((v) => !have.has(`v${v}`))).toEqual([]);
   });
 
-  it("covers every release since v1.18.0 in the README", () => {
+  it("covers every release since v1.18.0 in docs/security-reviews", () => {
     const history = readmeHistory();
     expect(releases.filter((v) => !history.includes(`### v${v} —`))).toEqual([]);
   });

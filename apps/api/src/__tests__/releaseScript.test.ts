@@ -8,22 +8,23 @@
  * The script itself is never run here: it reads git and the network.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  EARLIER_REVIEWS_OPEN,
   PLACEHOLDER,
   bumpPackageJson,
   bumpReadmeBadge,
   compareVersions,
   findPlaceholders,
   newestChangelogVersion,
-  newestReadmeSecurityVersion,
+  newestSecurityReviewVersion,
   newestSecurityLogVersion,
   nextVersion,
   parseTestSummary,
   scaffoldChangelog,
-  scaffoldReadmeSecurity,
+  scaffoldSecurityReview,
+  securityReviewFile,
+  securityReviewFileHeader,
   scaffoldSecurityLog,
   summarizeAudit,
   thousands,
@@ -192,82 +193,89 @@ describe("CHANGELOG scaffold", () => {
   });
 });
 
-describe("README § Security scaffold", () => {
-  // Owner request, 2026-11-25: only the newest review is open; the rest are
-  // folded. A release has to keep that true without a person moving the fold.
-  it("keeps exactly one review open: the fold moves below the entry it adds", () => {
-    const folded = README.slice(README.indexOf("### Review history"));
-    const firstOlder = /^### v\d+\.\d+\.\d+ — /gm;
-    firstOlder.exec(folded); // newest
-    const second = firstOlder.exec(folded);
-    expect(second, "the fixture needs two entries").not.toBeNull();
-    const withFold =
-      folded.slice(0, second!.index) +
-      EARLIER_REVIEWS_OPEN +
-      folded.slice(second!.index) +
-      "</details>\n";
+// The fixture README's history, in the shape of a docs/security-reviews file.
+const REVIEWS =
+  securityReviewFileHeader("1.175.6") + README.slice(README.indexOf("### v1.175.6 — "));
 
-    const out = scaffoldReadmeSecurity(
-      withFold,
-      "1.175.7",
-      "2026-11-24",
-      notes,
-      cleanAudit,
-      counts,
-    );
-    expect(out.split(EARLIER_REVIEWS_OPEN).length - 1).toBe(1);
-    const fold = out.indexOf(EARLIER_REVIEWS_OPEN);
-    // New entry above the fold; the one that WAS newest is now the first thing in it.
-    expect(out.indexOf("### v1.175.7 — ")).toBeLessThan(fold);
-    expect(out.indexOf("### v1.175.6 — ")).toBe(fold + EARLIER_REVIEWS_OPEN.length);
-    // Nothing else between "Review history" and the fold is a review heading.
-    const open = out.slice(out.indexOf("### Review history"), fold);
-    expect(open.match(/^### v\d/gm)).toHaveLength(1);
+describe("security review files", () => {
+  // The entries were a README section until 2026-12-18. GitHub renders about
+  // the first 512 KB of a README and drops the rest without a word: at 945 KB,
+  // 268 of 325 entries could not be read there.
+  it("a version's file covers 20 minor versions", () => {
+    expect(securityReviewFile("1.175.7")).toBe("docs/security-reviews/v1.160-v1.179.md");
+    expect(securityReviewFile("1.180.0")).toBe("docs/security-reviews/v1.180-v1.199.md");
+    expect(securityReviewFile("1.199.3")).toBe("docs/security-reviews/v1.180-v1.199.md");
+    expect(securityReviewFile("1.200.0")).toBe("docs/security-reviews/v1.200-v1.219.md");
+    expect(securityReviewFile("2.3.0")).toBe("docs/security-reviews/v2.0-v2.19.md");
   });
 
-  it("the real README has exactly one review above the fold, and the fold is closed", () => {
-    const real = readFileSync(resolve(__dirname, "../../../../README.md"), "utf8");
-    const history = real.slice(real.indexOf("### Review history"), real.indexOf("\n## Changelog"));
-    expect(history.split(EARLIER_REVIEWS_OPEN).length - 1).toBe(1);
-    const fold = history.indexOf(EARLIER_REVIEWS_OPEN);
-    expect(history.slice(0, fold).match(/^### v\d/gm)).toHaveLength(1);
-    expect(history.trimEnd().endsWith("</details>")).toBe(true);
-    // Whole-line tags only (older entries mention the element in prose): a
-    // few earlier reviews carry a folded block of their own, so the counts
-    // must balance rather than equal one.
-    const opens = history.match(/^<details>$/gm)?.length ?? 0;
-    const closes = history.match(/^<\/details>$/gm)?.length ?? 0;
-    expect(opens).toBeGreaterThan(0);
-    expect(opens).toBe(closes);
-  });
-
-  it("inserts above the newest review-history entry, not above an earlier look-alike", () => {
-    const out = scaffoldReadmeSecurity(README, "1.175.7", "2026-11-24", notes, cleanAudit, counts);
-    expect(out.indexOf("### v1.175.7 — ")).toBeGreaterThan(out.indexOf("### Review history"));
+  it("adds the entry above the newest one, below the file's heading", () => {
+    const out = scaffoldSecurityReview(REVIEWS, "1.175.7", "2026-11-24", notes, cleanAudit, counts);
+    expect(out.startsWith("# Security reviews: v1.160 to v1.179\n")).toBe(true);
+    expect(out.indexOf("### v1.175.7 — ")).toBeGreaterThan(out.indexOf("# Security reviews"));
     expect(out.indexOf("### v1.175.7 — ")).toBeLessThan(out.indexOf("### v1.175.6 — "));
     expect(out).toContain(
       "### v1.175.7 — 2026-11-24 · Deploys roll back by themselves (the deploy script)\n\n" +
         "No new attack surface: deploy tooling only. `pnpm audit --prod`: no known advisories in production dependencies. Tests 4,901 green. ",
     );
-    expect(newestReadmeSecurityVersion(out.slice(out.indexOf("### Review history")))).toBe(
-      "1.175.7",
+    expect(newestSecurityReviewVersion(out)).toBe("1.175.7");
+    // Everything that was there is still there, in the same order.
+    expect(out.replace(/### v1\.175\.7 — [\s\S]*?\n\n[^\n]*\n\n/, "")).toBe(REVIEWS);
+  });
+
+  it("the first release of a new span starts a new file with its heading", () => {
+    const out = scaffoldSecurityReview(null, "1.200.0", "2027-01-05", notes, cleanAudit, counts);
+    expect(out.startsWith("# Security reviews: v1.200 to v1.219\n\nOne entry per release")).toBe(
+      true,
     );
+    expect(out.match(/^### v/gm)).toHaveLength(1);
+    expect(newestSecurityReviewVersion(out)).toBe("1.200.0");
+    // A second release in the same span goes above the first.
+    const two = scaffoldSecurityReview(out, "1.200.1", "2027-01-06", notes, cleanAudit, counts);
+    expect(two.indexOf("### v1.200.1 — ")).toBeLessThan(two.indexOf("### v1.200.0 — "));
+    expect(two.match(/^# Security reviews/gm)).toHaveLength(1);
   });
 
   it("never claims green checks it did not run: that line is always a placeholder", () => {
-    const out = scaffoldReadmeSecurity(README, "1.175.7", "2026-11-24", notes, cleanAudit, counts);
-    const left = findPlaceholders({ "README.md": out });
+    const out = scaffoldSecurityReview(REVIEWS, "1.175.7", "2026-11-24", notes, cleanAudit, counts);
+    const left = findPlaceholders({ "reviews.md": out });
     expect(left).toHaveLength(1);
     expect(left[0]).toMatch(/lint, format, typecheck and build/);
   });
 
-  it("refuses a duplicate entry and a README with no review history", () => {
+  it("refuses a duplicate entry, and a file that is not a review file", () => {
     expect(() =>
-      scaffoldReadmeSecurity(README, "1.175.6", "2026-11-24", notes, cleanAudit, null),
+      scaffoldSecurityReview(REVIEWS, "1.175.6", "2026-11-24", notes, cleanAudit, null),
     ).toThrow(/already has/);
     expect(() =>
-      scaffoldReadmeSecurity("# x\n", "1.0.0", "2026-11-24", notes, cleanAudit, null),
-    ).toThrow(/Review history/);
+      scaffoldSecurityReview("# x\n", "1.0.0", "2026-11-24", notes, cleanAudit, null),
+    ).toThrow(/Security reviews/);
+  });
+
+  it("the real files: every one under GitHub's limit, each entry in the file for its version", () => {
+    const root = resolve(__dirname, "../../../..");
+    const dir = resolve(root, "docs/security-reviews");
+    const names = readdirSync(dir).filter((n) => /^v\d+\.\d+-v\d+\.\d+\.md$/.test(n));
+    expect(names.length).toBeGreaterThanOrEqual(10);
+    for (const name of names) {
+      const text = readFileSync(resolve(dir, name), "utf8");
+      // GitHub stops rendering near 512 KB. A span of 20 has never passed 110 KB.
+      expect(Buffer.byteLength(text), name).toBeLessThan(400 * 1024);
+      expect(text.startsWith("# Security reviews: "), name).toBe(true);
+      const versions = Array.from(text.matchAll(/^### v(\d+\.\d+\.\d+) /gm), (m) => m[1]!);
+      expect(versions.length, name).toBeGreaterThan(0);
+      for (const v of versions) {
+        expect(securityReviewFile(v), `v${v} in ${name}`).toBe(`docs/security-reviews/${name}`);
+      }
+      // Newest first.
+      const rank = (v: string): number => v.split(".").reduce((a, n) => a * 1000 + Number(n), 0);
+      expect(versions.map(rank)).toEqual([...versions.map(rank)].sort((x, y) => y - x));
+    }
+    // And the README itself stays readable on GitHub.
+    expect(Buffer.byteLength(readFileSync(resolve(root, "README.md"), "utf8"))).toBeLessThan(
+      480 * 1024,
+    );
+    expect(readFileSync(resolve(root, "README.md"), "utf8")).not.toMatch(/^### v\d+\.\d+\.\d+ — /m);
   });
 });
 
@@ -345,7 +353,7 @@ describe("placeholder detection", () => {
     const failed = summarizeAudit("not json");
     const files = {
       "CHANGELOG.md": scaffoldChangelog(CHANGELOG, "1.175.7", "2026-11-24", bare, null),
-      "README.md": scaffoldReadmeSecurity(README, "1.175.7", "2026-11-24", bare, failed, null),
+      "reviews.md": scaffoldSecurityReview(REVIEWS, "1.175.7", "2026-11-24", bare, failed, null),
       "securityAudits.ts": scaffoldSecurityLog(SECURITY_LOG, "1.175.7", "2026-11-24", bare, failed),
     };
     const hits = findPlaceholders(files);

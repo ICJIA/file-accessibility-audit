@@ -12,6 +12,7 @@
  * Files are read as text, never imported: the security log lives in the web
  * app behind Nuxt's `~` alias, and this suite runs in the API package.
  */
+import { securityReviewFile } from "../../../../scripts/releaseLib.ts";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -61,9 +62,10 @@ describe("the release version is written the same everywhere", () => {
     expect(first![1]).toBe(rootVersion);
   });
 
-  it("the newest README § Security entry matches", () => {
-    const first = read("README.md").match(/^### v(\d+\.\d+\.\d+) — /m);
-    expect(first, "README.md has no `### vX.Y.Z — ` review-history entry").not.toBeNull();
+  it("the newest security-review entry matches, in the file for this version", () => {
+    // The entries left the README on 2026-12-18 (scripts/releaseLib.ts).
+    const first = read(securityReviewFile(rootVersion)).match(/^### v(\d+\.\d+\.\d+) — /m);
+    expect(first, "the review file has no `### vX.Y.Z — ` entry").not.toBeNull();
     expect(first![1]).toBe(rootVersion);
   });
 });

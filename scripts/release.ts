@@ -5,7 +5,7 @@
  *   pnpm release --verify
  *
  * What a release used to be, by hand: a CHANGELOG entry, the version in six
- * package.json files, the README badge and test counts, a README § Security
+ * package.json files, the README badge and test counts, a docs/security-reviews
  * entry, a securityAudits.ts entry, scripts/brief-stats.json, `pnpm
  * build-brief`, and an annotated tag. A missed step passed every check. This
  * script writes all of the mechanical parts and leaves a marked
@@ -49,12 +49,13 @@ import {
   bumpReadmeBadge,
   findPlaceholders,
   newestChangelogVersion,
-  newestReadmeSecurityVersion,
+  newestSecurityReviewVersion,
   newestSecurityLogVersion,
   nextVersion,
   parseTestSummary,
   scaffoldChangelog,
-  scaffoldReadmeSecurity,
+  scaffoldSecurityReview,
+  securityReviewFile,
   scaffoldSecurityLog,
   summarizeAudit,
   updateBriefStats,
@@ -67,6 +68,8 @@ import {
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CHANGELOG = "CHANGELOG.md";
 const README = "README.md";
+// Rewritten by `pnpm security-index` when a release starts a new review file.
+const SECURITY_REVIEWS_INDEX = "docs/security-reviews/README.md";
 const SECURITY_LOG = "apps/web/app/data/securityAudits.ts";
 const BRIEF_STATS = "scripts/brief-stats.json";
 /** Files `pnpm build-brief` rewrites; committed with the release when it ran. */
@@ -79,6 +82,8 @@ const BRIEF_OUTPUTS = [
 ];
 
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), "utf8");
+const readIfThere = (rel: string): string | null =>
+  fs.existsSync(path.join(ROOT, rel)) ? read(rel) : null;
 const git = (...args: string[]): string =>
   execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
 
@@ -204,7 +209,8 @@ function unifiedDiff(rel: string, next: string): string {
   try {
     const tmp = path.join(dir, path.basename(rel));
     fs.writeFileSync(tmp, next);
-    const res = spawnSync("git", ["diff", "--no-index", "--no-color", "--", rel, tmp], {
+    const before = fs.existsSync(path.join(ROOT, rel)) ? rel : "/dev/null";
+    const res = spawnSync("git", ["diff", "--no-index", "--no-color", "--", before, tmp], {
       cwd: ROOT,
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
@@ -233,18 +239,27 @@ function verify(): never {
   for (const [rel, v] of versions)
     if (v !== root) problems.push(`${rel} is at ${v}, root at ${root}`);
   const readme = read(README);
+  // The technical security entries live outside the README since 2026-12-18.
+  const reviewFile = securityReviewFile(root);
+  const review = readIfThere(reviewFile);
   const records: [string, string | null][] = [
     ["README version badge", /badge\/version-(\d+\.\d+\.\d+)-/.exec(readme)?.[1] ?? null],
     ["newest CHANGELOG heading", newestChangelogVersion(read(CHANGELOG))],
-    ["newest README § Security entry", newestReadmeSecurityVersion(readme)],
+    [`newest entry in ${reviewFile}`, review === null ? null : newestSecurityReviewVersion(review)],
     ["newest securityAudits.ts entry", newestSecurityLogVersion(read(SECURITY_LOG))],
   ];
   for (const [what, v] of records) if (v !== root) problems.push(`${what} is ${v ?? "missing"}`);
   const left = findPlaceholders({
     [CHANGELOG]: read(CHANGELOG),
     [README]: readme,
+    ...(review === null ? {} : { [reviewFile]: review }),
     [SECURITY_LOG]: read(SECURITY_LOG),
   });
+  const index = spawnSync("pnpm", ["security-index", "--check"], { cwd: ROOT, encoding: "utf8" });
+  if (index.status !== 0)
+    problems.push(
+      "the README's index of security reviews is out of date: run `pnpm security-index`",
+    );
   if (left.length) problems.push(`${left.length} ${PLACEHOLDER} placeholder(s) left:`, ...left);
   if (problems.length) fail(`not ready to commit (v${root}):\n  ${problems.join("\n  ")}`);
   console.log(`release: v${root} is consistent and has no ${PLACEHOLDER} placeholders.`);
@@ -319,12 +334,20 @@ function main() {
   // it has been computed without an error, so a missing anchor in the last
   // file cannot leave the first five half-released.
   const next: Record<string, string> = {};
+  const reviewFile = securityReviewFile(version);
   try {
     for (const rel of PACKAGE_FILES) next[rel] = bumpPackageJson(read(rel), current, version);
     let readme = bumpReadmeBadge(read(README), version);
-    readme = scaffoldReadmeSecurity(readme, version, date, opts.notes, audit, counts);
     if (counts) readme = updateReadmeCounts(readme, counts);
     next[README] = readme;
+    next[reviewFile] = scaffoldSecurityReview(
+      readIfThere(reviewFile),
+      version,
+      date,
+      opts.notes,
+      audit,
+      counts,
+    );
     next[CHANGELOG] = scaffoldChangelog(read(CHANGELOG), version, date, opts.notes, counts);
     next[SECURITY_LOG] = scaffoldSecurityLog(read(SECURITY_LOG), version, date, opts.notes, audit);
     if (counts) next[BRIEF_STATS] = updateBriefStats(read(BRIEF_STATS), counts.total, trapCount());
@@ -335,6 +358,7 @@ function main() {
   const placeholders = findPlaceholders({
     [CHANGELOG]: next[CHANGELOG]!,
     [README]: next[README]!,
+    [reviewFile]: next[reviewFile]!,
     [SECURITY_LOG]: next[SECURITY_LOG]!,
   });
 
@@ -363,7 +387,13 @@ function main() {
   for (const [rel, text] of Object.entries(next)) fs.writeFileSync(path.join(ROOT, rel), text);
   console.log(`\nWrote ${Object.keys(next).length} files.`);
 
-  const toCommit = [...Object.keys(next)];
+  // The README's index of security reviews, and the list of review files,
+  // are worked out from what was just written.
+  const indexed = spawnSync("pnpm", ["security-index"], { cwd: ROOT, stdio: "inherit" });
+  if (indexed.status !== 0)
+    fail("pnpm security-index failed — the files above ARE written; fix and re-run it.");
+
+  const toCommit = [...Object.keys(next), SECURITY_REVIEWS_INDEX];
   if (opts.counts) {
     console.log("\nRunning pnpm build-brief …");
     const res = spawnSync("pnpm", ["build-brief"], { cwd: ROOT, stdio: "inherit" });

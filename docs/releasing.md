@@ -33,7 +33,8 @@ pnpm release --verify
 | File | Change |
 | --- | --- |
 | `package.json`, `apps/web`, `apps/api`, `apps/cli`, `packages/shared`, `packages/analyzer` | `version` |
-| `README.md` | version badge; a new entry at the top of § Security → Review history; with `--counts`, the tests badge and the first line of § Tests |
+| `README.md` | version badge; with `--counts`, the tests badge and the first line of § Tests; the index of security reviews and the list of review files, by `pnpm security-index`, which the script runs |
+| `docs/security-reviews/vX.N-vX.M.md` | a new entry at the top of the file for this version (one file per 20 minor versions; the first release of a span creates the file, and `docs/security-reviews/README.md` then lists it) |
 | `CHANGELOG.md` | a new `## [x.y.z] - date` section above the newest one |
 | `apps/web/app/data/securityAudits.ts` | a new object at the top of `SECURITY_AUDIT_ENTRIES` |
 | `scripts/brief-stats.json` | with `--counts`: `tests` from the run, `traps` from the two trap manifests |
@@ -49,7 +50,7 @@ the script expects to write to, it stops and nothing is written.
 | `patch` \| `minor` \| `major` \| `x.y.z` | The new version. An explicit version must be newer than the current one. |
 | `--title "…"` | Required. Short name of the release; used in all three records, the commit subject and the tag message. |
 | `--summary "…"` | What changed, for the CHANGELOG. |
-| `--security-note "…"` | What the security review of this release found. Goes in the README entry and, unless a plain-language version is given, in the public security log. |
+| `--security-note "…"` | What the security review of this release found. Goes in the `docs/security-reviews` entry and, unless a plain-language version is given, in the public security log. |
 | `--scope "…"` | What the review looked at, in a few plain words. |
 | `--notes-file f.json` | The same as JSON: `title`, `summary`, `securityNote`, `securityNotePlain`, `scope`, `section` (`Added`, `Changed`, `Fixed`, `Security`, `Removed`). Flags given as well win. |
 | `--counts` | Run the whole test suite (`scripts/test.ts`), write the real counts, then run `pnpm build-brief`. Stops if a test fails or the summary cannot be read. |
@@ -66,7 +67,7 @@ lists every one when it finishes. Typical ones:
 
 - the CHANGELOG summary, if `--summary` was not given;
 - the test counts, if `--counts` was not given;
-- the README entry's scope tag and finding, if not given;
+- the security-review entry's scope tag and finding, if not given;
 - **always**: "confirm lint, format, typecheck and build are green, then say so
   here". The script does not run those four, so it does not claim them.
 
@@ -106,10 +107,10 @@ a scan result that was not produced for this release.
 
 - `apps/api/src/__tests__/versionSync.test.ts` fails unless the six
   `package.json` versions, the README badge, the newest CHANGELOG heading, the
-  newest README § Security entry and the newest security-log entry all name
+  newest `docs/security-reviews` entry and the newest security-log entry all name
   the same version.
 - `apps/web/app/__tests__/securityAudits.test.ts` fails unless the shipping
-  version has a security-log entry and a README entry.
+  version has a security-log entry and a `docs/security-reviews` entry.
 - `apps/api/src/__tests__/releaseScript.test.ts` tests each step of the script
   against fixture copies of the three records.
 
@@ -117,7 +118,8 @@ a scan result that was not produced for this release.
 
 1. `CHANGELOG.md`: new section under a new version heading.
 2. The six `package.json` versions and the README badge.
-3. `README.md` § Security: a new review-history entry.
+3. `docs/security-reviews/`: a new entry in the file for the version, then
+   `pnpm security-index`.
 4. `apps/web/app/data/securityAudits.ts`: prepend an entry.
 5. `scripts/brief-stats.json` counts, then `pnpm build-brief`.
 6. `pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test`.

@@ -122,8 +122,9 @@ export function bumpReadmeBadge(readme: string, to: string): string {
 export function newestChangelogVersion(changelog: string): string | null {
   return /^## \[(\d+\.\d+\.\d+)\]/m.exec(changelog)?.[1] ?? null;
 }
-export function newestReadmeSecurityVersion(readme: string): string | null {
-  return /^### v(\d+\.\d+\.\d+) — /m.exec(readme)?.[1] ?? null;
+/** The newest entry in one docs/security-reviews file (newest is first). */
+export function newestSecurityReviewVersion(file: string): string | null {
+  return /^### v(\d+\.\d+\.\d+) — /m.exec(file)?.[1] ?? null;
 }
 export function newestSecurityLogVersion(source: string): string | null {
   const from = source.indexOf("export const SECURITY_AUDIT_ENTRIES");
@@ -183,44 +184,60 @@ export function scaffoldChangelog(
 }
 
 /**
- * The line that opens the folded block of earlier reviews in README § Security.
- * Only the newest review is shown open (owner request, 2026-11-25); every
- * earlier one sits inside this <details>, which is closed by one `</details>`
- * just before `## Changelog`. A release moves this line down past the entry it
- * adds, so the review that was newest is folded and the new one is open.
+ * Where the technical security entries live (since 2026-12-18).
+ *
+ * They were a section of README.md until the README reached 945 KB. GitHub
+ * renders about the first 512 KB of a README and silently drops the rest: 268
+ * of 325 entries, and the Changelog and License sections, could not be read
+ * there. The entries are now in docs/security-reviews/, one file for every 20
+ * minor versions, so that no file comes near that limit; the README keeps an
+ * index of the security reviews (scripts/security-index.ts).
  */
-export const EARLIER_REVIEWS_OPEN =
-  "<details>\n<summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>\n\n";
+export const SECURITY_REVIEWS_DIR = "docs/security-reviews";
+export const SECURITY_REVIEW_SPAN = 20;
+
+/** The file a version's entry belongs in, e.g. docs/security-reviews/v1.180-v1.199.md. */
+export function securityReviewFile(version: string): string {
+  const [major, minor] = version.split(".").map(Number) as [number, number];
+  const low = Math.floor(minor / SECURITY_REVIEW_SPAN) * SECURITY_REVIEW_SPAN;
+  return `${SECURITY_REVIEWS_DIR}/v${major}.${low}-v${major}.${low + SECURITY_REVIEW_SPAN - 1}.md`;
+}
+
+/** The top of a new review file. The first release of a span creates it. */
+export function securityReviewFileHeader(version: string): string {
+  const name = securityReviewFile(version).slice(SECURITY_REVIEWS_DIR.length + 1, -3);
+  const [from, to] = name.split("-") as [string, string];
+  return (
+    `# Security reviews: ${from} to ${to}\n\n` +
+    "One entry per release, newest first. [All review files](README.md) · " +
+    "[The same record in plain language](https://audit.icjia.app/security)\n\n"
+  );
+}
 
 /**
- * Insert a new entry at the top of README § Security → Review history.
+ * Add a release's entry at the top of its review file. Pass `null` for a file
+ * that does not exist yet: the header is written first.
  *
  *   ### v1.175.6 — 2026-11-18 · Title (scope)
  *
  *   Finding. `pnpm audit --prod`: result. Tests 4,837 green; …
  */
-export function scaffoldReadmeSecurity(
-  readme: string,
+export function scaffoldSecurityReview(
+  file: string | null,
   version: string,
   date: string,
   notes: ReleaseNotes,
   audit: AuditOutcome,
   counts: TestCounts | null,
 ): string {
-  const historyAt = readme.indexOf("### Review history");
-  if (historyAt === -1) throw new Error("README.md has no `### Review history` section");
-  // Lift the fold line out; it goes back in below the new entry, so that the
-  // entry which was newest until now becomes the first one inside the fold.
-  const foldAt = readme.indexOf(EARLIER_REVIEWS_OPEN, historyAt);
-  const folded = foldAt !== -1;
-  if (folded) {
-    readme = readme.slice(0, foldAt) + readme.slice(foldAt + EARLIER_REVIEWS_OPEN.length);
+  const text = file ?? securityReviewFileHeader(version);
+  if (!text.startsWith("# Security reviews: ")) {
+    throw new Error(
+      `${securityReviewFile(version)} does not start with its \`# Security reviews\` heading`,
+    );
   }
-  const rest = readme.slice(historyAt);
-  const anchor = /^### v\d+\.\d+\.\d+ — /m.exec(rest);
-  if (!anchor) throw new Error("README.md review history has no `### vX.Y.Z — ` entry");
-  if (rest.includes(`### v${version} — `)) {
-    throw new Error(`README.md already has a security entry for v${version}`);
+  if (text.includes(`### v${version} — `)) {
+    throw new Error(`${securityReviewFile(version)} already has an entry for v${version}`);
   }
   const title = notes.title.trim().replace(/[.!?]+$/, "");
   const scope = notes.scope
@@ -236,8 +253,10 @@ export function scaffoldReadmeSecurity(
     `### v${version} — ${date} · ${title} (${scope})\n\n` +
     `${finding} \`pnpm audit --prod\`: ${audit.text} ${tests} ` +
     `${todo("confirm lint, format, typecheck and build are green, then say so here.")}\n\n`;
-  const at = historyAt + anchor.index;
-  return readme.slice(0, at) + entry + (folded ? EARLIER_REVIEWS_OPEN : "") + readme.slice(at);
+  // Above the newest entry; in a new file, after the header.
+  const first = /^### v\d+\.\d+\.\d+ /m.exec(text);
+  const at = first ? first.index : text.length;
+  return text.slice(0, at) + entry + text.slice(at);
 }
 
 /**

@@ -201,7 +201,12 @@ auto-reads from `apps/web/package.json` via
 
 1. `CHANGELOG.md` (root) — add entry under new version heading
 2. The six `package.json` files
-3. `README.md` § Security — technical-framed audit log entry
+3. `docs/security-reviews/` — technical-framed audit log entry, in the
+   file for the version (one file per 20 minor versions). NOT in
+   `README.md`: GitHub renders only about the first 512 KB of a README,
+   and at 945 KB most of the history could not be read there (moved
+   2026-12-18). The README keeps an index of the security reviews,
+   written by `pnpm security-index`; never paste entries back into it
 4. `apps/web/app/data/securityAudits.ts` — plain-language audit log
    entry for auditors. Prepend an object to `SECURITY_AUDIT_ENTRIES`;
    the markup needs no change. Every entry is shown on `/security`, in
@@ -492,7 +497,8 @@ deploy, edit that file + `pm2 restart ecosystem.config.cjs`.
 - `audit.config.ts` — every tunable with a SAFE TO CHANGE / DO NOT
   CHANGE label
 - `CHANGELOG.md` — release-by-release history with commit references
-- `README.md` § Security — pre-release red/blue-team audit findings
+- `docs/security-reviews/` — the security review of every release (the
+  README § Security has the posture and an index of the reviews)
 - `docs/archive/fleet-inventory-reporting.md` — fleet-tool integration brief
 - `docs/runbook.md` — rebuilding the server from nothing; what to check
   when something breaks

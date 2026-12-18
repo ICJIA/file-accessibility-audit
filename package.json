@@ -34,6 +34,7 @@
     "office-encoding-invariance": "tsx --tsconfig scripts/tsconfig.json scripts/office-encoding-invariance.ts",
     "audit-corpus": "tsx --tsconfig scripts/tsconfig.json scripts/audit-corpus.ts",
     "release": "tsx scripts/release.ts",
+    "security-index": "tsx scripts/security-index.ts",
     "e2e": "tsx scripts/e2e-smoke.ts"
   },
   "engines": {
