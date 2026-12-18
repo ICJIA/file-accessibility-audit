@@ -497,3 +497,5 @@ deploy, edit that file + `pm2 restart ecosystem.config.cjs`.
 - `docs/runbook.md` — rebuilding the server from nothing; what to check
   when something breaks
 - `docs/deploys.md` · `docs/releasing.md` · `docs/database-backups.md`
+- `docs/if-the-maintainer-is-unavailable.md` — one page for a person covering
+  the service who does not know the code; keep it in step with the runbook

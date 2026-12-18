@@ -13,6 +13,10 @@ the list of what lives **outside** it.
 > It holds **names, never values.** No token, key or password belongs in this
 > file or anywhere else in the repository.
 
+For someone covering while the maintainer is away, who does not know the
+code, start with `docs/if-the-maintainer-is-unavailable.md`: one page, four
+cases.
+
 Related: `docs/deploys.md` (deploy and rollback), `docs/database-backups.md`
 (backups and restore), `docs/process-supervision.md` (PM2), `docs/releasing.md`.
 

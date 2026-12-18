@@ -434,6 +434,8 @@ Become `audit` (`sudo -iu audit`) and run `./rebuild.sh` in the checkout: it sna
 
 More: [docs/runbook.md § 10](docs/runbook.md#10-what-to-check-when).
 
+**Keeping the site running while its maintainer is away:** [docs/if-the-maintainer-is-unavailable.md](docs/if-the-maintainer-is-unavailable.md) is one page for someone who has never seen the code: what to check, the four faults that have happened or are likely, and what to leave alone.
+
 ## No Accounts, No Sign-In
 
 Since **v1.68.0** the tool has no authentication system at all — removed deliberately, because keeping the tool free of stored identifiers matters more than gating a free service:
