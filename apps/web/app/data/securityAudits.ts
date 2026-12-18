@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.199.0",
+    meta: "Reviewed <strong>2026-12-18</strong> &middot; scope: the layout of the security record, the home page's wording, and one line on the report.",
+    body: [
+      {
+        kind: "p",
+        html: "This release changes how the security record is laid out, not what it says. The security reviews and fixes are listed first on the Security reviews page, every other release follows, and the data policy shows the newest entry with a link to the rest. No entry was removed or reworded. The home page uses plainer words. No grade moves. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.198.1",
     meta: "Reviewed <strong>2026-12-17</strong> &middot; scope: the position of one note on the report.",
     body: [

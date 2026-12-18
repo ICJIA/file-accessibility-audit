@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.199.0] - 2026-12-18
+
+### Changed
+
+- **A security record you can find your way around, and a plainer home page.** The /security page lists the 42 security reviews and fixes first and every other release behind one fold; the rule that sorts them is written in utils/securityLog.ts, and the second list is described only as every other release. § 10 of the data policy shows the newest entry and links to /security instead of carrying all 324 (82,000 of the page's 101,000 words); policy v1.35. The home page tiles drop tool names and ISO numbers, the PDF repair tile reads "A start" instead of "Auto-tag", and the headline standard is WCAG 2.1 AA. A report's PDF/UA line gives rules first ("8 rules not met, in 217 places"). The trust page says "best evidence". No entry in the security record was removed or reworded, and no score moves.
+
+### Notes
+
+- Tests 6,784 across 388 files (API 3,765 · Web 2,815 · CLI 204).
+
 ## [1.198.1] - 2026-12-17
 
 ### Changed

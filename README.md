@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.198.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6781%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.199.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6784%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1389,7 +1389,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**6,781 tests** across 388 test files (API 3,765 · Web 2,812 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**6,784 tests** across 388 test files (API 3,765 · Web 2,815 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -2135,12 +2135,16 @@ Reviewed before every release, with periodic standalone comprehensive audits. Mo
 
 Entries marked **(entry recorded 2026-08-08)** were reconstructed from that release's own changelog rather than written on the day. 29 releases — overwhelmingly small follow-up corrections — had been left out of this list while the change log and § 10 carried them; the backfill closed the gap and the test above prevents it reopening. The marker stays because a compliance record that quietly backdates itself is worth less than one that says which of its entries were written after the fact.
 
-### v1.198.1 — 2026-12-17 · The contrast note moves below the fixes (the position of one note on the report)
+### v1.199.0 — 2026-12-18 · A security record you can find your way around, and a plainer home page (the layout of the security record, the home page's wording, and one line on the report)
 
-No new attack surface: one paragraph moved within a report page. No route, input, storage, scoring rule or dependency changed. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,781 green. Lint, format, typecheck, build and the browser smoke run (`pnpm e2e`) green.
+No new attack surface: page layout and wording only. The security entries are the same data drawn by the same card; /security now draws them in two lists and § 10 of the data policy draws the newest and links there. No route, input, storage, scoring rule or dependency changed. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,784 green. Lint, format check, typecheck and build are green.
 
 <details>
 <summary><strong>Earlier reviews</strong> — every release before this one, most recent first (select to open)</summary>
+
+### v1.198.1 — 2026-12-17 · The contrast note moves below the fixes (the position of one note on the report)
+
+No new attack surface: one paragraph moved within a report page. No route, input, storage, scoring rule or dependency changed. `pnpm audit --prod`: no known advisories in production dependencies. Tests 6,781 green. Lint, format, typecheck, build and the browser smoke run (`pnpm e2e`) green.
 
 ### v1.198.0 — 2026-12-17 · Reports that say what was checked, in plainer words (report wording, the printed pages, and the removal of an unused scoring table)
 
