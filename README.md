@@ -8,6 +8,59 @@
 
 A web tool that **audits** PDF, Word (.docx), PowerPoint (.pptx), and Excel (.xlsx) accessibility — and **(optionally) auto-remediates** PDFs — against [WCAG 2.1 AA](https://www.w3.org/WAI/WCAG21/quickref/) (the legal minimum under [IITAA 2.1 §E205.4](https://dhs.illinois.gov/accessibility/iitaa/iitaa-standards.html) and [ADA Title II](https://www.ada.gov/resources/2024-03-08-web-rule/)), and [Illinois IITAA 2.1](https://doit.illinois.gov/initiatives/accessibility.html) — all on infrastructure you control, with no AI and no per-document fees. WCAG 2.1 is the displayed standard; to display WCAG 2.2 instead set `WCAG_VERSION=2.2` and redeploy (API reverts on restart; web UI on rebuild).
 
+## Contents
+
+The live tool is at **[audit.icjia.app](https://audit.icjia.app)**; this README is the technical companion. Each line below jumps to a section.
+
+**Overview**
+
+- [What it does](#what-it-does)
+- [Scoring rubric](#scoring-rubric)
+  - [One score, and a separate conformance verdict](#one-score-and-a-separate-conformance-verdict)
+  - [Categories & weights](#categories--weights) · [Grade scale](#grade-scale) · [Severity levels](#severity-levels) · [Reference standards](#reference-standards)
+- [Best practices are extra credit only](#best-practices-are-extra-credit-only)
+- [No accounts, no sign-in](#no-accounts-no-sign-in)
+
+**Run it**
+
+- [Quick Start](#quick-start) — [Prerequisites](#prerequisites) · [Install & run](#install--run) · [Utility scripts](#utility-scripts)
+- [First-time install (Linux server)](#first-time-install-linux-server)
+  - [What you need](#what-you-need) · steps [1](#step-1--system-packages) · [2](#step-2--nodejs-pnpm-and-pm2) · [3](#step-3--verapdf) · [4](#step-4--libraries-chromium-needs) · [5](#step-5--the-apps-user-and-its-settings) · [6](#step-6--download-the-app-and-make-it-yours) · [7](#step-7--install-the-libraries) · [8](#step-8--build) · [9](#step-9--start-it-and-keep-it-running) · [10](#step-10--nginx) · [11](#step-11--firewall-and-https) · [12](#step-12--nightly-backup) · [13](#step-13--check-that-everything-works)
+  - [Updating later](#updating-later) · [If something is wrong](#if-something-is-wrong)
+- [Configuration](#configuration)
+- [Deployment](#deployment) — [Status & uptime monitoring](#status--uptime-monitoring)
+- [If the maintainer is unavailable](docs/if-the-maintainer-is-unavailable.md) (one page, for someone who does not know the code)
+
+**Using the site**
+
+- [About menu and feedback](#about-menu-and-feedback)
+- [Batch upload](#batch-upload)
+- [Leaving the page mid-audit](#leaving-the-page-mid-audit)
+- [Report views](#report-views) · [Before and after](#before-and-after) · [Sample report](#sample-report) · [Sharing a report](#sharing-a-report) · [Report exports](#report-exports)
+- [Document metadata](#document-metadata) — [PDF](#pdf) · [Word](#word-docx) · [PowerPoint](#powerpoint-pptx) · [Excel](#excel-xlsx)
+
+**APIs and automation**
+
+- [Analyze from URL](#analyze-from-url) — [Using the API](#using-the-api) · [URL allowlist](#url-allowlist) · [SSRF protection](#ssrf-protection)
+- [Fleet document auditing](#fleet-document-auditing) — [Request](#request) · [Response](#response-200-ok) · [Hash dedup](#hash-dedup-policy-a) · [Page audits](#companion-page-audits)
+- [Bulk inventory scoring](#bulk-inventory-scoring)
+- [API access & the fleet service token](#api-access--the-fleet-service-token) — [Machine-readable description](#machine-readable-description) · [Error responses](#error-responses) · [Request ids](#request-ids)
+- [Activity export](#activity-export)
+- [CLI tool](#cli-tool) — [The `audit` command](#the-audit-command) · [Batch publication audit](#batch-publication-audit-publist)
+- [SEO](#seo) · [AI readiness](#ai-readiness)
+
+**Project**
+
+- [Project structure](#project-structure) · [Tech stack](#tech-stack)
+- [Branding and white-labeling](#branding-and-white-labeling)
+- [Design documents](#design-documents)
+- [Tests](#tests) — [Accuracy gates](#accuracy-gates) · [Accessibility compliance](#accessibility-compliance-wcag-21-aa)
+
+**Security and history**
+
+- [Security](#security) — [Batch upload security](#batch-upload-security) · [Review history](#review-history)
+- [Changelog](CHANGELOG.md) · [License](LICENSE)
+
 ![The home page in dark mode. A top bar carries a small blue globe and the site name, ICJIA ACCESSIBILITY AUDIT, with links to "Can I trust this?", What's New, Technical, Data policy and FAQs, an About menu, a theme switch and a green "audit server online" light. Below, a large blue block holds the labels "Document accessibility check" and "WCAG 2.1 A/AA", the headline "Check your PDF, Word, PowerPoint, and Excel files for accessibility" in very large white type, a short paragraph naming WCAG 2.1, ADA Title II and IITAA 2.1 as links, and links to a sample report and to "What about WCAG 2.2?". To its right is the upload box, outlined with a thick dashed white line, reading "Drop PDF, Word, PowerPoint, or Excel files here — or click to browse — up to 25 files, max 25 MB each".](docs/images/home.png)
 
 ![The top of the "Can I trust this?" page in the same look. Under the line "audit.icjia.app · built for Title II ADA · WCAG · Illinois IITAA", the headline reads "Built to be checked." in white and "See for yourself." in green, followed by "Every claim on this page can be verified without taking anyone's word for it — including ours." An amber-bordered stamp says every number below was counted on Dec 17, 2026. Four figures stand on heavy white rules: 13,184 documents checked for internal and external agencies (the same document checked again counts again), 334 of them in the last 30 days; 6,766 self-checks the software runs on itself before anything goes live, with a link "How it's tested"; 325 / 325 trap documents built to fool it, every one judged correctly, with a link "See all 325"; and 1,171 saved, dated, public changes over 41 weeks.](docs/images/trust-page.png)
@@ -31,17 +84,6 @@ A web tool that **audits** PDF, Word (.docx), PowerPoint (.pptx), and Excel (.xl
 Auto-remediation is **disabled by default** — set `REMEDIATION_ENABLED=true` in your environment to enable. Architectural details in [docs/archive/pdf-remediation-integration-plan.md](docs/archive/pdf-remediation-integration-plan.md); the Phase 1 follow-on (interactive alt-text walkthrough) is specced in [docs/archive/pdf-remediation-alt-text-walkthrough-spec.md](docs/archive/pdf-remediation-alt-text-walkthrough-spec.md).
 
 The intended workflow is: **upload → review findings → either auto-remediate or fix at the source (Word, InDesign, etc.) and re-export → re-upload to verify.** Manual review remains essential for full IITAA compliance regardless of which path is taken — the tool's job is to find issues and reduce the manual remediation surface, not replace human review.
-
-## Contents
-
-New here? The live tool is at **[audit.icjia.app](https://audit.icjia.app)**; this README is the technical companion. Jump to:
-
-- **Overview** — [What it does](#what-it-does) · [Scoring rubric](#scoring-rubric)
-- **Run it** — [Quick Start](#quick-start) · [First-Time Install (Linux server)](#first-time-install-linux-server) · [No Accounts, No Sign-In](#no-accounts-no-sign-in) · [Configuration](#configuration) · [Deployment](#deployment)
-- **APIs & automation** — [Batch Upload](#batch-upload) · [Analyze from URL](#analyze-from-url) · [Fleet Document Auditing](#fleet-document-auditing) · [Bulk Inventory Scoring](#bulk-inventory-scoring) · [API Access & the Fleet Service Token](#api-access--the-fleet-service-token) · [CLI Tool](#cli-tool)
-- **Reports & data** — [About Menu and Feedback](#about-menu-and-feedback) · [Report Views](#report-views) · [Before and After](#before-and-after) · [Sample Report](#sample-report) · [Report Exports](#report-exports) · [Activity Export](#activity-export) · [Document Metadata](#document-metadata) · [SEO](#seo) · [AI Readiness](#ai-readiness)
-- **Project** — [Structure](#project-structure) · [Tech Stack](#tech-stack) · [Branding & White-Labeling](#branding-and-white-labeling) · [Design Documents](#design-documents) · [Tests](#tests) · [Accuracy gates](#accuracy-gates)
-- **Security & history** — [Security](#security) · [Changelog](#changelog) · [License](#license)
 
 ## Quick Start
 
