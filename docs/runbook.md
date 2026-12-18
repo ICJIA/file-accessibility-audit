@@ -358,7 +358,7 @@ error lines, the host name and the time.
 
 It is a Forge Scheduler job (§ 5) that runs as **root**, because `nginx -t`
 reads every site's certificate keys. On a rebuilt server it is a step to redo.
-To try it by hand:
+Run as any other user it tests nothing, sends nothing and exits 2. To try it by hand:
 
 ```bash
 cd /home/forge/audit.icjia.app/file-accessibility-audit

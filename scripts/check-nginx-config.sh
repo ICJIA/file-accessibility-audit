@@ -37,7 +37,8 @@
 #                 and leave the state file alone
 #
 # Exit status: 0 the configuration loads; 1 it does not (or --test-mail could
-# not send); 2 the script could not run the test at all.
+# not send); 2 the script could not run the test at all (not root, or nginx
+# is not installed). It sends no mail in that case.
 #
 # For trying it out without nginx or root (not used on the server):
 #   NGINX_CHECK_CMD        the test command           (default: nginx -t)
@@ -135,6 +136,15 @@ if [ "$MODE" = "test-mail" ]; then
     exit 0
   fi
   exit 1
+fi
+
+# As any other user `nginx -t` cannot read the sites' certificate keys and
+# "fails" on a configuration that is fine: a false alarm by email, every day
+# (seen 2026-12-18, with the Scheduler job set to `forge`). So the real test
+# runs as root or not at all, and says so without sending anything.
+if [ -z "${NGINX_CHECK_CMD:-}" ] && [ "$(id -u)" -ne 0 ]; then
+  echo "check-nginx-config.sh: run this as root (sudo, or user 'root' in the Forge Scheduler). Nothing was tested and no mail was sent." >&2
+  exit 2
 fi
 
 # The test command is split on spaces on purpose ("nginx -t").
