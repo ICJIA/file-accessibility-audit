@@ -868,9 +868,18 @@
           What This Tool Does
         </h2>
         <p class="mt-5 text-base text-[var(--text-secondary)] max-w-3xl">
-          Audit any PDF, Word (.docx), PowerPoint (.pptx), or Excel (.xlsx) document for WCAG 2.1 AA
-          accessibility — and (optionally) auto-remediate PDFs — all on infrastructure you control,
-          with no AI and no per-document fees.
+          Check a PDF, Word, PowerPoint or Excel document against WCAG 2.1 AA and get a list of what
+          to fix. It is free, needs no account and uses no AI.
+          <!-- The tiles below are written for someone who publishes documents,
+               not someone who builds software (2026-12-18): tool names, ISO
+               numbers and the repair pipeline live on /technical-details. -->
+          <NuxtLink
+            to="/technical-details"
+            :prefetch="false"
+            class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+            data-testid="tiles-technical-link"
+            >How each check works, in technical detail</NuxtLink
+          >.
         </p>
       </div>
 
@@ -887,17 +896,17 @@
             9
           </div>
           <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            WCAG categories audited
+            Areas checked in each document
           </h3>
           <p class="text-base text-[var(--text-muted)] leading-relaxed">
             <!-- "Serious" was named here for a long time and the scorer has never
                emitted it: the severities are Critical / Moderate / Minor. On a
                page whose job is telling staff what the grades mean, inventing a
                fourth level is the same class of error as the grade cap fixed. -->
-            Each document scored across up to 9 categories, counting only
-            <strong>WCAG 2.1 Level A/AA</strong> criteria — the standard ADA Title II and the
-            Illinois IITAA require. Critical / Moderate / Minor severity per category so you know
-            what to fix first, and an A–F letter grade capped by the worst issue found — so a
+            Each document is checked in up to 9 areas, such as headings, image descriptions and
+            tables. Only <strong>WCAG 2.1 Level A/AA</strong> counts: the standard ADA Title II and
+            the Illinois IITAA require. Each problem is marked Critical, Moderate or Minor so you
+            know what to fix first, and the A–F grade is capped by the worst problem found, so a
             document is never graded above its most serious problem.
           </p>
         </div>
@@ -907,50 +916,38 @@
           <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
             <!-- Not "F → A" (user decision 2026-11-18): auto-tagging cannot
                write image descriptions, and real files rarely reach an A from
-               it alone. The tile says what the step does. -->
-            Auto-tag
+               it alone. Not "Auto-tag" either (2026-12-18): in type this size
+               it read as a promise the paragraph then took back. The tile
+               says what the step is: a start. -->
+            A start
           </div>
           <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            Auto-remediation (optional)
+            Automatic PDF repair (optional)
           </h3>
           <p class="text-base text-[var(--text-muted)] leading-relaxed">
-            Tags untagged PDFs and writes the title and language you give it, using the qpdf →
-            <a
-              href="https://github.com/opendataloader-project/opendataloader-pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
-              >OpenDataLoader</a
-            >
-            →
-            <a
-              href="https://verapdf.org/"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
-              >veraPDF</a
-            >
-            pipeline. A result that makes any category worse, or fails a WCAG rule the original
-            passed, is thrown away. It cannot describe images, so most files still need a person to
-            finish them.
+            For a PDF that has no tags, the tool can add them and write the title and language you
+            give it. That is a first step, not a finished document: it cannot describe images, so
+            most files still need a person to finish them. A repair that makes any part of the
+            document worse is thrown away.
           </p>
         </div>
 
         <!-- Standards alignment -->
         <div class="pk-rule pt-4">
-          <!-- v1.94.0: veraPDF runs the ua2 flavour when a document declares
-             PDF/UA-2, so the headline is the family, not just part 1. -->
+          <!-- The headline was "PDF/UA" until 2026-12-18. PDF/UA is reported
+             and never graded; the standard the grade measures is the one that
+             belongs in type this size. -->
           <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
-            PDF/UA
+            2.1 AA
           </div>
           <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            Standards aligned
+            The standard the law names
           </h3>
           <p class="text-base text-[var(--text-muted)] leading-relaxed">
-            WCAG 2.1 Level AA, ADA Title II (compliance due April 26, 2027 for larger entities, 2028
-            for smaller), Illinois IITAA 2.1, and PDF/UA-1 (ISO 14289-1) via veraPDF — with PDF/UA-2
-            (ISO 14289-2) validated when a document declares it. Full lifecycle audit trail with
-            deletion verification for compliance reporting.
+            The grade measures WCAG 2.1 Level AA, which ADA Title II and the Illinois IITAA 2.1 both
+            require. The ADA Title II dates are April 26, 2027 for larger entities and 2028 for
+            smaller ones. A PDF is also checked against PDF/UA, the PDF industry's own standard;
+            that result is shown on the report and is not counted in the grade.
           </p>
         </div>
 
@@ -960,12 +957,12 @@
             0
           </div>
           <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            Files retained
+            Files kept
           </h3>
           <p class="text-base text-[var(--text-muted)] leading-relaxed">
-            Uploaded files exist on the server only as long as the pipeline requires. Audited files:
-            in-memory, gone in seconds. Remediated outputs: deleted on first download or after 30
-            minutes — and the deletion is then checked, not assumed.
+            Your file is not kept. A file being checked is on the server for the seconds the check
+            takes. A repaired PDF is deleted when you download it, or after 30 minutes, and the
+            deletion is then checked, not assumed.
           </p>
         </div>
 
@@ -975,13 +972,12 @@
             $0
           </div>
           <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            No AI, no third-party document APIs
+            No AI, no outside services, no fees
           </h3>
           <p class="text-base text-[var(--text-muted)] leading-relaxed">
-            Every audit step runs on this server. No data is sent to vision models, hosted AI
-            services, or commercial PDF/Office SDKs. The toolchain (qpdf, pdfjs, OpenDataLoader,
-            veraPDF) is entirely open source — no per-document fees, no SDK licensing. Page views
-            are counted by ICJIA's own self-hosted, cookie-free
+            Every check runs on this server. Your document is never sent to an AI service or to any
+            other company. The software behind the checks is open source, so nothing is charged per
+            document. Page views are counted by ICJIA's own self-hosted, cookie-free
             <!-- :prefetch="false" — /data-retention is a ~600 KB chunk, and a
                link in a tile at the bottom of the home page is no reason to
                download it for every visitor. -->
@@ -1011,10 +1007,8 @@
               rel="noopener noreferrer"
               class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
               >GitHub</a
-            >
-            — fork it, audit it, run it on your own infrastructure. Underlying tools use Apache 2.0
-            / MIT / MPL licenses. Designed for state agencies that need control over their
-            accessibility pipeline.
+            >. Anyone can read it, check it, or run it on their own server. Built for state agencies
+            that need control over how their documents are checked.
           </p>
         </div>
 

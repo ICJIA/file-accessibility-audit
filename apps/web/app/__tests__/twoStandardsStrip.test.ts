@@ -100,7 +100,9 @@ describe("the PDF/UA side — reported, never counted", () => {
         failures: [{ count: 17 }, { count: 5 }, { count: 1 }],
       },
     }).html();
-    expect(html).toMatch(/23 items across 3 rules/i);
+    expect(html).toMatch(/3 rules not met, in 23 places/i);
+    // Rules lead: the larger number was read as the size of the job.
+    expect(html).not.toMatch(/23 items/i);
   });
 
   it("says NOT CHECKED when veraPDF did not run — never 'no failures'", () => {
@@ -127,6 +129,7 @@ describe("the PDF/UA side — reported, never counted", () => {
     }).html();
     expect(html).toMatch(/could not be checked/i);
     expect(html).not.toMatch(/0 items across 0 rules/i);
+    expect(html).not.toMatch(/0 rules not met/i);
     expect(html).not.toMatch(/No PDF\/UA failures found/i);
   });
 
@@ -142,7 +145,7 @@ describe("the PDF/UA side — reported, never counted", () => {
         distinctRuleCount: 37,
       },
     }).html();
-    expect(html).toMatch(/500 items across 37 rules/i);
+    expect(html).toMatch(/37 rules not met, in 500 places/i);
   });
 
   it("says the standard does not apply to a Word file", () => {

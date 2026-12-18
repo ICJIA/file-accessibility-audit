@@ -44,11 +44,11 @@ useHead({
   ],
 });
 
-const POLICY_VERSION = "1.34";
+const POLICY_VERSION = "1.35";
 const POLICY_EFFECTIVE = "2026-08-09";
 // Must equal the date on § 14's newest entry — dataRetentionVersion.test.ts
 // holds both this and POLICY_VERSION to that entry.
-const POLICY_UPDATED = "2026-12-17";
+const POLICY_UPDATED = "2026-12-18";
 // The last full review of this policy against the code (§ 8a carries the
 // same date; dataRetentionReview2026_11_30.test.ts holds the two together).
 const POLICY_REVIEWED = "2026-11-30";
@@ -282,7 +282,7 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
         </li>
         <li>
           <a href="#security-audits" class="text-[var(--link)] hover:text-[var(--link-hover)]"
-            >10. Security audit history (red/blue team reviews)</a
+            >10. Security audit history (newest entry; the full record is on its own page)</a
           >
         </li>
         <li>

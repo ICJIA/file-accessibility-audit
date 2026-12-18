@@ -203,10 +203,15 @@ auto-reads from `apps/web/package.json` via
 2. The six `package.json` files
 3. `README.md` § Security — technical-framed audit log entry
 4. `apps/web/app/data/securityAudits.ts` — plain-language audit log
-   entry for auditors (§ 10 of the data-retention page). Prepend an
-   object to `SECURITY_AUDIT_ENTRIES`; the markup is in
-   `components/dataRetention/Section10SecurityAudits.vue` and needs no
-   change. `securityAudits.test.ts` fails until the shipping version
+   entry for auditors. Prepend an object to `SECURITY_AUDIT_ENTRIES`;
+   the markup needs no change. Every entry is shown on `/security`, in
+   two lists: security reviews and fixes first, every other release
+   after. § 10 of the data-retention page shows the newest entry and
+   links there (since 2026-12-18; it used to carry all of them, 82,000
+   words). If the release is a security review or fix, see the rule in
+   `apps/web/app/utils/securityLog.ts` — add its version there unless
+   the entry lists a P1–P3 finding or its scope line says SECURITY
+   RELEASE. `securityAudits.test.ts` fails until the shipping version
    has an entry.
 5. Create an annotated git tag `vX.Y.Z`
 

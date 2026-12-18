@@ -4,6 +4,8 @@ import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { mount } from "@vue/test-utils";
 import Section10 from "../components/dataRetention/Section10SecurityAudits.vue";
+import SecurityPage from "../pages/security.vue";
+import { isSecurityReview } from "../utils/securityLog";
 import { SECURITY_AUDIT_ENTRIES } from "../data/securityAudits";
 
 // § 10 of the data-retention page is the auditor-facing security history: one
@@ -72,8 +74,15 @@ describe("the data carries prose, not capability", () => {
   });
 });
 
+// Every entry is drawn on /security; § 10 of the policy draws the newest one
+// and links there (2026-12-18). The page calls useHead, a Nuxt auto-import.
+(globalThis as any).useHead = () => {};
+const stubs = { NuxtLink: { props: ["to"], template: '<a :href="to"><slot /></a>' } };
+const mountAll = () => mount(SecurityPage, { global: { stubs } });
+const mountSection = () => mount(Section10, { global: { stubs } });
+
 describe("every entry is renderable", () => {
-  const html = mount(Section10).html();
+  const html = mountAll().html();
 
   it("renders one card per entry", () => {
     expect(html.match(/<article/g)?.length).toBe(SECURITY_AUDIT_ENTRIES.length);
@@ -87,7 +96,7 @@ describe("every entry is renderable", () => {
   it("renders the inline markup as markup, not as visible angle brackets", () => {
     // The findings' follow-up notes were rendered with {{ }} at first, so 28
     // of them printed literal "<strong>" to the reader.
-    expect(mount(Section10).text()).not.toMatch(/<(strong|em|code|br)/);
+    expect(mountAll().text()).not.toMatch(/<(strong|em|code|br)/);
   });
 
   it("gives every badge a colour", () => {
@@ -103,9 +112,36 @@ describe("every entry is renderable", () => {
       expect(html).toMatch(new RegExp(`bg-[a-z]+-700/30[^"]*"[^>]*>${badge}<`));
     }
   });
+});
+
+describe("§ 10 of the data policy points at the full record", () => {
+  // The section used to carry every entry: 82,000 of the policy's 101,000
+  // words. It shows the newest and links to /security.
+  const section = mountSection();
+  const html = section.html();
 
   it("keeps the section's own anchor, which the page's contents list links to", () => {
     expect(html).toContain('id="security-audits"');
+  });
+
+  it("draws the newest entry and no other", () => {
+    expect(html.match(/<article/g)?.length).toBe(1);
+    expect(html).toContain(`>${SECURITY_AUDIT_ENTRIES[0]!.version}<`);
+    expect(html).not.toContain("<details");
+  });
+
+  it("links to /security and gives the same two counts that page gives", () => {
+    const link = section.find('[data-testid="s10-full-record"]');
+    expect(link.attributes("href")).toBe("/security");
+    const total = SECURITY_AUDIT_ENTRIES.length;
+    const reviews = SECURITY_AUDIT_ENTRIES.filter(isSecurityReview).length;
+    expect(link.text()).toContain(`all ${total} entries`);
+    const summary = section.find('[data-testid="s10-summary"]').text();
+    expect(summary).toContain(`${total} so far`);
+    expect(summary).toContain(`${reviews} are security reviews`);
+    const page = mountAll().find('[data-testid="security-summary"]').text();
+    expect(page).toContain(`${total} entries`);
+    expect(page).toContain(`${reviews} entries are security reviews`);
   });
 });
 

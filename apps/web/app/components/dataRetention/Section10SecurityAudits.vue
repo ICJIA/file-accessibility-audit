@@ -61,10 +61,17 @@
       </p>
     </div>
 
-    <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-4">
-      Audit entries below are in reverse-chronological order (most recent first). Each entry lists
-      the findings discovered during that release's review, each with the fix that closed it. Every
-      release since v1.18.0 has an entry.
+    <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-4" data-testid="s10-summary">
+      Every release since v1.18.0 has an entry: {{ total }} so far. Most releases are small, and
+      their entry is a short note of what changed. {{ reviewCount }} are security reviews or
+      security fixes, each listing what was found beside the fix that closed it. The newest entry is
+      shown below. The whole record is on its own page:
+      <NuxtLink
+        to="/security"
+        class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+        data-testid="s10-full-record"
+        >Security reviews: all {{ total }} entries</NuxtLink
+      >.
     </p>
     <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-4">
       <strong>On dates.</strong> Some entries are marked <em>"entry recorded 2026-08-08"</em>. Those
@@ -76,38 +83,21 @@
       entry here, so the gap cannot reopen.
     </p>
 
-    <!-- One card per release. The entries live in ~/data/securityAudits and
-         the card markup lives in Section10AuditEntry.vue. Only the MOST
-         RECENT review is expanded (v1.96.0, user request): the history below
-         it is one <details> fold, the same pattern the project changelog
-         uses — every entry stays in the DOM (and in the accessibility tree),
-         it just doesn't spend two hundred screens of space by default. -->
+    <!-- Only the newest entry is drawn here (2026-12-18). The earlier ones used
+         to sit in one fold on this page as well: 82,000 of the policy's
+         101,000 words, sent to every reader of a policy about data retention.
+         They are on /security, drawn from the same data by the same card. -->
     <Section10AuditEntry :entry="newest" />
-
-    <details class="mt-4">
-      <summary
-        class="cursor-pointer select-none rounded-xl border border-[var(--border)] bg-[var(--surface-card)] px-5 py-4 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-heading)] transition-colors"
-      >
-        Earlier reviews — {{ earlier.length }} of them ({{ earlier[0]?.version }} →
-        {{ earlier[earlier.length - 1]?.version }}) — click to expand
-      </summary>
-      <div class="mt-4 space-y-4">
-        <Section10AuditEntry v-for="entry in earlier" :key="entry.version" :entry="entry" />
-      </div>
-    </details>
   </section>
 </template>
 
 <script setup lang="ts">
 // 10. Security audit history.
 //
-// This component used to BE the history: 65 hand-written <article> blocks,
-// 3,273 lines, ~46 of them boilerplate per release. The entries now live as
-// data in ~/data/securityAudits.ts and the card markup lives in
-// Section10AuditEntry.vue — imported explicitly (plain-vitest mounts have no
-// Nuxt auto-import). Only the newest review renders expanded; the rest sit
-// inside one native <details> fold, all still present in the DOM, which is
-// what securityAudits.test.ts counts.
+// The entries live as data in ~/data/securityAudits.ts and the card markup in
+// Section10AuditEntry.vue, imported explicitly (plain-vitest mounts have no
+// Nuxt auto-import). This section shows the newest entry and links to
+// /security, which shows all of them; securityPage.test.ts counts them there.
 //
 // ON THE v-html (in the child): the strings are authored in the repository by
 // the maintainers and compiled into the bundle. Nothing user-supplied,
@@ -118,8 +108,10 @@
 // script/handler/URL-bearing attribute. If an entry ever needs to include
 // something a user typed, escape it at the source; do not relax the check.
 import { SECURITY_AUDIT_ENTRIES } from "~/data/securityAudits";
+import { isSecurityReview } from "~/utils/securityLog";
 import Section10AuditEntry from "./Section10AuditEntry.vue";
 
 const newest = SECURITY_AUDIT_ENTRIES[0]!;
-const earlier = SECURITY_AUDIT_ENTRIES.slice(1);
+const total = SECURITY_AUDIT_ENTRIES.length;
+const reviewCount = SECURITY_AUDIT_ENTRIES.filter(isSecurityReview).length;
 </script>

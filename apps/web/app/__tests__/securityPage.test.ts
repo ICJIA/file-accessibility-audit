@@ -5,7 +5,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import SecurityPage from "../pages/security.vue";
 import { SECURITY_AUDIT_ENTRIES } from "../data/securityAudits";
-import { plainText, reviewDate, reviewScope } from "../utils/securityLog";
+import {
+  isSecurityReview,
+  namedSecurityReviews,
+  plainText,
+  reviewDate,
+  reviewScope,
+} from "../utils/securityLog";
 
 const read = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
 
@@ -39,22 +45,74 @@ describe("/security page", () => {
       global: { stubs: { NuxtLink: { template: "<a><slot /></a>" } } },
     });
 
-  it("shows the newest review open and every earlier one folded, dated, in order", () => {
+  it("shows the newest entry open and every earlier one folded, once, in two lists", () => {
     const w = mountPage();
     const latest = w.find('[data-testid="security-latest"]');
     expect(latest.text()).toContain(SECURITY_AUDIT_ENTRIES[0]!.version);
     // The newest is a card on the page, not inside any fold.
     expect(latest.element.closest("details")).toBeNull();
 
-    const folds = w.findAll('details[data-testid="security-earlier"]');
-    expect(folds).toHaveLength(SECURITY_AUDIT_ENTRIES.length - 1);
-    expect(folds.every((d) => d.attributes("open") === undefined)).toBe(true);
-    expect(folds[0]!.find("summary").text()).toContain(SECURITY_AUDIT_ENTRIES[1]!.version);
-    expect(folds.at(-1)!.find("summary").text()).toContain(SECURITY_AUDIT_ENTRIES.at(-1)!.version);
+    const earlier = SECURITY_AUDIT_ENTRIES.slice(1);
+    const reviews = w.findAll('details[data-testid="security-review"]');
+    const others = w.findAll('details[data-testid="security-other"]');
+    // No entry dropped and none shown twice.
+    expect(reviews.length + others.length).toBe(earlier.length);
+    expect(reviews).toHaveLength(earlier.filter(isSecurityReview).length);
+    const versionOf = (d: (typeof reviews)[number]) => d.find("summary span span").text();
+    const shown = [...reviews, ...others].map(versionOf);
+    expect(new Set(shown).size).toBe(earlier.length);
+    expect([...shown].sort()).toEqual(earlier.map((e) => e.version).sort());
+
+    // Every row is folded, and each list keeps the record's order.
+    expect([...reviews, ...others].every((d) => d.attributes("open") === undefined)).toBe(true);
+    expect(reviews.map(versionOf)).toEqual(earlier.filter(isSecurityReview).map((e) => e.version));
+    expect(others.map(versionOf)).toEqual(
+      earlier.filter((e) => !isSecurityReview(e)).map((e) => e.version),
+    );
     // Dated wherever the entry carries a date.
-    const second = SECURITY_AUDIT_ENTRIES[1]!;
-    expect(folds[0]!.find("summary").text()).toContain(reviewDate(second.meta));
+    const first = earlier.find(isSecurityReview)!;
+    expect(reviews[0]!.find("summary").text()).toContain(reviewDate(first.meta));
+
+    // The security reviews are on the page itself; the other entries are
+    // behind one fold, which is closed.
+    expect(reviews[0]!.element.parentElement!.closest("details")).toBeNull();
+    const group = w.find('details[data-testid="security-other-group"]');
+    expect(group.attributes("open")).toBeUndefined();
+    expect(group.find("summary").text()).toContain(`${others.length} other entries`);
+    expect(others.every((d) => d.element.parentElement!.closest("details") === group.element)).toBe(
+      true,
+    );
     w.unmount();
+  });
+
+  it("sorts an entry by a stated rule, and says nothing it cannot know about the rest", () => {
+    const entry = (version: string, meta: string, badge?: string) => ({
+      version,
+      meta,
+      body: [{ kind: "findings", items: [{ badge, html: "x" }] }],
+    });
+    // A rated finding, or a scope line that says so, is enough by itself.
+    expect(isSecurityReview(entry("v9.9.9", "Reviewed 2030-01-01 · scope: wording.", "P2"))).toBe(
+      true,
+    );
+    expect(
+      isSecurityReview(entry("v9.9.8", "Reviewed 2030-01-01 &middot; scope: SECURITY RELEASE.")),
+    ).toBe(true);
+    expect(isSecurityReview(entry("v9.9.7", "Reviewed 2030-01-01 · scope: wording.", "Note"))).toBe(
+      false,
+    );
+    // Every version named by hand is a real entry.
+    const have = new Set(SECURITY_AUDIT_ENTRIES.map((e) => e.version));
+    expect(namedSecurityReviews().filter((v) => !have.has(v))).toEqual([]);
+    // The known reviews are in the first list.
+    for (const v of ["v1.192.0", "v1.184.0", "v1.183.0", "v1.180.0", "v1.168.0", "v1.48.0"]) {
+      expect(isSecurityReview(SECURITY_AUDIT_ENTRIES.find((e) => e.version === v)!), v).toBe(true);
+    }
+    // The second list is "every other release". It must never be described as
+    // releases where nothing was found: nobody has checked that of each one.
+    const page = read("pages/security.vue");
+    expect(page).toContain("Every other release");
+    expect(page).not.toMatch(/nothing (was )?found|no findings|routine/i);
   });
 
   it("the newest review lists findings beside their fixes", () => {

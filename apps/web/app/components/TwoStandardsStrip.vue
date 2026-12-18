@@ -272,6 +272,9 @@ const pdfUaVerdictLine = computed(() => {
   // beside the panel's own "Could not validate". A check that did not finish
   // is not a result.
   if (v.error || (items === 0 && rules === 0)) return "Could not be checked on this document";
-  return `${items} ${items === 1 ? "item" : "items"} across ${rules} ${rules === 1 ? "rule" : "rules"}`;
+  // Rules first, places second (2026-12-18). "217 items across 8 rules" led
+  // with the big number, and a reader with four fixes to make took 217 for
+  // the size of the job. One rule is usually broken in many places.
+  return `${rules} ${rules === 1 ? "rule" : "rules"} not met, in ${items} ${items === 1 ? "place" : "places"}`;
 });
 </script>

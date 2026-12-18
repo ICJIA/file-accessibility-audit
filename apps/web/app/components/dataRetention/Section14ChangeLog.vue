@@ -6,6 +6,16 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.35 · 2026-12-18</strong> — A change to how this page is laid out, not to what is
+        kept. § 10 used to carry every security entry since v1.18.0, which had grown to four-fifths
+        of this page. It now shows the newest entry and links to the
+        <a href="/security" class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+          >Security reviews</a
+        >
+        page, where every entry is kept in full with the security reviews and fixes listed first. No
+        entry was removed or reworded.
+      </li>
+      <li>
         <strong>v1.34 · 2026-12-17</strong> — The guided tour now runs on a visitor&rsquo;s own
         report, not only on the sample, so the count of started tours covers both. It still says
         only that a tour was started, and on which kind of page: the home page, a shared report
