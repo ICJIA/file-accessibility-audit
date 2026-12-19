@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.199.2",
+    meta: "Reviewed <strong>2026-12-19</strong> &middot; scope: one tile on the home page.",
+    body: [
+      {
+        kind: "p",
+        html: "This release changes the words in one box on the home page: it now says the tool is in use and links to the trust page. Nothing about how files are handled changed, and no grade moves. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.199.1",
     meta: "Reviewed <strong>2026-12-19</strong> &middot; scope: the trust page text and its styles.",
     body: [

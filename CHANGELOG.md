@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.199.2] - 2026-12-19
+
+### Changed
+
+- **The home page says the tool is in use, and links to the trust page.** On the home page, the second tile of What This Tool Does was about the optional automatic PDF repair. It now says the checker is in use: run thousands of times by ICJIA and other agencies, on documents made in Word, PowerPoint, Excel, Acrobat, InDesign and Canva, each of which builds a file its own way. It links to the trust page. The repair itself is unchanged.
+
+### Notes
+
+- Tests 6,794 across 389 files (API 3,775 · Web 2,815 · CLI 204).
+
 ## [1.199.1] - 2026-12-19
 
 ### Changed
