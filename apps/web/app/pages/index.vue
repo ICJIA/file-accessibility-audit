@@ -911,24 +911,33 @@
           </p>
         </div>
 
-        <!-- Auto-Remediate -->
-        <div class="pk-rule pt-4">
+        <!-- In use (2026-12-19, user request). This cell was the automatic
+             PDF repair tile ("A start"). The owner's hardest problem is not
+             explaining a feature but being taken for a serious tool, so the
+             second cell of the grid now says what the tool has been through
+             and links to /trust. Keep it to what the record supports: the
+             count of checks is the live one further down this grid, so no
+             figure is written here to go stale. Repair is still described on
+             /technical-details and offered on a PDF's report. -->
+        <div class="pk-rule pt-4" data-testid="tile-in-use">
           <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
-            <!-- Not "F → A" (user decision 2026-11-18): auto-tagging cannot
-               write image descriptions, and real files rarely reach an A from
-               it alone. Not "Auto-tag" either (2026-12-18): in type this size
-               it read as a promise the paragraph then took back. The tile
-               says what the step is: a start. -->
-            A start
+            In use
           </div>
           <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            Automatic PDF repair (optional)
+            Thousands of real documents, built in many different ways
           </h3>
           <p class="text-base text-[var(--text-muted)] leading-relaxed">
-            For a PDF that has no tags, the tool can add them and write the title and language you
-            give it. That is a first step, not a finished document: it cannot describe images, so
-            most files still need a person to finish them. A repair that makes any part of the
-            document worse is thrown away.
+            ICJIA and other agencies have run this checker thousands of times, on annual reports,
+            meeting agendas, slide decks and spreadsheets made in Word, PowerPoint, Excel, Acrobat,
+            InDesign and Canva. Each of those programs builds a file its own way. Every unusual file
+            that caught the checker out became a permanent test.
+            <NuxtLink
+              to="/trust"
+              :prefetch="false"
+              class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+              data-testid="tile-trust-link"
+              >Why you can rely on it</NuxtLink
+            >
           </p>
         </div>
 
