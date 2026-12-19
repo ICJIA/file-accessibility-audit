@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.199.1] - 2026-12-19
+
+### Changed
+
+- **Why so many versions: the trust page explains its own history.** The evolution section of the trust page now says why the checker has so many commits and versions: no two documents are built alike. A prominent box gives the reason, and four tiles name the kinds of difference a checker meets one document at a time (each program writes a file its own way; what matters is often out of sight; the file nobody expected; the tools and the rules move too). The timeline gains an entry for v1.196 to v1.199.
+
+### Notes
+
+- Tests 6,794 across 389 files (API 3,775 · Web 2,815 · CLI 204).
+
 ## [1.199.0] - 2026-12-18
 
 ### Changed

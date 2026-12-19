@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.199.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6794%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.199.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6794%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -2238,7 +2238,7 @@ The releases where the service, or a new feature, was attacked on purpose; where
 Every other release has an entry too, including those that changed only wording, layout or how a document is graded.
 
 <!-- security-files:start -->
-- [v1.180 to v1.199](docs/security-reviews/v1.180-v1.199.md) — 43 entries, v1.199.0 down to v1.180.0
+- [v1.180 to v1.199](docs/security-reviews/v1.180-v1.199.md) — 44 entries, v1.199.1 down to v1.180.0
 - [v1.160 to v1.179](docs/security-reviews/v1.160-v1.179.md) — 47 entries, v1.179.0 down to v1.160.0
 - [v1.140 to v1.159](docs/security-reviews/v1.140-v1.159.md) — 37 entries, v1.159.0 down to v1.140.0
 - [v1.120 to v1.139](docs/security-reviews/v1.120-v1.139.md) — 23 entries, v1.139.2 down to v1.120.0
