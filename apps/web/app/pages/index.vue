@@ -911,7 +911,9 @@
           </p>
         </div>
 
-        <!-- In use (2026-12-19, user request). This cell was the automatic
+        <!-- Battle-tested (2026-12-19, user request; "In use" for one
+             release, v1.199.2, and the owner asked for something with more
+             weight). This cell was the automatic
              PDF repair tile ("A start"). The owner's hardest problem is not
              explaining a feature but being taken for a serious tool, so the
              second cell of the grid now says what the tool has been through
@@ -921,7 +923,7 @@
              /technical-details and offered on a PDF's report. -->
         <div class="pk-rule pt-4" data-testid="tile-in-use">
           <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
-            In use
+            Battle-tested
           </div>
           <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
             Thousands of real documents, built in many different ways
@@ -947,7 +949,7 @@
              and never graded; the standard the grade measures is the one that
              belongs in type this size. -->
           <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
-            2.1 AA
+            WCAG AA 2.1
           </div>
           <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
             The standard the law names
