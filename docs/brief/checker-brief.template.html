@@ -68,6 +68,16 @@
   .agree{margin-top:22px;font-size:16px;color:var(--muted)}
   .agree strong{color:var(--text)}
 
+  /* ---------- why so many versions (the evolution section) ---------- */
+  .why{margin-top:26px;border:2px solid var(--act);background:var(--act-dim);border-radius:14px;padding:26px 28px}
+  .why h3{font-family:"Archivo Black",system-ui,sans-serif;font-size:clamp(21px,3vw,30px);line-height:1.15;margin-bottom:12px;text-wrap:balance}
+  .why p{font-size:clamp(16px,1.9vw,18.5px);color:var(--text);max-width:68ch}
+  .why p + p{margin-top:10px}
+  .whygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;margin-top:14px}
+  .whyc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .whyc h4{font-size:17px;font-weight:800;line-height:1.3;margin-bottom:6px}
+  .whyc p{font-size:14.5px;color:var(--muted)}
+
   /* ---------- matterhorn 31 ---------- */
   .m31{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:7px 16px;margin-top:18px;
     background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
@@ -463,21 +473,34 @@
   <section>
     <div class="kicker">the evolution &middot; {{HISTORY_SPAN}}</div>
     <h2 class="display">{{MONTHS_WORD}} months. {{COMMITS}} commits. {{VERSIONS}} versions.</h2>
-    <p class="lede">This is not a weekend project. Since March it has grown from a single PDF check into a checker for four kinds of files &mdash; <strong>{{COMMITS_30D}} saved changes in the last 30 days</strong>, its battery of self-checks grown from about 1,500 in June to {{TESTS}} today. Every strange document an agency has thrown at it became a documented fix. All of it is public, on GitHub: <a href="https://github.com/ICJIA/file-accessibility-audit/blob/main/CHANGELOG.md" style="color:inherit;text-decoration:underline;text-decoration-color:var(--ext)">the full change log</a> and <a href="https://github.com/ICJIA/file-accessibility-audit/tags" style="color:inherit;text-decoration:underline;text-decoration-color:var(--ext)">every numbered version</a>, open for anyone to read.</p>
+    <p class="lede">The numbers are high because documents are unpredictable, and every one of those changes is public. Since March this has grown from a single PDF check into a checker for four kinds of files, with <strong>{{COMMITS_30D}} saved changes in the last 30 days</strong> and a battery of self-checks grown from about 1,500 in June to {{TESTS}} today.</p>
+    <div class="why">
+      <h3>Why so many versions? Because no two documents are built alike.</h3>
+      <p>Checking a file for accessibility is not a fixed list run from top to bottom. The same page can be stored a dozen different ways, depending on the program that made it, the version of that program, and what the author did along the way. A checker meets those differences one document at a time.</p>
+      <p><strong>Each version is one more of those cases met, worked out, and kept as a test so it stays handled.</strong> The count is a record of documents looked at closely, one after another.</p>
+    </div>
+    <div class="whygrid">
+      <div class="whyc"><h4>Every program writes its own way</h4><p>Word, PowerPoint, Excel, Acrobat, InDesign and Canva each store headings, tables and pictures differently, and a new release of any of them can change it. A table header marked exactly as Microsoft advises was once read as missing, because Word has two ways to say it.</p></div>
+      <div class="whyc"><h4>What matters is often out of sight</h4><p>Hidden rows and columns in a spreadsheet. An empty text box. A tag that points at a page deleted long ago. Text that sits on the page but outside every tag. None of it shows when the file is open on screen.</p></div>
+      <div class="whyc"><h4>The file nobody expected</h4><p>A 246-page annual report. A headline that is a picture of words. Alt text that says only &ldquo;Picture&rdquo;. Each rare case becomes a trap document: {{TRAPS}} of them now, checked again on every change.</p></div>
+      <div class="whyc"><h4>The tools and the rules move too</h4><p>Several independent programs read each file, and they change: one altered the format of its results between versions. Menus in Office and Acrobat move, so the fix steps are checked again against the makers&rsquo; own pages. The Department of Justice moved its compliance dates.</p></div>
+    </div>
+    <p class="agree"><strong>A short history would mean few documents had been looked at.</strong> This one is long, and all of it is open to read on GitHub: <a href="https://github.com/ICJIA/file-accessibility-audit/blob/main/CHANGELOG.md" style="color:inherit;text-decoration:underline;text-decoration-color:var(--ext)">the full change log</a> and <a href="https://github.com/ICJIA/file-accessibility-audit/tags" style="color:inherit;text-decoration:underline;text-decoration-color:var(--ext)">every numbered version</a>.</p>
     <!-- Newest first (user request 2026-08-28). KEEP THIS CURRENT: it is the
        page a sceptical reader scrolls to for "is this still maintained?", and
        a timeline that stops years before the version number in the heading
        answers that badly. Add an entry whenever a release changes what a
        reader can see or how a grade is reached; skip pure fixes and internal
        work. build-brief warns when the newest entry falls too far behind. --><div class="timeline">
+      <div class="tl"><div class="ver mono">v1.196&ndash;199</div><div class="rail"><div class="dot"></div></div><div class="body"><b>A guided tour of your own report, and a security record you can find your way around</b><span>A short tour walks a reader through the report for the file they just uploaded. Reports read in plainer words: a pass says &ldquo;Passed the automated checks&rdquo; and that a person still needs to check it. The security log is sorted into two lists, reviews and fixes first.</span></div></div>
       <div class="tl"><div class="ver mono">v1.192</div><div class="rail"><div class="dot"></div></div><div class="body"><b>Reviewed from every side, and corrected</b><span>Seven independent reviews tried to break the service: its grading, its security, its privacy promises, its own website, its tests and the way it is run. Documents a screen reader cannot use were being graded A in several ways; each is now a trap document. Pieces of uploaded PDFs were being left in a shared folder; they no longer are. The findings and the fixes are in the security log.</span></div></div>
       <div class="tl"><div class="ver mono">v1.188&ndash;191</div><div class="rail"><div class="dot"></div></div><div class="body"><b>Says where each thing to fix is</b><span>A report now names the page and the picture, the table and the cell, the slide, or the sheet and cell, with a small drawing of the table showing which cell to change. An author no longer has to hunt for what the report is describing.</span></div></div>
-      <div class="tl"><div class="ver mono">v1.185&ndash;187</div><div class="rail"><div class="dot"></div></div><div class="body"><b>A way to write to us, and a count that is the same everywhere</b><span>Anyone can report a problem or ask for a feature from the site. The number of documents checked is read live and shows the same figure on the home page, this page and the status page.</span></div></div>
       <!-- Only the three newest steps show. Everything older sits in this
            <details>, closed, for a reader who wants it. When adding a step at
            the top, move the fourth one down into it: build-brief stops if more
            or fewer than three are outside. -->
       <details class="tl-more"><summary>Earlier steps, back to the first version</summary>
+      <div class="tl"><div class="ver mono">v1.185&ndash;187</div><div class="rail"><div class="dot"></div></div><div class="body"><b>A way to write to us, and a count that is the same everywhere</b><span>Anyone can report a problem or ask for a feature from the site. The number of documents checked is read live and shows the same figure on the home page, this page and the status page.</span></div></div>
       <div class="tl"><div class="ver mono">v1.184</div><div class="rail"><div class="dot"></div></div><div class="body"><b>The data policy checked line by line, and a full security review</b><span>Every statement in the data-retention policy was checked against the software, and every limit it states now holds exactly. A security review of the whole service followed; every finding was fixed, each with a test. The site takes uploaded files only.</span></div></div>
       <div class="tl"><div class="ver mono">v1.176</div><div class="rail"><div class="dot"></div></div><div class="body"><b>More files at once, and a report to look at first</b><span>Up to 25 files can be checked in one go, with a summary table to download. A fixed file shows what changed since the last check, and a sample report shows what a report looks like before anything is uploaded.</span></div></div>
       <div class="tl"><div class="ver mono">v1.175</div><div class="rail"><div class="dot"></div></div><div class="body"><b>Hiding content is not rewarded</b><span>A PDF whose tags hold no content and mark every image as decoration now scores zero for alt text and reading order, with the reason given, instead of having both left out of its average. Failures judged from how text looks are labelled &ldquo;Likely &mdash; please verify&rdquo;.</span></div></div>

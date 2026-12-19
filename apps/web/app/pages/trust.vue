@@ -401,6 +401,53 @@ html.light .trust-page {
 .trust-page .agree strong {
   color: var(--tp-text);
 }
+/* why so many versions (the evolution section) */
+.trust-page .why {
+  margin-top: 24px;
+  border: 2px solid var(--tp-act);
+  background: var(--tp-act-dim);
+  border-radius: 14px;
+  padding: 24px 26px;
+}
+.trust-page .why h3 {
+  font-size: clamp(20px, 2.8vw, 28px);
+  line-height: 1.15;
+  margin-bottom: 12px;
+  color: var(--tp-text);
+  font-weight: 800;
+  text-wrap: balance;
+}
+.trust-page .why p {
+  font-size: clamp(16px, 1.9vw, 18px);
+  color: var(--tp-text);
+  max-width: 68ch;
+}
+.trust-page .why p + p {
+  margin-top: 10px;
+}
+.trust-page .whygrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.trust-page .whyc {
+  background: var(--tp-panel);
+  border: 1px solid var(--tp-line);
+  border-radius: 14px;
+  padding: 20px;
+}
+.trust-page .whyc h4 {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.3;
+  margin-bottom: 6px;
+  color: var(--tp-text);
+}
+.trust-page .whyc p {
+  font-size: 14.5px;
+  color: var(--tp-muted);
+}
 .trust-page .m31 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
