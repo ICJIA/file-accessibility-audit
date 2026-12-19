@@ -3,8 +3,8 @@
   "tests": 6794,
   "traps": 325,
   "cache": {
-    "audits_total": 13199,
-    "audits_30d": 316,
+    "audits_total": 13202,
+    "audits_30d": 319,
     "reaudited": 15,
     "reached_a": 8
   }

@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.199.3] - 2026-12-19
+
+### Changed
+
+- **Two home page tiles reworded: Battle-tested and WCAG AA 2.1.** On the home page, the tile that links to the trust page now reads Battle-tested (it read In use), and the tile for the standard now reads WCAG AA 2.1 (it read 2.1 AA). The text under each is unchanged.
+
+### Notes
+
+- Tests 6,794 across 389 files (API 3,775 · Web 2,815 · CLI 204).
+
 ## [1.199.2] - 2026-12-19
 
 ### Changed
