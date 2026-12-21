@@ -11,7 +11,11 @@
            object from any other source. -->
       <!-- <h2>: in this state it is the first heading after the page's <h1>
            (the site name). It was an <h3>, which skipped a level. -->
-      <h2 class="font-semibold text-[var(--status-error)] mb-2 tracking-normal">
+      <h2
+        ref="errorHeadingRef"
+        tabindex="-1"
+        class="font-semibold text-[var(--status-error)] mb-2 tracking-normal"
+      >
         {{ analysisError.error || "The audit could not be completed." }}
       </h2>
       <p v-if="analysisError.details" class="text-sm text-[var(--text-muted)]">
@@ -1268,6 +1272,14 @@ function offerComparison(response: AnalysisResult) {
 // Focus target for post-analysis focus management (Task F6) — see the
 // sr-only <h2 ref="resultsHeadingRef"> at the top of the results template.
 const resultsHeadingRef = ref<HTMLElement | null>(null);
+// The same for a check that could not be made: the progress screen, and the
+// focus that was in it, are gone.
+const errorHeadingRef = ref<HTMLElement | null>(null);
+watch(analysisError, async (failed) => {
+  if (!failed) return;
+  await nextTick();
+  if (document.activeElement === document.body) errorHeadingRef.value?.focus();
+});
 function focusResultsHeading() {
   nextTick(() => {
     resultsHeadingRef.value?.focus();
@@ -1906,6 +1918,14 @@ function clearResults() {
   // the head of it. A jump, not a glide — the content under the reader has
   // changed completely, and a jump also honours "reduce motion".
   if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
+  // Every report opens in the Simple view (useReportView.ts); this page keeps
+  // its state between reports, so the last choice has to be undone here.
+  setViewMode("visual");
+  // The control that was pressed is gone, and focus with it: go to the upload
+  // box, which is what this button is for (2026-12-21).
+  void nextTick(() => {
+    document.querySelector<HTMLElement>('[data-testid="dropzone"]')?.focus({ preventScroll: true });
+  });
 }
 
 const copied = ref(false);

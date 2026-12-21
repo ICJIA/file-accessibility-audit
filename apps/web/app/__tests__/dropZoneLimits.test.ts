@@ -120,11 +120,29 @@ describe("DropZone — files left out of a mixed selection are named (2026-11-24
     expect(wrapper.find('[data-testid="skipped-files"]').text()).toBe("");
   });
 
-  it("a single supported file among unsupported ones is still audited, and the rest named", async () => {
+  // Starting at once replaced this box, and the notice went with it: the
+  // reader was never told about the other file (2026-12-21).
+  it("a single supported file among unsupported ones waits, so the notice can be read", async () => {
     const wrapper = mount(DropZone);
     await selectFiles(wrapper, [pdfFile("a.pdf"), other("x.zip")]);
-    expect(wrapper.emitted("file-selected")).toHaveLength(1);
+    expect(wrapper.emitted("file-selected")).toBeUndefined();
     expect(wrapper.find('[data-testid="skipped-files"]').text()).toContain("x.zip");
+    expect(wrapper.find('[data-testid="staged-files"]').text()).toContain("a.pdf");
+    const start = wrapper.findAll("button").find((b) => b.text() === "Analyze 1 File")!;
+    await start.trigger("click");
+    expect(wrapper.emitted("file-selected")).toHaveLength(1);
+  });
+
+  it("one file over the limit is left out by name and the others carry on", async () => {
+    const wrapper = mount(DropZone);
+    const big = pdfFile("big.pdf");
+    Object.defineProperty(big, "size", { value: 26 * 1024 * 1024 });
+    await selectFiles(wrapper, [pdfFile("a.pdf"), big, pdfFile("b.pdf")]);
+    expect(wrapper.find('[data-testid="staged-files"]').text()).not.toContain("big.pdf");
+    expect(wrapper.find('[data-testid="staged-files"]').findAll("li")).toHaveLength(2);
+    expect(wrapper.find('[data-testid="skipped-files"]').text()).toMatch(
+      /big\.pdf.*Larger than the 25 MB limit/,
+    );
   });
 });
 

@@ -36,6 +36,7 @@ import {
 import { sealReport } from "../services/reportSeal.js";
 import { setBusyRetryAfter } from "../services/busy.js";
 import { holdDocument } from "../services/heldDocuments.js";
+import { takeJobShare } from "../services/jobShare.js";
 import { inFlight } from "../services/shutdown.js";
 import { ANALYSIS, ANALYZE_JOB, REMEDIATION } from "#config";
 
@@ -48,6 +49,14 @@ const BUSY_BODY = {
   error: "The server is busy processing other files.",
   details: "Please wait a moment and try again.",
   code: "SERVER_BUSY",
+};
+
+/** The caller's own files are what it is waiting for, not the server. */
+const OWN_SHARE_BODY = {
+  error: "Several of your files are still being checked.",
+  details:
+    "Files from your network are still being checked. Wait for one of them to finish, then try again.",
+  code: "RATE_LIMITED",
 };
 
 /**
@@ -64,15 +73,29 @@ const BUSY_BODY = {
  * registers the job (it then counts as a job instead), or when the response
  * closes without one — a refused file, a parse error, a dropped connection.
  */
-export function requireJobCapacity(_req: Request, res: Response, next: NextFunction): void {
+export function requireJobCapacity(req: Request, res: Response, next: NextFunction): void {
+  // The caller's own share first (2026-12-21): one address could hold every
+  // place. Kept until the audit settles, by the handler's `finally`; a request
+  // that ends without starting one gives it back when the response closes.
+  const releaseShare = takeJobShare(slotCaller(req));
+  if (!releaseShare) {
+    setBusyRetryAfter(res);
+    res.status(429).json(OWN_SHARE_BODY);
+    return;
+  }
   const release = reserveAnalyzeJobSlot();
   if (!release) {
+    releaseShare();
     setBusyRetryAfter(res);
     res.status(503).json(BUSY_BODY);
     return;
   }
   res.locals.releaseJobSlot = release;
+  res.locals.releaseJobShare = releaseShare;
   res.on("close", release);
+  res.on("close", () => {
+    if (!res.locals.auditStarted) releaseShare();
+  });
   next();
 }
 
@@ -113,6 +136,7 @@ router.post(
       return;
     }
     const { id, token } = created;
+    if (res.locals) res.locals.auditStarted = true;
 
     // The WCAG pass may be disabled — the row must then never render at all
     // (the absent-key rule the report panel already follows).
@@ -157,6 +181,7 @@ router.post(
       });
     } finally {
       releaseHeld();
+      (res.locals?.releaseJobShare as (() => void) | undefined)?.();
     }
   },
 );

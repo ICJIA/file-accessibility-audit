@@ -636,6 +636,7 @@ const eventLabels: Record<string, string> = {
   normalize_complete: "File prepared for tagging",
   input_deleted: "Original file deleted from server",
   tagging_complete: "Structure tags added",
+  metadata_applied: "Title and language settings checked",
   intermediate_deleted: "Intermediate files deleted from server",
   validation_passed: "Output validated",
   validation_failed: "Output failed validation",
@@ -679,8 +680,15 @@ const pdfUaVerdict = computed<PdfUaVerdict | null>(() => {
   };
 });
 
-function labelForEvent(name: string): string {
-  return eventLabels[name] ?? name;
+function labelForEvent(evt: { event: string; details?: unknown }): string {
+  // The same event is written for the finished file and for each working copy
+  // on the way to it; "Remediated PDF deleted" before there was one read as a
+  // loss (2026-12-21).
+  const trigger = (evt.details as { trigger?: unknown } | null | undefined)?.trigger;
+  if (evt.event === "output_deleted" && trigger === "cleanup") {
+    return "Working copy deleted from server";
+  }
+  return eventLabels[evt.event] ?? evt.event;
 }
 </script>
 
@@ -1812,7 +1820,7 @@ function labelForEvent(name: string): string {
           <span class="text-[var(--text-muted)]">
             {{ fmtTime(evt.occurredAt) }}
           </span>
-          <span>{{ labelForEvent(evt.event) }}</span>
+          <span>{{ labelForEvent(evt) }}</span>
         </li>
       </ol>
 

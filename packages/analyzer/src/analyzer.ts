@@ -44,7 +44,22 @@ function isZip(buffer: Buffer): boolean {
  * confirms SpreadsheetML content, so a renamed Office file is never misread
  * as the wrong package type.
  */
-export async function detectFileType(buffer: Buffer): Promise<DetectedFileType | null> {
+export function detectFileType(buffer: Buffer): Promise<DetectedFileType | null> {
+  // Once per upload (2026-12-21). The route, the audit and the dispatcher each
+  // ask, and a job waiting for the analysis line asks again on every retry;
+  // listing a large package's entries takes up to a quarter of a second on
+  // the API's own thread each time. Weak: the answer goes with the buffer.
+  let known = detected.get(buffer);
+  if (!known) {
+    known = readFileType(buffer);
+    detected.set(buffer, known);
+  }
+  return known;
+}
+
+const detected = new WeakMap<Buffer, Promise<DetectedFileType | null>>();
+
+async function readFileType(buffer: Buffer): Promise<DetectedFileType | null> {
   if (buffer.subarray(0, 5).toString("latin1") === "%PDF-") return "pdf";
 
   if (isZip(buffer)) {

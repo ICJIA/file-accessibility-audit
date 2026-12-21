@@ -218,6 +218,17 @@ export function mapAnalyzeError(
         privileged,
       });
     }
+    if (file?.buffer.length === 0) {
+      return {
+        status: 422,
+        body: {
+          error: "This file is empty.",
+          details:
+            "The file has nothing in it (0 bytes). It may not have finished downloading or copying: open it on your own computer first, then save it and upload it again.",
+          code: "FILE_EMPTY",
+        },
+      };
+    }
     const legacy = file ? detectLegacyFormat(file.buffer) : null;
     if (legacy) {
       return {

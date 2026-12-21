@@ -14,7 +14,7 @@ working tree, where a `git clean -xdf` would delete it.
 | Core | `apps/api/scripts/backup-db.mjs` | SQLite **online backup** via better-sqlite3's `db.backup()` — safe while the API is writing. Verifies `PRAGMA integrity_check` and the `audit_log` row count on the snapshot, gzips it, rotates old snapshots, writes `last-backup.json`. Plain JS: needs only `node`, no pnpm/tsx, so it runs under cron's minimal PATH. |
 | Cron wrapper | `scripts/backup-db.sh` | Resolves the repo from its own location, probes for `node`, pins cwd to `apps/api` (so a relative `DB_PATH` means what it means under PM2), runs the core, then copies the report-seal key beside the snapshots (mode 0600). |
 | Restore | `scripts/restore-db.sh` | Verifies the snapshot **before** touching anything, sets the current DB aside (including `-wal`/`-shm` — a stale WAL next to a restored main file corrupts it), then swaps the snapshot in. Nothing is deleted. Puts the report-seal key back only when the database directory has none. Since 2026-12-04 it **refuses** while any process has the database open (`--force` overrides): a restore under a running writer is silently lost. |
-| Tests | `apps/api/src/__tests__/backup.test.ts` | 8 tests pinning the safety properties below. |
+| Tests | `apps/api/src/__tests__/backup.test.ts` | Tests pinning the safety properties below. |
 
 ## What a snapshot contains (and why anyone asks)
 
@@ -164,7 +164,7 @@ There are two backups, and they answer different questions.
 | Where it lives | On the **same server**, in `/home/forge/audit.icjia.app/backups` | In DigitalOcean's backup storage, in the **same DigitalOcean account** |
 | How often | Nightly (Forge Scheduler), and once before every deploy (`backups/pre-deploy/`) | Daily |
 | How much is kept | The 5 newest nightly; the 3 newest pre-deploy, none older than 5 days | 7 days: each daily backup expires after 7 days and the newest takes its place (stated by the owner, 2026-11-30; set in DigitalOcean, outside this repository) |
-| Run by | This repository's scripts | The server's owner, in DigitalOcean: **a backup is taken by hand every day** (stated by the owner on 2026-11-24) |
+| Run by | This repository's scripts | DigitalOcean, **automatically, every day** (confirmed by the owner on 2026-12-21) |
 | Restores | The database alone, in about a minute | The whole machine, to the state of the last daily backup |
 | Checked by | `/status` shows the last snapshot's age; marked stale after 30 hours | Nothing in this repository can see it — check the droplet's Backups tab |
 

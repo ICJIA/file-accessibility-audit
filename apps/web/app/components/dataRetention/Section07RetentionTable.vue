@@ -102,7 +102,7 @@
             <tr>
               <td class="px-4 py-3 font-medium">Remediated tagged PDF (output)</td>
               <td class="px-4 py-3">
-                <code class="font-mono">data/remediation/&lt;jobId&gt;.pdf</code>
+                <code class="font-mono">data/remediation/&lt;jobId&gt;/output.pdf</code>
               </td>
               <td class="px-4 py-3">
                 <span
@@ -289,6 +289,27 @@
                 Yes — the server's <code class="font-mono">pm2-logrotate</code> settings (not this
                 application)
               </td>
+            </tr>
+            <tr class="border-b border-[var(--border)]/40">
+              <td class="px-4 py-3 font-medium">
+                Deploy logs — what the update script prints when a new version is installed. When a
+                new version fails to start, the last lines of the process log above are copied in
+                (no file content). Listed here since 2026-12-21
+              </td>
+              <td class="px-4 py-3">
+                On the same server, in a folder in the service account's home directory; never
+                served
+              </td>
+              <td class="px-4 py-3">
+                <span
+                  class="inline-block whitespace-nowrap rounded-full border border-emerald-700/50 bg-emerald-950/40 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-300"
+                  >30 days</span
+                >
+                <span class="block mt-1 text-[var(--text-muted)]"
+                  >At most 30 logs, and a log older than 30 days is deleted at the next update</span
+                >
+              </td>
+              <td class="px-4 py-3">Yes — by the update script, each time it runs</td>
             </tr>
             <tr class="border-b border-[var(--border)]/40">
               <td class="px-4 py-3 font-medium">

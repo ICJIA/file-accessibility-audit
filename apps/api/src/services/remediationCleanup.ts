@@ -264,6 +264,9 @@ export async function expireOutputs(
   return out;
 }
 
+/** Purged rows whose overwrite may still be only in the write-ahead log. */
+let checkpointOwed = false;
+
 export async function runCleanup(): Promise<CleanupResult> {
   const now = Date.now();
   const result: CleanupResult = {
@@ -550,19 +553,28 @@ export async function runCleanup(): Promise<CleanupResult> {
    *     row with zeros (secure_delete), but in WAL mode that overwrite sits
    *     in the -wal file until a checkpoint: a review found a purged row's
    *     text still readable in the main file — which is the file a whole-disk
-   *     backup copies — until one ran. Nothing ran one on purpose. */
+   *     backup copies — until one ran. Nothing ran one on purpose.
+   *     A checkpoint does not throw when another connection is reading: it
+   *     answers busy = 1 and the overwrite may still be in the -wal file. So
+   *     the answer is read, and one still owed is tried again at every sweep
+   *     until it has been done (2026-12-21). */
   if (
+    checkpointOwed ||
     result.purgedJobs +
       result.purgedEvents +
       result.purgedAuditLog +
       result.purgedSharedReports +
       (result.supersededReports ?? 0) +
       (result.eventFilenamesBlanked ?? 0) >
-    0
+      0
   ) {
+    checkpointOwed = true;
     try {
-      db.pragma("wal_checkpoint(TRUNCATE)");
-      result.walCheckpointed = true;
+      const [answer] = db.pragma("wal_checkpoint(TRUNCATE)") as Array<{ busy: number }>;
+      if (answer?.busy === 0) {
+        checkpointOwed = false;
+        result.walCheckpointed = true;
+      }
     } catch (e) {
       result.errors.push({ step: "walCheckpoint", message: (e as Error).message });
     }

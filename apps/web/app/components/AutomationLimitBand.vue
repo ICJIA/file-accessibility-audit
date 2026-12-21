@@ -87,7 +87,8 @@
           </p>
           <p class="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
             The yes/no rules software can test: tags exist, images carry alt text, a title and
-            language are set, contrast clears the minimums, form fields are labelled.
+            language are set, form fields are labelled and, in Office files, contrast clears the
+            minimums.
           </p>
         </div>
         <div class="rounded-lg border-2 border-dashed border-amber-500/50 p-3.5">

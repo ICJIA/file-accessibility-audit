@@ -2298,7 +2298,7 @@ WCAG criterion failing in output, not in input
           <code class="font-mono">0700</code> on
           <code class="font-mono">apps/api/data/remediation/</code> and
           <code class="font-mono">0600</code> on output files. Output filenames are
-          <code class="font-mono">&lt;jobId&gt;.pdf</code> where
+          <code class="font-mono">&lt;jobId&gt;/output.pdf</code> where
           <code class="font-mono">jobId</code> is a UUIDv4 (122 bits of entropy) — not derivable
           from the user's input. The <code class="font-mono">remediation_events</code> rows are
           retained per

@@ -107,4 +107,31 @@ describe("the retention sweep", () => {
   it("a second sweep finds nothing more to blank", async () => {
     expect((await cleanup.runCleanup()).eventFilenamesBlanked).toBe(0);
   });
+
+  it("a checkpoint another reader held up is owed, and done at the next sweep that can", async () => {
+    // It does not throw: it answers busy = 1. The sweep used to record it as
+    // done, and tried again only when a later sweep deleted something.
+    const Database = (await import("better-sqlite3")).default;
+    const reader = new Database(dbFile, { readonly: true });
+    const wait = db.pragma("busy_timeout", { simple: true });
+    db.pragma("busy_timeout = 50");
+    try {
+      insertJob("held-up", REMEDIATION.JOB_ROW_RETENTION_DAYS + 5, "held-up-" + NAME);
+      reader.exec("BEGIN");
+      reader.prepare("SELECT COUNT(*) FROM remediation_jobs").get();
+      const blocked = await cleanup.runCleanup();
+      expect(blocked.purgedJobs).toBe(1);
+      expect(blocked.walCheckpointed).toBeFalsy();
+      reader.exec("COMMIT");
+
+      const next = await cleanup.runCleanup();
+      expect(next.purgedJobs).toBe(0); // nothing new to delete
+      expect(next.walCheckpointed).toBe(true);
+      expect(readFileSync(dbFile).includes("held-up-" + NAME)).toBe(false);
+      expect((await cleanup.runCleanup()).walCheckpointed).toBeFalsy(); // nothing owed
+    } finally {
+      reader.close();
+      db.pragma(`busy_timeout = ${wait}`);
+    }
+  });
 });

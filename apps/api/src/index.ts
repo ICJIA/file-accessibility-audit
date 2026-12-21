@@ -75,12 +75,11 @@ const shutdown = createShutdown({
 // Every middleware and route, in order: app.ts.
 const app = createApp({ isDraining: shutdown.isDraining });
 
-// Bind loopback in production so the port is reachable only from the same host
-// (nginx proxies to 127.0.0.1); bind all interfaces in dev so the Nuxt proxy's
-// localhost/::1 target still resolves. See resolveBindHost + DEPLOY.BIND_HOST.
+// Bind loopback, so the port is reachable only from the same host (nginx and
+// the Nuxt dev proxy both use 127.0.0.1). See resolveBindHost + DEPLOY.BIND_HOST.
 const HOST = resolveBindHost(isProduction, DEPLOY.BIND_HOST);
 const onListen = () => {
-  console.log(`[API] Running on http://${HOST ?? "localhost"}:${PORT}`);
+  console.log(`[API] Running on http://${HOST}:${PORT}`);
   console.log(`[API] Environment: ${process.env.NODE_ENV || "development"}`);
 
   // Remediation cleanup: one-shot on startup to reconcile from any crash,
@@ -116,10 +115,7 @@ const onListen = () => {
   selfTestTimer.unref();
   setTimeout(() => void selfTest.runOnce(), 60_000).unref();
 };
-// Conditional call rather than passing an undefined host, so the dev path is an
-// unambiguous listen(port, callback) with no reliance on how the overload
-// treats an explicit undefined in the host position.
-const server = HOST ? app.listen(PORT, HOST, onListen) : app.listen(PORT, onListen);
+const server = app.listen(PORT, HOST, onListen);
 listener.server = server;
 // A client gets this long to send its request headers (Node default: 60 s).
 server.headersTimeout = REQUEST_BODY.HEADERS_TIMEOUT_MS;

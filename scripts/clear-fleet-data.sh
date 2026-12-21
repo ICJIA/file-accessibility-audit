@@ -68,8 +68,15 @@ echo
 read -r -p "Back up the database and clear those two tables? Type 'yes' to proceed: " reply
 [ "$reply" = "yes" ] || { echo "Aborted — nothing changed."; exit 0; }
 
-# --- back up first ----------------------------------------------------------
+# --- stop the API, then back up ----------------------------------------------
+# In this order: a check recorded between a backup and the stop would be
+# deleted below and be in no backup (2026-12-21).
 echo
+echo "==> Stopping $API_PROC (quiesce the database)..."
+pm2 stop "$API_PROC"
+# If anything below fails, still bring the API back up.
+trap 'echo "==> Restarting $API_PROC after an error..."; pm2 start "$API_PROC" >/dev/null 2>&1 || true' EXIT
+
 echo "==> Backing up the database..."
 sqlite3 "$DB" ".backup '$BACKUP'"
 [ -s "$BACKUP" ] || {
@@ -90,12 +97,7 @@ sqlite3 "$BACKUP" 'SELECT COUNT(*) FROM audit_log; SELECT COUNT(*) FROM shared_r
 }
 echo "    backup OK — $(du -h "$BACKUP" | cut -f1), integrity check passed"
 
-# --- stop the API, clear the tables, restart -------------------------------
-echo "==> Stopping $API_PROC (quiesce the database)..."
-pm2 stop "$API_PROC"
-# If anything below fails, still bring the API back up.
-trap 'echo "==> Restarting $API_PROC after an error..."; pm2 start "$API_PROC" >/dev/null 2>&1 || true' EXIT
-
+# --- clear the tables, restart ----------------------------------------------
 echo "==> Clearing audit_log + shared_reports, then VACUUM..."
 # busy_timeout: if a detached remediation worker happens to hold a write
 # lock, wait for it rather than failing VACUUM with "database is locked".
@@ -128,4 +130,4 @@ echo "  - Re-run the full fleet audit against the production API now."
 echo "  - Once the re-audit looks good, delete the backup:"
 echo "        rm '$BACKUP'"
 echo "  - To roll back instead:"
-echo "        pm2 stop $API_PROC && cp '$BACKUP' '$DB' && pm2 start $API_PROC"
+echo "        pm2 stop $API_PROC && rm -f '$DB-wal' '$DB-shm' && cp '$BACKUP' '$DB' && pm2 start $API_PROC"

@@ -25,6 +25,7 @@ const router: IRouter = Router();
 // ---------------------------------------------------------------------------
 
 router.post("/analyze-url", analyzeLimiter, async (req: Request, res: Response) => {
+  let release: (() => void) | undefined;
   try {
     const url = req.body?.url;
     if (typeof url !== "string" || url.length === 0) {
@@ -37,8 +38,15 @@ router.post("/analyze-url", analyzeLimiter, async (req: Request, res: Response) 
     // The private/reserved-IP SSRF block inside safeFetch stays on either way.
     const privileged = isPrivilegedRequest(req);
 
-    const outcome = await runUrlAudit({ url, privileged, res, eventType: "analyze-url" });
+    const outcome = await runUrlAudit({
+      url,
+      privileged,
+      caller: slotCaller(req),
+      res,
+      eventType: "analyze-url",
+    });
     if (!outcome.ok) return;
+    release = outcome.release;
     const { buf, filename, contentHash } = outcome;
 
     // Analysis failures map through the SAME function the upload routes use
@@ -99,6 +107,9 @@ router.post("/analyze-url", analyzeLimiter, async (req: Request, res: Response) 
     // client (it can leak library internals / paths). Mirrors analyze.ts.
     console.error("analyze-url error:", err);
     res.status(500).json({ error: "Internal server error" });
+  } finally {
+    // The document's memory, once its analysis has ended (heldDocuments.ts).
+    release?.();
   }
 });
 

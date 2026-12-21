@@ -228,6 +228,7 @@ describe("runUrlAudit records fetch-failed for the route that called it", () => 
     const outcome = await loaded.runUrlAudit({
       url: "https://example.gov/missing.pdf",
       privileged: false,
+      caller: { key: "198.51.100.1" },
       res,
       eventType: "audit-url",
     });
@@ -252,6 +253,7 @@ describe("runUrlAudit records fetch-failed for the route that called it", () => 
     await loaded.runUrlAudit({
       url: "https://example.gov/gone.pdf",
       privileged: true,
+      caller: { key: "198.51.100.1" },
       res,
       eventType: "analyze-url",
     });

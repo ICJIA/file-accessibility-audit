@@ -86,6 +86,7 @@ export function buildReportUrl(id: string): string {
 }
 
 router.post("/audit-url", analyzeLimiter, async (req: Request, res: Response) => {
+  let release: (() => void) | undefined;
   try {
     const url = req.body?.url;
     if (typeof url !== "string" || url.length === 0) {
@@ -123,8 +124,15 @@ router.post("/audit-url", analyzeLimiter, async (req: Request, res: Response) =>
     // mitigations and why analyzeDocument itself stays out of it (this
     // route's dedup cache below must be able to skip analysis entirely
     // on a cache hit).
-    const outcome = await runUrlAudit({ url, privileged, res, eventType: "audit-url" });
+    const outcome = await runUrlAudit({
+      url,
+      privileged,
+      caller: slotCaller(req),
+      res,
+      eventType: "audit-url",
+    });
     if (!outcome.ok) return;
+    release = outcome.release;
     const { buf, filename, contentHash } = outcome;
 
     // --- Dedup lookup -------------------------------------------------
@@ -309,6 +317,9 @@ router.post("/audit-url", analyzeLimiter, async (req: Request, res: Response) =>
     // analyze-url.ts / analyze.ts.
     console.error("audit-url error:", err);
     res.status(500).json({ error: "Internal server error" });
+  } finally {
+    // The document's memory, once its analysis has ended (heldDocuments.ts).
+    release?.();
   }
 });
 

@@ -594,9 +594,13 @@ const conformanceHeading = computed(() => {
 
 // Mirrors conformance.ts's Level-A/AA breakdown phrasing for the warning body.
 const conformanceFailBreakdown = computed(() => {
+  // Counted in criteria, as the summary above counts them: one criterion can
+  // fail in two categories (2026-12-21).
   const failures = conformance.value?.failures ?? [];
-  const a = failures.filter((f) => f.level === "A").length;
-  const aa = failures.filter((f) => f.level === "AA").length;
+  const criteria = (level: string) =>
+    new Set(failures.filter((f) => f.level === level).map((f) => f.sc)).size;
+  const a = criteria("A");
+  const aa = criteria("AA");
   if (aa === 0) return `${a} Level A failure${a === 1 ? "" : "s"}`;
   if (a === 0) return `${aa} Level AA failure${aa === 1 ? "" : "s"}`;
   return `${a} Level A and ${aa} Level AA failures`;
@@ -628,7 +632,9 @@ const conformanceBody = computed(() => {
     const howToFix = sourceApp.value
       ? `Correcting them is manual work — fix the issues directly in ${sourceApp.value} (Review → Check Accessibility), then re-run this audit to confirm the fixes landed.`
       : "Correcting them is manual work — fix the document in Adobe Acrobat's Accessibility Checker, or repair the source file (Word, InDesign) and re-export the PDF, then re-run this audit to confirm the fixes landed.";
-    return `Automated checks confirmed ${conformanceFailBreakdown.value} that should be corrected for this document to meet WCAG ${wcag.version} Level AA — the standard required by the Illinois IITAA 2.1 and the ADA Title II rule. The flagged criteria are listed below; each links to the exact W3C rule. ${howToFix}`;
+    // A finding marked "Likely — please verify" is not confirmed.
+    const verb = c.failures.some((f) => (f as { likely?: boolean }).likely) ? "found" : "confirmed";
+    return `Automated checks ${verb} ${conformanceFailBreakdown.value} that should be corrected for this document to meet WCAG ${wcag.version} Level AA — the standard required by the Illinois IITAA 2.1 and the ADA Title II rule. The flagged criteria are listed below; each links to the exact W3C rule. ${howToFix}`;
   }
   return `The automated checks found no confirmed WCAG failures, but the category scores below indicate structural issues worth addressing — ${manualReviewNote.value}`;
 });

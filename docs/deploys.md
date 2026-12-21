@@ -39,7 +39,7 @@ site is served from. In order:
 | Nothing answers at the public URL | (since 2026-12-04) No HTTP response at all: the script prints what curl reported (a refused certificate and a name this server cannot look up are told apart from a stopped nginx), `nginx.service`'s state, the lines of nginx's error log that stop it when this account may read them, and skips the smoke checks, which would mean nothing. **The script still ends with status 0**: the deploy succeeded; what is down is in front of it | Warning only: the app is running, nginx or the network in front of it is not. `docs/runbook.md` § 10 |
 
 Every run writes its full output to `~/deploy-logs/rebuild-<time>.log` (the
-newest 30 are kept).
+newest 30 are kept, and none for longer than 30 days once the next deploy runs).
 
 ### Options
 
@@ -49,6 +49,7 @@ newest 30 are kept).
 | `ROLLBACK_ON_FAILURE=false` | Do not roll back when the health gate fails; end with the manual instructions, as the script did before 2026-11-24. |
 | `REBUILD_DISCARD_WITHOUT_PATCH=1` | Discard local edits even if a patch of them could not be saved. |
 | `REBUILD_SKIP_DB_SNAPSHOT=1` | Restart without a pre-deploy database snapshot. |
+| `CORE_RECHECK_SECONDS` | How long to wait before asking a second time when the new version says its database or qpdf is not working (default 65; the answer is remembered for a minute). |
 | `HEALTH_WAIT_SECONDS` | How long each health check may take (default 90). |
 | `REMEDIATION_ENABLED=true\|false` | Skips the interactive question. |
 | `REBUILD_LOG_DIR` | Where logs, patches and the last-healthy marker go (default `~/deploy-logs`). |

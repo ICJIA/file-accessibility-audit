@@ -54,6 +54,49 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.199.4",
+    meta: "Reviewed <strong>2026-12-21</strong> &middot; scope: a red and blue team review of the whole app: the upload and URL routes, the operations scripts, the scoring and the website.",
+    body: [
+      {
+        kind: "p",
+        html: "A review of the whole tool: attacked from outside, read line by line, and used in a real browser. Everything below was found and fixed in this release. No grade changes.",
+      },
+      {
+        kind: "findings",
+        items: [
+          {
+            badge: "P2",
+            html: "<strong>One visitor could keep everyone else waiting</strong> — the service holds 16 checks at a time, and one address could take all 16 places with files made to be slow. In a test, 9 of 11 other visitors were turned away. One address can now hold 7 places. In the same test after the fix, all 11 others were let in.",
+          },
+          {
+            badge: "P3",
+            html: "<strong>Documents fetched from a web address were not counted</strong> — the service limits how much it holds in memory at once. Uploads counted toward the limit; documents fetched from an approved web address did not. They do now.",
+          },
+          {
+            badge: "P3",
+            html: "<strong>Two hourly limits were easy to widen</strong> — a customer with a large block of internet addresses (IPv6) could be counted as many visitors. The whole block now counts as one, as it did for the other limits.",
+          },
+          {
+            badge: "Hardened",
+            html: "<strong>Deleted records are cleared from the disk more surely</strong> — a deleted record is overwritten with zeros. If the last step of that was held up by another reader, it was counted as done. It is now repeated until it is done.",
+          },
+          {
+            badge: "Hardened",
+            html: "<strong>Logs from installing a new version are now deleted after 30 days</strong> — they were limited by number only. They hold no document. The data policy now lists them (policy v1.36).",
+          },
+          {
+            badge: "OPS",
+            html: "<strong>A failed update tells the truth</strong> — when a new version fails and the old one is put back, the script now also checks that the old one can read documents before it says the site is up.",
+          },
+        ],
+      },
+      {
+        kind: "p",
+        html: "What held up: the list of web addresses the tool may fetch from, the protection of saved reports, the private links for repaired files, the separation of the programs that open documents, and the feedback form. Dependency scan for this release: no known advisories in production dependencies. Two in tools used only to build the site were fixed.",
+      },
+    ],
+  },
+  {
     version: "v1.199.3",
     meta: "Reviewed <strong>2026-12-19</strong> &middot; scope: two headings on the home page.",
     body: [

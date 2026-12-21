@@ -365,6 +365,9 @@ describe("analyze-job status polling is exempt from the global limiter (finding 
 // 11. analyze-job: capacity before the body
 // ===========================================================================
 describe("analyze-job capacity is checked AND reserved before the upload is buffered (finding 11)", () => {
+  // Every request here is a different caller: one caller's own share is
+  // smaller than the store (redBlue20261221.test.ts).
+  let callers = 0;
   function run() {
     const res: any = new EventEmitter();
     Object.assign(res, {
@@ -376,7 +379,7 @@ describe("analyze-job capacity is checked AND reserved before the upload is buff
       json: (b: unknown) => ((res._json = b), res),
     });
     const next = vi.fn();
-    requireJobCapacity({} as never, res, next);
+    requireJobCapacity({ ip: `10.9.${callers >> 8}.${callers++ & 255}` } as never, res, next);
     return { res, next };
   }
   const CAP = ANALYZE_JOB.MAX_UNFINISHED_JOBS;

@@ -300,7 +300,7 @@
                   <li
                     v-for="(img, k) in imagesShown(step)"
                     :key="k"
-                    class="mt-3 first:mt-2 flex items-start gap-4"
+                    class="mt-3 first:mt-2 flex flex-col min-[420px]:flex-row items-start gap-2 min-[420px]:gap-4"
                     data-testid="step-where-image"
                   >
                     <PageMap v-if="img.box" :box="img.box" class="shrink-0 !mt-1" />
@@ -878,8 +878,9 @@ const subtitle = computed(() => {
   const n = props.steps.length;
   const c = props.steps.filter((s) => s.severity === "Critical").length;
   const base = n === 1 ? "1 fix." : `${n} fixes, the most serious first.`;
-  const start =
-    c === 0 || c === n
+  const start = props.steps[0]?.othersNeedThis
+    ? `${n} fixes. Start with fix 1: the others are made on the tags it adds. After it, the most serious come first. Then re-upload to verify.`
+    : c === 0 || c === n
       ? `${base} Re-upload the fixed file to verify.`
       : `${base} Start with ${c === 1 ? "fix 1, which is critical" : `fixes 1–${c}, which are critical`}, then re-upload to verify.`;
   // Say which fixes are required and which are recommended. How many criteria

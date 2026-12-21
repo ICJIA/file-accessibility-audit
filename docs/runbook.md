@@ -24,7 +24,7 @@ Related: `docs/deploys.md` (deploy and rollback), `docs/database-backups.md`
 
 | Thing | Value |
 | --- | --- |
-| Host | One DigitalOcean droplet, Ubuntu 24.04, managed through Laravel Forge. It also serves three other sites through the same nginx (§ 6.1 says why that matters) |
+| Host | One DigitalOcean droplet, Ubuntu 24.04, managed through Laravel Forge. It also serves other sites through the same nginx (§ 6.1 says why that matters) |
 | User | `forge` |
 | Site directory | `/home/forge/audit.icjia.app/` |
 | Checkout | `/home/forge/audit.icjia.app/file-accessibility-audit/` |

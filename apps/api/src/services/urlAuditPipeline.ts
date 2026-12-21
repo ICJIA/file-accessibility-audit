@@ -30,6 +30,10 @@ import { detectFileType, detectLegacyFormat, type DetectedFileType } from "./ana
 import { unsupportedFormatMessage } from "@file-audit/shared";
 import { sha256Hex, recordRejectedUpload, recordAuditFailure } from "./auditLog.js";
 import { safeFetch, SafeFetchError } from "./safeFetch.js";
+import type { SlotCaller } from "@file-audit/analyzer";
+import { holdDocument } from "./heldDocuments.js";
+import { setBusyRetryAfter } from "./busy.js";
+import { UPLOAD_BUSY_BODY } from "./uploadSlots.js";
 import {
   MAX_PDF_BYTES,
   FETCH_TIMEOUT_MS,
@@ -43,6 +47,8 @@ export interface RunUrlAuditInput {
   url: string;
   /** Whether the caller presented a valid API_PRIVILEGED_TOKEN. */
   privileged: boolean;
+  /** Whose memory budget the document counts in (services/heldDocuments.ts). */
+  caller: SlotCaller;
   /**
    * Which route is calling (v1.88.0). A fetch that fails is recorded as
    * `<eventType>-failed` / fetch-failed here — this is the only place fetch
@@ -67,6 +73,9 @@ export type UrlAuditOutcome =
       filename: string;
       fileType: DetectedFileType;
       contentHash: string;
+      /** Gives the document's bytes back to the budget. The route calls it in
+       *  a `finally`, once the analysis has ended. Safe to call twice. */
+      release: () => void;
     };
 
 /**
@@ -78,6 +87,36 @@ export type UrlAuditOutcome =
  * propagates to the caller's own try/catch, unchanged from today.
  */
 export async function runUrlAudit(input: RunUrlAuditInput): Promise<UrlAuditOutcome> {
+  // A fetched document is in memory exactly as an uploaded one is, and was
+  // not counted (2026-12-21): one address could have as many 25 MB fetches
+  // under way as its request limit allowed. Its full possible size is taken
+  // from the budget before the fetch, and cut to the real size after it. The
+  // service token takes only the real size, so that a fleet run fetching
+  // several files does not use up the room visitors' uploads need.
+  let release = holdDocument(input.caller, input.caller.uncapped ? 0 : MAX_PDF_BYTES);
+  const busy = (): UrlAuditOutcome => {
+    setBusyRetryAfter(input.res);
+    input.res.status(503).json(UPLOAD_BUSY_BODY);
+    return { ok: false };
+  };
+  if (!release) return busy();
+  let kept = false;
+  try {
+    const found = await fetchAndIdentify(input);
+    if (!found.ok) return found;
+    release();
+    release = holdDocument(input.caller, found.buf.length);
+    if (!release) return busy();
+    kept = true;
+    return { ...found, release };
+  } finally {
+    if (!kept) release?.();
+  }
+}
+
+type Identified = { ok: false } | Omit<Extract<UrlAuditOutcome, { ok: true }>, "release">;
+
+async function fetchAndIdentify(input: RunUrlAuditInput): Promise<Identified> {
   const { url, privileged, res, eventType } = input;
 
   // SSRF-hardened fetch. safeFetch handles:

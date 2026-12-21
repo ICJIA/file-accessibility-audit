@@ -76,7 +76,7 @@ const URL_BODY = (withForce: boolean): Json => ({
             force: {
               type: "boolean",
               description:
-                "Skip the stored-report lookup and audit again. Also accepted as ?force=true.",
+                "Skip the stored-report lookup and audit again. Service token only; ignored without it. Also accepted as ?force=true.",
             },
           }
         : {}),
@@ -89,7 +89,7 @@ const FORCE_QUERY: Json = {
   in: "query",
   required: false,
   schema: { type: "string", enum: ["true"] },
-  description: "Same as the body field `force`.",
+  description: "Same as the body field `force`: service token only.",
 };
 
 const JOB_ID_PARAM: Json = {
@@ -113,6 +113,7 @@ const ANALYSIS_ERRORS: Json = {
   "400": errorResponse(
     "The request is malformed, or the file is not a supported document (`UNSUPPORTED_TYPE`).",
   ),
+  "408": errorResponse("The request body stopped arriving, or arrived too slowly (`TIMEOUT`)."),
   "413": errorResponse("The document is larger than the limit (`FILE_TOO_LARGE`)."),
   "415": errorResponse("Auditing this format is switched off on this server (`FORMAT_DISABLED`)."),
   "422": errorResponse(
@@ -350,7 +351,7 @@ export function buildOpenApiDocument(): Json {
           operationId: "auditUrl",
           summary: "Audit the document at a URL and store a shareable report.",
           description:
-            "For inventory automation. The same content audited again returns the stored report (`cached: true`) unless `force` is set.",
+            "For inventory automation. The same content audited again returns the stored report (`cached: true`) unless the service token asks for `force`.",
           parameters: [FORCE_QUERY],
           requestBody: URL_BODY(true),
           responses: {

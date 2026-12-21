@@ -535,6 +535,11 @@ a[class*="text-[var(--link)]"] {
     background: #ffffff !important;
     color: #000000 !important;
   }
+  /* printInLight.client.ts changes the theme just before the page is laid out
+     for paper; a color still fading would be printed half-way. */
+  * {
+    transition: none !important;
+  }
   /* Hide the global site chrome that adds no value on paper.
      .site-header / .site-footer are the classes on the layout's <header>
      and <footer> (layouts/default.vue). These selectors used to be
@@ -611,10 +616,15 @@ a[class*="text-[var(--link)]"] {
      hides any that survive); print has no such pass, so force-showing the
      header above also printed a literal "Show" at the end of every row —
      on paper, where the body is already forced open right beneath it.
-     Scoped to .bp-row-header on purpose: ActionPlan/TechnicalReport carry
-     the same defect and are handled separately. */
-  .bp-row-header [data-export-exclude] {
+     A fix's title button (below) is the same. */
+  .bp-row-header [data-export-exclude],
+  .action-plan h3 > button [data-export-exclude] {
     display: none !important;
+  }
+  /* The same for a fix: its title is inside the disclosure button, so the
+     blanket hide printed "What to fix, in order" with no titles (2026-12-21). */
+  .action-plan h3 > button {
+    display: flex !important;
   }
   .action-plan li,
   .category-bars li {

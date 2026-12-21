@@ -285,13 +285,17 @@ export interface TierConfig {
    *  true is refunded (its hit is taken back out of the bucket). Unlike
    *  `skip`, the request was still subject to the limit on the way in. */
   refund?: (req: any, res: any) => boolean;
+  /** Count an IPv6 caller by its /56, the block one line is given, instead of
+   *  its /64. For the limits on expensive work: a /56 is 256 /64s, so by /64
+   *  one line had 256 times the hourly audit allowance (2026-12-21). */
+  byLine?: boolean;
 }
 
 export function tieredLimiter(cfg: TierConfig) {
   return rateLimit({
     windowMs: cfg.windowMs,
     limit: (req) => tierLimit(req, cfg),
-    keyGenerator: (req) => tierKey(req),
+    keyGenerator: (req) => (cfg.byLine ? guardKey(tierKey(req)) : tierKey(req)),
     skip: cfg.skip,
     // express-rate-limit's "successful request" hook is its only refund
     // mechanism: with skipSuccessfulRequests on, a request for which
@@ -358,6 +362,7 @@ export const analyzeLimiter = tieredLimiter({
   anon: RATE_LIMITS.analyze.anon,
   privileged: RATE_LIMITS.analyze.privileged,
   message: { error: "Upload limit reached. Please try again later." },
+  byLine: true,
   refund: isRefundablePrivilegedHit,
 });
 
@@ -369,6 +374,7 @@ export const pageAuditLimiter = tieredLimiter({
   anon: RATE_LIMITS.pageAudit.anon,
   privileged: RATE_LIMITS.pageAudit.privileged,
   message: { error: "Page audit limit reached. Please try again later." },
+  byLine: true,
   refund: isRefundablePrivilegedHit,
 });
 

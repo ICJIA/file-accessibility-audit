@@ -35,6 +35,8 @@ export function isNeutralFinding(finding: string): boolean {
   // load-bearing for bestPractices/*, so match it here, don't reword it.
   if (/^found [\d,]+ heading tags with logical hierarchy$/i.test(f)) return true;
   if (/^[\d,]+ real heading\(s\) found\.?$/i.test(f)) return true;
+  // A limit of the format, not a fault of the workbook (2026-12-21).
+  if (/^excel does not store a document language\b/i.test(f)) return true;
   // Methodology and self-caveat prose — the card explaining how it measured,
   // or explicitly saying the measurement is not a verdict.
   if (/^compared the /i.test(f)) return true;
@@ -69,6 +71,15 @@ export function isNotScoredFinding(finding: string): boolean {
     f.startsWith("advisory — not scored") ||
     f.startsWith("note — not scored")
   );
+}
+
+/** A line that says something is right. On a category that lost points for
+ *  another reason it wore the category's ✗, and the issues list gave it as the
+ *  problem (2026-12-21). Whole lines the engine writes, never keywords: see
+ *  findingMark on what guessing did. */
+export function isGoodFinding(finding: unknown): boolean {
+  if (typeof finding !== "string") return false;
+  return /^PDF contains extractable text$|^All fonts are embedded — /.test(finding.trim());
 }
 
 export function isGuidanceFinding(finding: string): boolean {
@@ -125,6 +136,7 @@ export function findingMark(
   if (isNotScoredFinding(finding) || isNeutralFinding(finding)) {
     return { icon: "•", tone: "info" };
   }
+  if (isGoodFinding(finding)) return { icon: "✓", tone: "pass" };
   return categoryMark(score);
 }
 
@@ -135,7 +147,12 @@ export function firstActionableFinding(findings: string[] | undefined | null): s
   // throw on `.startsWith` below and 500 the shared-report page during SSR.
   const strs = findings.filter((f): f is string => typeof f === "string");
   const found = strs.find(
-    (f) => f && !f.startsWith("---") && !f.startsWith("  ") && !isGuidanceFinding(f),
+    (f) =>
+      f &&
+      !f.startsWith("---") &&
+      !f.startsWith("  ") &&
+      !isGuidanceFinding(f) &&
+      !isGoodFinding(f),
   );
   return found || strs[0] || "";
 }

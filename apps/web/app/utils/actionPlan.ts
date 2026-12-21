@@ -33,6 +33,8 @@ export interface PlanStep {
   title: string;
   why: string;
   severity: PlanSeverity;
+  /** The first fix, when the others cannot be made without it (PDF tags). */
+  othersNeedThis?: boolean;
   wcagRefs: { sc: string; name: string }[];
   routes: FixRoute[];
   /** The exact places to fix, when the report names them (utils/tableCells.ts).
@@ -1104,9 +1106,19 @@ export function buildActionPlan(
     } => !!c && typeof c === "object" && isPlanSeverity((c as { severity?: unknown }).severity),
   );
 
+  // Tags first when the PDF has none: headings, alt text and reading order are
+  // all set ON tags, so those fixes cannot be made until this one is
+  // (2026-12-21; by severity alone it stood fourth). Then by severity.
   // Array.prototype.sort is stable — equal severities keep analyzer order.
+  const addsTheTags = (c: (typeof issues)[number]): boolean => {
+    if (ft !== "pdf" || c.id !== "text_extractability") return false;
+    const lines = findingLines(c.findings, c.findingDetails);
+    return lines.has(FINDING.planNotTagged) || lines.has(FINDING.planStructTreeEmpty);
+  };
   const ordered = [...issues].sort(
-    (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
+    (a, b) =>
+      Number(addsTheTags(b)) - Number(addsTheTags(a)) ||
+      SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
   );
 
   return ordered.map((c, i) => {
@@ -1237,6 +1249,7 @@ export function buildActionPlan(
       title: entry?.title ?? `Fix: ${label}`,
       why: entry?.why ?? (firstActionableFinding(findings) || label),
       severity: c.severity,
+      ...(i === 0 && issues.length > 1 && addsTheTags(c) ? { othersNeedThis: true } : {}),
       wcagRefs:
         failingRefs.get(id) ?? (WCAG_CATEGORY_MAP[id] ?? []).map(({ sc, name }) => ({ sc, name })),
       routes,

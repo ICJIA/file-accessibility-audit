@@ -242,7 +242,7 @@ export default defineNuxtConfig({
   // Proxy API requests to the local API server; in production nginx handles this
   routeRules: {
     "/api/**": {
-      proxy: { to: `http://localhost:${DEPLOY.API_PORT}/api/**` },
+      proxy: { to: `http://127.0.0.1:${DEPLOY.API_PORT}/api/**` },
     },
     "/publist": {
       headers: { "X-Robots-Tag": "noindex, nofollow" },

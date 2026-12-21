@@ -62,6 +62,7 @@ describe("runUrlAudit — abort on client disconnect", () => {
     const p = runUrlAudit({
       url: "https://icjia.illinois.gov/a.pdf",
       privileged: false,
+      caller: { key: "198.51.100.1" },
       res,
       eventType: "analyze-url",
     });
@@ -89,6 +90,7 @@ describe("runUrlAudit — abort on client disconnect", () => {
     await runUrlAudit({
       url: "https://icjia.illinois.gov/a.pdf",
       privileged: false,
+      caller: { key: "198.51.100.1" },
       res,
       eventType: "audit-url",
     });

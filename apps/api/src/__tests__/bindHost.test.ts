@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { resolveBindHost } from "../bindHost.js";
 
@@ -12,12 +14,14 @@ describe("resolveBindHost", () => {
     expect(resolveBindHost(true, "127.0.0.1")).toBe("127.0.0.1");
   });
 
-  it("binds all interfaces in development (undefined host)", () => {
-    // Dev must NOT force IPv4 loopback: the Nuxt dev proxy talks to
-    // `localhost:5103`, which resolves to ::1 first on some systems, so a
-    // 127.0.0.1-only bind would break the dev proxy intermittently. Dev runs
-    // on a laptop where binding all interfaces is a non-issue.
-    expect(resolveBindHost(false, "127.0.0.1")).toBeUndefined();
+  it("binds loopback in development too, whatever production is set to", () => {
+    // It bound every interface until 2026-12-21, which put a developer's API
+    // on the local network. The Nuxt dev proxy names 127.0.0.1, so it needs
+    // nothing wider.
+    expect(resolveBindHost(false, "127.0.0.1")).toBe("127.0.0.1");
+    expect(resolveBindHost(false, "0.0.0.0")).toBe("127.0.0.1");
+    const nuxt = readFileSync(join(__dirname, "../../../web/nuxt.config.ts"), "utf8");
+    expect(nuxt).toContain("proxy: { to: `http://127.0.0.1:${DEPLOY.API_PORT}/api/**` }");
   });
 
   it("passes through whatever loopback value is configured", () => {

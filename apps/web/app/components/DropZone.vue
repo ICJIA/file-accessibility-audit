@@ -298,22 +298,25 @@ function processFiles(files: File[]) {
 
   const exts = uploadExtensions(uploadFlags.value);
   const isSupported = (f: File) => exts.some((ext) => f.name.toLowerCase().endsWith(ext));
-  const accepted = files.filter(isSupported);
+  const supported = files.filter(isSupported);
+  // One file over the limit no longer turns away the rest (2026-12-21).
+  const accepted = supported.filter((f) => f.size <= MAX_SIZE);
   if (accepted.length > 0 && accepted.length < files.length) {
     // A MIXED selection: the supported files carry on, and the rest are
     // named with the reason — the same specific advice a lone unsupported
     // file gets (convert a .doc; a CSV cannot be checked), or the plain
     // list of what can be.
     skippedFiles.value = files
-      .filter((f) => !isSupported(f))
+      .filter((f) => !accepted.includes(f))
       .map((f) => ({
         name: f.name,
-        reason:
-          unsupportedFormatHint(f.name) ||
-          `Not a supported file type. This tool checks ${uploadNounWithExts(uploadFlags.value)} files.`,
+        reason: isSupported(f)
+          ? "Larger than the 25 MB limit."
+          : unsupportedFormatHint(f.name) ||
+            `Not a supported file type. This tool checks ${uploadNounWithExts(uploadFlags.value)} files.`,
       }));
   }
-  if (accepted.length === 0) {
+  if (supported.length === 0) {
     // A legacy binary Office file (.doc/.xls/.ppt/.rtf) or a CSV gets
     // specific, actionable copy instead of the generic unsupported-formats
     // list — the two say different things, because converting a .doc is the
@@ -323,9 +326,8 @@ function processFiles(files: File[]) {
     return;
   }
 
-  const oversized = accepted.filter((f) => f.size > MAX_SIZE);
-  if (oversized.length) {
-    validationError.value = `${oversized.map((f) => f.name).join(", ")} exceed${oversized.length === 1 ? "s" : ""} the 25 MB limit`;
+  if (accepted.length === 0) {
+    validationError.value = `${supported.map((f) => f.name).join(", ")} exceed${supported.length === 1 ? "s" : ""} the 25 MB limit`;
     return;
   }
 
@@ -335,8 +337,10 @@ function processFiles(files: File[]) {
     return;
   }
 
-  // Single file with nothing staged → emit immediately (original behavior)
-  if (accepted.length === 1 && stagedFiles.value.length === 0) {
+  // Single file with nothing staged → emit immediately (original behavior).
+  // Not when a file was left out: starting replaces this box, and the notice
+  // that names the other file with it (2026-12-21).
+  if (accepted.length === 1 && stagedFiles.value.length === 0 && skippedFiles.value.length === 0) {
     // Non-null: the length check above guarantees index 0 exists.
     emit("file-selected", accepted[0]!);
     return;

@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "review-fixes-2026-12-21",
+    badge: "Fixed",
+    summary:
+      "A report printed or saved as a PDF from the dark theme is now readable, with every fix named. For a PDF with no tags, adding the tags is now the first fix.",
+    text: "A report printed or saved as a PDF from the dark theme is now readable, with every fix named. For a PDF with no tags, adding the tags is now the first fix. The headings, the file name and the counts used to print in white on white paper, and the names of the fixes were missing. Adding tags comes first because the other fixes are made on them. When you choose several files, one that cannot be checked, or is over 25 MB, is now named before anything starts, and the others carry on. A line in the technical report that says something is right no longer carries a cross. An empty file is called empty. A shared link that no longer works now shows a way back. And one visitor who sends many files at once can no longer keep others waiting for a place. No grade changes.",
+    linkText: "See the security reviews",
+    linkTo: "/security",
+    linkExternal: false,
+    date: "December 21, 2026",
+  },
+  {
     id: "security-record-2026-12-18",
     badge: "Changed",
     summary:
@@ -2019,9 +2030,7 @@ export const DEPLOY = {
    * proxies to 127.0.0.1, and no legitimate caller reaches the raw ports from
    * off-host (the fleet uses https://audit.icjia.app). This closes the
    * 2026-08-20 audit finding that the app listened on 0.0.0.0 behind only the
-   * host firewall. Development is unaffected: it binds all interfaces (see
-   * resolveBindHost) so the Nuxt dev proxy's localhost/::1 target still
-   * resolves.
+   * host firewall. Development always binds 127.0.0.1 (see resolveBindHost).
    *
    * The API reads this directly; the web (Nitro) reads it as the HOST env var
    * set in ecosystem.config.cjs — both must agree, pinned by a test.
@@ -3890,6 +3899,21 @@ export const ANALYZE_JOB = {
    * SAFE TO CHANGE: Yes — worst-case memory is this × MAX_FILE_SIZE_MB.
    */
   MAX_UNFINISHED_JOBS: 16,
+
+  /**
+   * How many of those places ONE caller may have (services/jobShare.ts). One
+   * more is answered 429 + Retry-After before its body is read. The page
+   * sends two files of a batch at a time, so a visitor uses two.
+   *
+   * Why (2026-12-21): one address could hold all 16 with a small slow PDF,
+   * inside every rate limit, and other visitors were turned away.
+   *
+   * SAFE TO CHANGE: Yes. It is what one caller can have in the analysis line
+   * (ANALYSIS.MAX_RUNNING_PER_CALLER + MAX_QUEUED_PER_CALLER), so a job never
+   * waits outside the line because of its own caller. Keep it under half of
+   * MAX_UNFINISHED_JOBS. The service token is not limited by it.
+   */
+  MAX_UNFINISHED_JOBS_PER_CALLER: 7,
 
   /**
    * How long a JOB keeps retrying when the analysis line is full

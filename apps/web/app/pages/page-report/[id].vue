@@ -21,6 +21,12 @@
              and a page whose outline starts at level 2 has no top. -->
         <h1 class="text-xl font-semibold text-[var(--status-error)] mb-2">Report Not Available</h1>
         <p class="text-[var(--text-muted)] text-sm">{{ errorMessage }}</p>
+        <p class="text-[var(--text-muted)] text-sm mt-2">
+          If someone sent you this link, ask them for a new one.
+        </p>
+        <p class="mt-6">
+          <NuxtLink to="/" class="pk-btn pk-btn-brand">Go to the home page</NuxtLink>
+        </p>
       </div>
 
       <!-- Report -->

@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.199.4] - 2026-12-21
+
+### Fixed
+
+- **Fixes from a whole-app review: fair places in line, readable printouts, honest deploys.** A review of the whole app by attack, by use and by reading. Fixed for readers: a report printed from the dark theme is readable and names every fix; adding tags is the first fix for a PDF that has none; a file left out of a selection is named before anything starts, and one file over 25 MB no longer turns away the rest; a line that says something is right no longer carries a cross; an empty file is called empty; a missing shared report shows a way back; Start over returns to the Simple view and to the upload box. Fixed for the service: one address can hold at most 7 of the 16 unfinished audit jobs; documents fetched by URL count in the memory budget; a rollback also asks whether the previous version can audit; the nginx check repeats its FIXED message until it is accepted; the retention sweep repeats a database checkpoint that was held up; the CI test summary counts tests again; deploy logs are deleted after 30 days (policy v1.36). No score moves.
+
+### Notes
+
+- Tests 6,825 across 392 files (API 3,797 · Web 2,824 · CLI 204).
+
 ## [1.199.3] - 2026-12-19
 
 ### Changed

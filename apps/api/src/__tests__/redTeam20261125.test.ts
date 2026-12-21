@@ -43,7 +43,8 @@ describe("the withdrawal — link checks are for approved hosts only", () => {
       "validateUrl: privileged ? validateUrlPublic : validateUrlForFetch,",
     );
     const route = src("routes/analyze-url.ts");
-    expect(route).toContain('runUrlAudit({ url, privileged, res, eventType: "analyze-url" })');
+    expect(route).toContain("const privileged = isPrivilegedRequest(req);");
+    expect(route).toMatch(/runUrlAudit\(\{\s*url,\s*privileged,\s*caller: slotCaller\(req\),/);
   });
 
   it("nothing of the any-host path is left to switch back on by accident", () => {

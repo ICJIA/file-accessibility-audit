@@ -55,6 +55,9 @@ if [ "$_check_only" -eq 0 ] && [ -z "${REBUILD_LOG_FILE:-}" ]; then
   export REBUILD_LOG_FILE="$_log_dir/rebuild-$(date +%Y%m%dT%H%M%S).log"
   # Keep the newest 30 logs; prune older ones so the directory stays small.
   ls -1t "$_log_dir"/rebuild-*.log 2>/dev/null | tail -n +31 | xargs rm -f 2>/dev/null || true
+  # …and none older than 30 days: a log can hold lines of the API's own process
+  # log, which is kept about 14 days (2026-12-21; data policy § 7).
+  find "$_log_dir" -maxdepth 1 -name 'rebuild-*.log' -mtime +30 -delete 2>/dev/null || true
   exec > >(tee -a "$REBUILD_LOG_FILE") 2>&1
   echo "Full deploy log: $REBUILD_LOG_FILE"
 fi
@@ -329,8 +332,17 @@ _on_exit() {
       echo "  ${_unhealthy_summary:-The new version did not answer its health check.}"
       echo ""
       echo "  The new version (${_rolled_back_from:0:12}) was started and was not healthy, so"
-      echo "  the previous version (${_pre_pull_sha:0:12}) was put back and restarted. It"
-      echo "  answers both local health checks: the site is up, on the OLD version."
+      echo "  the previous version (${_pre_pull_sha:0:12}) was put back and restarted."
+      if [ -n "${_rollback_core_bad:-}" ]; then
+        echo ""
+        echo "  THE SITE STILL CANNOT CHECK DOCUMENTS. The previous version answers, but"
+        echo "  it reports the same kind of fault: not working: $_rollback_core_bad."
+        echo "  So the fault is on this SERVER, not in the release. Look there first:"
+        echo "      qpdf --version        (nothing? sudo apt install -y qpdf)"
+        echo "      curl -s $API_HEALTH_URL"
+      else
+        echo "  It passes the same checks: the site is up, on the OLD version."
+      fi
       echo ""
       echo "  What to do next:"
       echo "    - Find out why the new version failed. Everything this run printed,"
@@ -1312,6 +1324,31 @@ _rollback_deploy() {
   return 0
 }
 
+# Can the version that is running audit? Prints what is not working, or
+# nothing. A verdict that cannot be read is not a failure. One second look
+# before it says so: a qpdf probe that merely timed out on a busy server must
+# not undo a good release.
+_core_not_working() {
+  command -v curl > /dev/null 2>&1 || return 0
+  _cn_try=1
+  while :; do
+    curl -s -o /dev/null --max-time 90 "${API_HEALTH_URL%/health}/status" 2>/dev/null || true
+    _cn_body=$(curl -s --max-time 15 "$API_HEALTH_URL" 2>/dev/null || true)
+    _cn_list=$(printf '%s' "$_cn_body" | grep -o '"degraded":\[[^]]*\]' || true)
+    _cn_bad=""
+    for _cn in database qpdf; do
+      case "$_cn_list" in
+        *"\"$_cn\""*) _cn_bad="${_cn_bad:+$_cn_bad, }$_cn" ;;
+      esac
+    done
+    if [ -z "$_cn_bad" ] || [ "$_cn_try" -ge 2 ]; then break; fi
+    _cn_try=2
+    # A failed probe is remembered for a minute (STATUS.ENGINE_PROBE_FAILURE_TTL_MS).
+    sleep "${CORE_RECHECK_SECONDS:-65}"
+  done
+  printf '%s' "$_cn_bad"
+}
+
 echo ""
 _api_ok=1
 _web_ok=1
@@ -1339,14 +1376,7 @@ _core_ok=1
 _core_bad=""
 if [ "$_api_ok" -eq 1 ] && [ "$_web_ok" -eq 1 ] && command -v curl > /dev/null 2>&1; then
   printf "Checking that the new version can audit (database, qpdf)..."
-  curl -s -o /dev/null --max-time 90 "${API_HEALTH_URL%/health}/status" 2>/dev/null || true
-  _health_body=$(curl -s --max-time 15 "$API_HEALTH_URL" 2>/dev/null || true)
-  _degraded_list=$(printf '%s' "$_health_body" | grep -o '"degraded":\[[^]]*\]' || true)
-  for _core in database qpdf; do
-    case "$_degraded_list" in
-      *"\"$_core\""*) _core_bad="${_core_bad:+$_core_bad, }$_core" ;;
-    esac
-  done
+  _core_bad=$(_core_not_working)
   if [ -n "$_core_bad" ]; then
     _core_ok=0
     echo " NO: not working: $_core_bad."
@@ -1379,9 +1409,20 @@ if [ "$_api_ok" -eq 0 ] || [ "$_web_ok" -eq 0 ] || [ "$_core_ok" -eq 0 ]; then
   case "$_rollback_rc" in
     0)
       _stage="rolled-back"
-      # The previous version has just passed the gate: it is the known-good one.
-      mkdir -p "$_state_dir" 2>/dev/null || true
-      git rev-parse HEAD > "$_last_healthy_file" 2>/dev/null || true
+      # The same question the new version was asked (2026-12-21). If the
+      # previous version cannot audit either, the fault is on this server and
+      # not in the release: "the site is up" would be false, and this commit
+      # must not be recorded as a healthy deploy.
+      printf "Checking that the previous version can audit (database, qpdf)..."
+      _rollback_core_bad=$(_core_not_working)
+      if [ -n "$_rollback_core_bad" ]; then
+        echo " NO: not working: $_rollback_core_bad."
+      else
+        echo " yes."
+        # It has just passed the gate: it is the known-good one.
+        mkdir -p "$_state_dir" 2>/dev/null || true
+        git rev-parse HEAD > "$_last_healthy_file" 2>/dev/null || true
+      fi
       ;;
     1) _stage="unhealthy" ;;
     *) _stage="rollback-failed" ;;

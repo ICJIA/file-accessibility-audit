@@ -232,6 +232,7 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
         PATH: `${join(box, "bin")}:${process.env.PATH}`,
         REMEDIATION_ENABLED: "false",
         HEALTH_WAIT_SECONDS: "0",
+        CORE_RECHECK_SECONDS: "0",
         SMOKE_URL: "http://public.invalid",
         SMOKE_WAIT_SECONDS: "0",
         REBUILD_SNAPSHOT_DONE: "",
@@ -586,6 +587,24 @@ describe.skipIf(!hasBash || !hasGit)("rebuild.sh rehearsal (stand-in pm2 / pnpm 
     expect(readBox("home/deploy-logs/last-healthy-commit")).toBe(v1);
     // A broken version is never the one PM2 is told to bring back.
     expect(out).not.toContain("Saving PM2's process list");
+  }, 60_000);
+
+  // The previous version was asked only whether it answers (2026-12-21), so a
+  // server that had lost qpdf was told "the site is up, on the OLD version".
+  it("a rollback onto a version that cannot audit either says the fault is the server's", () => {
+    reset([v1, v2]);
+    writeFileSync(join(box, "core-down"), `${v1}\n${v2}\n`);
+    const { status, out } = run();
+    expect(status).toBe(1);
+    expect(head()).toBe(v1);
+    expect(out).toContain(
+      "Checking that the previous version can audit (database, qpdf)... NO: not working: qpdf.",
+    );
+    expect(out).toContain("THE SITE STILL CANNOT CHECK DOCUMENTS.");
+    expect(out).toContain("the fault is on this SERVER, not in the release");
+    expect(out).not.toContain("the site is up");
+    // …and it is not written down as a healthy deploy.
+    expect(existsSync(join(box, "home/deploy-logs/last-healthy-commit"))).toBe(false);
   }, 60_000);
 
   it("a healthy deploy says it checked, and an unreadable health body is not a failure", () => {

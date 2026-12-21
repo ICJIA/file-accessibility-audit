@@ -174,8 +174,12 @@ write_state() {
 
 if [ "$STATUS" -eq 0 ]; then
   if [ "$LAST_STATE" = "failed" ]; then
-    send_mail "FIXED: nginx's configuration loads again ($HOST_NAME)" \
-      "'nginx -t' passes again on $HOST_NAME as of $NOW_TEXT. Nothing more to do."
+    if ! send_mail "FIXED: nginx's configuration loads again ($HOST_NAME)" \
+      "'nginx -t' passes again on $HOST_NAME as of $NOW_TEXT. Nothing more to do."; then
+      # Not recorded as told, so the next run sends it again (2026-12-21).
+      echo "check-nginx-config.sh: nginx's configuration loads ($NOW_TEXT), but the FIXED message was not sent; the next run tries again." >&2
+      exit 0
+    fi
   fi
   write_state ok 0
   echo "check-nginx-config.sh: nginx's configuration loads ($NOW_TEXT)."

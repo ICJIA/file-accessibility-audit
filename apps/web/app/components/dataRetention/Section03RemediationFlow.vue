@@ -80,7 +80,7 @@ Client → HTTPS multipart upload (re-upload required by design)
   │
   ▼
 (success branch)
-[Move with-metadata.pdf → data/remediation/&lt;jobId&gt;.pdf (final, mode 0600)]
+[Move with-metadata.pdf → data/remediation/&lt;jobId&gt;/output.pdf (final, mode 0600)]
 [update job: status='complete', expires_at = NOW + 30 min]
 [Emit: 'output_ready']
   │

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { countsFrom } from "./testCounts";
 
 interface SuiteResult {
   name: string;
@@ -39,29 +40,11 @@ function runSuite(name: string, filter: string): Promise<SuiteResult> {
     });
 
     proc.on("close", (code) => {
-      // Parse vitest output for test counts. This is best-effort: the exit
-      // code is what actually determines pass/fail below, so if vitest ever
-      // changes its summary format and these regexes stop matching, we fall
-      // back to "n/a" counts instead of silently reporting a false 0.
-      const testsLine = output.match(/Tests\s+(\d+)\s+passed/);
-      const failedMatch = output.match(/Tests\s+(\d+)\s+failed/);
-      const filesLine = output.match(/Test Files\s+(\d+)\s+passed/);
-      const filesFailedMatch = output.match(/Test Files\s+(\d+)\s+failed/);
-
-      if (testsLine || failedMatch) {
-        result.passed = testsLine ? parseInt(testsLine[1], 10) : 0;
-        result.failed = failedMatch ? parseInt(failedMatch[1], 10) : 0;
-        result.total = result.passed + result.failed;
-      }
-
-      if (filesLine || filesFailedMatch) {
-        result.files =
-          (filesLine ? parseInt(filesLine[1], 10) : 0) +
-          (filesFailedMatch ? parseInt(filesFailedMatch[1], 10) : 0);
-      }
-
-      // Exit code is authoritative regardless of whether counts parsed.
-      result.ok = code === 0;
+      Object.assign(result, countsFrom(output));
+      // The exit code decides, with one addition (2026-12-21): a suite that
+      // reports no test at all has not passed. `pnpm --filter` exits 0 when
+      // it matches no package, so a renamed one would drop its whole suite.
+      result.ok = code === 0 && (result.passed ?? 0) > 0;
 
       resolve(result);
     });

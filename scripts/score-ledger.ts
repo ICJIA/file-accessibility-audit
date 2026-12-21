@@ -24,7 +24,7 @@
  * an accident.
  *
  * Two tiers, one file:
- *   - the 100 synthetic traps regenerate deterministically, so their rows
+ *   - the synthetic traps regenerate deterministically, so their rows
  *     are enforceable ANYWHERE, including CI (which runs this right after
  *     `pnpm synthetic-controls` rebuilds them);
  *   - the real corpus lives only on dev machines (controls/ is gitignored),

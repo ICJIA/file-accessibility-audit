@@ -423,7 +423,13 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
   the routes). The service token is `uncapped`; a call with no caller (CLI,
   repair worker) is not limited. Uploads held in memory are also counted in
   bytes per caller (`services/heldDocuments.ts`): a new upload route must
-  `holdDocument()` and release it in a `finally`.
+  `holdDocument()` and release it in a `finally`. The URL routes hold the maximum size
+  before they fetch and the real size after (`urlAuditPipeline.ts`, 2026-12-21).
+- **One caller may hold seven of the sixteen unfinished audit jobs**
+  (`services/jobShare.ts`, `ANALYZE_JOB.MAX_UNFINISHED_JOBS_PER_CALLER`,
+  2026-12-21): the share is taken before the upload is read and given back when
+  the audit ends. One address could take all sixteen and keep everyone else out.
+  The count lives in memory beside the jobs, never on them: a job has no owner.
 - **A Java tool must be told where its temp directory is.** veraPDF and
   OpenDataLoader write pieces of the PDF they read to `java.io.tmpdir`. Every
   spawn of one goes through `makeJavaTempDir()` / `javaOptionsWithTmpdir()` /
@@ -456,13 +462,13 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
 
 ## Deploy posture (production)
 
-- DigitalOcean droplet, Ubuntu 24.04 (shared with three other sites under the same nginx)
+- DigitalOcean droplet, Ubuntu 24.04 (shared with other sites under the same nginx)
 - Managed via Laravel Forge
 - Two PM2 apps: `file-audit-api` (port 5103, 768 MB cap) and
   `file-audit-web` (port 5102, 512 MB cap), defined in
   `ecosystem.config.cjs`
 - nginx reverse proxy in front
-- nginx is shared with three other sites and reads all of them as ONE
+- nginx is shared with other sites and reads all of them as ONE
   configuration: a line that does not load in any site's file stops this one
   (the outage of 2026-12-04). `/etc/systemd/system/nginx.service.d/restart.conf`
   makes systemd retry a failed start (`docs/runbook.md` § 6.1). It happened

@@ -6,6 +6,15 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.36 · 2026-12-21</strong> — From a review of the whole tool. The retention table
+        (§ 7) gains a row for the deploy logs, the output of the script that installs a new version.
+        They were kept by number only; they are now also deleted by age, after 30 days. A deleted
+        record is overwritten with zeros, and that overwrite is now tried again at every hourly
+        cleanup until it has reached the main database file: a cleanup that met another reader used
+        to count it as done. §§ 3 and 7 now give the real name of the folder a repaired PDF is held
+        in. Nothing new is collected. Tool v1.199.4.
+      </li>
+      <li>
         <strong>v1.35 · 2026-12-18</strong> — A change to how this page is laid out, not to what is
         kept. § 10 used to carry every security entry since v1.18.0, which had grown to four-fifths
         of this page. It now shows the newest entry and links to the

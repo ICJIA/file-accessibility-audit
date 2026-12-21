@@ -334,9 +334,11 @@
               <span>{{ finding }}</span>
             </template>
             <template v-else>
-              <span class="flex-shrink-0 mt-0.5 font-bold" :style="findingIconStyle(cat)">{{
-                findingIcon(cat)
-              }}</span>
+              <span
+                class="flex-shrink-0 mt-0.5 font-bold"
+                :style="findingIconStyle(cat, finding)"
+                >{{ findingMark(finding, cat.score).icon }}</span
+              >
               <span>{{ finding }}</span>
             </template>
           </li>
@@ -652,7 +654,7 @@ import {
   partitionCardFindings,
   isGuidanceFinding,
   isNeutralFinding,
-  categoryMark,
+  findingMark,
 } from "~/utils/findings";
 import { getWcagCriteria, getWcagMeta } from "~/utils/wcag";
 import type { PdfUaVerdict } from "@file-audit/shared";
@@ -822,11 +824,7 @@ function lostPoints(cat: CategoryResult): boolean {
   return typeof cat.score === "number" && cat.score < 100;
 }
 
-function findingIcon(cat: { score: number | null }): string {
-  return categoryMark(cat.score).icon;
-}
-
-function findingIconStyle(cat: { score: number | null }): Record<string, string> {
-  return { color: `var(--icon-${categoryMark(cat.score).tone})` };
+function findingIconStyle(cat: { score: number | null }, finding: string): Record<string, string> {
+  return { color: `var(--icon-${findingMark(finding, cat.score).tone})` };
 }
 </script>
