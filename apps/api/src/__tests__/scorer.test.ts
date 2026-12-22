@@ -2045,8 +2045,10 @@ describe("scoreTableMarkup edge cases", () => {
     });
     const pdfjs = makePdfjs();
     const result = scoreDocument(qpdf, pdfjs);
-    // 20 (some headers) + 20 (all rows) + 10 (all TH-bearing tables have scope) + 10 (no nesting) + 5 (caption always credited) + 10 (all consistent) + 5 (some assoc) = 80
-    expect(findCategory(result, "table_markup").score).toBe(80);
+    // Header points: 40 (presence) + 10 (association) + 5 (relationship) = 55,
+    // for the 1 table in 2 that has headers = 27 (each table counts, 2026-12-21).
+    // + 20 (all rows) + 10 (no nesting) + 5 (caption) + 10 (consistent) = 72
+    expect(findCategory(result, "table_markup").score).toBe(72);
   });
 
   it("inconsistent columns reduces score", () => {
