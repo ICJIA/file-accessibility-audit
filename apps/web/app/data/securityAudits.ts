@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.202.0",
+    meta: "Reviewed <strong>2026-12-22</strong> &middot; scope: the scoring of page-sized pictures in Word and PowerPoint, and a new unscored note about text lined up with tabs.",
+    body: [
+      {
+        kind: "p",
+        html: "No new security findings. This release changes what is graded in Word and PowerPoint files: scanned pages, and slides saved as pictures, are recognized as pictures of words. Word files also get a note, which takes no points, about text lined up in columns with tabs or spaces. Nothing about what the service receives, keeps or sends has changed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.201.1",
     meta: "Reviewed <strong>2026-12-22</strong> &middot; scope: the rounding of the table score in Office files, and the layout of the home page tiles.",
     body: [

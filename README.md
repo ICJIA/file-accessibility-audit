@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.201.1-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6879%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.202.0-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6900%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1435,7 +1435,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**6,879 tests** across 394 test files (API 3,853 · Web 2,822 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**6,900 tests** across 395 test files (API 3,868 · Web 2,828 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -1818,7 +1818,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 | `analyzeJobClient.test.ts` | 10 | The async-job web client (`analyzeWithProgress`/`resumeWithProgress`): step progress surfaced exactly as observed, resume after navigation, and a clean typed fallback (`AnalyzeJobUnsupportedError`) when the deployment lacks the job endpoint. |
 | `auditSession.test.ts` | 7 | The audit-survives-leaving store: `saveRunningAudit`/`saveFinishedAudit`/`readAuditSession`/`clearAuditSession` round-trip through the `SessionStore` seam, corrupt or missing state is tolerated, and nothing resurrects after a clear. |
 | `bestPracticesCore.test.ts` | 53 | The best-practices catalog's foundation: NOTHING throws on forged or stored payloads (/report/[id] renders stored JSON through SSR), every practice carries its basis fields, and naming a WCAG criterion REQUIRES linking it — the guard behind the standing rule. |
-| `bestPracticesOffice.test.ts` | 131 | The Word/PowerPoint/Excel catalog, one describe per practice — every fixture string copied VERBATIM from the analyzer's own findings, so a wording change breaks the match here instead of silently in production. Since v1.161.0 it covers `pptx-layout-grids`, the PowerPoint twin of Word's bare-grid row, including its era gate |
+| `bestPracticesOffice.test.ts` | 134 | The Word/PowerPoint/Excel catalog, one describe per practice — every fixture string copied VERBATIM from the analyzer's own findings, so a wording change breaks the match here instead of silently in production. Since v1.161.0 it covers `pptx-layout-grids`, the PowerPoint twin of Word's bare-grid row, including its era gate |
 | `bestPracticesPdf.test.ts` | 144 | The PDF catalog, one describe per practice, every emitted status exercised — including the divert-to-"Counted in your score" branches for practices promoted into the scored tier (DisplayDocTitle since 2026-09-01) and the era branches that still serve stored payloads. |
 | `bestPracticesSection.test.ts` | 31 | The Best Practices scorecard: never reads as an obligation, renders each status distinctly, a MET row never appears without the analyzer having said so, and the section self-hides when there is nothing to show. |
 | `bestPracticesVersionDrift.test.ts` | 21 | The catalog read against a YEAR-OLD payload: stored reports from older analyzers render safely through today's catalog — the drift that no verbatim-fixture test can catch, pinned deliberately. |
@@ -2247,7 +2247,7 @@ The releases where the service, or a new feature, was attacked on purpose; where
 Every other release has an entry too, including those that changed only wording, layout or how a document is graded.
 
 <!-- security-files:start -->
-- [v1.200 to v1.219](docs/security-reviews/v1.200-v1.219.md) — 3 entries, v1.201.1 down to v1.200.0
+- [v1.200 to v1.219](docs/security-reviews/v1.200-v1.219.md) — 4 entries, v1.202.0 down to v1.200.0
 - [v1.180 to v1.199](docs/security-reviews/v1.180-v1.199.md) — 47 entries, v1.199.4 down to v1.180.0
 - [v1.160 to v1.179](docs/security-reviews/v1.160-v1.179.md) — 47 entries, v1.179.0 down to v1.160.0
 - [v1.140 to v1.159](docs/security-reviews/v1.140-v1.159.md) — 37 entries, v1.159.0 down to v1.140.0

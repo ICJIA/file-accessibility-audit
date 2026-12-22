@@ -193,9 +193,9 @@
     <div class="stamp"><span class="lbl">Every number below was counted on</span><span class="date">DEC 22, 2026</span></div>
     <div class="statrow">
       <div class="stat"><div class="n good mono"><span data-live="audits_total">13,245</span></div><div class="l">documents checked for internal and external agencies (the same document checked again counts again) &mdash; the quick per-file check-up that has caught on beyond ICJIA: easier than SiteImprove, clearer than PAC. <span data-live="audits_30d">354</span> in the last 30 days</div></div>
-      <div class="stat"><div class="n good mono">6,879</div><div class="l">self-checks the software runs on itself before anything goes live &mdash; all must pass, or nothing ships</div><a class="statlink" href="#all-tests">How it&rsquo;s tested &rarr;</a></div>
+      <div class="stat"><div class="n good mono">6,900</div><div class="l">self-checks the software runs on itself before anything goes live &mdash; all must pass, or nothing ships</div><a class="statlink" href="#all-tests">How it&rsquo;s tested &rarr;</a></div>
       <div class="stat"><div class="n act mono">354 / 354</div><div class="l">trap documents built to fool it &mdash; every one judged correctly</div><a class="statlink" href="#all-traps">See all 354 &rarr;</a></div>
-      <div class="stat"><div class="n ext mono">1,206</div><div class="l">saved, dated, public changes over 42 weeks &mdash; every step on the record</div></div>
+      <div class="stat"><div class="n ext mono">1,207</div><div class="l">saved, dated, public changes over 42 weeks &mdash; every step on the record</div></div>
     </div>
   </section>
 
@@ -382,7 +382,7 @@
         <a class="tm-close" href="#top">&#10005; Close &mdash; back to the page</a>
       </div>
       <div class="tm-grid">
-        <div class="trapm testm"><div class="name">every change</div><div class="what">6,879 self-checks &mdash; every promise the software has ever made, re-tested from the top</div><span class="chip clean">EVERY CHANGE</span></div>
+        <div class="trapm testm"><div class="name">every change</div><div class="what">6,900 self-checks &mdash; every promise the software has ever made, re-tested from the top</div><span class="chip clean">EVERY CHANGE</span></div>
         <div class="trapm testm"><div class="name">every change</div><div class="what">The 354 trap documents &mdash; rebuilt from scratch and re-judged; every designed answer must come back right</div><span class="chip clean">EVERY CHANGE</span></div>
         <div class="trapm testm"><div class="name">every change</div><div class="what">The scoring invariant &mdash; the grade shown must always match the score computed; the one test that may never be removed</div><span class="chip clean">EVERY CHANGE</span></div>
         <div class="trapm testm"><div class="name">every change</div><div class="what">The golden score ledger &mdash; every control document&rsquo;s exact score and per-category verdict is pinned; no grade can move unless a person approves the movement in review</div><span class="chip clean">EVERY CHANGE</span></div>
@@ -493,8 +493,8 @@
 
   <section>
     <div class="kicker">the evolution &middot; march to december 2026</div>
-    <h2 class="display">Ten months. 1,206 commits. 374 versions.</h2>
-    <p class="lede">The numbers are high because documents are unpredictable, and every one of those changes is public. Since March this has grown from a single PDF check into a checker for four kinds of files, with <strong>292 saved changes in the last 30 days</strong> and a battery of self-checks grown from about 1,500 in June to 6,879 today.</p>
+    <h2 class="display">Ten months. 1,207 commits. 375 versions.</h2>
+    <p class="lede">The numbers are high because documents are unpredictable, and every one of those changes is public. Since March this has grown from a single PDF check into a checker for four kinds of files, with <strong>293 saved changes in the last 30 days</strong> and a battery of self-checks grown from about 1,500 in June to 6,900 today.</p>
     <div class="why">
       <h3>Why so many versions? Because no two documents are built alike.</h3>
       <p>Checking a file for accessibility is not a fixed list run from top to bottom. The same page can be stored a dozen different ways, depending on the program that made it, the version of that program, and what the author did along the way. A checker meets those differences one document at a time.</p>
@@ -513,14 +513,15 @@
        answers that badly. Add an entry whenever a release changes what a
        reader can see or how a grade is reached; skip pure fixes and internal
        work. build-brief warns when the newest entry falls too far behind. --><div class="timeline">
+      <div class="tl"><div class="ver mono">v1.202</div><div class="rail"><div class="dot"></div></div><div class="body"><b>Pictures of pages, in every format that can hold them</b><span>Scanned pages placed in Word, and presentations saved as pictures of their slides, used to pass when a single line was typed beside them. They are now scored as pictures of words, as PDFs already were. No document in the test set changed grade.</span></div></div>
       <div class="tl"><div class="ver mono">v1.196&ndash;199</div><div class="rail"><div class="dot"></div></div><div class="body"><b>A guided tour of your own report, and a security record you can find your way around</b><span>A short tour walks a reader through the report for the file they just uploaded. Reports read in plainer words: a pass says &ldquo;Passed the automated checks&rdquo; and that a person still needs to check it. The security log is sorted into two lists, reviews and fixes first.</span></div></div>
       <div class="tl"><div class="ver mono">v1.192</div><div class="rail"><div class="dot"></div></div><div class="body"><b>Reviewed from every side, and corrected</b><span>Seven independent reviews tried to break the service: its grading, its security, its privacy promises, its own website, its tests and the way it is run. Documents a screen reader cannot use were being graded A in several ways; each is now a trap document. Pieces of uploaded PDFs were being left in a shared folder; they no longer are. The findings and the fixes are in the security log.</span></div></div>
-      <div class="tl"><div class="ver mono">v1.188&ndash;191</div><div class="rail"><div class="dot"></div></div><div class="body"><b>Says where each thing to fix is</b><span>A report now names the page and the picture, the table and the cell, the slide, or the sheet and cell, with a small drawing of the table showing which cell to change. An author no longer has to hunt for what the report is describing.</span></div></div>
       <!-- Only the three newest steps show. Everything older sits in this
            <details>, closed, for a reader who wants it. When adding a step at
            the top, move the fourth one down into it: build-brief stops if more
            or fewer than three are outside. -->
       <details class="tl-more"><summary>Earlier steps, back to the first version</summary>
+      <div class="tl"><div class="ver mono">v1.188&ndash;191</div><div class="rail"><div class="dot"></div></div><div class="body"><b>Says where each thing to fix is</b><span>A report now names the page and the picture, the table and the cell, the slide, or the sheet and cell, with a small drawing of the table showing which cell to change. An author no longer has to hunt for what the report is describing.</span></div></div>
       <div class="tl"><div class="ver mono">v1.185&ndash;187</div><div class="rail"><div class="dot"></div></div><div class="body"><b>A way to write to us, and a count that is the same everywhere</b><span>Anyone can report a problem or ask for a feature from the site. The number of documents checked is read live and shows the same figure on the home page, this page and the status page.</span></div></div>
       <div class="tl"><div class="ver mono">v1.184</div><div class="rail"><div class="dot"></div></div><div class="body"><b>The data policy checked line by line, and a full security review</b><span>Every statement in the data-retention policy was checked against the software, and every limit it states now holds exactly. A security review of the whole service followed; every finding was fixed, each with a test. The site takes uploaded files only.</span></div></div>
       <div class="tl"><div class="ver mono">v1.176</div><div class="rail"><div class="dot"></div></div><div class="body"><b>More files at once, and a report to look at first</b><span>Up to 25 files can be checked in one go, with a summary table to download. A fixed file shows what changed since the last check, and a sample report shows what a report looks like before anything is uploaded.</span></div></div>
@@ -564,7 +565,7 @@
     <div class="checks">
       <div class="check"><div class="big">The recipe is public</div><p>Every line of code and every change is published on GitHub, for anyone to read &mdash; a kitchen that cooks with the door open.</p></div>
       <div class="check"><div class="big">Independent referee</div><p>veraPDF &mdash; the PDF industry's own validator &mdash; co-signs or contradicts every PDF report.</p></div>
-      <div class="check"><div class="big">6,879 self-checks</div><p>Before anything new goes live, the software re-runs every promise it has ever made &mdash; all 6,879 must pass. A single failure stops the release cold: fix it, then run the full battery again from the top. A few of those promises, in plain words:</p><ul>
+      <div class="check"><div class="big">6,900 self-checks</div><p>Before anything new goes live, the software re-runs every promise it has ever made &mdash; all 6,900 must pass. A single failure stops the release cold: fix it, then run the full battery again from the top. A few of those promises, in plain words:</p><ul>
 <li>A scanned page with no readable text must score zero &mdash; no partial credit for a picture of words.</li>
 <li>A file with no tables must never be graded on tables.</li>
 <li>The grade on screen and the grade in the downloaded report must match, digit for digit.</li>
@@ -572,7 +573,7 @@
 <li>A re-saved copy of a document must receive the identical grade, digit for digit.</li>
 <li>All 354 trap documents must still be judged correctly, every release.</li>
 </ul></div>
-      <div class="check"><div class="big">Public paper trail</div><p>374 version notes plus a plain-language security log written for records auditors &mdash; mistakes included.</p></div>
+      <div class="check"><div class="big">Public paper trail</div><p>375 version notes plus a plain-language security log written for records auditors &mdash; mistakes included.</p></div>
       <div class="check"><div class="big">The best analysis tools</div><p>Inside it runs qpdf and veraPDF &mdash; the accessibility field&rsquo;s own best-of-breed analysis tools, used every day by professional remediators and certified specialists worldwide &mdash; and it checks all 31 points of the Matterhorn Protocol, the PDF industry&rsquo;s official test model. One person assembled them; the world builds and checks them.</p></div>
       <div class="check"><div class="big">Free &amp; open source</div><p>No license, no subscription, no per-seat fee &mdash; run as many check-ups as you like, from any agency. And the whole thing is open source: the code can be read, copied, run on your own servers, and checked line by line. There is nothing to buy, and nothing hidden to sell.</p></div>
     </div>

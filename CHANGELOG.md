@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.202.0] - 2026-12-22
+
+### Changed
+
+- **Scans in Word and decks saved as pictures are scored as pictures of words.** Two kinds of file that passed are now found, and their grades go down. Word: a document made of page-sized pictures, with 100 characters of text or fewer for each, scores 0 for Text Extractability and names WCAG 1.1.1; one typed line beside a scan was enough for the report to say that the content is always available to assistive technology, 100/A. PowerPoint: the same when more than half of the slides are one picture covering the slide, with no title and nothing typed on it. PDF has had this rule since v1.192.0. A full-page picture in a document with real text, and a full-slide photograph with a title or any typed words, are not affected. Word: three or more lines lined up in three or more columns with tabs or spaces are pointed out and never scored, because the file does not say whether they are a table or a form. No score moved in the 466 documents already in the ledger. Traps 347-354, `docs/pictures-of-pages-and-typed-tables-fix.md`.
+
+### Notes
+
+- Tests 6,900 across 395 files (API 3,868 · Web 2,828 · CLI 204).
+
 ## [1.201.1] - 2026-12-22
 
 ### Fixed

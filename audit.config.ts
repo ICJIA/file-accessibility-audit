@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "pictures-of-pages-2026-12-22",
+    badge: "Changed",
+    summary:
+      "Scanned pages placed in a Word file, and presentations saved as pictures of their slides, are now recognized as pictures of words. Those files get a lower grade now.",
+    text: "Scanned pages placed in a Word file, and presentations saved as pictures of their slides, are now recognized as pictures of words. Those files get a lower grade now. A screen reader cannot read the words in a picture, and a short description cannot stand in for a whole page. PDF files have been checked this way for some time. Photographs, maps and charts in a document that has its own text are not affected, and neither is a full-slide photograph with a title. In Word, the report also points out text lined up in columns with the Tab key or the space bar, because it may be a table a screen reader cannot follow. That note does not change the grade. If a document you checked before gets a lower grade now, the document has not changed: the check has.",
+    linkText: "How scoring works",
+    linkTo: "/technical-details",
+    linkExternal: false,
+    date: "December 22, 2026",
+  },
+  {
     id: "hidden-content-2026-12-21",
     badge: "Fixed",
     summary:
