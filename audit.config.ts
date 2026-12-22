@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "hidden-content-2026-12-21",
+    badge: "Fixed",
+    summary:
+      "Word, PowerPoint and Excel files are no longer marked down for hidden content. Word files are no longer marked down for bold list items or large print.",
+    text: "Word, PowerPoint and Excel files are no longer marked down for hidden content. Word files are no longer marked down for bold list items or large print. A picture, a table or a note that the author has hidden is not shown to anyone and is not read by a screen reader, so it is now left out of the check, and the report says so. If you show it again, check the file again. In Word, bold items in a real list and bold sentences in a large-print document are no longer mistaken for headings typed by hand. A title typed in large bold text over its own section is still reported, because a screen reader does not announce it as a heading. If a document you checked before gets a higher grade now, the document has not changed: the check has.",
+    linkText: "How scoring works",
+    linkTo: "/technical-details",
+    linkExternal: false,
+    date: "December 21, 2026",
+  },
+  {
     id: "scoring-gaps-2026-12-21",
     badge: "Changed",
     summary:

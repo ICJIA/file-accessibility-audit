@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.201.0] - 2026-12-21
+
+### Fixed
+
+- **Hidden content is left out, and bold list items and large print are not headings.** Two gaps that marked good documents down are closed; no score moved in the 454 documents already in the ledger. Word, PowerPoint and Excel: hidden content (text formatted as Hidden, objects switched off in the Selection Pane) is left out of every check, and the report says so. It is shown to nobody and read by no screen reader, yet a hidden picture was graded D. A hidden slide title still counts as the title, and a Word document hidden from end to end is checked as it is. Word: an item with another item of the same list directly above or below it is not a heading typed by hand, and a line must be larger than the document's ordinary text to look like one, so bold sentences in a large-print notice are not headings. Numbered titles over their own text, and lines larger than the text, are still found. Traps 335-344, `docs/hidden-content-and-lookalike-headings-fix.md`.
+
+### Notes
+
+- Tests 6,856 across 394 files (API 3,830 · Web 2,822 · CLI 204).
+
 ## [1.200.0] - 2026-12-21
 
 ### Changed

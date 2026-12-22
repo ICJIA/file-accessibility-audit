@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.201.0",
+    meta: "Reviewed <strong>2026-12-21</strong> &middot; scope: the scoring of hidden content in Office files and of look-alike headings in Word.",
+    body: [
+      {
+        kind: "p",
+        html: "No new security findings. This release changes what is graded in Word, PowerPoint and Excel files: content the author has hidden is left out, and the report says so. A Word document that is hidden from end to end is still checked. Nothing about what the service receives, keeps or sends has changed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.200.0",
     meta: "Reviewed <strong>2026-12-21</strong> &middot; scope: the scoring of tables, lists and text color, and how the text of Office files is read.",
     body: [

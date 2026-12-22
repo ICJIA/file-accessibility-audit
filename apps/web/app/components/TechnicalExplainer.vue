@@ -1461,7 +1461,17 @@
               are structural. With no Heading styles anywhere, a single such paragraph is the
               document's title and is not scored; two or more are sections. In a document that has
               real headings, one such line above the first heading is a letterhead: it is reported
-              and not scored (v1.192.0).
+              and not scored (v1.192.0). An item with another item of the same list directly above
+              or below it is not a heading, and a line must be larger than the document's ordinary
+              text, so bold sentences in a large-print document are not headings (v1.201.0). A
+              numbered title over its own text still is.
+            </li>
+            <li>
+              <strong>Hidden content (Word, PowerPoint, Excel):</strong> text formatted as Hidden,
+              and objects switched off in the Selection Pane, are left out of every check, as hidden
+              slides, sheets, rows and columns already were; the report says so (v1.201.0). A hidden
+              slide title still counts as the slide's title. A Word document that is hidden from end
+              to end is checked as it is.
             </li>
           </ul>
         </div>
