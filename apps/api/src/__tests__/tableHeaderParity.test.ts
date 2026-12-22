@@ -319,4 +319,37 @@ describe("table-header parity — the same 1.3.1 failure scores the same in ever
       ).toBe(true);
     },
   );
+
+  // ONE BAD TABLE NEVER ROUNDS AWAY (2026-12-22, owner decision). From 110
+  // data tables up, one without a header row averaged 99.5 or more, which
+  // rounded to a clean 100 — so the report named a WCAG failure and graded
+  // the document 100/A.
+  const oneBadOf = (n: number) => Array.from({ length: n }, (_, i) => ({ headed: i > 0 }));
+
+  it.each(
+    (Object.keys(FORMATS) as Format[]).flatMap((fmt) =>
+      [109, 110, 111, 500].map((n) => [fmt, n] as const),
+    ),
+  )("%s: one unheadered table among %i scores 99, and the document is not an A", (fmt, n) => {
+    const r = run(fmt, oneBadOf(n));
+    expect(tableCat(r).score).toBe(99);
+    expect(tableCat(r).severity).toBe("Minor");
+    expect(r.overallScore).toBe(89);
+    expect(r.grade).toBe("B");
+    expect(r.conformance.failures.some((f) => f.category === "table_markup")).toBe(true);
+  });
+
+  it.each(Object.keys(FORMATS) as Format[])("%s: 500 headed tables still score 100", (fmt) => {
+    const r = run(
+      fmt,
+      Array.from({ length: 500 }, () => ({ headed: true })),
+    );
+    expect(tableCat(r).score).toBe(100);
+  });
+
+  it.each(OFFICE)("%s: a share below 99 is the same average as before", (fmt) => {
+    // The ceiling is the whole change: 1 of 2 is still 73, 1 of 10 still 95.
+    expect(tableCat(run(fmt, oneBadOf(2))).score).toBe(73);
+    expect(tableCat(run(fmt, oneBadOf(10))).score).toBe(95);
+  });
 });

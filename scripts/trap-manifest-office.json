@@ -1,5 +1,5 @@
 {
-  "count": 158,
+  "count": 160,
   "generated": "2026-12-22",
   "items": [
     {
@@ -793,6 +793,16 @@
       "file": "synthetic-344-docx-large-print-with-typed-titles-twin.docx",
       "label": "Word: the same notice with those lines larger than the text — still typed headings",
       "chip": "caught"
+    },
+    {
+      "file": "synthetic-345-docx-one-bad-table-among-120.docx",
+      "label": "Word: one table without a header row among 120 — no longer rounded up to 100",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-346-docx-120-good-tables-twin.docx",
+      "label": "Word: the same 120 tables, all with header rows",
+      "chip": "held"
     }
   ]
 }

@@ -7,7 +7,7 @@ import { PPTX } from "#config";
 import {
   OVERWHELMED_HEADINGS_SCORE,
   TYPED_LIST_FLOOR,
-  UNHEADERED_DATA_TABLE_SCORE,
+  tableHeaderScore,
   VISUAL_HEADINGS_FOR_FAILURE,
   headingsOverwhelmed,
   overwhelmedHeadingsFinding,
@@ -648,9 +648,10 @@ function scorePptxTableMarkup(a: PptxAnalysis): CategoryResult {
   // strip is not a table that passed, and counting it as 100 diluted an
   // unheadered table beside it from Moderate to Minor.
   const dataTables = a.tables.filter(isDataTable);
-  const perTable = dataTables.map((t) => (t.hasHeaderRow ? 100 : UNHEADERED_DATA_TABLE_SCORE));
-  const score =
-    perTable.length === 0 ? 100 : Math.round(perTable.reduce((x, y) => x + y, 0) / perTable.length);
+  const score = tableHeaderScore(
+    dataTables.filter((t) => t.hasHeaderRow).length,
+    dataTables.length,
+  );
   const findings = [
     fd("pptx.table_markup.tables_found", {
       count: a.tables.length,

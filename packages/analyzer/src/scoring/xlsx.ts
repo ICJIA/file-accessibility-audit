@@ -6,7 +6,7 @@
 import { XLSX } from "#config";
 import {
   MAX_PLACE_CELLS,
-  UNHEADERED_DATA_TABLE_SCORE,
+  tableHeaderScore,
   officeAction,
   officePlaceLine,
   shareScore,
@@ -405,10 +405,8 @@ function scoreXlsxTableMarkup(a: XlsxAnalysis): CategoryResult {
     // a single-column list is not a table that passed. This subtracted 30
     // PER TABLE, so one headerless table read as Minor (70 — a grade the
     // same table could not reach in any other format) and four read as zero.
-    const perTable = a.tables
-      .filter((t) => (t.columnCount ?? 2) >= 2)
-      .map((t) => (t.hasHeaderRow ? 100 : UNHEADERED_DATA_TABLE_SCORE));
-    score = Math.round(perTable.reduce((x, y) => x + y, 0) / perTable.length);
+    const multiColumn = a.tables.filter((t) => (t.columnCount ?? 2) >= 2).length;
+    score = tableHeaderScore(multiColumn - headerless.length, multiColumn);
     findings.push(
       fd("xlsx.table_markup.no_header_row", {
         count: headerless.length,

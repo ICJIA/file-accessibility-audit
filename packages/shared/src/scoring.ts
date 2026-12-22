@@ -611,6 +611,24 @@ export function scoreCapReason(
 // ---------------------------------------------------------------------------
 export const UNHEADERED_DATA_TABLE_SCORE = 45;
 
+/**
+ * The table score Word, PowerPoint and Excel share: the average over data
+ * tables, 100 with a header row and UNHEADERED_DATA_TABLE_SCORE without.
+ *
+ * Never 100 while any table fails (2026-12-22, owner decision). From 110
+ * tables up, one bad table averaged 99.5 or more and rounded to 100, so a
+ * report named the failure and still graded the document 100/A. The PDF rubric
+ * floors its share and was not affected. Every average below 99.5 is
+ * unchanged.
+ */
+export function tableHeaderScore(withHeaderRow: number, dataTables: number): number {
+  if (!(dataTables > 0)) return 100;
+  const failing = dataTables - withHeaderRow;
+  if (failing <= 0) return 100;
+  const sum = withHeaderRow * 100 + failing * UNHEADERED_DATA_TABLE_SCORE;
+  return Math.min(99, Math.round(sum / dataTables));
+}
+
 // ---------------------------------------------------------------------------
 // ONE IS A TITLE — the threshold for "no heading markup" in every format
 // ---------------------------------------------------------------------------

@@ -7,7 +7,7 @@ import { DOCX } from "#config";
 import {
   OVERWHELMED_HEADINGS_SCORE,
   TYPED_LIST_FLOOR,
-  UNHEADERED_DATA_TABLE_SCORE,
+  tableHeaderScore,
   VISUAL_HEADINGS_FOR_FAILURE,
   headingsOverwhelmed,
   overwhelmedHeadingsFinding,
@@ -680,9 +680,10 @@ function scoreDocxTables(a: DocxAnalysis): CategoryResult {
   // its data tables; averaging over every table here counted a layout grid
   // as a passing 100, so one beside an unheadered data table diluted that
   // table from Moderate (45) to Minor (73).
-  const perTable = dataTables.map((t) => (t.hasHeaderRow ? 100 : UNHEADERED_DATA_TABLE_SCORE));
-  const score =
-    perTable.length === 0 ? 100 : Math.round(perTable.reduce((x, y) => x + y, 0) / perTable.length);
+  const score = tableHeaderScore(
+    dataTables.filter((t) => t.hasHeaderRow).length,
+    dataTables.length,
+  );
   const noHeader = a.tables.filter(
     (t) => !t.hasHeaderRow && t.rowCount >= 2 && t.colCount >= 2 && t.looksLikeLayout !== true,
   ).length;

@@ -100,6 +100,17 @@
       "gradesChanged": 0,
       "gradeMoves": [],
       "ledgerSha256": "d64f460746972bfc16ead169ef77baadad35f594f145ba7dca7b4cdc384cd180"
+    },
+    {
+      "date": "2026-12-22",
+      "reason": "Owner decision of 2026-12-22: in Word, PowerPoint and Excel the table score never rounds up to 100 while any data table lacks a header row (from 110 tables up, one bad table did). No existing row moved. Two trap rows added: 345, one bad table among 120, scores 99 for tables and 89/B; 346, its twin with every header row marked, stays 100/A.",
+      "rows": 466,
+      "rowsAdded": 2,
+      "rowsRemoved": 0,
+      "rowsChanged": 0,
+      "gradesChanged": 0,
+      "gradeMoves": [],
+      "ledgerSha256": "d1c4dd55488e79be3927b524663f3f43b2a20cf1c79be1b36fd667c566a06ac1"
     }
   ]
 }

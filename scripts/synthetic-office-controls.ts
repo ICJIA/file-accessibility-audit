@@ -1156,6 +1156,15 @@ const cleared =
       ? null
       : `graded ${r.overallScore}/${r.grade}, not 100/A`;
   };
+/** A garden log of 120 small tables; `missing` of them have no header row. */
+const manyTablesDocx = (missing: number) =>
+  docx(
+    [
+      HEADING(1, "Garden Log"),
+      ...Array.from({ length: 120 }, (_, i) => P(BODY_TEXT) + docxTable(i >= missing)),
+    ].join(""),
+    { title: "Garden Log", styles: true },
+  );
 const allNamed =
   (...wanted: [sc: string, category: string][]): Sample["check"] =>
   (r) => {
@@ -4865,10 +4874,33 @@ const SAMPLES: Sample[] = [
     build: () => largePrintDocx(48),
     check: allNamed(["1.3.1", "heading_structure"]),
   },
+  {
+    file: "synthetic-345-docx-one-bad-table-among-120.docx",
+    truth:
+      "A log of 120 small tables, one of them without a header row. The average came to 99.5 and was rounded up, so the report named the failure and still gave 100/A. 1.3.1 must be named against table_markup, tables must score 99, and the document must not be an A.",
+    build: () => manyTablesDocx(1),
+    check: (r) => {
+      const c = r.categories.find((x) => x.id === "table_markup");
+      if (c?.score !== 99) return `table_markup ${c?.score}, not 99`;
+      return allNamed(["1.3.1", "table_markup"])(r);
+    },
+  },
+  {
+    file: "synthetic-346-docx-120-good-tables-twin.docx",
+    truth:
+      "The log of synthetic-345 with a header row on all 120 tables. Nothing is wrong, however many tables there are: nothing named, 100/A.",
+    build: () => manyTablesDocx(0),
+    check: cleared(),
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-345-docx-one-bad-table-among-120.docx",
+    good: "synthetic-346-docx-120-good-tables-twin.docx",
+    category: "table_markup",
+  },
   {
     bad: "synthetic-342-docx-numbered-section-titles.docx",
     good: "synthetic-341-docx-bold-list-items.docx",
@@ -5153,6 +5185,14 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   "synthetic-344-docx-large-print-with-typed-titles-twin.docx": {
     label: "Word: the same notice with those lines larger than the text — still typed headings",
     chip: "caught",
+  },
+  "synthetic-345-docx-one-bad-table-among-120.docx": {
+    label: "Word: one table without a header row among 120 — no longer rounded up to 100",
+    chip: "bug",
+  },
+  "synthetic-346-docx-120-good-tables-twin.docx": {
+    label: "Word: the same 120 tables, all with header rows",
+    chip: "held",
   },
   "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx": {
     label: "Word: a look-alike line after the first real heading — still scored",
