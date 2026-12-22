@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.200.0] - 2026-12-21
+
+### Changed
+
+- **Three scoring gaps closed: every PDF table counts, typed lists are found, a style's color is checked.** Three kinds of defect that passed are now found; some grades will go down. PDF: the points for table headers are shared out by how many data tables have them, so one table with headers among ten scores 50 (it scored 80, like nine among ten, which now scores 94). Word and PowerPoint: a list typed with the Tab key, or with a large dot, a square, a dash, a tick, an arrow and similar marks, is a typed list; a table of contents is not. Word: a text color set by a character style, a paragraph style or the document defaults is checked like one set on the text, and the report says that changing the style fixes every place it is used. Also fixed: Office text that looks like a number is read as it was written; a text of only "1." lost its full stop. One grade moved among 445 control documents (62/D to 59/F). Nine traps added (326-334). Details: docs/mixed-tables-typed-lists-and-style-color-fix.md.
+
+### Notes
+
+- Tests 6,838 across 393 files (API 3,810 · Web 2,824 · CLI 204).
+
 ## [1.199.4] - 2026-12-21
 
 ### Fixed

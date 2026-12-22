@@ -10,6 +10,7 @@ The technical record of the security review made for every release of the ICJIA 
 One file for every 20 minor versions, newest first. Inside a file the newest entry is first.
 
 <!-- security-files:start -->
+- [v1.200 to v1.219](v1.200-v1.219.md) — 1 entry, v1.200.0 down to v1.200.0
 - [v1.180 to v1.199](v1.180-v1.199.md) — 47 entries, v1.199.4 down to v1.180.0
 - [v1.160 to v1.179](v1.160-v1.179.md) — 47 entries, v1.179.0 down to v1.160.0
 - [v1.140 to v1.159](v1.140-v1.159.md) — 37 entries, v1.159.0 down to v1.140.0
