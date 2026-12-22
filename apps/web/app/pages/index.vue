@@ -887,9 +887,12 @@
         </p>
       </div>
 
+      <!-- Each tile spans two rows of this grid (subgrid): the big word, then the
+           rest. The bold headings in a row of tiles so start on one line even when
+           one big word wraps and its neighbor does not (2026-12-22, owner request). -->
       <div class="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12">
         <!-- Audit -->
-        <div class="pk-rule pt-4">
+        <div class="pk-rule pt-4 row-span-2 grid grid-rows-subgrid gap-y-0">
           <!-- "9" counts SCORED (weighed) categories — the basis llms.txt and
              MethodologyCard use: PDF 9, PowerPoint 9, Word 8, Excel 6 (7 until v1.175.0, when Sheet Names became reported-not-graded). The
              report additionally shows always-"Not Assessed" placeholder rows
@@ -899,20 +902,22 @@
           <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
             9
           </div>
-          <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            Areas checked in each document
-          </h3>
-          <p class="text-base text-[var(--text-muted)] leading-relaxed">
-            <!-- "Serious" was named here for a long time and the scorer has never
+          <div>
+            <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
+              Areas checked in each document
+            </h3>
+            <p class="text-base text-[var(--text-muted)] leading-relaxed">
+              <!-- "Serious" was named here for a long time and the scorer has never
                emitted it: the severities are Critical / Moderate / Minor. On a
                page whose job is telling staff what the grades mean, inventing a
                fourth level is the same class of error as the grade cap fixed. -->
-            Each document is checked in up to 9 areas, such as headings, image descriptions and
-            tables. Only <strong>WCAG 2.1 Level A/AA</strong> counts: the standard ADA Title II and
-            the Illinois IITAA require. Each problem is marked Critical, Moderate or Minor so you
-            know what to fix first, and the A–F grade is capped by the worst problem found, so a
-            document is never graded above its most serious problem.
-          </p>
+              Each document is checked in up to 9 areas, such as headings, image descriptions and
+              tables. Only <strong>WCAG 2.1 Level A/AA</strong> counts: the standard ADA Title II
+              and the Illinois IITAA require. Each problem is marked Critical, Moderate or Minor so
+              you know what to fix first, and the A–F grade is capped by the worst problem found, so
+              a document is never graded above its most serious problem.
+            </p>
+          </div>
         </div>
 
         <!-- Battle-tested (2026-12-19, user request; "In use" for one
@@ -925,106 +930,119 @@
              count of checks is the live one further down this grid, so no
              figure is written here to go stale. Repair is still described on
              /technical-details and offered on a PDF's report. -->
-        <div class="pk-rule pt-4" data-testid="tile-in-use">
+        <div
+          class="pk-rule pt-4 row-span-2 grid grid-rows-subgrid gap-y-0"
+          data-testid="tile-in-use"
+        >
           <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
             Battle-tested
           </div>
-          <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            Thousands of real documents, built in many different ways
-          </h3>
-          <p class="text-base text-[var(--text-muted)] leading-relaxed">
-            ICJIA and other agencies have run this checker thousands of times, on annual reports,
-            meeting agendas, slide decks and spreadsheets made in Word, PowerPoint, Excel, Acrobat,
-            InDesign and Canva. Each of those programs builds a file its own way. Every unusual file
-            that caught the checker out became a permanent test.
-            <NuxtLink
-              to="/trust"
-              :prefetch="false"
-              class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
-              data-testid="tile-trust-link"
-              >Why you can rely on it</NuxtLink
-            >
-          </p>
+          <div>
+            <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
+              Thousands of real documents, built in many different ways
+            </h3>
+            <p class="text-base text-[var(--text-muted)] leading-relaxed">
+              ICJIA and other agencies have run this checker thousands of times, on annual reports,
+              meeting agendas, slide decks and spreadsheets made in Word, PowerPoint, Excel,
+              Acrobat, InDesign and Canva. Each of those programs builds a file its own way. Every
+              unusual file that caught the checker out became a permanent test.
+              <NuxtLink
+                to="/trust"
+                :prefetch="false"
+                class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+                data-testid="tile-trust-link"
+                >Why you can rely on it</NuxtLink
+              >
+            </p>
+          </div>
         </div>
 
         <!-- Standards alignment -->
-        <div class="pk-rule pt-4">
+        <div class="pk-rule pt-4 row-span-2 grid grid-rows-subgrid gap-y-0">
           <!-- The headline was "PDF/UA" until 2026-12-18. PDF/UA is reported
              and never graded; the standard the grade measures is the one that
              belongs in type this size. -->
           <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
             WCAG AA 2.1
           </div>
-          <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            The standard the law names
-          </h3>
-          <p class="text-base text-[var(--text-muted)] leading-relaxed">
-            The grade measures WCAG 2.1 Level AA, which ADA Title II and the Illinois IITAA 2.1 both
-            require. The ADA Title II dates are April 26, 2027 for larger entities and 2028 for
-            smaller ones. A PDF is also checked against PDF/UA, the PDF industry's own standard;
-            that result is shown on the report and is not counted in the grade.
-          </p>
+          <div>
+            <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
+              The standard the law names
+            </h3>
+            <p class="text-base text-[var(--text-muted)] leading-relaxed">
+              The grade measures WCAG 2.1 Level AA, which ADA Title II and the Illinois IITAA 2.1
+              both require. The ADA Title II dates are April 26, 2027 for larger entities and 2028
+              for smaller ones. A PDF is also checked against PDF/UA, the PDF industry's own
+              standard; that result is shown on the report and is not counted in the grade.
+            </p>
+          </div>
         </div>
 
         <!-- Privacy -->
-        <div class="pk-rule pt-4">
+        <div class="pk-rule pt-4 row-span-2 grid grid-rows-subgrid gap-y-0">
           <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
             0
           </div>
-          <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            Files kept
-          </h3>
-          <p class="text-base text-[var(--text-muted)] leading-relaxed">
-            Your file is not kept. A file being checked is on the server for the seconds the check
-            takes. A repaired PDF is deleted when you download it, or after 30 minutes, and the
-            deletion is then checked, not assumed.
-          </p>
+          <div>
+            <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
+              Files kept
+            </h3>
+            <p class="text-base text-[var(--text-muted)] leading-relaxed">
+              Your file is not kept. A file being checked is on the server for the seconds the check
+              takes. A repaired PDF is deleted when you download it, or after 30 minutes, and the
+              deletion is then checked, not assumed.
+            </p>
+          </div>
         </div>
 
         <!-- No AI / no third-party -->
-        <div class="pk-rule pt-4">
+        <div class="pk-rule pt-4 row-span-2 grid grid-rows-subgrid gap-y-0">
           <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
             $0
           </div>
-          <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            No AI, no outside services, no fees
-          </h3>
-          <p class="text-base text-[var(--text-muted)] leading-relaxed">
-            Every check runs on this server. Your document is never sent to an AI service or to any
-            other company. The software behind the checks is open source, so nothing is charged per
-            document. Page views are counted by ICJIA's own self-hosted, cookie-free
-            <!-- :prefetch="false" — /data-retention is a ~600 KB chunk, and a
+          <div>
+            <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
+              No AI, no outside services, no fees
+            </h3>
+            <p class="text-base text-[var(--text-muted)] leading-relaxed">
+              Every check runs on this server. Your document is never sent to an AI service or to
+              any other company. The software behind the checks is open source, so nothing is
+              charged per document. Page views are counted by ICJIA's own self-hosted, cookie-free
+              <!-- :prefetch="false" — /data-retention is a ~600 KB chunk, and a
                link in a tile at the bottom of the home page is no reason to
                download it for every visitor. -->
-            <NuxtLink
-              to="/data-retention"
-              :prefetch="false"
-              class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
-              >Plausible</NuxtLink
-            >
-            — never document data.
-          </p>
+              <NuxtLink
+                to="/data-retention"
+                :prefetch="false"
+                class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+                >Plausible</NuxtLink
+              >
+              — never document data.
+            </p>
+          </div>
         </div>
 
         <!-- Open source / cost -->
-        <div class="pk-rule pt-4">
+        <div class="pk-rule pt-4 row-span-2 grid grid-rows-subgrid gap-y-0">
           <div class="pk-display font-black text-6xl sm:text-7xl text-[var(--text-heading)] mb-5">
             100%
           </div>
-          <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
-            Open source
-          </h3>
-          <p class="text-base text-[var(--text-muted)] leading-relaxed">
-            Every line of code is on
-            <a
-              href="https://github.com/ICJIA/file-accessibility-audit"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
-              >GitHub</a
-            >. Anyone can read it, check it, or run it on their own server. Built for state agencies
-            that need control over how their documents are checked.
-          </p>
+          <div>
+            <h3 class="tracking-normal text-lg font-semibold text-[var(--text-heading)] mb-2">
+              Open source
+            </h3>
+            <p class="text-base text-[var(--text-muted)] leading-relaxed">
+              Every line of code is on
+              <a
+                href="https://github.com/ICJIA/file-accessibility-audit"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="underline text-[var(--link)] hover:text-[var(--link-hover)]"
+                >GitHub</a
+              >. Anyone can read it, check it, or run it on their own server. Built for state
+              agencies that need control over how their documents are checked.
+            </p>
+          </div>
         </div>
 
         <!-- Use and testing: three more cells of this grid. -->
