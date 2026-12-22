@@ -2,7 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # ci/**: a commit goes to a branch like ci/next first, and to main once it
+    # has passed. main refuses a commit whose "CI passed" check is not green
+    # (docs/releasing.md, "Getting a commit onto main").
+    branches: [main, "ci/**"]
   pull_request:
 
 # Least privilege for the job token (2026-09-02 security pass). Nothing in
@@ -23,14 +26,22 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
+# Split into parallel jobs on 2026-12-22. One after another, the same checks
+# took 24 to 37 minutes; the slowest four each read the trap documents and
+# nothing else, so they now run side by side.
+#
+#   static, test ────────► e2e ──────────┐
+#   traps (pdf, office) ─► gates (four) ─┴─► CI passed
+#
+# The steps every job starts with are written once, in `static`, and reused by
+# YAML anchor (&name / *name), so each action is still pinned in one place.
 jobs:
-  test:
-    name: Lint, typecheck, build, test
+  static:
+    name: Lint, typecheck, build
     runs-on: ubuntu-latest
-    # A normal run takes 31 to 33 minutes (December 2026), and a slow runner is
-    # about 1.4 times slower, which is 46. Without a limit a hung
-    # step holds a runner for GitHub's default of 6 hours.
-    timeout-minutes: 60
+    # Without a limit a hung step holds a runner for GitHub's default of 6
+    # hours. Every limit here is several times the job's normal time.
+    timeout-minutes: 20
     steps:
       # Third-party actions are pinned to full commit SHAs, not moving tags
       # (2026-09-02 security pass): a tag like `v7` can be re-pointed at any
@@ -38,7 +49,8 @@ jobs:
       # trailing comment carries the human-readable version so Dependabot
       # (.github/dependabot.yml, `github-actions` ecosystem) can propose the
       # next pin when a new release appears.
-      - name: Checkout
+      - &checkout
+        name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # No `version:` here: the action reads the exact pnpm version from
@@ -46,16 +58,19 @@ jobs:
       # stopped reading the "pnpm" settings block in package.json and the
       # settings moved to pnpm-workspace.yaml). One pin, in one place, for
       # CI, the server and every contributor.
-      - name: Setup pnpm
+      - &pnpm
+        name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - name: Setup Node
+      - &node
+        name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: pnpm
 
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       # Known advisories in what production actually runs (2026-11-24). The
@@ -87,79 +102,9 @@ jobs:
       # fixture PDFs (its header documents the qpdf prerequisite). Java is
       # NOT needed — the remediation worker is mocked. ubuntu-latest's qpdf
       # is 11.x (JSON v2), which the parser explicitly supports alongside v1.
-      - name: Install qpdf
+      - &qpdf
+        name: Install qpdf
         run: sudo apt-get update -q && sudo apt-get install -y -q qpdf && qpdf --version
-
-      # The page-audit tests drive a real Chromium (the build puppeteer
-      # downloads). `pnpm install` fetches it as a side effect, which a cached
-      # store can skip; this makes it a named step with its own error.
-      - name: Install Chromium for puppeteer
-        run: pnpm --filter api exec puppeteer browsers install chrome
-
-      # Runs all three suites (api, web, cli) via scripts/test.ts.
-      #
-      # REQUIRE_TEST_TOOLS (2026-12-04): the tests that need Chromium or qpdf
-      # skip themselves on a machine without the tool. Here both are installed
-      # above, so a skip means this runner lost one — and the variable turns
-      # that skip into a failure instead of a green run with fewer tests
-      # (apps/api/src/__tests__/helpers/requiredTools.ts).
-      - name: Test
-        env:
-          REQUIRE_TEST_TOOLS: chromium,qpdf
-        run: pnpm test
-
-      # The adversarial trap battery: synthetic documents with designed
-      # truths, rebuilt from scratch and pushed through the real analyzer.
-      # A violated truth is a DEFECT — in a sample or in the checker — and
-      # fails the build, the same way it caught the whitespace-only-/Alt bug.
-      # Needs qpdf (installed above); veraPDF is optional and skipped here.
-      - name: Trap battery (synthetic PDF controls + twin orderings)
-        run: pnpm synthetic-controls
-
-      # The other three formats: hand-built .docx/.pptx/.xlsx traps with
-      # designed truths (bold-instead-of-Heading-1, alt panels never opened,
-      # unmarked header rows, "Sheet1"), plus their done-right twins and the
-      # same twin-ordering rule — the flawed twin must never outscore the
-      # correct one.
-      - name: Trap battery (synthetic Office controls)
-        run: pnpm synthetic-office-controls
-
-      # The golden score ledger: every control's exact score, grade, and
-      # per-category verdict is pinned in scripts/score-ledger.json. Any
-      # drift fails until a human re-blesses the ledger in the same commit —
-      # no score ever moves without a visible, deliberate decision. On CI
-      # only the regenerated traps are present; the real corpus rows
-      # verify on dev machines and are skipped (with a count) here.
-      - name: Score ledger (no score moves unblessed)
-        run: pnpm score-ledger
-
-      # The legal-basis gate (2026-08-29, the legal-only sweep): only WCAG
-      # 2.1 A/AA may move a score. Every scored category sitting below 100
-      # must have at least one failing WCAG criterion attributed to it in
-      # the conformance verdict — a deduction the report itself cannot tie
-      # to the law fails the build. This is the SiteImprove failure mode
-      # caught mechanically, forever.
-      - name: Legal basis (every point lost names the law it broke)
-        run: pnpm legal-basis
-
-      # Its converse (2026-08-31, after the WCAG audit of the Best practices
-      # catalog): nothing the law REQUIRES may be filed under "not scored".
-      # Where a best-practice row reads NOT MET on a document whose same
-      # category carries a failing WCAG criterion, a person must have
-      # recorded why the two are different defects. A new, unreviewed
-      # pairing fails the build. Under-scoring — telling an agency it is
-      # compliant when it is not — is the more damaging of the two errors,
-      # and until now nothing in CI could catch it.
-      - name: Best-practice basis (nothing required is filed as optional)
-        run: pnpm best-practice-basis
-
-      # Byte layout must never change a grade: every trap is rewritten by
-      # qpdf (new object order, new xref) and must grade identically, digit
-      # for digit. Plus determinism: sentinel traps audited 5x (2 serial +
-      # 3 concurrent) must return identical results — the v1.109 timeout
-      # class lived exactly here and nothing tested it.
-      - name: Re-save invariance + determinism
-        run: pnpm resave-invariance
 
       # Encoding invariance: ONE document re-emitted in every legal encoding
       # of the same meaning — attributes inline / behind a reference / as an
@@ -182,6 +127,150 @@ jobs:
       - name: Office encoding invariance (same meaning, every legal form)
         run: pnpm office-encoding-invariance
 
+  test:
+    name: Unit and integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+
+      # Written out, not reused: requiredTools.test.ts checks that both tools
+      # are installed before the Test step.
+      - name: Install qpdf
+        run: sudo apt-get update -q && sudo apt-get install -y -q qpdf && qpdf --version
+
+      # The page-audit tests drive a real Chromium (the build puppeteer
+      # downloads). `pnpm install` fetches it as a side effect, which a cached
+      # store can skip; this makes it a named step with its own error.
+      - &chromium
+        name: Install Chromium for puppeteer
+        run: pnpm --filter api exec puppeteer browsers install chrome
+
+      # The web tests read .nuxt/tsconfig.json, which the build used to leave
+      # behind when it ran earlier in the same job.
+      - name: Generate the Nuxt types
+        run: pnpm --filter web exec nuxt prepare
+
+      # Runs all three suites (api, web, cli) via scripts/test.ts.
+      #
+      # REQUIRE_TEST_TOOLS (2026-12-04): the tests that need Chromium or qpdf
+      # skip themselves on a machine without the tool. Here both are installed
+      # above, so a skip means this runner lost one — and the variable turns
+      # that skip into a failure instead of a green run with fewer tests
+      # (apps/api/src/__tests__/helpers/requiredTools.ts).
+      - name: Test
+        env:
+          REQUIRE_TEST_TOOLS: chromium,qpdf
+        run: pnpm test
+
+  # The adversarial trap battery: synthetic documents with designed
+  # truths, rebuilt from scratch and pushed through the real analyzer.
+  # A violated truth is a DEFECT — in a sample or in the checker — and
+  # fails the build, the same way it caught the whitespace-only-/Alt bug.
+  # Needs qpdf (installed above); veraPDF is optional and skipped here.
+  #
+  # The other three formats: hand-built .docx/.pptx/.xlsx traps with
+  # designed truths (bold-instead-of-Heading-1, alt panels never opened,
+  # unmarked header rows, "Sheet1"), plus their done-right twins and the
+  # same twin-ordering rule — the flawed twin must never outscore the
+  # correct one.
+  #
+  # The documents each battery builds are handed to the gates below. They hold
+  # invented data only.
+  traps:
+    name: Trap battery (${{ matrix.format }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - format: pdf
+            script: synthetic-controls
+          - format: office
+            script: synthetic-office-controls
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - *qpdf
+
+      - name: Trap battery
+        run: pnpm ${{ matrix.script }}
+
+      - name: Hand the documents to the gates
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: traps-${{ matrix.format }}
+          path: controls/synthetic-*
+          if-no-files-found: error
+          retention-days: 1
+
+  # Four gates over the same documents, side by side. All four finish even when
+  # one fails, so one run shows everything that is wrong.
+  #
+  # score-ledger
+  # The golden score ledger: every control's exact score, grade, and
+  # per-category verdict is pinned in scripts/score-ledger.json. Any
+  # drift fails until a human re-blesses the ledger in the same commit —
+  # no score ever moves without a visible, deliberate decision. On CI
+  # only the regenerated traps are present; the real corpus rows
+  # verify on dev machines and are skipped (with a count) here.
+  #
+  # legal-basis
+  # The legal-basis gate (2026-08-29, the legal-only sweep): only WCAG
+  # 2.1 A/AA may move a score. Every scored category sitting below 100
+  # must have at least one failing WCAG criterion attributed to it in
+  # the conformance verdict — a deduction the report itself cannot tie
+  # to the law fails the build. This is the SiteImprove failure mode
+  # caught mechanically, forever.
+  #
+  # best-practice-basis
+  # Its converse (2026-08-31, after the WCAG audit of the Best practices
+  # catalog): nothing the law REQUIRES may be filed under "not scored".
+  # Where a best-practice row reads NOT MET on a document whose same
+  # category carries a failing WCAG criterion, a person must have
+  # recorded why the two are different defects. A new, unreviewed
+  # pairing fails the build. Under-scoring — telling an agency it is
+  # compliant when it is not — is the more damaging of the two errors,
+  # and until now nothing in CI could catch it.
+  #
+  # resave-invariance
+  # Byte layout must never change a grade: every trap is rewritten by
+  # qpdf (new object order, new xref) and must grade identically, digit
+  # for digit. Plus determinism: sentinel traps audited 5x (2 serial +
+  # 3 concurrent) must return identical results — the v1.109 timeout
+  # class lived exactly here and nothing tested it.
+  gates:
+    name: Gate (${{ matrix.gate }})
+    needs: traps
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: [score-ledger, legal-basis, best-practice-basis, resave-invariance]
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - *qpdf
+
+      - name: Fetch the trap documents
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: traps-*
+          path: controls
+          merge-multiple: true
+
+      - name: Gate
+        run: pnpm ${{ matrix.gate }}
+
   # ---------------------------------------------------------------------
   # Browser smoke + accessibility check of the app itself (2026-11-24).
   #
@@ -192,9 +281,9 @@ jobs:
   # the grade, downloads the JSON export, and runs axe-core (WCAG 2.1 A/AA)
   # on every public page — see scripts/e2e-smoke.ts.
   #
-  # A separate job, after `test`: a red unit suite should not also spend a
-  # build here, and a browser flake must be tellable apart from a failing
-  # test at a glance.
+  # A separate job, after `static` and `test`: a red unit suite should not
+  # also spend a build here, and a browser flake must be tellable apart from a
+  # failing test at a glance.
   #
   # No new dependency: puppeteer and @axe-core/puppeteer are already
   # dependencies of apps/api. Chromium is the build puppeteer downloads; the
@@ -205,34 +294,40 @@ jobs:
   # ---------------------------------------------------------------------
   e2e:
     name: Browser smoke + accessibility (axe)
-    needs: test
+    needs: [static, test]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
       # The upload step audits a real PDF, which needs qpdf.
-      - name: Install qpdf
-        run: sudo apt-get update -q && sudo apt-get install -y -q qpdf && qpdf --version
-
-      - name: Install Chromium for puppeteer
-        run: pnpm --filter api exec puppeteer browsers install chrome
+      - *qpdf
+      - *chromium
 
       - name: Build
         run: pnpm build
 
       - name: Browser smoke + accessibility
         run: pnpm e2e
+
+  # The one check `main` requires (ruleset "require-ci-on-main"). Everything
+  # above must be listed in `needs`; ciWorkflow.test.ts fails when a job is not.
+  # `always()`, because GitHub counts a SKIPPED required check as passed: this
+  # job must run, and say no, when something before it failed or was cancelled.
+  passed:
+    name: CI passed
+    if: always()
+    needs: [static, test, traps, gates, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "static test traps gates e2e: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

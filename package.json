@@ -24,6 +24,7 @@
     "synthetic-controls": "tsx --tsconfig scripts/tsconfig.json scripts/synthetic-controls.ts",
     "verify-controls": "tsx --tsconfig scripts/tsconfig.json scripts/verify-controls.ts",
     "build-brief": "node scripts/build-brief.mjs",
+    "push-main": "bash scripts/push-main.sh",
     "score-ledger": "tsx --tsconfig scripts/tsconfig.json scripts/score-ledger.ts",
     "legal-basis": "tsx --tsconfig scripts/tsconfig.json scripts/legal-basis.ts",
     "best-practice-basis": "tsx --tsconfig scripts/tsconfig.json scripts/best-practice-basis.ts",

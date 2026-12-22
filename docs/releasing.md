@@ -25,8 +25,38 @@ pnpm release patch \
 pnpm lint && pnpm format:check && pnpm typecheck && pnpm build
 pnpm release --verify
 
-# 4. Commit, tag and push with the commands the script printed.
+# 4. Commit, tag and push with the commands the script printed
+#    (`pnpm push-main` waits for CI before it touches main).
 ```
+
+## Getting a commit onto main
+
+`main` refuses a commit until CI has passed on it (since 2026-12-22). A plain
+`git push origin main` of a new commit is rejected with "Required status check
+"CI passed" is expected". Use:
+
+```bash
+pnpm push-main
+```
+
+It pushes the commit to the branch `ci/next`, waits for CI there (about 10
+minutes), and then pushes the same commit to `main`. If CI fails, `main` is
+unchanged. A pull request works too: it can be merged once "CI passed" is green.
+
+Two rulesets protect `main` (GitHub → Settings → Rules → Rulesets):
+
+| Ruleset | What it does | Who can go around it |
+| --- | --- | --- |
+| `protect-main` | No deleting `main`, no force-push | Nobody |
+| `require-ci-on-main` | "CI passed" must be green on the commit | A repository administrator, when merging a **pull request** |
+
+**In an emergency** (production is broken and CI is stuck): open a pull request
+with the fix and merge it with "Bypass rules and merge". GitHub records it.
+CI still runs on `main` afterwards; look at the result.
+
+`CI passed` is one job that waits for all the others, so jobs can be renamed or
+added without touching the ruleset. `ciWorkflow.test.ts` fails when a job is not
+on its list.
 
 ## What it writes
 

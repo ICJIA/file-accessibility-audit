@@ -438,9 +438,9 @@ function main() {
   }
   if (!opts.tag) console.log(`  git tag -a v${version} -m ${quoted(tagMessage)}`);
   console.log(
-    "  git push origin main && git push origin v" +
+    "  pnpm push-main && git push origin v" +
       version +
-      "   # by hand — this script never pushes",
+      "   # by hand — waits for CI, then pushes main",
   );
   console.log("");
   console.log("Not done by this script:");

@@ -99,8 +99,8 @@ async function main() {
         return `REFUSED ${e?.code ?? ""}: ${String(e?.message ?? e).split("\n")[0]}`;
       }
     };
-    const sa = await answer(src);
-    const sb = await answer(out);
+    // Both at once (2026-12-22): two audits is what the service itself runs.
+    const [sa, sb] = await Promise.all([answer(src), answer(out)]);
     if (sa === sb) {
       held++;
       process.stdout.write(".");

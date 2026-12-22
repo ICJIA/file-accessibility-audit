@@ -111,9 +111,18 @@ re-learn them.
 - **New since the 2026-07 tooling pass:** `pnpm lint` (ESLint, whole
   repo) and `pnpm typecheck` (`apps/api` `tsc --noEmit` + `apps/web`
   `nuxt typecheck`) are both real scripts now, and CI
-  (`.github/workflows/ci.yml`) runs lint → typecheck → build → test
-  on every push/PR to `main`. Run `pnpm lint` and `pnpm typecheck`
+  (`.github/workflows/ci.yml`) runs them with every accuracy gate on every
+  push to `main` or `ci/**` and on every PR. Run `pnpm lint` and `pnpm typecheck`
   locally before pushing, same as `pnpm build`.
+
+### Pushing to main
+
+- **`git push origin main` is refused until CI has passed on that commit**
+  (ruleset `require-ci-on-main`, 2026-12-22). Use `pnpm push-main`: it runs CI
+  on `ci/next` first, about 10 minutes, then pushes the same commit to `main`.
+  Do not work around it. See `docs/releasing.md`.
+- CI is six jobs side by side; `CI passed` is the one the ruleset requires. A new
+  job goes in its `needs` list (`ciWorkflow.test.ts`).
 
 ### Path aliases
 

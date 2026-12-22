@@ -290,23 +290,73 @@ The audit history is then lost; the checker itself is not.
 A backup that has never been restored is a hope. Do this in **January and
 July**, and write the date and the result in the table below.
 
-Layer 1, on the server, against a scratch path — the live database is never
-touched:
+### Layer 1: the database, about 10 minutes
 
-- [ ] `ls -lt ../backups/` shows a snapshot from the last 24 hours.
-- [ ] `/status` shows the backup row as current, not stale.
-- [ ] `mkdir -m 700 ~/restore-drill` — a private scratch directory.
-- [ ] `./scripts/restore-db.sh ../backups/audit-<newest>.db.gz ~/restore-drill/audit.db`
-      finishes without an error and prints the snapshot's integrity result and
-      row count. (With a second argument the script restores to that path; the
-      API does not need to be stopped.)
-- [ ] The row count is close to the live one (`/status` shows it).
-- [ ] The script reported "Report-seal key restored from …" — the copy beside
-      the snapshots exists and can be put back.
-- [ ] `ls -l ../backups/report-seal.key` shows `-rw-------`.
-- [ ] `rm -rf ~/restore-drill` — it holds a copy of the database and the key.
+This restores last night's snapshot into a scratch folder. **The live database is
+never touched, and the site stays up**: do not stop the API. Paste one block at a
+time, in the same SSH session.
 
-Layer 2, in DigitalOcean:
+**1. Go to the checkout, and check there is room.** The restored copy is as big as
+the live database (847 MB on 2026-12-04). `Avail` must be well above the size shown.
+
+```bash
+ssh forge@audit.icjia.app
+cd ~/audit.icjia.app/file-accessibility-audit
+ls -lh apps/api/data/audit.db
+df -h ~
+```
+
+**2. Pick the newest snapshot.** Its date must be within the last 24 hours, and
+the key must show `-rw-------`.
+
+```bash
+SNAP="$(ls -t ../backups/audit-*.db.gz | head -1)"
+ls -l "$SNAP" ../backups/report-seal.key
+```
+
+**3. Restore it into a private scratch folder.** The second path is what keeps this
+away from the live database. Do not leave it out.
+
+```bash
+mkdir -m 700 ~/restore-drill
+./scripts/restore-db.sh "$SNAP" ~/restore-drill/audit.db
+```
+
+It worked if you see all three:
+
+- `"ok":true` and a number after `"auditLogRows":`
+- `Restored … -> /home/forge/restore-drill/audit.db`
+- `Report-seal key restored from …`
+
+The script ends with advice meant for a real restore (`pm2 start`, "the previous
+database is preserved"). Ignore it here.
+
+**4. Compare the count.** This counts the rows in the restored copy and in the live
+database, reading both without changing them. The live number should be the same or
+a little higher.
+
+```bash
+cd apps/api
+for db in ~/restore-drill/audit.db data/audit.db; do
+  node -e 'const D=require("better-sqlite3");const d=new D(process.argv[1],{readonly:true});console.log(process.argv[1],d.prepare("select count(*) n, max(created_at) newest from audit_log").get())' "$db"
+done
+cd ../..
+```
+
+**5. Delete the scratch copy.** It holds a copy of the database and the key.
+
+```bash
+rm -rf ~/restore-drill
+```
+
+**6. Write the date and the result in the table below.**
+
+**If something goes wrong:** nothing on the live site has changed. Delete the
+scratch folder (step 5), keep the error message, and take a fresh snapshot with
+`./scripts/backup-db.sh` before trying again. If a fresh one fails too, the
+backups are not working: that is urgent.
+
+### Layer 2: the whole server, in DigitalOcean
 
 - [ ] The droplet's Backups tab shows a backup from the last 24 hours.
 - [ ] Create a **new** droplet from the newest backup (never restore over the
@@ -323,7 +373,7 @@ Layer 2, in DigitalOcean:
 | Date | Layer 1 | Layer 2 | Notes |
 | --- | --- | --- | --- |
 | 2026-08-05 | Passed (development database: 68 rows in, 68 rows out, stale `-wal` set aside) | Not drilled | First drill |
-| | | | |
+| *Next* | Not yet run on the server | Not yet run | Put off by the owner on 2026-12-22; DigitalOcean backs up the whole server daily |
 
 Retention note (documented in the public data-retention policy, v1.3): only
 the `BACKUP_KEEP_COUNT` (5) newest snapshots are retained, so with nightly
