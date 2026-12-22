@@ -1306,10 +1306,11 @@
               text, or Excel tables still headed with its own default names ("Column1", "Column2").
               <strong>Word, PowerPoint and Excel:</strong> each data table whose header row is not
               marked scores 45 — exactly what a PDF table with no header cells scores — so the same
-              defect costs the same in every format. (In Word, either Table Design → Header Row or
-              Table Layout → Repeat Header Rows marks it. A Word table counts as layout when nothing
-              is drawn — borders switched off, or a table style that draws nothing — and as data
-              when borders are drawn on its cells.)
+              defect costs the same in every format. The scores are averaged over the data tables,
+              and the average is never rounded up to 100 while any of them fails (v1.201.1). (In
+              Word, either Table Design → Header Row or Table Layout → Repeat Header Rows marks it.
+              A Word table counts as layout when nothing is drawn — borders switched off, or a table
+              style that draws nothing — and as data when borders are drawn on its cells.)
             </p>
           </div>
           <div

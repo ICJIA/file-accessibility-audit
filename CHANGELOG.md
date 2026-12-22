@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.201.1] - 2026-12-22
+
+### Fixed
+
+- **One bad table no longer rounds up to 100, and the home page headings line up.** Word, PowerPoint and Excel: the table score is an average over data tables, and from 110 tables up a single table without a header row was rounded up to 100, so the report named the failure and still graded the document 100/A. The table score is now at most 99 while any data table fails, which makes such a document 89/B. PDF already rounded down. Every average below 99.5 is unchanged, and no score moved in the 464 documents already in the ledger. Traps 345-346. Home page: the bold headings under the large words in "What This Tool Does" now start on one line across each row, also when one large word wraps and the one beside it does not.
+
+### Notes
+
+- Tests 6,879 across 394 files (API 3,853 · Web 2,822 · CLI 204).
+
 ## [1.201.0] - 2026-12-21
 
 ### Fixed

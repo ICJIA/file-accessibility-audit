@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.201.1",
+    meta: "Reviewed <strong>2026-12-22</strong> &middot; scope: the rounding of the table score in Office files, and the layout of the home page tiles.",
+    body: [
+      {
+        kind: "p",
+        html: "No new security findings. This release corrects how the table score is rounded in Word, PowerPoint and Excel files, and lines up the headings on the home page. Nothing about what the service receives, keeps or sends has changed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.201.0",
     meta: "Reviewed <strong>2026-12-21</strong> &middot; scope: the scoring of hidden content in Office files and of look-alike headings in Word.",
     body: [
