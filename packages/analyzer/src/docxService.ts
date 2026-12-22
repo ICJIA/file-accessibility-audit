@@ -31,6 +31,7 @@ import {
   corePropertyText,
   drawingAltText,
   MANUAL_BULLET_RE,
+  textWithTabs,
   CONTRAST_MIN_NORMAL,
   CONTRAST_MIN_LARGE,
   normalizeHex,
@@ -131,7 +132,7 @@ export interface DocxAnalysis {
   contrast: {
     /** Runs with a fully resolved foreground + background color. */
     checkedRuns: number;
-    /** Runs whose color was `auto`/inherited and could not be resolved. */
+    /** Runs whose color is automatic, or may be a table style's. */
     unresolvedRuns: number;
     failing: Array<{
       text: string;
@@ -139,6 +140,8 @@ export interface DocxAnalysis {
       foreground: string;
       background: string;
       large: boolean;
+      /** The color comes from a style, not from the text itself. */
+      fromStyle?: boolean;
     }>;
   };
   paragraphCount: number;
@@ -209,6 +212,9 @@ interface StyleInfo {
    *  "Title" and "Subtitle" (by id or name). Their runs are large and bold by
    *  design and must never read as fake headings (2026-09-02). */
   structuralStyles: Set<string>;
+  /** Paragraph styles of a generated table of contents ("toc 1" … "toc 9",
+   *  "table of figures"). */
+  tocStyles: Set<string>;
   /** Run properties a paragraph style contributes to its runs, resolved
    *  through the basedOn chain: bold and size in half-points, null when the
    *  chain never sets them. */
@@ -238,6 +244,7 @@ function buildStyleInfo(stylesRoot: PONode | undefined): StyleInfo {
   const headingLevels = new Map<string, number>();
   const numberedStyles = new Set<string>();
   const structuralStyles = new Set<string>();
+  const tocStyles = new Set<string>();
   const styleRun = new Map<string, { bold: boolean | null; sizeHalfPt: number | null }>();
   const charStyleRun = new Map<string, { bold: boolean | null; sizeHalfPt: number | null }>();
   let defaultParagraphStyleId: string | null = null;
@@ -247,6 +254,7 @@ function buildStyleInfo(stylesRoot: PONode | undefined): StyleInfo {
       headingLevels,
       numberedStyles,
       structuralStyles,
+      tocStyles,
       styleRun,
       charStyleRun,
       defaultParagraphStyleId,
@@ -322,6 +330,12 @@ function buildStyleInfo(stylesRoot: PONode | undefined): StyleInfo {
     if (/^(title|subtitle)$/i.test(nameVal.trim()) || /^(Title|Subtitle)$/.test(styleId)) {
       structuralStyles.add(styleId);
     }
+    if (
+      /^(toc \d|table of figures)$/i.test(nameVal.trim()) ||
+      /^(TOC\d|TableofFigures)$/.test(styleId)
+    ) {
+      tocStyles.add(styleId);
+    }
 
     // Walk the basedOn chain (cycle-guarded) for outlineLvl, numbering, and
     // the run properties (bold, size) the style hands its runs.
@@ -366,6 +380,7 @@ function buildStyleInfo(stylesRoot: PONode | undefined): StyleInfo {
     headingLevels,
     numberedStyles,
     structuralStyles,
+    tocStyles,
     styleRun,
     charStyleRun,
     defaultParagraphStyleId,
@@ -1221,7 +1236,10 @@ function extractLists(paragraphs: PONode[], styleInfo: StyleInfo): DocxAnalysis[
     // hand-typed list — counting it as a manual bullet zeroed the list
     // category on properly structured policy documents.
     if (styleId && styleInfo.headingLevels.has(styleId)) return "text";
-    if (MANUAL_BULLET_RE.test(textOf(p))) return "manual";
+    // A table of contents is Word's own list of links: "1.<tab>Purpose<tab>3"
+    // on every line, typed by nobody.
+    if (styleId && styleInfo.tocStyles.has(styleId)) return "text";
+    if (MANUAL_BULLET_RE.test(textWithTabs(p))) return "manual";
     // Empty and image-only paragraphs are TRANSPARENT for the neighborhood
     // test below — a quick guide's screenshot between steps does not break
     // its numbered list.
@@ -1370,11 +1388,18 @@ type Background = string | "unknown" | null | undefined;
  *  w:basedOn: its run properties' highlight and shading (a character style,
  *  or a paragraph style's w:rPr) and its paragraph shading (w:pPr). */
 interface StyleBackground {
+  /** The nearest w:color the style or what it is based on sets; "unknown"
+   *  when the chain could not be followed (2026-12-21). */
+  color: PONode | "unknown" | undefined;
+  /** Hidden text (w:vanish): shown to nobody. */
+  hidden: boolean | undefined;
   highlight: Background;
   runShd: Background;
   paraShd: Background;
 }
 const NO_STYLE_BACKGROUND: StyleBackground = {
+  color: undefined,
+  hidden: undefined,
   highlight: undefined,
   runShd: undefined,
   paraShd: undefined,
@@ -1387,6 +1412,8 @@ interface StyleBackgrounds {
   /** styles.xml is present but could not be parsed: what a named style
    *  paints is unknown. */
   unreadable: boolean;
+  /** The w:color the document defaults set, if any. */
+  defaultColor: PONode | undefined;
 }
 
 /**
@@ -1438,6 +1465,9 @@ function buildStyleBackgrounds(
       if (!st) break;
       const rPr = firstChild(st, "rPr");
       const pPr = firstChild(st, "pPr");
+      if (out.color === undefined && rPr) out.color = firstChild(rPr, "color");
+      const vanish = rPr ? firstChild(rPr, "vanish") : undefined;
+      if (out.hidden === undefined && vanish) out.hidden = onOffEnabled(vanish);
       if (out.highlight === undefined) out.highlight = runHighlight(rPr);
       if (out.runShd === undefined) out.runShd = shdFill(rPr, schemeMap);
       if (out.paraShd === undefined) out.paraShd = shdFill(pPr, schemeMap);
@@ -1445,6 +1475,7 @@ function buildStyleBackgrounds(
       id = basedOn ? (attrOf(basedOn, "val") ?? "").trim() || undefined : undefined;
     }
     if (broken) {
+      if (out.color === undefined) out.color = "unknown";
       if (out.highlight === undefined) out.highlight = "unknown";
       if (out.runShd === undefined) out.runShd = "unknown";
       if (out.paraShd === undefined) out.paraShd = "unknown";
@@ -1452,7 +1483,11 @@ function buildStyleBackgrounds(
     memo.set(styleId, out);
     return out;
   };
-  return { of, defaultParagraphStyleId, unreadable };
+  const docDefaults = stylesRoot ? firstChild(stylesRoot, "docDefaults") : undefined;
+  const rPrDefault = docDefaults ? firstChild(docDefaults, "rPrDefault") : undefined;
+  const defaultRPr = rPrDefault ? firstChild(rPrDefault, "rPr") : undefined;
+  const defaultColor = defaultRPr ? firstChild(defaultRPr, "color") : undefined;
+  return { of, defaultParagraphStyleId, unreadable, defaultColor };
 }
 
 /** WCAG's large-text exemption (≥18 pt, or ≥14 pt bold) resolved the way
@@ -1527,12 +1562,38 @@ function extractContrast(
     const text = runOwnText(run).trim();
     if (!text) return;
     const rPr = firstChild(run, "rPr");
-    const colorNode = rPr ? firstChild(rPr, "color") : undefined;
+    const rStyleEl = rPr ? firstChild(rPr, "rStyle") : undefined;
+    const rStyleId = rStyleEl ? attrOf(rStyleEl, "val") : undefined;
+    const pStyleEl = pPr ? firstChild(pPr, "pStyle") : undefined;
+    const pStyleId = pStyleEl ? attrOf(pStyleEl, "val") : undefined;
+    const fromChar = styleBackgrounds?.of(rStyleId) ?? NO_STYLE_BACKGROUND;
+    const fromPara =
+      styleBackgrounds?.of(pStyleId ?? styleBackgrounds.defaultParagraphStyleId) ??
+      NO_STYLE_BACKGROUND;
+    // THE COLOR A STYLE SETS (2026-12-21, owner decision). Only the run's own
+    // color was read, so pale gray set in a style was "could not be resolved"
+    // and scored 100, where the same gray on the text itself scored 69/D. The
+    // order is Word's: the run, its character style, its paragraph style, the
+    // document defaults — each style through its basedOn chain.
+    const ownColor = rPr ? firstChild(rPr, "color") : undefined;
+    const styleColor = (): PONode | "unknown" | undefined => {
+      const ownVanish = rPr ? firstChild(rPr, "vanish") : undefined;
+      const hidden = ownVanish ? onOffEnabled(ownVanish) : (fromChar.hidden ?? fromPara.hidden);
+      if (hidden) return "unknown";
+      if (fromChar.color) return fromChar.color;
+      // A table style can color its cells' text, over the default paragraph
+      // style and the document defaults; which cells is not worked out here.
+      const isDefault = !pStyleId || pStyleId === styleBackgrounds?.defaultParagraphStyleId;
+      if (ctx.styledTable && (isDefault || !fromPara.color)) return "unknown";
+      return fromPara.color ?? styleBackgrounds?.defaultColor;
+    };
+    const inheritedColor = ownColor ? undefined : styleColor();
+    const colorNode = ownColor ?? (inheritedColor === "unknown" ? undefined : inheritedColor);
     // v1.95.0: explicit val first; else the THEME reference (themeColor +
     // tint/shade), resolved through word/theme/theme1.xml — most Word text
     // is theme-colored, and leaving it unresolved made the format's
-    // headline machine check mostly silent. val="auto" and style-inherited
-    // colors remain unresolved (honest: the effective color is unknown).
+    // headline machine check mostly silent. val="auto" remains unresolved
+    // (honest: Word picks the color when it draws the page).
     const explicitFg = colorNode ? normalizeHex(attrOf(colorNode, "val")) : null;
     const themeFg = colorNode
       ? resolveWordThemeColor(colorNode, schemeMap, "themeColor", "themeTint", "themeShade")
@@ -1549,14 +1610,6 @@ function extractContrast(
     // its character style's, else its paragraph style's (the first one that
     // SAYS anything — an explicit "none" stops the style's); see
     // buildStyleBackgrounds.
-    const rStyleEl = rPr ? firstChild(rPr, "rStyle") : undefined;
-    const rStyleId = rStyleEl ? attrOf(rStyleEl, "val") : undefined;
-    const pStyleEl = pPr ? firstChild(pPr, "pStyle") : undefined;
-    const pStyleId = pStyleEl ? attrOf(pStyleEl, "val") : undefined;
-    const fromChar = styleBackgrounds?.of(rStyleId) ?? NO_STYLE_BACKGROUND;
-    const fromPara =
-      styleBackgrounds?.of(pStyleId ?? styleBackgrounds.defaultParagraphStyleId) ??
-      NO_STYLE_BACKGROUND;
     const said = (...values: Background[]): Background => values.find((v) => v !== undefined);
     const stated =
       said(runHighlight(rPr), fromChar.highlight, fromPara.highlight) ??
@@ -1576,7 +1629,13 @@ function extractContrast(
     }
     checkedRuns++;
     const ratio = contrastRatio(fg, bg);
-    const large = isLargeRun(rPr, inheritedFor(pPr));
+    // Size and weight from the character style too, the way its color is.
+    const paraRun = inheritedFor(pPr);
+    const charRun = rStyleId ? styleInfo?.charStyleRun.get(rStyleId) : undefined;
+    const large = isLargeRun(rPr, {
+      bold: charRun?.bold ?? paraRun.bold,
+      sizeHalfPt: charRun?.sizeHalfPt ?? paraRun.sizeHalfPt,
+    });
     const min = large ? CONTRAST_MIN_LARGE : CONTRAST_MIN_NORMAL;
     if (ratio < min) {
       failing.push({
@@ -1585,6 +1644,7 @@ function extractContrast(
         foreground: `#${fg}`,
         background: `#${bg}`,
         large,
+        ...(ownColor ? {} : { fromStyle: true }),
       });
     }
   };

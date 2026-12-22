@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "scoring-gaps-2026-12-21",
+    badge: "Changed",
+    summary:
+      "Three kinds of problem that used to pass are now found: PDF tables without headers, lists typed by hand, and pale text in Word. Some grades may go down.",
+    text: "Three kinds of problem that used to pass are now found: PDF tables without headers, lists typed by hand, and pale text in Word. Some grades may go down. In a PDF, one table with headers no longer makes up for others that have none: every table counts. In Word and PowerPoint, a list typed with the Tab key, or with marks such as a large dot, a square, a dash or a tick, is now recognized as typed, so a screen reader does not announce it as a list. In Word, text that is too pale because of its style is now caught, and the report says how to change the style, which fixes every place it is used. If a document you checked before gets a lower grade now, the document has not changed: the check has.",
+    linkText: "How scoring works",
+    linkTo: "/technical-details",
+    linkExternal: false,
+    date: "December 21, 2026",
+  },
+  {
     id: "review-fixes-2026-12-21",
     badge: "Fixed",
     summary:

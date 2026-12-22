@@ -1094,13 +1094,14 @@
             Word, PowerPoint, and Excel all read text/fill colors directly from their XML, so
             contrast is machine-checked wherever a resolvable color pair is set — explicit colors,
             theme-based colors (all three formats since v1.95.0), and Excel's legacy indexed
-            palette. Word's and Excel's tints and shades are computed; in those two formats
-            style-inherited and automatic colors stay unresolved. PowerPoint text that sets no color
-            of its own is followed through its slide's layout and master text styles (since
-            v1.166.0), while a PowerPoint color shaded lighter or darker, or made see-through, is
-            left unassessed rather than guessed at. PDF's Color Contrast category, by contrast,
-            remains N/A pending rendered-page analysis — see "Color contrast" under Limitations
-            below.
+            palette. Word's and Excel's tints and shades are computed. A color set by a Word text
+            style is followed to the text that uses it (since v1.200.0); Word's automatic color, a
+            color a Word table style may set, and Excel's inherited and automatic colors stay
+            unresolved. PowerPoint text that sets no color of its own is followed through its
+            slide's layout and master text styles (since v1.166.0), while a PowerPoint color shaded
+            lighter or darker, or made see-through, is left unassessed rather than guessed at. PDF's
+            Color Contrast category, by contrast, remains N/A pending rendered-page analysis — see
+            "Color contrast" under Limitations below.
           </p>
         </div>
 
@@ -1290,23 +1291,25 @@
               <strong>a regular grid</strong> (consistent column counts after row/column-span
               accounting), and — <em>only</em> for tables whose headers run along more than one edge
               or contain spanned cells — a <code>/Scope</code> or <code>/Headers</code> association,
-              without which the header-to-data relationship cannot be determined. The report places
-              what it finds: each header cell without a Scope by page, table, row and column
-              (v1.188.0), and each table with no header cells or with rows of uneven width by page,
-              its number among the document's tables, its size and the rows that differ (v1.190.0)
-              &mdash; places only, never a score. Word, PowerPoint and Excel findings are placed the
-              same way, by what each program shows: the slide, or the sheet and cell; in Word, the
-              heading an item sits under; and the name of each picture or shape in the Selection
-              Pane (v1.191.0). <strong>Reported but never scored:</strong> missing
-              <code>/Scope</code> on plain one-header-row tables (the shape already answers the
-              question — a PDF/UA-only item), nested tables, captions, and — in every format —
-              header cells that hold no text, or Excel tables still headed with its own default
-              names ("Column1", "Column2"). <strong>Word, PowerPoint and Excel:</strong> each data
-              table whose header row is not marked scores 45 — exactly what a PDF table with no
-              header cells scores — so the same defect costs the same in every format. (In Word,
-              either Table Design → Header Row or Table Layout → Repeat Header Rows marks it. A Word
-              table counts as layout when nothing is drawn — borders switched off, or a table style
-              that draws nothing — and as data when borders are drawn on its cells.)
+              without which the header-to-data relationship cannot be determined. Every data table
+              counts: the points for headers are shared out by how many tables have them, so one
+              good table does not make up for the rest (since v1.200.0). The report places what it
+              finds: each header cell without a Scope by page, table, row and column (v1.188.0), and
+              each table with no header cells or with rows of uneven width by page, its number among
+              the document's tables, its size and the rows that differ (v1.190.0) &mdash; places
+              only, never a score. Word, PowerPoint and Excel findings are placed the same way, by
+              what each program shows: the slide, or the sheet and cell; in Word, the heading an
+              item sits under; and the name of each picture or shape in the Selection Pane
+              (v1.191.0). <strong>Reported but never scored:</strong> missing <code>/Scope</code> on
+              plain one-header-row tables (the shape already answers the question — a PDF/UA-only
+              item), nested tables, captions, and — in every format — header cells that hold no
+              text, or Excel tables still headed with its own default names ("Column1", "Column2").
+              <strong>Word, PowerPoint and Excel:</strong> each data table whose header row is not
+              marked scores 45 — exactly what a PDF table with no header cells scores — so the same
+              defect costs the same in every format. (In Word, either Table Design → Header Row or
+              Table Layout → Repeat Header Rows marks it. A Word table counts as layout when nothing
+              is drawn — borders switched off, or a table style that draws nothing — and as data
+              when borders are drawn on its cells.)
             </p>
           </div>
           <div

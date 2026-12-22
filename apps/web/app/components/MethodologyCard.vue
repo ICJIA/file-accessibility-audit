@@ -127,8 +127,8 @@ const libraries = computed(() =>
       (reading order, form fields) are always reported as Not Assessed and sit outside the weighted
       score; a category that simply doesn't apply to a given document (no tables, no images) counts
       as passing, so a document is never penalized for content it doesn't have. Unlike PDF, color
-      contrast is checked directly here, because Word stores explicit and theme colors. The score
-      tracks remediation progress; the WCAG 2.1 verdict above is the compliance answer.
+      contrast is checked directly here, because Word stores its text colors. The score tracks
+      remediation progress; the WCAG 2.1 verdict above is the compliance answer.
     </p>
     <p v-else-if="isPptx" class="text-xs text-[var(--text-muted)] leading-relaxed text-center">
       Nine categories are weighed against <strong>WCAG {{ wcag.version }} AA</strong> (the standard

@@ -872,12 +872,12 @@ function scoreDocxContrast(a: DocxAnalysis): CategoryResult {
         unresolvedRuns > 0
           ? fd("docx.color_contrast.colors_unresolved", {
               count: unresolvedRuns,
-            })`${unresolvedRuns} text run(s) use style-inherited or automatic colors that could not be resolved, so contrast could not be evaluated automatically — review manually. (Explicit and theme-based colors ARE resolved since v1.95.0.)`
+            })`${unresolvedRuns} text run(s) take a color that cannot be read from the file — Word's automatic color, or one a table style may set — so contrast could not be evaluated automatically — review manually. (Colors set on the text, by the theme, or by a text style ARE checked.)`
           : fd("docx.color_contrast.nothing_checkable")(
               "No text with a resolvable color (explicit or theme-based) was found to evaluate.",
             ),
       ],
-      "Text must contrast enough with its background (≥4.5:1 normal, ≥3:1 large). Word stores explicit and theme colors, so both are checked directly where they are set.",
+      "Text must contrast enough with its background (≥4.5:1 normal, ≥3:1 large). Word stores the color of text on the text itself, in the theme, or in a style, and each is checked.",
       [DOCX_HELP.contrast],
       unresolvedRuns > 0,
     );
@@ -893,7 +893,7 @@ function scoreDocxContrast(a: DocxAnalysis): CategoryResult {
     findings.push(
       fd("docx.color_contrast.some_colors_unresolved", {
         count: unresolvedRuns,
-      })`${unresolvedRuns} additional run(s) use inherited/theme colors that couldn't be resolved — review those manually.`,
+      })`${unresolvedRuns} additional run(s) take a color that cannot be read from the file (Word's automatic color, or one a table style may set) — review those manually.`,
     );
   }
   if (failing.length > 0) {
@@ -904,6 +904,15 @@ function scoreDocxContrast(a: DocxAnalysis): CategoryResult {
         "docx.color_contrast.lowest_ratio",
       )`Lowest contrast ${worst.ratio}:1 (${worst.foreground} on ${worst.background}). Needs ≥4.5:1 (≥3:1 for large text).`,
     );
+    const styled = failing.filter((f) => f.fromStyle).length;
+    if (styled > 0) {
+      findings.push(
+        fd("docx.color_contrast.color_from_style", {
+          count: styled,
+          total: failing.length,
+        })`Fix: ${styled} of the ${failing.length} low-contrast run(s) take their color from a style, so changing the style fixes every place it is used. In Word: click in the text → Home → Styles, where its style is highlighted → right-click the style → Modify → choose a darker font color.`,
+      );
+    }
   }
   return docxCategory(
     "color_contrast",
@@ -911,7 +920,7 @@ function scoreDocxContrast(a: DocxAnalysis): CategoryResult {
     DOCX.SCORING_WEIGHTS.color_contrast,
     clamp100(score),
     findings,
-    "Low-contrast text is hard to read for low-vision users. Word stores explicit and theme colors, so contrast is machine-checkable for .docx (unlike PDF).",
+    "Low-contrast text is hard to read for low-vision users. Word stores its text colors, so contrast is machine-checkable for .docx (unlike PDF).",
     [DOCX_HELP.contrast],
   );
 }

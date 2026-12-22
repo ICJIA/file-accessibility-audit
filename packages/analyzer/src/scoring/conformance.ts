@@ -1428,7 +1428,7 @@ export function evaluateDocxConformance(analysis: DocxAnalysis): ConformanceVerd
       name: "Contrast (Minimum)",
       level: "AA",
       reason:
-        "No text with a resolvable color was found (explicit and theme-based colors are both checked since v1.95.0; style-inherited and automatic colors are not), so contrast could not be evaluated.",
+        "No text with a resolvable color was found (colors set on the text, by the theme or by a text style are checked; Word's automatic color is not), so contrast could not be evaluated.",
       url: wcagUrl("1.4.3"),
     });
   }

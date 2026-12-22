@@ -1,5 +1,5 @@
 {
-  "blessed": "2026-12-08",
+  "blessed": "2026-12-22",
   "note": "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless --reason \"<why the scores moved>\"",
   "entries": {
     "10drug_arrests_1999-2008.pdf": {
@@ -996,15 +996,15 @@
       }
     },
     "Juvenile Justice System and Risk Factor Data 2007 Annual Report.pdf": {
-      "score": 62,
-      "grade": "D",
+      "score": 59,
+      "grade": "F",
       "categories": {
         "text_extractability": "100|No scored issues",
         "title_language": "0|Critical",
         "heading_structure": "60|Moderate",
         "alt_text": "6|Critical",
         "bookmarks": "100|No issues found",
-        "table_markup": "70|Minor",
+        "table_markup": "39|Critical",
         "color_contrast": "null|none",
         "link_quality": "100|No scored issues",
         "reading_order": "100|No scored issues",
@@ -1164,7 +1164,7 @@
         "heading_structure": "null|none",
         "alt_text": "null|none",
         "table_markup": "null|none",
-        "color_contrast": "null|none",
+        "color_contrast": "100|No issues found",
         "list_structure": "null|none",
         "link_quality": "100|No scored issues",
         "reading_order": "null|none",
@@ -4033,7 +4033,7 @@
         "heading_structure": "100|No issues found",
         "alt_text": "100|No issues found",
         "table_markup": "100|No issues found",
-        "color_contrast": "null|none",
+        "color_contrast": "100|No issues found",
         "list_structure": "null|none",
         "link_quality": "null|none",
         "reading_order": "null|none",
@@ -5909,6 +5909,70 @@
         "form_accessibility": "null|none"
       }
     },
+    "synthetic-326-one-table-of-ten-with-headers.pdf": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "50|Moderate",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-327-nine-tables-of-ten-with-headers-twin.pdf": {
+      "score": 89,
+      "grade": "B",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "null|none",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "94|Minor",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-328-docx-typed-bullets-and-tabs.docx": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "45|Moderate",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-329-docx-typed-numbers-and-tabs.docx": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "45|Moderate",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
     "synthetic-33-unnamed-layer.pdf": {
       "score": 100,
       "grade": "A",
@@ -5922,6 +5986,86 @@
         "color_contrast": "null|none",
         "link_quality": "null|none",
         "reading_order": "100|No scored issues",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-330-docx-contents-list-twin.docx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-331-docx-typed-list-with-other-bullets.docx": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "45|Moderate",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-332-pptx-typed-list-with-other-bullets.pptx": {
+      "score": 79,
+      "grade": "C",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "slide_titles": "100|No issues found",
+        "alt_text": "null|none",
+        "reading_order": "100|No issues found",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "45|Moderate",
+        "link_quality": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-333-docx-pale-text-set-by-a-style.docx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "0|Critical",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-334-docx-dark-text-set-by-a-style-twin.docx": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "100|No issues found",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
         "form_accessibility": "null|none"
       }
     },

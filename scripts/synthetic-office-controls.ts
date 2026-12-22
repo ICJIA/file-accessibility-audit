@@ -1048,6 +1048,35 @@ const LETTERHEAD_STYLE =
   `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:sz w:val="24"/></w:rPr></w:style>` +
   `<w:style w:type="paragraph" w:customStyle="1" w:styleId="LetterheadLine"><w:name w:val="Letterhead Line"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:b/><w:bCs/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>`;
 
+const TOOLS = ["Gloves", "Spades", "Watering cans", "Compost"];
+/** A list mark, a TAB, the words, hanging indent: a list typed with Tab. */
+const TYPED_TAB_P = (mark: string, text: string) =>
+  `<w:p><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:r><w:t>${mark}</w:t></w:r><w:r><w:tab/><w:t>${text}</w:t></w:r></w:p>`;
+const toolListDocx = (items: string[]) =>
+  docx([HEADING(1, "Garden Guide"), P(BODY_TEXT), ...items].join(""), {
+    title: "Garden Guide",
+    styles: true,
+  });
+const typedListCheck: Sample["check"] = (r) => {
+  const c = cat("list_structure")(r);
+  if (c?.score !== TYPED_LIST_FLOOR)
+    return `list_structure ${c?.score}, not ${TYPED_LIST_FLOOR} — the typed list was missed`;
+  if (!names(r, "1.3.1", "list_structure")) return "1.3.1 was not named";
+  return r.overallScore === 79 && r.grade === "C"
+    ? null
+    : `graded ${r.overallScore}/${r.grade}, not 79/C`;
+};
+const styledNoticeDocx = (color: string) =>
+  docx(
+    [HEADING(1, "Garden Notice"), ...[1, 2, 3].map(() => STYLED_P("NoticeText", BODY_TEXT))].join(
+      "",
+    ),
+    {
+      title: "Garden Notice",
+      stylesExtra: `<w:style w:type="paragraph" w:customStyle="1" w:styleId="NoticeText"><w:name w:val="Notice Text"/><w:rPr><w:color w:val="${color}"/></w:rPr></w:style>`,
+    },
+  );
+
 const SAMPLES: Sample[] = [
   {
     file: "synthetic-101-docx-bold-fake-headings.docx",
@@ -4565,10 +4594,113 @@ const SAMPLES: Sample[] = [
         : `graded ${r.overallScore}/${r.grade}, not 100/A`;
     },
   },
+  // ---- 2026-12-21: typed lists with a tab, other bullets, and a style's color ----
+  {
+    file: "synthetic-328-docx-typed-bullets-and-tabs.docx",
+    truth:
+      'Four list items typed by hand: a "•", a press of the Tab key, the words, with a hanging indent — on screen, exactly a bulleted list. Word keeps the tab as an element of its own, and the reader of the paragraph text left it out, so the line arrived as "•Gloves" and matched nothing: "No lists were found", 100/A, while the same list typed with a space scored 79/C. A list typed with a tab is a typed list: list_structure 45, 1.3.1 named, 79/C.',
+    build: () => toolListDocx(TOOLS.map((t) => TYPED_TAB_P("•", t))),
+    check: typedListCheck,
+  },
+  {
+    file: "synthetic-329-docx-typed-numbers-and-tabs.docx",
+    truth:
+      'The list of synthetic-328 numbered by hand: "1.", a tab, the words, with the number in a run of its own, as Word writes it when a tab follows. Two faults hid it: the lost tab, and the XML reader, which took a text of only "1." for the number 1 and dropped the full stop. list_structure 45, 1.3.1 named, 79/C.',
+    build: () => toolListDocx(TOOLS.map((t, i) => TYPED_TAB_P(`${i + 1}.`, t))),
+    check: typedListCheck,
+  },
+  {
+    file: "synthetic-330-docx-contents-list-twin.docx",
+    truth:
+      'A table of contents Word made: "1.", a tab, the section, a tab, the page number, each line in Word\'s own "toc 1" style. It has the very shape of synthetic-329 and nobody typed it. It must not be called a typed list: list_structure does not apply, nothing is named, 100/A.',
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Garden Guide"),
+          ...["Plots", "Fees", "Tools"].map(
+            (t, i) =>
+              `<w:p><w:pPr><w:pStyle w:val="TOC1"/><w:tabs><w:tab w:val="left" w:pos="440"/><w:tab w:val="right" w:leader="dot" w:pos="9350"/></w:tabs></w:pPr><w:r><w:t>${i + 1}.</w:t></w:r><w:r><w:tab/><w:t>${t}</w:t></w:r><w:r><w:tab/><w:t>${i + 2}</w:t></w:r></w:p>`,
+          ),
+          ...["Plots", "Fees", "Tools"].flatMap((t) => [HEADING(2, t), P(BODY_TEXT)]),
+        ].join(""),
+        {
+          title: "Garden Guide",
+          stylesExtra:
+            '<w:style w:type="paragraph" w:styleId="TOC1"><w:name w:val="toc 1"/></w:style>',
+        },
+      ),
+    check: (r) => {
+      const c = cat("list_structure")(r);
+      if (c && c.score !== null) return `list_structure ${c.score} for a table of contents`;
+      if (accused(r, "list_structure")) return "1.3.1 asserted against a table of contents";
+      return r.overallScore === 100 && r.grade === "A"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 100/A`;
+    },
+  },
+  {
+    file: "synthetic-331-docx-typed-list-with-other-bullets.docx",
+    truth:
+      "A list typed by hand with a different mark on each line — a black circle, a square, a dash, a tick, an arrow — each followed by a space. The checker knew only the small round bullet, a few of its relatives, the hyphen and the asterisk, so every one of these lists read as no list, 100/A. They are list marks to anyone who looks: list_structure 45, 1.3.1 named, 79/C.",
+    build: () =>
+      toolListDocx(
+        ["●", "■", "–", "✓", "➢"].map((mark, i) => P(`${mark} ${[...TOOLS, "Twine"][i]}`)),
+      ),
+    check: typedListCheck,
+  },
+  {
+    file: "synthetic-332-pptx-typed-list-with-other-bullets.pptx",
+    truth:
+      "The same on a slide: four lines in a text box, each typed with a black circle and a space, none with PowerPoint's bullets. Word and PowerPoint share one list of marks, so the slide was missed the same way. list_structure 45, 1.3.1 named, 79/C.",
+    build: () =>
+      pptx([
+        SLIDE_TITLE("Tools to Bring") +
+          SLIDE_TEXT_BOX(7, "@@", 838200, 1800000, 6000000, 2400000).replace(
+            /<a:p>(?:(?!<\/a:p>).)*@@.*?<\/a:p>/s,
+            TOOLS.map((t) => `<a:p><a:r><a:t>● ${t}</a:t></a:r></a:p>`).join(""),
+          ),
+      ]),
+    check: typedListCheck,
+  },
+  {
+    file: "synthetic-333-docx-pale-text-set-by-a-style.docx",
+    truth:
+      'A notice whose paragraphs are pale gray (#C8C8C8, 1.67:1 on white) because their style says so; the text itself carries no color. Until 2026-12-21 only a color set on the text was read, so this was "could not be resolved" and graded 100/A, while the same gray set on the text graded 69/D. The color a style sets is the color on the page: color_contrast 0, 1.4.3 named, 69/D, and the report says that changing the style fixes every place at once.',
+    build: () => styledNoticeDocx("C8C8C8"),
+    check: (r) => {
+      const c = cat("color_contrast")(r);
+      if (c?.score !== 0) return `color_contrast ${c?.score}, not 0`;
+      if (!hasCode(r, "color_contrast", "docx.color_contrast.color_from_style"))
+        return "the report does not say the color comes from a style";
+      if (!names(r, "1.4.3", "color_contrast")) return "1.4.3 was not named";
+      return r.overallScore === 69 && r.grade === "D"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 69/D`;
+    },
+  },
+  {
+    file: "synthetic-334-docx-dark-text-set-by-a-style-twin.docx",
+    truth:
+      "The notice of synthetic-333 with one value changed: the style's color is a dark gray (#404040). The text is easy to read, and now the report can say it was checked: color_contrast 100, nothing named, 100/A.",
+    build: () => styledNoticeDocx("404040"),
+    check: (r) => {
+      const c = cat("color_contrast")(r);
+      if (c?.score !== 100) return `color_contrast ${c?.score}, not 100`;
+      if (accused(r, "color_contrast")) return "1.4.3 asserted against dark text";
+      return r.overallScore === 100 && r.grade === "A"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 100/A`;
+    },
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-333-docx-pale-text-set-by-a-style.docx",
+    good: "synthetic-334-docx-dark-text-set-by-a-style-twin.docx",
+    category: "color_contrast",
+  },
   {
     bad: "synthetic-325-pptx-empty-text-box-with-a-fill.pptx",
     good: "synthetic-324-pptx-empty-text-box-that-draws-nothing.pptx",
@@ -4768,6 +4900,34 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   "synthetic-315-docx-two-lookalike-lines-above-the-first-heading.docx": {
     label: "Word: two look-alike lines above the first real heading — still scored",
     chip: "caught",
+  },
+  "synthetic-328-docx-typed-bullets-and-tabs.docx": {
+    label: "Word: a list typed with bullets and the Tab key — still a typed list",
+    chip: "bug",
+  },
+  "synthetic-329-docx-typed-numbers-and-tabs.docx": {
+    label: "Word: a list typed with numbers and the Tab key — still a typed list",
+    chip: "bug",
+  },
+  "synthetic-330-docx-contents-list-twin.docx": {
+    label: "Word: a table of contents, which has the same shape — not a typed list",
+    chip: "held",
+  },
+  "synthetic-331-docx-typed-list-with-other-bullets.docx": {
+    label: "Word: a list typed with circles, squares, dashes, ticks and arrows",
+    chip: "bug",
+  },
+  "synthetic-332-pptx-typed-list-with-other-bullets.pptx": {
+    label: "PowerPoint: a list typed with black circles",
+    chip: "bug",
+  },
+  "synthetic-333-docx-pale-text-set-by-a-style.docx": {
+    label: "Word: pale gray text whose color is set in a style, not on the text",
+    chip: "bug",
+  },
+  "synthetic-334-docx-dark-text-set-by-a-style-twin.docx": {
+    label: "Word: the same notice with a dark gray in the style",
+    chip: "held",
   },
   "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx": {
     label: "Word: a look-alike line after the first real heading — still scored",

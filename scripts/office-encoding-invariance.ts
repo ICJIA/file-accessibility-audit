@@ -367,7 +367,7 @@ interface WordOpts {
   borders?: "table" | "style" | "cells";
   image?: "inline" | "vml" | "alternateContent";
   link?: "element" | "simpleField" | "complexField";
-  color?: "value" | "themeWithValue" | "themeWithAuto";
+  color?: "value" | "themeWithValue" | "themeWithAuto" | "characterStyle";
   boldOn?: "bare" | "1" | "true" | "on";
   boldOff?: "absent" | "0" | "false" | "off";
   /** The 14-pt grey line's "not bold" from its paragraph style: a style
@@ -407,14 +407,16 @@ function wordParts(o: WordOpts = {}): Parts {
     // "heading 1" — and the outline level is the built-in's own.
     localizedIds:
       builtinHeadingStyle(1, "berschrift1", false) + builtinHeadingStyle(2, "berschrift2", false),
-    // An agency template's own heading styles, based on the built-ins.
+    // An agency template's own heading styles, based on the built-ins. They
+    // set no color: since 2026-12-21 a style's color is read, and headings of
+    // another color would be another document, not another encoding.
     basedOnHeading:
       builtinHeadingStyle(1) +
       builtinHeadingStyle(2) +
       [1, 2]
         .map(
           (l) =>
-            `<w:style w:type="paragraph" w:customStyle="1" w:styleId="ReportHeading${l}"><w:name w:val="Report Heading ${l}"/><w:basedOn w:val="Heading${l}"/><w:next w:val="Normal"/><w:qFormat/><w:rPr><w:color w:val="1F3864"/></w:rPr></w:style>`,
+            `<w:style w:type="paragraph" w:customStyle="1" w:styleId="ReportHeading${l}"><w:name w:val="Report Heading ${l}"/><w:basedOn w:val="Heading${l}"/><w:next w:val="Normal"/><w:qFormat/></w:style>`,
         )
         .join(""),
     // A custom style that is a heading only by its outline level.
@@ -503,6 +505,8 @@ function wordParts(o: WordOpts = {}): Parts {
       value: `<w:color w:val="${hex}"/>`,
       themeWithValue: `<w:color w:val="${hex}" w:themeColor="${slot}"/>`,
       themeWithAuto: `<w:color w:val="auto" w:themeColor="${slot}"/>`,
+      // w:rStyle must be the first thing in its w:rPr (see the two bold runs).
+      characterStyle: `<w:rStyle w:val="Color${hex}"/>`,
     })[o.color ?? "value"];
   const boldOn = {
     bare: "<w:b/>",
@@ -519,9 +523,9 @@ function wordParts(o: WordOpts = {}): Parts {
   const contrast = [
     `<w:p>${run(TEXT.passes, color(HEX.passes, "accent1"))}</w:p>`,
     `<w:p>${run(TEXT.fails, color(HEX.fails, "accent2"))}</w:p>`,
-    `<w:p>${run(TEXT.largeBold, `${boldOn}${color(HEX.band, "accent3")}<w:sz w:val="28"/>`)}</w:p>`,
+    `<w:p>${run(TEXT.largeBold, `${o.color === "characterStyle" ? color(HEX.band, "accent3") + boldOn : boldOn + color(HEX.band, "accent3")}<w:sz w:val="28"/>`)}</w:p>`,
     // Short, 14 pt and NOT bold: neither large text nor a typed heading.
-    `<w:p>${o.boldOffViaStyle ? '<w:pPr><w:pStyle w:val="NoteText"/></w:pPr>' : ""}${run(TEXT.notBold, `${boldOff}${color(HEX.band, "accent3")}<w:sz w:val="28"/>`)}</w:p>`,
+    `<w:p>${o.boldOffViaStyle ? '<w:pPr><w:pStyle w:val="NoteText"/></w:pPr>' : ""}${run(TEXT.notBold, `${o.color === "characterStyle" ? color(HEX.band, "accent3") + boldOff : boldOff + color(HEX.band, "accent3")}<w:sz w:val="28"/>`)}</w:p>`,
   ].join("");
 
   const body = [
@@ -542,7 +546,7 @@ function wordParts(o: WordOpts = {}): Parts {
   const docDefaultsLang =
     language === "docDefaults" ? '<w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="ar-SA"/>' : "";
   const normalLang = language === "normalStyle" ? '<w:rPr><w:lang w:val="en-US"/></w:rPr>' : "";
-  const styles = `${XMLDECL}<w:styles xmlns:w="${NS.w}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/>${docDefaultsLang}</w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>${normalLang}</w:style>${headingStyles}<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="720"/></w:pPr></w:style><w:style w:type="paragraph" w:styleId="ListNumber"><w:name w:val="List Number"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>${o.boldOffViaStyle ? `<w:style w:type="paragraph" w:customStyle="1" w:styleId="BoldBase"><w:name w:val="Bold Base"/><w:basedOn w:val="Normal"/><w:rPr><w:b/></w:rPr></w:style><w:style w:type="paragraph" w:customStyle="1" w:styleId="NoteText"><w:name w:val="Note Text"/><w:basedOn w:val="BoldBase"/><w:rPr><w:b w:val="${o.boldOffViaStyle}"/></w:rPr></w:style>` : ""}<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:tblPr>${tblBorders}</w:tblPr></w:style></w:styles>`;
+  const styles = `${XMLDECL}<w:styles xmlns:w="${NS.w}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/>${docDefaultsLang}</w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>${normalLang}</w:style>${headingStyles}${o.color === "characterStyle" ? [HEX.passes, HEX.fails, HEX.band].map((h) => `<w:style w:type="character" w:customStyle="1" w:styleId="Color${h}"><w:name w:val="Color ${h}"/><w:rPr><w:color w:val="${h}"/></w:rPr></w:style>`).join("") : ""}<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="720"/></w:pPr></w:style><w:style w:type="paragraph" w:styleId="ListNumber"><w:name w:val="List Number"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>${o.boldOffViaStyle ? `<w:style w:type="paragraph" w:customStyle="1" w:styleId="BoldBase"><w:name w:val="Bold Base"/><w:basedOn w:val="Normal"/><w:rPr><w:b/></w:rPr></w:style><w:style w:type="paragraph" w:customStyle="1" w:styleId="NoteText"><w:name w:val="Note Text"/><w:basedOn w:val="BoldBase"/><w:rPr><w:b w:val="${o.boldOffViaStyle}"/></w:rPr></w:style>` : ""}<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:tblPr>${tblBorders}</w:tblPr></w:style></w:styles>`;
   const numbering = `${XMLDECL}<w:numbering xmlns:w="${NS.w}"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
   const docRels = [
     { id: "rIdStyles", type: "styles", target: "styles.xml" },
@@ -1144,6 +1148,11 @@ const WORD: Family = {
       build: () => wordParts({ link: "complexField" }),
     },
     {
+      name: "colors-by-character-style",
+      why: "the same colors set by character styles instead of on the text",
+      build: () => wordParts({ color: "characterStyle" }),
+    },
+    {
       name: "colors-by-theme-slot-with-cached-value",
       why: "each colour as a theme slot plus its cached value, as Word writes theme colours",
       build: () => wordParts({ color: "themeWithValue" }),
@@ -1443,7 +1452,9 @@ interface Outcome {
  * in scripts/score-ledger.json.
  */
 const EXPECTED_BASELINE: Record<string, string> = {
-  Word: "79/C alt_text=100|No issues found color_contrast=50|Moderate form_accessibility=null|none heading_structure=100|No issues found link_quality=100|No issues found list_structure=100|No issues found reading_order=null|none table_markup=100|No issues found text_extractability=100|No issues found title_language=100|No issues found",
+  // Five colored runs since 2026-12-21: the link takes its blue from Word's
+  // Hyperlink style, which is now read. 3 of 5, as in the other two families.
+  Word: "79/C alt_text=100|No issues found color_contrast=60|Moderate form_accessibility=null|none heading_structure=100|No issues found link_quality=100|No issues found list_structure=100|No issues found reading_order=null|none table_markup=100|No issues found text_extractability=100|No issues found title_language=100|No issues found",
   PowerPoint:
     "79/C alt_text=100|No issues found color_contrast=60|Moderate form_accessibility=null|none link_quality=100|No issues found list_structure=100|No issues found reading_order=100|No issues found slide_titles=85|Minor table_markup=100|No issues found text_extractability=100|No issues found title_language=100|No issues found",
   Excel:

@@ -80,6 +80,10 @@ const PARSER_OPTIONS = {
   attributeNamePrefix: "@_",
   preserveOrder: true,
   trimValues: false,
+  // A text node is TEXT (2026-12-21). By default the parser turns one that
+  // looks like a number into a number: a run holding only "1." came back as 1,
+  // so a typed "1." + tab list had no full stops left to recognise it by.
+  parseTagValue: false,
   processEntities: true,
   entityDecoder: xmlEntityDecoder,
 } as const;
@@ -507,8 +511,31 @@ export function hasPictureFill(spPr: PONode | undefined): boolean {
 // Lists
 // ---------------------------------------------------------------------------
 
-/** A paragraph that starts with a literal bullet or "1." / "2)" enumerator. */
-export const MANUAL_BULLET_RE = /^\s*([••‣◦⁃∙*-]|\d+[.)])\s+/;
+/**
+ * A paragraph that starts with a literal bullet or "1." / "2)" enumerator,
+ * then space or a tab, then words.
+ *
+ * The bullet characters were widened on 2026-12-21 (owner decision): a list
+ * typed with ●, ▪, ■, an en dash, a tick, an arrow, a lone "o" (Word's own
+ * second-level bullet) or one of the Wingdings/Symbol bullets Word stores in
+ * the private-use area read as no list at all, and scored 100. Left out on
+ * purpose: "a." and "(1)", which open ordinary clauses, and the empty box □,
+ * which on a form is a box to tick. Callers count a match only with another
+ * list item near it, so a lone dash before a name is not a list.
+ */
+export const MANUAL_BULLET_RE =
+  /^\s*([•‣◦⁃∙·*●○▪▫■–—►▶✓✔➢➤❖\uf0a7\uf0b7\uf0d8\uf0fc-]|o|\d+[.)])\s+\S/;
+
+/** A Word paragraph's text with each w:tab as a tab character. textOf reads
+ *  w:t only, so "•<tab>Gloves" reached the test above as "•Gloves". */
+export function textWithTabs(node: PONode): string {
+  const tag = tagOf(node);
+  if (tag === "t") return rawText(node);
+  if (tag === "tab") return "\t";
+  // Tab STOPS live in w:pPr and are also w:tab elements.
+  if (tag === "pPr" || tag === "rPr") return "";
+  return childrenOf(node).map(textWithTabs).join("");
+}
 
 // ---------------------------------------------------------------------------
 // Color contrast (WCAG 1.4.3)

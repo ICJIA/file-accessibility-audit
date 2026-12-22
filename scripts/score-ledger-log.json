@@ -72,6 +72,23 @@
       "gradesChanged": 0,
       "gradeMoves": [],
       "ledgerSha256": "b54fc6058bbfee28f0d58b1c14cc50093ee24feb51a9f96b66a988aa8575e00c"
+    },
+    {
+      "date": "2026-12-22",
+      "reason": "Owner decision of 2026-12-21, three scoring gaps closed. (1) PDF: header points are shared out by table, so one table with headers no longer covers for the rest; Juvenile Justice 2007 has headers on 2 of 26 tables, 62/D to 59/F. (2) Word and PowerPoint: a list typed with a tab, or with other common bullet characters, is a typed list; no existing row moved. (3) Word: a text color set by a style is checked; Public Notice of Meeting and trap 214 gain a color_contrast of 100, grades unchanged. Nine trap rows added (326-334).",
+      "rows": 454,
+      "rowsAdded": 9,
+      "rowsRemoved": 0,
+      "rowsChanged": 3,
+      "gradesChanged": 1,
+      "gradeMoves": [
+        {
+          "file": "Juvenile Justice System and Risk Factor Data 2007 Annual Report.pdf",
+          "from": "D",
+          "to": "F"
+        }
+      ],
+      "ledgerSha256": "b49f87b634a484d54a1d697ab2b5007a036134ec5f9c63bf18214a67bc355ca4"
     }
   ]
 }

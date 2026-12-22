@@ -1,6 +1,6 @@
 {
-  "count": 141,
-  "generated": "2026-12-08",
+  "count": 148,
+  "generated": "2026-12-22",
   "items": [
     {
       "file": "synthetic-101-docx-bold-fake-headings.docx",
@@ -707,6 +707,41 @@
     {
       "file": "synthetic-321-xlsx-white-text-in-hidden-columns-twin.xlsx",
       "label": "Excel: the same white text with its columns hidden — shown to nobody, not a failure",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-328-docx-typed-bullets-and-tabs.docx",
+      "label": "Word: a list typed with bullets and the Tab key — still a typed list",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-329-docx-typed-numbers-and-tabs.docx",
+      "label": "Word: a list typed with numbers and the Tab key — still a typed list",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-330-docx-contents-list-twin.docx",
+      "label": "Word: a table of contents, which has the same shape — not a typed list",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-331-docx-typed-list-with-other-bullets.docx",
+      "label": "Word: a list typed with circles, squares, dashes, ticks and arrows",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-332-pptx-typed-list-with-other-bullets.pptx",
+      "label": "PowerPoint: a list typed with black circles",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-333-docx-pale-text-set-by-a-style.docx",
+      "label": "Word: pale gray text whose color is set in a style, not on the text",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-334-docx-dark-text-set-by-a-style-twin.docx",
+      "label": "Word: the same notice with a dark gray in the style",
       "chip": "held"
     }
   ]

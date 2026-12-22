@@ -1,6 +1,6 @@
 {
-  "count": 184,
-  "generated": "2026-12-04",
+  "count": 186,
+  "generated": "2026-12-22",
   "items": [
     {
       "file": "synthetic-01-well-built.pdf",
@@ -928,6 +928,16 @@
       "file": "synthetic-311-language-declared-on-the-document-tag.pdf",
       "label": "The language declared on the top tag, not in the document settings — still declared",
       "chip": "bug"
+    },
+    {
+      "file": "synthetic-326-one-table-of-ten-with-headers.pdf",
+      "label": "One table of ten has header cells — the nine without them are not hidden by it",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-327-nine-tables-of-ten-with-headers-twin.pdf",
+      "label": "Nine tables of ten have header cells — one still named, and scored above its twin",
+      "chip": "caught"
     }
   ]
 }

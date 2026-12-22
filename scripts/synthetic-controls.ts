@@ -382,7 +382,11 @@ const D = (...texts: string[]): GridCell[] => texts.map((text) => ({ text }));
 
 /** A tagged document of several tables over several pages, for traps about
  *  WHERE a cell is. `backwards` stores the tables' objects last-first: the reading order is the tree's, not the file's. */
-function gridDoc(tables: GridTable[], title: string, opts: { backwards?: boolean } = {}): Buffer {
+function gridDoc(
+  tables: GridTable[],
+  title: string,
+  opts: { backwards?: boolean; ruled?: boolean } = {},
+): Buffer {
   const objs: string[] = [];
   const add = (body = ""): number => objs.push(body);
   const [catalog, pages, font, root, docEl, parentTree] = [
@@ -465,6 +469,7 @@ function gridDoc(tables: GridTable[], title: string, opts: { backwards?: boolean
       });
       objs[tr - 1] =
         `<< /Type /StructElem /S /TR /P ${tableEl} 0 R /K [${els.map((e) => `${e} 0 R`).join(" ")}] >>`;
+      if (opts.ruled) p.body += RULES(66, 560, [p.y - 5, p.y + 13]);
       p.y -= 20;
     }
     objs[tableEl - 1] =
@@ -966,6 +971,22 @@ function partlyTaggedDoc(tagged: number, untagged: number): Buffer {
     ],
     "<< /Title (Minutes of the Allotment Society) >>",
   );
+}
+
+/** `good` tables with a header row, then `bad` ones without, six to a page. */
+function mixedTablesDoc(good: number, bad: number): Buffer {
+  const tables = Array.from({ length: good + bad }, (_, i): GridTable => {
+    const page = 1 + Math.floor(i / 6);
+    const first = i < good ? [H("Plot", "Column"), H("Fee", "Column")] : D("Plot", "Fee");
+    return {
+      rows: [
+        { page, cells: first },
+        { page, cells: D("North", "20") },
+        { page, cells: D("South", "25") },
+      ],
+    };
+  });
+  return gridDoc(tables, "Allotment Fees by Site", { ruled: true });
 }
 
 const SAMPLES: Sample[] = [
@@ -6753,6 +6774,35 @@ const SAMPLES: Sample[] = [
       return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
     },
   },
+  // ---- 2026-12-21: each table counts ----
+  {
+    file: "synthetic-326-one-table-of-ten-with-headers.pdf",
+    truth:
+      "Ten data tables, tagged alike and drawn alike; the first has header cells and the other nine have none. Someone listening hears nine tables of numbers with no headings. Until 2026-12-21 the header points were halved the moment one table had headers, so this scored 80, Minor, 89/B — exactly what nine good tables and one bad one scored, and better than the single bad table on its own (45, 79/C). The header points are now shared out by table, as Word and PowerPoint do it (owner decision): table_markup 50, Moderate, 1.3.1 named, 79/C.",
+    build: () => mixedTablesDoc(1, 9),
+    check: (r) => {
+      const c = cat("table_markup")(r);
+      if (c?.score !== 50) return `table_markup ${c?.score}, not 50`;
+      if (!namesCriterion(r, "1.3.1", "table_markup")) return "1.3.1 was not named";
+      return r.overallScore === 79 && r.grade === "C"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 79/C`;
+    },
+  },
+  {
+    file: "synthetic-327-nine-tables-of-ten-with-headers-twin.pdf",
+    truth:
+      "The document of synthetic-326 the other way round: nine of the ten tables have header cells and one has none. One table still fails 1.3.1, so it is named and the document cannot be an A, but nine tenths of the work is done and the score says so: table_markup 94, Minor, 89/B. It must score above synthetic-326; the two used to score the same.",
+    build: () => mixedTablesDoc(9, 1),
+    check: (r) => {
+      const c = cat("table_markup")(r);
+      if (c?.score !== 94) return `table_markup ${c?.score}, not 94`;
+      if (!namesCriterion(r, "1.3.1", "table_markup")) return "1.3.1 was not named";
+      return r.overallScore === 89 && r.grade === "B"
+        ? null
+        : `graded ${r.overallScore}/${r.grade}, not 89/B`;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -6766,6 +6816,14 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-326-one-table-of-ten-with-headers.pdf": {
+    label: "One table of ten has header cells — the nine without them are not hidden by it",
+    chip: "bug",
+  },
+  "synthetic-327-nine-tables-of-ten-with-headers-twin.pdf": {
+    label: "Nine tables of ten have header cells — one still named, and scored above its twin",
+    chip: "caught",
+  },
   "synthetic-311-language-declared-on-the-document-tag.pdf": {
     label: "The language declared on the top tag, not in the document settings — still declared",
     chip: "bug",
@@ -7495,6 +7553,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-326-one-table-of-ten-with-headers.pdf",
+    good: "synthetic-327-nine-tables-of-ten-with-headers-twin.pdf",
+    category: "table_markup",
+  },
   {
     bad: "synthetic-309-nine-tenths-of-the-text-outside-the-tags.pdf",
     good: "synthetic-310-four-lines-of-twenty-outside-the-tags-twin.pdf",

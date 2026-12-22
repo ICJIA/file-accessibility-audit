@@ -2804,6 +2804,10 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
   const n = dataTables.length;
   let score = 0;
 
+  // The points that depend on header cells: presence, association, and the
+  // relationship credit in 7. Shared out below when only some tables have them.
+  let headerPoints = 0;
+
   // 1. Header presence (40 points) — most critical for screen reader navigation
   // "Has header cells" means header cells where a header is (2026-12-04 —
   // hasHeaderStructure): a table whose only <TH> is a lone cell at the end,
@@ -2816,7 +2820,7 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
       count: t.headerCount,
     })`  Table ${i + 1}: ${t.headerCount} <TH> cell(s), but none in the first row and none at the start of a row of data — ${t.dataCellCount} <TD> cells have no header`;
   if (withHeaders === n) {
-    score += 40;
+    headerPoints += 40;
     const totalTH = dataTables.reduce((sum, t) => sum + t.headerCount, 0);
     findings.push(
       fd("pdf.table_markup.all_have_headers", {
@@ -2825,7 +2829,7 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
       })`All ${n} table(s) have header cells (TH) — ${totalTH} header cell(s) total`,
     );
   } else if (withHeaders > 0) {
-    score += 20;
+    headerPoints += 40;
     findings.push(
       fd("pdf.table_markup.some_missing_headers", {
         count: n - withHeaders,
@@ -2976,7 +2980,7 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
       ),
     );
   } else if (withAssociation === tablesWithHeaders.length) {
-    score += 10;
+    headerPoints += 10;
     const scopeOnly = tablesWithHeaders.every((t) => t.hasScope);
     findings.push(
       scopeOnly
@@ -3013,7 +3017,7 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
       (sum, t) => (scoredAsAssociated(t) ? sum : sum + t.scopeMissingCount),
       0,
     );
-    if (withAssociation > 0) score += 5;
+    if (withAssociation > 0) headerPoints += 5;
     for (const { t, i } of wrongDirection) {
       findings.push(
         fd("pdf.table_markup.scope_wrong_direction", {
@@ -3197,7 +3201,7 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
       (t.hasHeaderAssociation || (hasHeaderStructure(t) && (t.hasScope || t.simpleHeaderLayout))),
   ).length;
   if (withAssoc > 0) {
-    score += 5;
+    headerPoints += 5;
     if (withExplicitHeaders > 0) {
       findings.push(
         fd("pdf.table_markup.association_headers_attribute", {
@@ -3225,6 +3229,17 @@ function scoreTableMarkup(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResult 
       );
     }
   }
+
+  // EACH TABLE COUNTS (2026-12-21, owner decision). One table with headers
+  // among ten used to earn half the header points and all of the association
+  // points: 80, Minor, the same as nine good tables and one bad. The header
+  // points are now worth the share of data tables that have header cells —
+  // Word's and PowerPoint's average over tables, reached through this rubric.
+  // All or none is unchanged (100 and UNHEADERED_DATA_TABLE_SCORE).
+  score +=
+    withHeaders > 0 && withHeaders < n
+      ? Math.floor((headerPoints * withHeaders) / n)
+      : headerPoints;
 
   if (withHeaders === 0 && withRows === n) {
     findings.push(

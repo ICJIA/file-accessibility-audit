@@ -223,6 +223,11 @@ export const DOCX_FINDING_CODES = defineFindingCodes({
     "The lowest contrast ratio found, with its colors.",
     ["1.4.3"],
   ],
+  "docx.color_contrast.color_from_style": [
+    "howto",
+    "How many low-contrast runs take their color from a style, and how to change the style.",
+    ["1.4.3"],
+  ],
 
   // List structure
   "docx.list_structure.no_lists": ["info", "No lists were found."],
