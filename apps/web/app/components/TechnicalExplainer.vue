@@ -1454,6 +1454,13 @@
               table: every word is there and in order; only the list structure is missing.
             </li>
             <li>
+              <strong>Tables typed with tabs or spaces (Word):</strong> three or more lines in a
+              row, lined up in three or more columns, are reported and never scored (v1.202.0). They
+              may be data, which needs a real table (1.3.1), or a form, which does not, and the file
+              does not say which. Typed lists, contents lists, lines to write on and lines of labels
+              ending in a colon are left out.
+            </li>
+            <li>
               <strong>Word fake headings (1.3.1 / F2):</strong> a paragraph with no Heading style,
               120 characters or shorter, whose runs are bold at 14 pt or larger, whether that is set
               on the text itself or comes from its paragraph or character style. Paragraphs inside
@@ -1741,6 +1748,15 @@
           least 90% of the page with 100 characters of text or fewer — whatever tags or descriptions
           the file carries. A page number under a picture of a page does not make it text, and a
           figure labelled "Scanned page 4" does not describe it.
+        </p>
+        <p class="text-[var(--text-muted)] mt-3">
+          Word and PowerPoint have the same rule (since v1.202.0). A Word document is pictures of
+          pages when more than half of its pictures are page-sized (at least 70% as wide and 70% as
+          tall as the paper, because a scan sits inside the margins) and there are 100 characters of
+          text or fewer for each. A presentation is pictures of slides when more than half of its
+          slides are one picture covering at least 80% of the slide, with no title and nothing typed
+          on it. Any typed words rule a slide out, because a line of text over a photograph is
+          ordinary slide design. Text Extractability is then 0 and WCAG 1.1.1 is named.
         </p>
       </div>
 

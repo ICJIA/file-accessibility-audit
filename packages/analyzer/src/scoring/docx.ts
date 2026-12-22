@@ -218,6 +218,31 @@ function scoreDocxText(a: DocxAnalysis): CategoryResult {
   // assessed — the alt-text category owns the pictures. A document with any
   // text, or with nothing in it at all, is unchanged. (textCharCount is
   // absent on older payloads, which keep the old reading.)
+  // PICTURES OF PAGES (2026-12-22, owner decision) — PDF's rule, before the
+  // no-text branch: one typed line beside a scan used to restore the claim.
+  if (a.pagePictureCount) {
+    const n = a.pagePictureCount;
+    return docxCategory(
+      "text_extractability",
+      "Text Extractability",
+      DOCX.SCORING_WEIGHTS.text_extractability,
+      0,
+      [
+        fd("docx.text_extractability.pages_are_images", {
+          count: n,
+        })`This document is made of ${n} page-sized picture${n === 1 ? "" : "s"}, with almost no real text. This is what a scan placed in Word looks like. A screen reader cannot read the words in a picture, and they cannot be searched, selected or enlarged as text.`,
+        fd("docx.text_extractability.pages_are_images_alt_note")(
+          "A description on the picture does not change this: a short description cannot stand in for a page of words. If a picture really is a single photograph, map or chart with nothing to read in it, describe it and it is fine.",
+        ),
+        fd("docx.text_extractability.pages_are_images_fix")(
+          "How to fix: use the original document if you can find it — it has the real text. If only the scan exists, type the words into Word, or save the document as a PDF and turn the pictures into text in Adobe Acrobat (All tools → Scan & OCR → Recognize Text → In this file), then copy the text back into Word. Check it against the picture, apply Heading styles, and delete the picture.",
+        ),
+        ...docxHiddenNote(a),
+      ],
+      "Word normally stores real text screen readers can always read. Here the words are inside pictures, so there is almost nothing for a screen reader to read.",
+      [DOCX_HELP.overview, DOCX_HELP.webaim],
+    );
+  }
   if (a.textCharCount === 0 && a.images.length > 0) {
     return docxCategory(
       "text_extractability",
@@ -654,6 +679,19 @@ function scoreDocxAltText(a: DocxAnalysis): CategoryResult {
   );
 }
 
+/** Tables typed with tabs or spaces (2026-12-22): a prompt to look, no points. */
+function docxTypedTableNote(a: DocxAnalysis): string[] {
+  const typed = a.typedTables ?? [];
+  if (typed.length === 0) return [];
+  const { rows, columns, section } = typed[0]!;
+  const where = section ? ` under the heading "${section}"` : "";
+  return [
+    fd("docx.table_markup.typed_with_tabs", {
+      count: typed.length,
+    })`Advisory — not scored: ${typed.length} place(s) where text is lined up in columns with tabs or spaces instead of a table. The first is ${rows} lines of ${columns} columns${where}. If it is data, a screen reader reads each line straight through with no column headings, which IS a WCAG 1.3.1 failure: in Word, select the lines → Insert → Table → Convert Text to Table, then check Table Design → Header Row. If it is a form or simple spacing, leave it.`,
+  ];
+}
+
 function scoreDocxTables(a: DocxAnalysis): CategoryResult {
   if (a.tables.length === 0) {
     return docxCategory(
@@ -661,7 +699,7 @@ function scoreDocxTables(a: DocxAnalysis): CategoryResult {
       "Table Markup",
       DOCX.SCORING_WEIGHTS.table_markup,
       null,
-      [fd("docx.table_markup.no_tables")("No tables were found.")],
+      [fd("docx.table_markup.no_tables")("No tables were found."), ...docxTypedTableNote(a)],
       "Data tables need a marked header row so screen readers can associate each cell with its column/row header.",
       [DOCX_HELP.tables],
       false,
@@ -781,6 +819,7 @@ function scoreDocxTables(a: DocxAnalysis): CategoryResult {
       })`Note — not scored: ${a.emptyTableRowCount} entirely empty table row(s) — blank rows used for spacing are announced as empty rows a screen reader has to sit through. Use cell padding or table spacing instead.`,
     );
   }
+  findings.push(...docxTypedTableNote(a));
   return docxCategory(
     "table_markup",
     "Table Markup",

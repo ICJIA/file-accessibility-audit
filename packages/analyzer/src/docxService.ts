@@ -48,6 +48,8 @@ import {
   hasPictureFill,
   xsdBoolean,
 } from "./ooxml.js";
+import { wordPagePictures } from "./pagePictures.js";
+import { findTypedTables, type TypedTable } from "./typedTables.js";
 import { placeholderAltOf } from "./placeholderAlt.js";
 
 export interface DocxMetadata {
@@ -180,6 +182,12 @@ export interface DocxAnalysis {
    *  claim, as Excel's totalCellsWithValue is. Absent on older payloads and
    *  hand-built fixtures, where the claim stays as it was. */
   textCharCount?: number;
+  /** Page-sized pictures, when the document is made of them and has almost no
+   *  text (2026-12-22) — see pagePictures.ts. Absent otherwise. */
+  pagePictureCount?: number;
+  /** Rows of text lined up with tabs or spaces (2026-12-22). Reported, never
+   *  scored — see typedTables.ts. Absent when there are none. */
+  typedTables?: TypedTable[];
   /** The body holds hidden text or objects (2026-12-21): "some" were left out
    *  of every check; "all" means nothing else is there, so they were checked
    *  as they are. Absent when there is none. */
@@ -2246,6 +2254,19 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     }
   }
   const images = body ? extractImages(body, sections) : [];
+  const pagePictureCount = wordPagePictures(body, images.length);
+  const typedTables = findTypedTables(
+    body,
+    (p) => {
+      const styleId = paragraphStyleId(p);
+      return (
+        headingOf.has(p) ||
+        hasDirectNumbering(p) ||
+        (!!styleId && (styleInfo.numberedStyles.has(styleId) || styleInfo.tocStyles.has(styleId)))
+      );
+    },
+    (p) => sections.get(p),
+  );
   const links = body ? extractLinks(body, relMap, sections) : [];
   const contrast = extractContrast(body, documentBg, schemeMap, styleInfo, styleBackgrounds);
 
@@ -2446,6 +2467,8 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     // document of scanned pages — as Excel's count is of cell values, not of
     // its page headers and footers.
     textCharCount: textOf(body).trim().length,
+    ...(pagePictureCount > 0 ? { pagePictureCount } : {}),
+    ...(typedTables.length > 0 ? { typedTables } : {}),
     ...(hidden.found !== "none" ? { hiddenContent: hidden.found } : {}),
     parse: {
       documentOk: !!body,

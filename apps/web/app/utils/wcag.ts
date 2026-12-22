@@ -37,7 +37,7 @@ export const WCAG_MAP: Record<string, CategoryWcagMeta> = {
     ],
     principle: "Perceivable",
     remediation:
-      "Run OCR on scanned pages (Adobe Acrobat: All tools → Scan & OCR → Recognize Text → In this file), then add tags (All tools → Prepare for accessibility → Automatically tag PDF; classic UI: Tools → Accessibility → Autotag Document). Verify the tag structure covers all content. This applies to scanned PDFs; Word, PowerPoint, and Excel files always store real, extractable text, so this category does not apply to them.",
+      "Run OCR on scanned pages (Adobe Acrobat: All tools → Scan & OCR → Recognize Text → In this file), then add tags (All tools → Prepare for accessibility → Automatically tag PDF; classic UI: Tools → Accessibility → Autotag Document). Verify the tag structure covers all content. That is the route for a scanned PDF. In Word or PowerPoint, replace a picture of a page or slide with its words, typed as real text.",
   },
   title_language: {
     criteria: [

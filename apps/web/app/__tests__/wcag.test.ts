@@ -18,9 +18,12 @@ import { WCAG_MAP } from "../utils/wcag";
 // ---------------------------------------------------------------------------
 
 describe("WCAG_MAP remediation: Office equivalents added alongside Acrobat steps", () => {
-  it("text_extractability notes OCR is a PDF-only concern (Office files are always text-based)", () => {
+  // Until 2026-12-22 this said Office files are always text. A scan placed in
+  // Word or PowerPoint is not.
+  it("text_extractability has a route for a picture of a page in Word or PowerPoint", () => {
     const r = WCAG_MAP.text_extractability!.remediation;
-    expect(r).toMatch(/Word, PowerPoint, and Excel/);
+    expect(r).toMatch(/In Word or PowerPoint, replace a picture of a page or slide with its words/);
+    expect(r).not.toMatch(/always store real/);
   });
 
   it("title_language covers Word/PowerPoint/Excel Properties + language paths, not just Acrobat", () => {

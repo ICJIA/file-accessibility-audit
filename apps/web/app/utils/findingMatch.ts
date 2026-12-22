@@ -648,6 +648,10 @@ export const FINDING = {
     phrase("fully extractable, selectable text"),
   ),
   // table_markup (Word, PowerPoint)
+  docxTypedTables: rule(
+    ["docx.table_markup.typed_with_tabs"],
+    phrase("lined up in columns with tabs or spaces"),
+  ),
   officeLayoutGrid: rule(
     ["docx.table_markup.bare_grid_layout", "pptx.table_markup.bare_grid_layout"],
     phrase("bare grid"),

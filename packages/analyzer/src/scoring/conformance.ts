@@ -1236,6 +1236,20 @@ export function evaluateDocxConformance(analysis: DocxAnalysis): ConformanceVerd
     );
   }
 
+  // 1b. The document is pictures of pages (2026-12-22) — PDF's rule 0b.
+  //     "Likely" for the same reason: the shape is measured, but that the
+  //     pictures are pictures of TEXT is judged from how the document looks.
+  if (analysis.pagePictureCount) {
+    add(
+      "1.1.1",
+      "Non-text Content",
+      "A",
+      "text_extractability",
+      `The document is made of ${analysis.pagePictureCount} page-sized picture(s) with almost no real text, so it appears to be scanned images of text, which a screen reader cannot read whatever description the pictures carry.`,
+      true,
+    );
+  }
+
   // 2. No declared document language → 3.1.1. Suppressed when the parts the
   //    language is read FROM could not be parsed — "the part said nothing"
   //    and "the part could not be read" must not produce the same confirmed
@@ -1484,6 +1498,18 @@ export function evaluatePptxConformance(analysis: PptxAnalysis): ConformanceVerd
       "A",
       "alt_text",
       `${imagesMissingAlt} image(s) have no alternative text. In PowerPoint: right-click each image → View Alt Text (some versions call it Edit Alt Text) and add a description (or mark it decorative).`,
+    );
+  }
+
+  // 1b. Most slides are pictures of slides (2026-12-22) — see the Word gate.
+  if (analysis.pictureSlides?.length) {
+    add(
+      "1.1.1",
+      "Non-text Content",
+      "A",
+      "text_extractability",
+      `${analysis.pictureSlides.length} slide(s) are one picture covering the slide, with no title and nothing typed on them, so they appear to be images of text, which a screen reader cannot read whatever description the pictures carry.`,
+      true,
     );
   }
 

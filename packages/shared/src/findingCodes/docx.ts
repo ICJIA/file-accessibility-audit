@@ -15,6 +15,19 @@ export const DOCX_FINDING_CODES = defineFindingCodes({
   ],
 
   // Text extractability
+  "docx.text_extractability.pages_are_images": [
+    "failure",
+    "The document is made of page-sized pictures with almost no real text.",
+    ["1.1.1"],
+  ],
+  "docx.text_extractability.pages_are_images_alt_note": [
+    "info",
+    "A description on a picture of a page does not make its words readable.",
+  ],
+  "docx.text_extractability.pages_are_images_fix": [
+    "howto",
+    "How to replace pictures of pages with real text in Word.",
+  ],
   "docx.text_extractability.no_text": ["info", "No text was found in the document."],
   "docx.text_extractability.images_only_content": [
     "info",
@@ -203,6 +216,11 @@ export const DOCX_FINDING_CODES = defineFindingCodes({
   "docx.table_markup.empty_header_row": [
     "advisory",
     "Tables mark a header row whose cells are all empty.",
+  ],
+  "docx.table_markup.typed_with_tabs": [
+    "advisory",
+    "Text is lined up in columns with tabs or spaces instead of a table.",
+    ["1.3.1"],
   ],
   "docx.table_markup.nested_tables": ["advisory", "Nested tables were found."],
   "docx.table_markup.merged_cells": ["advisory", "Tables contain merged cells."],

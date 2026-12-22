@@ -1,5 +1,5 @@
 {
-  "count": 160,
+  "count": 168,
   "generated": "2026-12-22",
   "items": [
     {
@@ -802,6 +802,46 @@
     {
       "file": "synthetic-346-docx-120-good-tables-twin.docx",
       "label": "Word: the same 120 tables, all with header rows",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-347-docx-scanned-pages-with-one-typed-line.docx",
+      "label": "Word: two scanned pages under one typed line — no longer “always available”",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-348-docx-the-letter-typed-out-twin.docx",
+      "label": "Word: the same letter, typed out",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-349-docx-full-page-map-with-its-text.docx",
+      "label": "Word: a full-page described map among real text — not a scan",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-350-pptx-pictures-of-slides.pptx",
+      "label": "PowerPoint: a deck saved as pictures of its slides",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-351-pptx-titled-photographs-twin.pptx",
+      "label": "PowerPoint: full-slide photographs, each titled and described",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-352-docx-table-typed-with-tabs.docx",
+      "label": "Word: a table typed with the Tab key — pointed out, not scored",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-353-docx-harvest-table-twin.docx",
+      "label": "Word: the same log with a real table",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-354-docx-form-lined-up-with-tabs.docx",
+      "label": "Word: a form lined up with tabs — not a table",
       "chip": "held"
     }
   ]

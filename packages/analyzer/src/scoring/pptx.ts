@@ -115,6 +115,33 @@ function scorePptxText(a: PptxAnalysis): CategoryResult {
   // word of text does not get "fully extractable, selectable text"; a deck
   // with any text, however image-heavy, is unchanged. (textCharCount is
   // absent on older payloads, which keep the old reading.)
+  // PICTURES OF SLIDES (2026-12-22, owner decision) — see scoreDocxText.
+  if (a.pictureSlides?.length) {
+    const n = a.pictureSlides.length;
+    const total = a.slides.filter((s) => !s.hidden && !s.unparsed).length;
+    const shown = a.pictureSlides.slice(0, 12).join(", ");
+    const more = n > 12 ? `, and ${n - 12} more` : "";
+    return pptxCategory(
+      "text_extractability",
+      "Text Extractability",
+      PPTX.SCORING_WEIGHTS.text_extractability,
+      0,
+      [
+        fd("pptx.text_extractability.slides_are_images", {
+          count: n,
+          total,
+        })`${n} of this presentation's ${total} slide(s) ${n === 1 ? "is a picture of a slide" : "are pictures of slides"} (slide${n === 1 ? "" : "s"} ${shown}${more}): one picture covers the slide, with no title and nothing typed on it. A screen reader cannot read the words in a picture, and they cannot be searched, selected or enlarged as text.`,
+        fd("pptx.text_extractability.slides_are_images_alt_note")(
+          "A description on the picture does not change this: a short description cannot stand in for a slide of words. If a picture really is a single photograph, map or chart with nothing to read in it, describe it, give the slide a title, and it is fine.",
+        ),
+        fd("pptx.text_extractability.slides_are_images_fix")(
+          "How to fix: use the original presentation if you can find it — it has the real text. If only the pictures exist, give each slide a layout with a title (Home → Layout → Title and Content), type the words from the picture into the title and text boxes, and delete the picture.",
+        ),
+      ],
+      "PowerPoint normally stores real text screen readers can always read. Here the words are inside pictures, so there is almost nothing for a screen reader to read.",
+      [PPTX_HELP.overview],
+    );
+  }
   if (a.textCharCount === 0 && a.images.length > 0) {
     return pptxCategory(
       "text_extractability",

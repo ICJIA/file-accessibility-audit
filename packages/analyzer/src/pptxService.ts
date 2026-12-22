@@ -9,6 +9,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import JSZip from "jszip";
 import { PPTX, OOXML } from "#config";
+import { slideIsPicture, slideSize } from "./pagePictures.js";
 import {
   type PONode,
   parseXml,
@@ -145,6 +146,9 @@ export interface PptxAnalysis {
    *  behind the text-extractability claim, as Excel's totalCellsWithValue
    *  is. Absent on older payloads, where the claim stays as it was. */
   textCharCount?: number;
+  /** Slides that are one picture with nothing typed on it, when more than
+   *  half of those shown are (2026-12-22) — see pagePictures.ts. Absent otherwise. */
+  pictureSlides?: number[];
   /** Objects hidden in the Selection Pane on visible slides, left out of every
    *  check (2026-12-21). Absent when there are none. */
   hiddenObjectCount?: number;
@@ -1216,6 +1220,9 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
   let textChars = 0;
   let fieldChars = 0;
   let hiddenObjectCount = 0;
+  const slideDimensions = slideSize(presRoot);
+  const pictureSlides: number[] = [];
+  let judgedSlides = 0;
   const layoutCache = new Map<string, LayoutInfo>();
   const masterCache = new Map<string, MasterInfo>();
   const DECK_MASTER = "ppt/slideMasters/slideMaster1.xml";
@@ -1411,6 +1418,8 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     // hidden sheets wholesale; so does this now. The slide record above
     // carries `hidden`, and the report says how many were not checked.
     if (!shown) continue;
+    judgedSlides++;
+    if (!titleText && slideIsPicture(visibleShapes, slideDimensions)) pictureSlides.push(i + 1);
 
     // The slide's layout and master, each read once per distinct part (capped).
     let layout: LayoutInfo = { bullets: NO_LAYOUT, root: undefined, masterPath: DECK_MASTER };
@@ -1469,6 +1478,7 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
   // Word and Excel, and is not counted.
   analysis.textCharCount = textChars + fieldChars;
   if (hiddenObjectCount > 0) analysis.hiddenObjectCount = hiddenObjectCount;
+  if (pictureSlides.length * 2 > judgedSlides) analysis.pictureSlides = pictureSlides;
 
   // NOT ONE SLIDE COULD BE READ (2026-11-12) — PDF's rule that both analyzers
   // failing never reaches scoring. A partly unread deck is still scored on

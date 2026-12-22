@@ -568,6 +568,56 @@ export const OFFICE_PRACTICES: BestPractice[] = [
     },
   },
   {
+    id: "docx-typed-tables",
+    advisorySince: "2026-12-22",
+    formats: ["docx"],
+    categoryId: "table_markup",
+    label: "Tables typed with tabs or spaces",
+    description:
+      "Three or more lines pushed into columns with the Tab key or the space bar look like a table — worth a quick check that they do not hold data.",
+    why: "A screen reader reads each line straight through. In a real table it can move down a column and announce the column's heading; in lined-up text there are no columns to move through.",
+    links: [MS_WORD_A11Y],
+    standard:
+      "Lining up a form or a letterhead with tabs breaks no rule. Read this row with care: this tool could NOT tell which kind it is, so if the lines are really data, they ARE a WCAG 1.3.1 (Level A) failure — W3C failure F34, written for plain text and cited here by analogy.",
+    wcagSlugs: [
+      { slug: "info-and-relationships", label: "WCAG 1.3.1: Info and Relationships — Level A" },
+    ],
+    detect(ctx) {
+      if (categoryAbsent(ctx)) {
+        return notChecked(
+          "This report contains no table-markup data for this document.",
+          "not-run",
+        );
+      }
+      const line = matchAdvisory(ctx, FINDING.docxTypedTables);
+      if (line) {
+        const n = firstNumber(line);
+        return {
+          status: "not-met",
+          evidence: [
+            `This document has ${n ?? "at least one"} place${n === null || n === 1 ? "" : "s"} where text is lined up in columns with tabs or spaces instead of a table.`,
+            "It may be a form or simple spacing, which is fine. If it is data, it should be a real table with a header row.",
+          ],
+          fix: {
+            source:
+              "If the lines are data, select them in Word → Insert → Table → Convert Text to Table, then check Table Design → Header Row. If not, no change is needed.",
+            app: OFFICE_FIX_APP,
+          },
+        };
+      }
+      // One of these lines is on every table card, whatever else is.
+      if (matchMain(ctx, FINDING.officeNoTables) || matchMain(ctx, FINDING.officeTablesFound)) {
+        return {
+          status: "met",
+          evidence: [
+            "This document's text was checked, and no three lines in a row are lined up as three or more columns with tabs or spaces.",
+          ],
+        };
+      }
+      return notChecked("This report contains no finding about lined-up text in this document.");
+    },
+  },
+  {
     id: "docx-nested-tables",
     advisorySince: "2026-07-01",
     formats: ["docx"],

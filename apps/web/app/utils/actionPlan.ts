@@ -147,6 +147,15 @@ export const PLAN_COPY: Record<string, PlanCopyEntry> = {
         "Open the original Word (or Google Docs) file",
         'In Word: File → Save As → PDF → Options → check "Document structure tags for accessibility" (the hidden labels that tell a screen reader what\'s a heading, a list, a table), then save',
       ],
+      docx: [
+        "Open the original document if you can find it — it has the real text, and a scan of it does not",
+        "If only the scan exists, type its words into Word (or run text recognition on the scan and paste the result), check them against the picture, then delete the picture",
+        "Give the section titles Heading styles (Home → Styles), so the new text can be navigated",
+      ],
+      pptx: [
+        "Open the original presentation if you can find it — it has the real text, and a picture of a slide does not",
+        "If only the pictures exist, give each slide a layout with a title (Home → Layout → Title and Content), type the picture's words into it, then delete the picture",
+      ],
     },
     sourceInDesign: [
       "Open the original InDesign file and make sure the text is live, selectable text — not outlined letters or a placed image of a page",

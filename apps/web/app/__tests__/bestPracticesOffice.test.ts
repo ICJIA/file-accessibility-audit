@@ -129,6 +129,8 @@ const DOCX_EMPTY_PARAGRAPH_RUNS =
   "Advisory — not scored: 3 run(s) of three or more consecutive empty paragraphs — blank lines used for spacing, each announced by a screen reader. Use paragraph spacing (Layout → Spacing) instead.";
 const DOCX_LAYOUT_GRIDS =
   "Advisory — not scored: 2 bare grid(s) with no table style, borders, shading, or header marks anywhere — overwhelmingly a layout construct, so no header row is demanded and your grade is not affected. If it IS a data table, mark its header row (Table Layout → Repeat Header Rows) and give it a table style.";
+const DOCX_TYPED_TABLES =
+  'Advisory — not scored: 2 place(s) where text is lined up in columns with tabs or spaces instead of a table. The first is 4 lines of 4 columns under the heading "Harvest Log". If it is data, a screen reader reads each line straight through with no column headings, which IS a WCAG 1.3.1 failure: in Word, select the lines → Insert → Table → Convert Text to Table, then check Table Design → Header Row. If it is a form or simple spacing, leave it.';
 const DOCX_NESTED_TABLES =
   "Advisory — not scored: nested tables were found — your grade is not affected, but they are hard for screen readers to navigate. Flatten them where possible.";
 const DOCX_MERGED_CELLS =
@@ -241,6 +243,7 @@ const NOT_MET_TRIGGERS: Record<string, string[]> = {
   "docx-heading-skips": [DOCX_HEADING_WITNESS, DOCX_HEADING_SKIPS],
   "docx-empty-paragraph-runs": [DOCX_TEXT_WITNESS, DOCX_EMPTY_PARAGRAPH_RUNS],
   "docx-layout-grids": [DOCX_TABLE_WITNESS, DOCX_LAYOUT_GRIDS],
+  "docx-typed-tables": [DOCX_NO_TABLES, DOCX_TYPED_TABLES],
   "docx-nested-tables": [DOCX_TABLE_WITNESS, DOCX_NESTED_TABLES],
   "docx-merged-cells": [DOCX_TABLE_WITNESS, DOCX_MERGED_CELLS],
   "docx-empty-table-rows": [DOCX_TABLE_WITNESS, DOCX_EMPTY_TABLE_ROWS],
@@ -366,6 +369,28 @@ describe("docx-layout-grids", () => {
 
   it("is NOT CHECKED when the analyzer said nothing either way (no witness present)", () => {
     expect(run("docx-layout-grids", []).status).toBe("not-checked");
+  });
+});
+
+describe("docx-typed-tables", () => {
+  it("is NOT MET with or without a real table beside it, and says a form is fine", () => {
+    for (const witness of [DOCX_NO_TABLES, DOCX_TABLE_WITNESS]) {
+      const r = run("docx-typed-tables", [witness, DOCX_TYPED_TABLES]);
+      expect(r.status).toBe("not-met");
+      expect(r.evidence.join(" ")).toMatch(/has 2 places .* may be a form/);
+    }
+  });
+
+  it("is MET when the check ran and found none, NOT CHECKED when there is no table data", () => {
+    expect(run("docx-typed-tables", [DOCX_NO_TABLES]).status).toBe("met");
+    expect(run("docx-typed-tables", []).status).toBe("not-checked");
+    expect(practice("docx-typed-tables").detect(buildContext(null, "docx", 0)).status).toBe(
+      "not-checked",
+    );
+  });
+
+  it("is era-gated: an older report never had this check", () => {
+    expect(practice("docx-typed-tables").advisorySince).toBe("2026-12-22");
   });
 });
 
@@ -913,11 +938,11 @@ describe("pptx-layout-grids", () => {
 });
 
 describe("every Office practice", () => {
-  it("has exactly the 22 catalogued practices", () => {
+  it("has exactly the 23 catalogued practices", () => {
     // 19 until 2026-08-31, when docx-empty-headings became a scored WCAG
     // 1.3.1 (Level A) failure and left this catalog for the action plan;
-    // pptx-layout-grids joined on 2026-10-06.
-    expect(OFFICE_PRACTICES.length).toBe(22);
+    // pptx-layout-grids joined on 2026-10-06, docx-typed-tables on 2026-12-22.
+    expect(OFFICE_PRACTICES.length).toBe(23);
     expect(OFFICE_PRACTICES.some((p) => p.id === "docx-empty-headings")).toBe(false);
   });
 
@@ -1121,8 +1146,8 @@ describe("advisorySince is declared on every witness-based Office practice", () 
     // 15 since 2026-08-31 (docx-empty-headings left this catalog when it
     // became a scored WCAG 1.3.1 failure); 18 since 2026-09-01, when the
     // three descriptive-link twins arrived — witness-based like the rest;
-    // 19 since 2026-10-06 (pptx-layout-grids).
-    expect(witnessBased.length).toBe(19);
+    // 19 since 2026-10-06 (pptx-layout-grids); 20 with docx-typed-tables.
+    expect(witnessBased.length).toBe(20);
     for (const p of witnessBased) expect(p.advisorySince, p.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });

@@ -111,6 +111,17 @@
       "gradesChanged": 0,
       "gradeMoves": [],
       "ledgerSha256": "d1c4dd55488e79be3927b524663f3f43b2a20cf1c79be1b36fd667c566a06ac1"
+    },
+    {
+      "date": "2026-12-22",
+      "reason": "Traps 347-354 added: Word documents made of page-sized pictures and decks made of pictures of slides now score 0 for Text Extractability (owner decision 2026-12-22), as PDF has since v1.192.0; tables typed with tabs are noted and not scored. No existing score moved.",
+      "rows": 474,
+      "rowsAdded": 8,
+      "rowsRemoved": 0,
+      "rowsChanged": 0,
+      "gradesChanged": 0,
+      "gradeMoves": [],
+      "ledgerSha256": "b4b80de513a4415a17b942793c84af08b668be2635e58679217c8fceffc4fefe"
     }
   ]
 }

@@ -1156,6 +1156,42 @@ const cleared =
       ? null
       : `graded ${r.overallScore}/${r.grade}, not 100/A`;
   };
+// Pictures of pages and tables typed with tabs (2026-12-22, owner decision) --
+/** A picture as big as the text area of a letter page with one-inch margins —
+ *  how a scan lands in Word — or `inches` wide and tall. */
+const PAGE_PICTURE = (id: number, descr: string, inches: [number, number] = [6.5, 8.4]) =>
+  `<w:p><w:r>${PICTURE_DRAWING(id, descr)
+    .replace('cx="900000"', `cx="${Math.round(inches[0] * 914400)}"`)
+    .replace('cy="600000"', `cy="${Math.round(inches[1] * 914400)}"`)}</w:r></w:p>`;
+const SLIDE_PICTURE = (id: number, descr: string) =>
+  `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id}" descr="${descr}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip/></p:blipFill><p:spPr>${XFRM(0, 0, 12192000, 6858000)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+const TABBED = (cells: string[]) =>
+  `<w:p><w:r>${cells.map((c) => `<w:t>${c}</w:t>`).join("<w:tab/>")}</w:r></w:p>`;
+const HARVEST = [
+  ["Crop", "June", "July", "August"],
+  ["Beans", "12", "30", "18"],
+  ["Squash", "4", "22", "35"],
+  ["Tomatoes", "0", "16", "41"],
+];
+const picturesNotText =
+  (code: string): Sample["check"] =>
+  (r) => {
+    const c = cat("text_extractability")(r);
+    if (c?.score !== 0) return `text_extractability ${c?.score}, not 0 — the pictures were missed`;
+    if (!hasCode(r, "text_extractability", code)) return "the finding does not say what they are";
+    if (/always available to assistive technology/.test(allFindings(r)))
+      return "the report still says the content is always available";
+    if (!names(r, "1.1.1", "text_extractability")) return "1.1.1 was not named";
+    return r.overallScore <= 69 ? null : `graded ${r.overallScore}/${r.grade}, above a D`;
+  };
+/** 100/A, and the lined-up text is mentioned only when `noted`. */
+const linedUpText =
+  (noted: boolean): Sample["check"] =>
+  (r) => {
+    if (hasCode(r, "table_markup", "docx.table_markup.typed_with_tabs") !== noted)
+      return noted ? "the lined-up text was not mentioned" : "lined-up text was reported here";
+    return cleared()(r);
+  };
 /** A garden log of 120 small tables; `missing` of them have no header row. */
 const manyTablesDocx = (missing: number) =>
   docx(
@@ -4892,10 +4928,134 @@ const SAMPLES: Sample[] = [
     build: () => manyTablesDocx(0),
     check: cleared(),
   },
+  {
+    file: "synthetic-347-docx-scanned-pages-with-one-typed-line.docx",
+    truth:
+      "Two scanned pages placed in Word as pictures, each with a short description, under one typed heading. A screen reader gets five words of a two-page letter. The one typed line was enough for the report to say that the content is always available to assistive technology, 100/A. It must say the document is made of pictures: text_extractability 0, 1.1.1 named, no better than a D.",
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Letter to Plot Holders"),
+          PAGE_PICTURE(7, "Scan of the letter, page 1"),
+          PAGE_PICTURE(8, "Scan of the letter, page 2"),
+        ].join(""),
+        { title: "Letter to Plot Holders", styles: true },
+      ),
+    check: picturesNotText("docx.text_extractability.pages_are_images"),
+  },
+  {
+    file: "synthetic-348-docx-the-letter-typed-out-twin.docx",
+    truth:
+      "The letter of synthetic-347 with its words typed into Word instead of scanned, and one small described picture. Nothing named, 100/A.",
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Letter to Plot Holders"),
+          P(BODY_TEXT),
+          PAGE_PICTURE(7, "A gate with a combination lock", [2, 1.5]),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Letter to Plot Holders", styles: true },
+      ),
+    check: cleared(),
+  },
+  {
+    file: "synthetic-349-docx-full-page-map-with-its-text.docx",
+    truth:
+      "A garden guide with a full-page described map, the same size as a scanned page, and paragraphs of real text. A big picture is not a scan when the document has its words: nothing named, 100/A.",
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Garden Guide"),
+          P(BODY_TEXT),
+          PAGE_PICTURE(7, "Map of the garden: 24 plots in four rows, the shed at the north gate"),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Garden Guide", styles: true },
+      ),
+    check: cleared(),
+  },
+  {
+    file: "synthetic-350-pptx-pictures-of-slides.pptx",
+    truth:
+      "A deck saved as pictures: a real first slide, then three slides that are each one described picture of a slide, with no title and nothing typed. The first slide's words were enough for 100/A. Most of the deck cannot be read: text_extractability 0, 1.1.1 named, no better than a D.",
+    build: () =>
+      pptx([
+        SLIDE_TITLE("Garden Season") + SLIDE_BODY(BODY_TEXT),
+        ...[1, 2, 3].map((n) => SLIDE_PICTURE(6 + n, `Slide about the garden, part ${n}`)),
+      ]),
+    check: picturesNotText("pptx.text_extractability.slides_are_images"),
+  },
+  {
+    file: "synthetic-351-pptx-titled-photographs-twin.pptx",
+    truth:
+      "The deck of synthetic-350 with a title on every slide: three full-slide photographs, each titled and described, which is what a well-made photo slide looks like. Nothing named, 100/A.",
+    build: () =>
+      pptx([
+        SLIDE_TITLE("Garden Season") + SLIDE_BODY(BODY_TEXT),
+        ...["Spring beds", "Summer harvest", "Autumn cleanup"].map(
+          (t, i) => SLIDE_TITLE(t) + SLIDE_PICTURE(7 + i, `Volunteers at work: ${t}`),
+        ),
+      ]),
+    check: cleared(),
+  },
+  {
+    file: "synthetic-352-docx-table-typed-with-tabs.docx",
+    truth:
+      "A harvest table typed as four lines, its four columns pushed into place with the Tab key. A screen reader reads each line straight through, but the shape alone does not prove it is data (owner decision: reported, never scored). The report must ask the reader to look, and take no points: 100/A.",
+    build: () =>
+      docx(
+        [HEADING(1, "Harvest Log"), P(BODY_TEXT), ...HARVEST.map(TABBED), P(BODY_TEXT)].join(""),
+        {
+          title: "Harvest Log",
+          styles: true,
+        },
+      ),
+    check: linedUpText(true),
+  },
+  {
+    file: "synthetic-353-docx-harvest-table-twin.docx",
+    truth:
+      "The harvest log of synthetic-352 with a real table and a marked header row. Nothing to mention: 100/A.",
+    build: () =>
+      docx([HEADING(1, "Harvest Log"), P(BODY_TEXT), docxTable(true), P(BODY_TEXT)].join(""), {
+        title: "Harvest Log",
+        styles: true,
+      }),
+    check: linedUpText(false),
+  },
+  {
+    file: "synthetic-354-docx-form-lined-up-with-tabs.docx",
+    truth:
+      "A paper form whose labels are lined up with the Tab key, the look-alike of synthetic-352: every line has a label to fill in or tick. It is not a table of data, and the report must not call it one: 100/A, no note.",
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Plot Application"),
+          P(BODY_TEXT),
+          TABBED(["Water needed:", "Yes", "No"]),
+          TABBED(["Shed key:", "Yes", "No"]),
+          TABBED(["Tools to borrow:", "Yes", "No"]),
+          P(BODY_TEXT),
+        ].join(""),
+        { title: "Plot Application", styles: true },
+      ),
+    check: linedUpText(false),
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-347-docx-scanned-pages-with-one-typed-line.docx",
+    good: "synthetic-348-docx-the-letter-typed-out-twin.docx",
+    category: "text_extractability",
+  },
+  {
+    bad: "synthetic-350-pptx-pictures-of-slides.pptx",
+    good: "synthetic-351-pptx-titled-photographs-twin.pptx",
+    category: "text_extractability",
+  },
   {
     bad: "synthetic-345-docx-one-bad-table-among-120.docx",
     good: "synthetic-346-docx-120-good-tables-twin.docx",
@@ -5192,6 +5352,38 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-346-docx-120-good-tables-twin.docx": {
     label: "Word: the same 120 tables, all with header rows",
+    chip: "held",
+  },
+  "synthetic-347-docx-scanned-pages-with-one-typed-line.docx": {
+    label: "Word: two scanned pages under one typed line — no longer “always available”",
+    chip: "bug",
+  },
+  "synthetic-348-docx-the-letter-typed-out-twin.docx": {
+    label: "Word: the same letter, typed out",
+    chip: "held",
+  },
+  "synthetic-349-docx-full-page-map-with-its-text.docx": {
+    label: "Word: a full-page described map among real text — not a scan",
+    chip: "held",
+  },
+  "synthetic-350-pptx-pictures-of-slides.pptx": {
+    label: "PowerPoint: a deck saved as pictures of its slides",
+    chip: "bug",
+  },
+  "synthetic-351-pptx-titled-photographs-twin.pptx": {
+    label: "PowerPoint: full-slide photographs, each titled and described",
+    chip: "held",
+  },
+  "synthetic-352-docx-table-typed-with-tabs.docx": {
+    label: "Word: a table typed with the Tab key — pointed out, not scored",
+    chip: "held",
+  },
+  "synthetic-353-docx-harvest-table-twin.docx": {
+    label: "Word: the same log with a real table",
+    chip: "held",
+  },
+  "synthetic-354-docx-form-lined-up-with-tabs.docx": {
+    label: "Word: a form lined up with tabs — not a table",
     chip: "held",
   },
   "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx": {

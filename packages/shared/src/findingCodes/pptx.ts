@@ -15,6 +15,19 @@ export const PPTX_FINDING_CODES = defineFindingCodes({
   ],
 
   // Text extractability
+  "pptx.text_extractability.slides_are_images": [
+    "failure",
+    "Most slides are one picture covering the slide, with no title and nothing typed on it.",
+    ["1.1.1"],
+  ],
+  "pptx.text_extractability.slides_are_images_alt_note": [
+    "info",
+    "A description on a picture of a slide does not make its words readable.",
+  ],
+  "pptx.text_extractability.slides_are_images_fix": [
+    "howto",
+    "How to replace pictures of slides with real text in PowerPoint.",
+  ],
   "pptx.text_extractability.no_text": ["info", "No text was found on the visible slides."],
   "pptx.text_extractability.images_only_content": [
     "info",
