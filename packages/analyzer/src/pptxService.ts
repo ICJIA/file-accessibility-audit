@@ -39,6 +39,7 @@ import {
   assertZipEntryCountBeforeParse,
   assertZipWithinLimits,
   xsdBoolean,
+  dropHiddenObjects,
   relationshipIdsOf,
   resolveRelTarget,
   TEXTLESS_SHAPE_NEEDS_ALT,
@@ -144,6 +145,9 @@ export interface PptxAnalysis {
    *  behind the text-extractability claim, as Excel's totalCellsWithValue
    *  is. Absent on older payloads, where the claim stays as it was. */
   textCharCount?: number;
+  /** Objects hidden in the Selection Pane on visible slides, left out of every
+   *  check (2026-12-21). Absent when there are none. */
+  hiddenObjectCount?: number;
   /** True when the deck sets no default language and `metadata.language` is
    *  the one declared on most of its visible text (2026-10-06). */
   languageFromText?: boolean;
@@ -1211,6 +1215,7 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
   const textLangChars = new Map<string, number>();
   let textChars = 0;
   let fieldChars = 0;
+  let hiddenObjectCount = 0;
   const layoutCache = new Map<string, LayoutInfo>();
   const masterCache = new Map<string, MasterInfo>();
   const DECK_MASTER = "ppt/slideMasters/slideMaster1.xml";
@@ -1321,7 +1326,13 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     if (slideHasMedia && shown) analysis.hasMedia = true;
     const titleSp = shapes.find((s) => tagOf(s) === "sp" && isTitlePlaceholder(s));
     const titleText = titleSp ? textOf(titleSp).trim() : "";
+    // HIDDEN OBJECTS (2026-12-21) are left out from here on. The one thing a
+    // hidden object still counts for is the slide's TITLE, as it always has:
+    // Microsoft's advice is to give a slide a title even when it is not shown.
+    if (shown) hiddenObjectCount += dropHiddenObjects(slideRoot, titleSp);
+    const visibleShapes = new Set(spTree ? contentShapes(spTree) : []);
     const contentBearing = shapes.filter((s) => {
+      if (s !== titleSp && !visibleShapes.has(s)) return false;
       const t = tagOf(s);
       if (t === "pic") {
         // A decorative picture (full-bleed background wash, ornament) is
@@ -1351,7 +1362,7 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
       // until then, so a one-page flyer was told its heading was a line of
       // body text, with the 28-point heading stacked a few shapes later.
       let best: { text: string; size: number } | null = null;
-      for (const sp of shapes) {
+      for (const sp of visibleShapes) {
         const typed = typedHeading(sp);
         if (typed && (!best || typed.size > best.size)) best = typed;
       }
@@ -1457,6 +1468,7 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
   // placeholders' prompts) is page furniture, as headers and footers are in
   // Word and Excel, and is not counted.
   analysis.textCharCount = textChars + fieldChars;
+  if (hiddenObjectCount > 0) analysis.hiddenObjectCount = hiddenObjectCount;
 
   // NOT ONE SLIDE COULD BE READ (2026-11-12) — PDF's rule that both analyzers
   // failing never reaches scoring. A partly unread deck is still scored on

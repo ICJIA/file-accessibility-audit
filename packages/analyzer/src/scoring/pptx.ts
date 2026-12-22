@@ -408,6 +408,13 @@ function scorePptxSlideTitles(a: PptxAnalysis): CategoryResult {
       })`Note: ${hiddenCount} hidden slide(s) were excluded from this audit — hidden slides are not presented to any reader, so their images, tables, links, lists, and colors do not drive findings. If a hidden slide will be shown or shared, unhide it and check the presentation again.`,
     );
   }
+  if ((a.hiddenObjectCount ?? 0) > 0) {
+    findings.push(
+      fd("pptx.slide_titles.hidden_objects_excluded", {
+        count: a.hiddenObjectCount,
+      })`Note: ${a.hiddenObjectCount} hidden object(s) on visible slides were left out of this audit — nobody is shown them and screen readers do not read them. To see them: Home → Arrange → Selection Pane, where a hidden object has a crossed-out or closed eye. If you show one again, check the presentation again.`,
+    );
+  }
   if (untitled.length === 0 && duplicateGroups.length === 0) {
     findings.push(
       fd("pptx.slide_titles.all_distinct", {

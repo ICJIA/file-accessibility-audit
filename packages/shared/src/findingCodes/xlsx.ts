@@ -70,6 +70,10 @@ export const XLSX_FINDING_CODES = defineFindingCodes({
     "howto",
     "Hidden sheets were excluded from the audit.",
   ],
+  "xlsx.sheet_names.hidden_objects_excluded": [
+    "howto",
+    "Hidden pictures, charts or groups were left out of the audit.",
+  ],
   "xlsx.sheet_names.reported_not_graded": ["info", "Sheet names are reported but never graded."],
 
   // Table markup

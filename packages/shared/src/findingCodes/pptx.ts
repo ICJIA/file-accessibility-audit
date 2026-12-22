@@ -122,6 +122,10 @@ export const PPTX_FINDING_CODES = defineFindingCodes({
     "howto",
     "Hidden slides were excluded from the audit.",
   ],
+  "pptx.slide_titles.hidden_objects_excluded": [
+    "howto",
+    "Hidden objects on visible slides were left out of the audit.",
+  ],
   "pptx.slide_titles.all_distinct": ["pass", "Every visible slide has a distinct title."],
   "pptx.slide_titles.all_slides_hidden": [
     "info",

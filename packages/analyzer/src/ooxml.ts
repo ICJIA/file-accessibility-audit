@@ -508,6 +508,59 @@ export function hasPictureFill(spPr: PONode | undefined): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Objects hidden on the slide or sheet (2026-12-21, owner decision)
+// ---------------------------------------------------------------------------
+
+const DRAWN_OBJECT_TAGS = new Set(["sp", "pic", "graphicFrame", "cxnSp", "grpSp"]);
+
+/** The cNvPr of an object itself, never of something inside it. */
+function ownObjectProps(obj: PONode): PONode | undefined {
+  for (const c of childrenOf(obj)) {
+    if (/^nv\w*Pr$/.test(tagOf(c) ?? "")) return firstChild(c, "cNvPr");
+  }
+  return undefined;
+}
+
+/**
+ * Take the objects hidden in the Selection Pane (cNvPr hidden="1") out of a
+ * PowerPoint slide or an Excel drawing before anything reads it. They are
+ * shown to nobody and announced to nobody, as hidden slides and sheets are,
+ * and a drawn shape was already skipped; a hidden picture, chart, table or
+ * text was still graded. A hidden group hides its members, and a group left
+ * with none goes too. Returns how many were taken out; one `uncounted` names
+ * is taken out without being counted.
+ */
+export function dropHiddenObjects(root: PONode, uncounted?: PONode): number {
+  let dropped = 0;
+  const visit = (node: PONode): void => {
+    const tag = tagOf(node);
+    const kids = tag ? node[tag] : undefined;
+    if (!tag || !Array.isArray(kids)) return;
+    const kept = (kids as PONode[]).filter((child) => {
+      const t = tagOf(child) ?? "";
+      if (!DRAWN_OBJECT_TAGS.has(t)) {
+        visit(child);
+        return true;
+      }
+      const props = ownObjectProps(child);
+      if (props && xsdBoolean(attrOf(props, "hidden")) === true) {
+        if (child !== uncounted) dropped++;
+        return false;
+      }
+      if (t !== "grpSp") return true;
+      const before = dropped;
+      visit(child);
+      return (
+        dropped === before || childrenOf(child).some((c) => DRAWN_OBJECT_TAGS.has(tagOf(c) ?? ""))
+      );
+    });
+    if (kept.length !== kids.length) node[tag] = kept;
+  };
+  visit(root);
+  return dropped;
+}
+
+// ---------------------------------------------------------------------------
 // Lists
 // ---------------------------------------------------------------------------
 

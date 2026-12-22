@@ -322,6 +322,13 @@ function scoreXlsxSheetNames(a: XlsxAnalysis): CategoryResult {
       })`Note: ${hiddenCount} hidden sheet(s) were excluded from this audit — hidden sheets are not presented to any reader, so their content, images, and styles do not drive findings (v1.95.0 disclosure).`,
     );
   }
+  if ((a.hiddenObjectCount ?? 0) > 0) {
+    findings.push(
+      fd("xlsx.sheet_names.hidden_objects_excluded", {
+        count: a.hiddenObjectCount,
+      })`Note: ${a.hiddenObjectCount} hidden picture(s), chart(s) or group(s) on visible sheets were left out of this audit — nobody is shown them and screen readers do not read them. If you show one again, check the workbook again.`,
+    );
+  }
   // NOT ASSESSED, not 100 (user decision 2026-11-18, decision 3): nothing
   // in this category is ever graded, so a constant 100 at weight 0.18 only
   // padded every workbook's average. It is reported in full and kept out of

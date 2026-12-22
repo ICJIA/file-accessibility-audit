@@ -193,6 +193,23 @@ export function withholdUnreadCategories(
 export const UNREAD_BODY_WARNING =
   "Some accessibility checks could not be completed. The results below reflect only the checks that succeeded.";
 
+/** What was left out because no reader gets it — always said, never silent. */
+function docxHiddenNote(a: DocxAnalysis): string[] {
+  if (a.hiddenContent === "some")
+    return [
+      fd("docx.text_extractability.hidden_content_excluded")(
+        "Note: hidden text or objects were left out of this audit — Word does not show or print them, and screen readers do not read them. If you turn any of it back on, run the check again.",
+      ),
+    ];
+  if (a.hiddenContent === "all")
+    return [
+      fd("docx.text_extractability.all_content_hidden")(
+        "Everything in this document is hidden. With nothing visible to judge, the hidden content was checked as it is.",
+      ),
+    ];
+  return [];
+}
+
 function scoreDocxText(a: DocxAnalysis): CategoryResult {
   // EVIDENCE-BASED, as Excel's has been since v1.95.0 (2026-11-12). This was
   // an unconditional 100, so a .docx of ten page-scan pictures and not one
@@ -217,6 +234,7 @@ function scoreDocxText(a: DocxAnalysis): CategoryResult {
         fd("docx.text_extractability.not_assessed")(
           "Text extractability was not assessed for this document.",
         ),
+        ...docxHiddenNote(a),
       ],
       "Word normally stores real text screen readers can always read; this document has no text at all, so that guarantee could not be confirmed.",
       [DOCX_HELP.overview, DOCX_HELP.webaim],
@@ -235,6 +253,7 @@ function scoreDocxText(a: DocxAnalysis): CategoryResult {
       })`Advisory — not scored: ${a.emptyParagraphRunCount} run(s) of three or more consecutive empty paragraphs — blank lines used for spacing, each announced by a screen reader. Use paragraph spacing (Layout → Spacing) instead.`,
     );
   }
+  findings.push(...docxHiddenNote(a));
   return docxCategory(
     "text_extractability",
     "Text Extractability",

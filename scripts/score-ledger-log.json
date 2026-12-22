@@ -89,6 +89,17 @@
         }
       ],
       "ledgerSha256": "b49f87b634a484d54a1d697ab2b5007a036134ec5f9c63bf18214a67bc355ca4"
+    },
+    {
+      "date": "2026-12-22",
+      "reason": "Owner decision of 2026-12-21, two gaps that marked good documents down. (1) Word, PowerPoint and Excel: hidden content is left out of every check and the report says so. (2) Word: an item with another item of the same list beside it, and a bold line no larger than the document's ordinary text, are not headings typed by hand. No existing row moved. Ten trap rows added (335-344), each good document beside a twin that must still fail.",
+      "rows": 464,
+      "rowsAdded": 10,
+      "rowsRemoved": 0,
+      "rowsChanged": 0,
+      "gradesChanged": 0,
+      "gradeMoves": [],
+      "ledgerSha256": "d64f460746972bfc16ead169ef77baadad35f594f145ba7dca7b4cdc384cd180"
     }
   ]
 }

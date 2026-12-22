@@ -1,5 +1,5 @@
 {
-  "count": 148,
+  "count": 158,
   "generated": "2026-12-22",
   "items": [
     {
@@ -743,6 +743,56 @@
       "file": "synthetic-334-docx-dark-text-set-by-a-style-twin.docx",
       "label": "Word: the same notice with a dark gray in the style",
       "chip": "held"
+    },
+    {
+      "file": "synthetic-335-docx-hidden-picture-table-and-note.docx",
+      "label": "Word: a picture, a table and a note that are all hidden — shown to nobody, not failures",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-336-docx-shown-picture-table-and-note-twin.docx",
+      "label": "Word: the same picture, table and note, turned back on",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-337-pptx-hidden-picture-and-table.pptx",
+      "label": "PowerPoint: a spare picture and table, both hidden — not failures",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-338-pptx-shown-picture-and-table-twin.pptx",
+      "label": "PowerPoint: the same picture and table, showing",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-339-xlsx-hidden-picture.xlsx",
+      "label": "Excel: a hidden picture with no description — not a failure",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-340-xlsx-shown-picture-twin.xlsx",
+      "label": "Excel: the same picture, showing",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-341-docx-bold-list-items.docx",
+      "label": "Word: a real list whose items are bold and large — items, not headings",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-342-docx-numbered-section-titles.docx",
+      "label": "Word: section titles with list numbering, each over its own text — still typed headings",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-343-docx-large-print-with-bold-lines.docx",
+      "label": "Word: a large-print notice with bold sentences — emphasis, not headings",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-344-docx-large-print-with-typed-titles-twin.docx",
+      "label": "Word: the same notice with those lines larger than the text — still typed headings",
+      "chip": "caught"
     }
   ]
 }

@@ -24,6 +24,14 @@ export const DOCX_FINDING_CODES = defineFindingCodes({
     "info",
     "Text extractability was not assessed for this document.",
   ],
+  "docx.text_extractability.hidden_content_excluded": [
+    "howto",
+    "Hidden text or objects were left out of the audit.",
+  ],
+  "docx.text_extractability.all_content_hidden": [
+    "info",
+    "Everything in the document is hidden, so the hidden content was checked as it is.",
+  ],
   "docx.text_extractability.text_extractable": [
     "pass",
     "The document contains real, extractable text.",

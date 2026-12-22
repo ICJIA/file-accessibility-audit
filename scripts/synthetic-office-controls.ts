@@ -1077,6 +1077,93 @@ const styledNoticeDocx = (color: string) =>
     },
   );
 
+// Hidden content and look-alike headings (2026-12-21, owner decision) ------
+/** A picture with no description, a table with no header row and very pale
+ *  text, each hidden the way Word hides it — or shown. */
+const editorsNotesDocx = (hidden: boolean) => {
+  const v = (rPr = "") =>
+    hidden || rPr ? `<w:rPr>${rPr}${hidden ? "<w:vanish/>" : ""}</w:rPr>` : "";
+  return docx(
+    [
+      HEADING(1, "Garden Guide"),
+      P(BODY_TEXT),
+      hidden ? DRAWING(7).replace("<wp:docPr ", '<wp:docPr hidden="1" ') : DRAWING(7),
+      docxTable(false).replaceAll("<w:r><w:t>", `<w:r>${v()}<w:t>`),
+      `<w:p><w:r>${v('<w:color w:val="DDDDDD"/>')}<w:t>Editors: check the dates before printing.</w:t></w:r></w:p>`,
+      P(BODY_TEXT),
+    ].join(""),
+    { title: "Garden Guide", styles: true },
+  );
+};
+const hideObject = (xml: string) => xml.replace(/<p:cNvPr /, '<p:cNvPr hidden="1" ');
+const spareObjectsPptx = (hidden: boolean) => {
+  const show = hidden ? hideObject : (xml: string) => xml;
+  return pptx([
+    SLIDE_TITLE("Garden Season") +
+      SLIDE_BODY(BODY_TEXT) +
+      show(SLIDE_PIC(7)) +
+      show(
+        SLIDE_TABLE(
+          [
+            ["Plot", "Fee"],
+            ["North", "20"],
+            ["South", "25"],
+          ],
+          false,
+        ),
+      ),
+  ]);
+};
+const sparePictureXlsx = (hidden: boolean) =>
+  xlsx(
+    [
+      {
+        name: "Plot Fees",
+        rows: [
+          ["Plot", "Fee"],
+          ["North", "20"],
+          ["South", "25"],
+        ],
+        table: { name: "Fees", ref: "A1:B3", headerRowCount: 1 },
+        shapes: `<oneCellAnchor><from><col>3</col><colOff>0</colOff><row>1</row><rowOff>0</rowOff></from><ext cx="952500" cy="952500"/><pic><nvPicPr><cNvPr id="2" name="Picture 1"${hidden ? ' hidden="1"' : ""}/><cNvPicPr/></nvPicPr><blipFill/><spPr/></pic><clientData/></oneCellAnchor>`,
+      },
+    ],
+    { title: "Garden Plot Fees" },
+  );
+const BIG_BOLD = '<w:rPr><w:b/><w:sz w:val="28"/></w:rPr>';
+const BOLD_NUMBERED = (text: string) => REAL_LIST_P(text).replace("<w:r>", `<w:r>${BIG_BOLD}`);
+const LARGE = (text: string, halfPt: number, bold = false) =>
+  `<w:p><w:r><w:rPr>${bold ? "<w:b/>" : ""}<w:sz w:val="${halfPt}"/></w:rPr><w:t>${text}</w:t></w:r></w:p>`;
+const largePrintDocx = (lineHalfPt: number) =>
+  docx(
+    [
+      HEADING(1, "Large Print Garden Notice"),
+      ...["Tools are free to borrow.", "Call before Friday.", "Bring your own gloves."].flatMap(
+        (line) => [LARGE(BODY_TEXT, 36), LARGE(line, lineHalfPt, true)],
+      ),
+      LARGE(BODY_TEXT, 36),
+    ].join(""),
+    { title: "Large Print Garden Notice", styles: true },
+  );
+/** 100/A, with nothing named; `note` is the line that says what was left out. */
+const cleared =
+  (note?: [category: string, code: string]): Sample["check"] =>
+  (r) => {
+    const n = r.conformance?.failures?.length ?? 0;
+    if (n > 0) return `${n} criteria named against a document with nothing wrong in it`;
+    if (note && !hasCode(r, ...note)) return "the report does not say hidden content was left out";
+    return r.overallScore === 100 && r.grade === "A"
+      ? null
+      : `graded ${r.overallScore}/${r.grade}, not 100/A`;
+  };
+const allNamed =
+  (...wanted: [sc: string, category: string][]): Sample["check"] =>
+  (r) => {
+    const missed = wanted.filter(([sc, category]) => !names(r, sc, category));
+    if (missed.length > 0) return `not named: ${missed.map((m) => m.join(" ")).join(", ")}`;
+    return r.overallScore < 90 ? null : `graded ${r.overallScore}/${r.grade}, an A`;
+  };
+
 const SAMPLES: Sample[] = [
   {
     file: "synthetic-101-docx-bold-fake-headings.docx",
@@ -4692,10 +4779,106 @@ const SAMPLES: Sample[] = [
         : `graded ${r.overallScore}/${r.grade}, not 100/A`;
     },
   },
+  {
+    file: "synthetic-335-docx-hidden-picture-table-and-note.docx",
+    truth:
+      "A guide holding three things its author hid: a picture with no description, switched off in the Selection Pane; a table with no header row; and an editors' note in very pale gray, both formatted as Hidden. Word neither shows nor prints any of it and a screen reader does not read it, yet the picture, the table and the note were all graded. Nothing a reader gets is wrong: nothing named, 100/A, and the report says hidden content was left out.",
+    build: () => editorsNotesDocx(true),
+    check: cleared(["text_extractability", "docx.text_extractability.hidden_content_excluded"]),
+  },
+  {
+    file: "synthetic-336-docx-shown-picture-table-and-note-twin.docx",
+    truth:
+      "The guide of synthetic-335 with the same three things turned back on. Now every reader meets them: the picture without a description (1.1.1), the table without a header row (1.3.1) and the pale note (1.4.3) must all be named.",
+    build: () => editorsNotesDocx(false),
+    check: allNamed(["1.1.1", "alt_text"], ["1.3.1", "table_markup"], ["1.4.3", "color_contrast"]),
+  },
+  {
+    file: "synthetic-337-pptx-hidden-picture-and-table.pptx",
+    truth:
+      "A slide with a spare picture that has no description and a spare table with no header row, both switched off in the Selection Pane. PowerPoint does not present them and a screen reader does not reach them, but only hidden drawn shapes were skipped: the picture and the table were graded. Nothing named, 100/A, and the report says two hidden objects were left out.",
+    build: () => spareObjectsPptx(true),
+    check: cleared(["slide_titles", "pptx.slide_titles.hidden_objects_excluded"]),
+  },
+  {
+    file: "synthetic-338-pptx-shown-picture-and-table-twin.pptx",
+    truth:
+      "The slide of synthetic-337 with both objects showing. 1.1.1 must be named for the picture and 1.3.1 for the table.",
+    build: () => spareObjectsPptx(false),
+    check: allNamed(["1.1.1", "alt_text"], ["1.3.1", "table_markup"]),
+  },
+  {
+    file: "synthetic-339-xlsx-hidden-picture.xlsx",
+    truth:
+      "A fee sheet with a picture that has no description, hidden in the Selection Pane. Excel's hidden shapes, rows, columns and sheets were already left out; a hidden picture was not. Nothing named, 100/A, and the report says one hidden object was left out.",
+    build: () => sparePictureXlsx(true),
+    check: cleared(["sheet_names", "xlsx.sheet_names.hidden_objects_excluded"]),
+  },
+  {
+    file: "synthetic-340-xlsx-shown-picture-twin.xlsx",
+    truth: "The sheet of synthetic-339 with the picture showing. 1.1.1 must be named.",
+    build: () => sparePictureXlsx(false),
+    check: allNamed(["1.1.1", "alt_text"]),
+  },
+  {
+    file: "synthetic-341-docx-bold-list-items.docx",
+    truth:
+      "A packing list made with Word's own list numbering, its four items in bold 14-point type. Each item was called a heading typed by hand, because it is short, bold and large. It is an item in a list, marked up as one, with another item directly above or below: heading_structure must stay clean, 100/A.",
+    build: () =>
+      docx(
+        [HEADING(1, "Garden Guide"), P(BODY_TEXT), ...TOOLS.map(BOLD_NUMBERED), P(BODY_TEXT)].join(
+          "",
+        ),
+        { title: "Garden Guide", styles: true },
+      ),
+    check: cleared(),
+  },
+  {
+    file: "synthetic-342-docx-numbered-section-titles.docx",
+    truth:
+      "The look-alike synthetic-341 must not excuse: three section titles in the same bold 14-point type, carrying the same list numbering, each standing over its own paragraph of text. Numbering does not make a title into a list item. They are headings typed by hand: 1.3.1 must be named against heading_structure.",
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Garden Guide"),
+          P(BODY_TEXT),
+          ...["Eligibility", "Deadlines", "How to apply"].flatMap((t) => [
+            BOLD_NUMBERED(t),
+            P(BODY_TEXT),
+          ]),
+        ].join(""),
+        { title: "Garden Guide", styles: true },
+      ),
+    check: allNamed(["1.3.1", "heading_structure"]),
+  },
+  {
+    file: "synthetic-343-docx-large-print-with-bold-lines.docx",
+    truth:
+      "A large-print notice: every paragraph is 18 point, and three short sentences are bold at the same size. Bold 18-point text looks like a heading in a 12-point letter; here it is the size of everything else, and the bold is emphasis. Publishing in large print, which helps readers with low vision, was costing the document its grade. Nothing named, 100/A.",
+    build: () => largePrintDocx(36),
+    check: cleared(),
+  },
+  {
+    file: "synthetic-344-docx-large-print-with-typed-titles-twin.docx",
+    truth:
+      "The notice of synthetic-343 with its three bold lines set at 24 point, larger than the 18-point text around them. Now they stand out as titles do, and no Heading style says so: 1.3.1 must be named against heading_structure.",
+    build: () => largePrintDocx(48),
+    check: allNamed(["1.3.1", "heading_structure"]),
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-342-docx-numbered-section-titles.docx",
+    good: "synthetic-341-docx-bold-list-items.docx",
+    category: "heading_structure",
+  },
+  {
+    bad: "synthetic-344-docx-large-print-with-typed-titles-twin.docx",
+    good: "synthetic-343-docx-large-print-with-bold-lines.docx",
+    category: "heading_structure",
+  },
   {
     bad: "synthetic-333-docx-pale-text-set-by-a-style.docx",
     good: "synthetic-334-docx-dark-text-set-by-a-style-twin.docx",
@@ -4928,6 +5111,48 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   "synthetic-334-docx-dark-text-set-by-a-style-twin.docx": {
     label: "Word: the same notice with a dark gray in the style",
     chip: "held",
+  },
+  "synthetic-335-docx-hidden-picture-table-and-note.docx": {
+    label:
+      "Word: a picture, a table and a note that are all hidden — shown to nobody, not failures",
+    chip: "bug",
+  },
+  "synthetic-336-docx-shown-picture-table-and-note-twin.docx": {
+    label: "Word: the same picture, table and note, turned back on",
+    chip: "caught",
+  },
+  "synthetic-337-pptx-hidden-picture-and-table.pptx": {
+    label: "PowerPoint: a spare picture and table, both hidden — not failures",
+    chip: "bug",
+  },
+  "synthetic-338-pptx-shown-picture-and-table-twin.pptx": {
+    label: "PowerPoint: the same picture and table, showing",
+    chip: "caught",
+  },
+  "synthetic-339-xlsx-hidden-picture.xlsx": {
+    label: "Excel: a hidden picture with no description — not a failure",
+    chip: "bug",
+  },
+  "synthetic-340-xlsx-shown-picture-twin.xlsx": {
+    label: "Excel: the same picture, showing",
+    chip: "caught",
+  },
+  "synthetic-341-docx-bold-list-items.docx": {
+    label: "Word: a real list whose items are bold and large — items, not headings",
+    chip: "bug",
+  },
+  "synthetic-342-docx-numbered-section-titles.docx": {
+    label:
+      "Word: section titles with list numbering, each over its own text — still typed headings",
+    chip: "caught",
+  },
+  "synthetic-343-docx-large-print-with-bold-lines.docx": {
+    label: "Word: a large-print notice with bold sentences — emphasis, not headings",
+    chip: "bug",
+  },
+  "synthetic-344-docx-large-print-with-typed-titles-twin.docx": {
+    label: "Word: the same notice with those lines larger than the text — still typed headings",
+    chip: "caught",
   },
   "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx": {
     label: "Word: a look-alike line after the first real heading — still scored",

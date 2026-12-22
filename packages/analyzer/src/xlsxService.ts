@@ -51,6 +51,7 @@ import {
   EXCEL_INDEXED_PALETTE,
   onOffEnabled,
   xsdBoolean,
+  dropHiddenObjects,
   TEXTLESS_SHAPE_NEEDS_ALT,
   hasPictureFill,
   drawsSomething,
@@ -163,6 +164,9 @@ export interface XlsxAnalysis {
    *  workbook with an unread sheet could be graded as clean. Absent/empty =
    *  every visible sheet was read. */
   unparsedSheets?: string[];
+  /** Hidden pictures, charts and groups on visible sheets, left out of every
+   *  check (2026-12-21). Absent when there are none. */
+  hiddenObjectCount?: number;
 }
 
 export class XlsxParseError extends Error {
@@ -917,6 +921,16 @@ async function collectSheetContent(
         }
       }
     };
+    // Hidden objects are left out, as hidden shapes always were (2026-12-21).
+    // Those shapes include the stand-ins Excel writes for form controls, which
+    // are nothing an author hid, so only the rest are reported as left out.
+    const standIns = descendants(drawingRoot, "sp").filter((sp) => {
+      const nv = firstChild(sp, "nvSpPr");
+      const cNvPr = nv ? firstChild(nv, "cNvPr") : undefined;
+      return !!cNvPr && xsdBoolean(attrOf(cNvPr, "hidden")) === true;
+    }).length;
+    const hiddenHere = dropHiddenObjects(drawingRoot) - standIns;
+    if (hiddenHere > 0) analysis.hiddenObjectCount = (analysis.hiddenObjectCount ?? 0) + hiddenHere;
     walkDrawing(drawingRoot);
   }
 

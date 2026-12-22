@@ -180,6 +180,10 @@ export interface DocxAnalysis {
    *  claim, as Excel's totalCellsWithValue is. Absent on older payloads and
    *  hand-built fixtures, where the claim stays as it was. */
   textCharCount?: number;
+  /** The body holds hidden text or objects (2026-12-21): "some" were left out
+   *  of every check; "all" means nothing else is there, so they were checked
+   *  as they are. Absent when there is none. */
+  hiddenContent?: "some" | "all";
   /** Per-part parse outcomes, so the conformance gate can distinguish "the
    *  part said X" from "the part could not be read" (no false confirmed
    *  claims from unread parts, no false clean verdicts from unparsed ones). */
@@ -534,6 +538,189 @@ function dropTrackedDeletions(root: PONode): Set<PONode> {
 }
 
 // ---------------------------------------------------------------------------
+// Hidden content (2026-12-21, owner decision)
+// ---------------------------------------------------------------------------
+
+/** What a part of the document holds: something a reader gets, something
+ *  hidden from every reader, both, or neither. */
+interface Holds {
+  visible: boolean;
+  hidden: boolean;
+}
+const VISIBLE: Holds = { visible: true, hidden: false };
+const HIDDEN: Holds = { visible: false, hidden: true };
+
+/** Things that go when all they held was hidden. A paragraph, a table row and
+ *  the rest have rules of their own below. */
+const HOLDER_TAGS = new Set(["hyperlink", "fldSimple", "sdt", "tbl", "grpSp"]);
+/** Content in its own right, whatever is or is not inside it. */
+const MARK_TAGS = new Set(["sym", "footnoteReference", "endnoteReference", "ffData", "imagedata"]);
+const VML_SHAPE_TAGS = new Set(["shape", "rect", "roundrect", "oval", "line", "polyline", "group"]);
+const GROUP_MEMBER_TAGS = new Set(["wsp", "pic", "graphicFrame", "grpSp"]);
+const VML_HIDDEN_RE = /(?:^|;)\s*visibility\s*:\s*hidden/i;
+
+/**
+ * Take HIDDEN content out of a parsed Word part before anything reads it:
+ * text formatted as Hidden (w:vanish, on the text or through its styles),
+ * drawings switched off in the Selection Pane (wp:docPr hidden="1", or
+ * `visibility:hidden` on an old VML shape), and the links, paragraphs and
+ * tables that held nothing else. Word neither shows nor prints them and a
+ * screen reader does not read them, yet a hidden picture was an image missing
+ * alt text and a hidden note was pale text.
+ *
+ * IF NOTHING WOULD BE LEFT, nothing is taken out: a document that is hidden
+ * from end to end is checked as it is, the rule a deck of hidden slides has.
+ *
+ * `paragraphs` are those that lost content but had to stay (they carry a
+ * section's settings), so a heading style on one is not then called "a
+ * heading style on a blank line".
+ */
+function dropHiddenContent(
+  root: PONode,
+  styles: StyleBackgrounds,
+): { found: "none" | "some" | "all"; paragraphs: Set<PONode> } {
+  const paragraphs = new Set<PONode>();
+  const edits: Array<() => void> = [];
+  /** Runs of a field whose whole result is hidden: the field goes with it. */
+  const hiddenFieldRuns = new Set<PONode>();
+
+  // The text's own setting, else its styles'. "Hidden" is a switch each style
+  // flips, so set by the character style AND the paragraph style it is off.
+  const runHidden = (run: PONode, paragraph: PONode | null): boolean => {
+    const rPr = firstChild(run, "rPr");
+    const own = rPr ? firstChild(rPr, "vanish") : undefined;
+    if (own) return onOffEnabled(own);
+    const rStyle = rPr ? firstChild(rPr, "rStyle") : undefined;
+    const char = styles.of(rStyle ? attrOf(rStyle, "val") : undefined).hidden;
+    const para = paragraph
+      ? styles.of(paragraphStyleId(paragraph) ?? styles.defaultParagraphStyleId).hidden
+      : undefined;
+    return char && para ? false : (char ?? para ?? false);
+  };
+
+  const markHiddenFields = (p: PONode): void => {
+    let runs: PONode[] = [];
+    let shown = false;
+    let hid = false;
+    let state: "idle" | "instr" | "display" = "idle";
+    for (const run of ownRuns(p)) {
+      const fldChar = firstChild(run, "fldChar");
+      const type = fldChar ? attrOf(fldChar, "fldCharType") : undefined;
+      if (type === "begin") {
+        [runs, shown, hid, state] = [[], false, false, "instr"];
+      } else if (type === "separate" && state === "instr") state = "display";
+      if (state === "idle") continue;
+      runs.push(run);
+      if (state === "display" && textOf(run).trim() !== "") {
+        if (runHidden(run, p)) hid = true;
+        else shown = true;
+      }
+      if (type === "end") {
+        if (hid && !shown) for (const r of runs) hiddenFieldRuns.add(r);
+        state = "idle";
+      }
+    }
+  };
+
+  const visit = (node: PONode, paragraph: PONode | null, inGroup: boolean): Holds => {
+    const tag = tagOf(node);
+    if (!tag || tag === "#text") return { visible: false, hidden: false };
+    if (tag === "t") return { visible: rawText(node).trim() !== "", hidden: false };
+    if (MARK_TAGS.has(tag)) return VISIBLE;
+    const kids = node[tag];
+    if (!Array.isArray(kids)) return { visible: false, hidden: false };
+    const here = tag === "p" ? node : paragraph;
+    if (tag === "p") markHiddenFields(node);
+    // Only the branch every other walk reads (childrenOf) says anything.
+    const branch =
+      tag === "AlternateContent"
+        ? ((kids as PONode[]).find((k) => tagOf(k) === "Choice") ??
+          (kids as PONode[]).find((k) => tagOf(k) === "Fallback"))
+        : undefined;
+    const holds: Holds = { visible: false, hidden: false };
+    const kept: PONode[] = [];
+    for (const child of kids as PONode[]) {
+      if (tag === "AlternateContent" && child !== branch) {
+        kept.push(child);
+        continue;
+      }
+      const { keep, holds: h } = judge(child, here, inGroup || tag === "wgp" || tag === "grpSp");
+      if (keep) kept.push(child);
+      holds.visible ||= h.visible;
+      holds.hidden ||= h.hidden;
+    }
+    if (kept.length !== kids.length) edits.push(() => void (node[tag] = kept));
+    return holds;
+  };
+
+  const judge = (
+    child: PONode,
+    paragraph: PONode | null,
+    inGroup: boolean,
+  ): { keep: boolean; holds: Holds } => {
+    const gone = { keep: false, holds: HIDDEN };
+    const tag = tagOf(child) ?? "";
+    if (tag === "r" && hiddenFieldRuns.has(child)) return gone;
+    if (tag === "r" && runHidden(child, paragraph)) {
+      // Field codes are often hidden (index entries always are): a run that
+      // is part of a field's machinery stays, so the field still reads.
+      const field = childrenOf(child).some((c) =>
+        ["fldChar", "instrText"].includes(tagOf(c) ?? ""),
+      );
+      if (field) return { keep: true, holds: { visible: false, hidden: false } };
+      const any = visit(child, paragraph, inGroup);
+      return { keep: false, holds: { visible: false, hidden: any.visible || any.hidden } };
+    }
+    if (tag === "drawing") {
+      const docPr = descendants(child, "docPr")[0];
+      if (docPr && xsdBoolean(attrOf(docPr, "hidden")) === true) return gone;
+    }
+    if (inGroup && GROUP_MEMBER_TAGS.has(tag)) {
+      const holder = tag === "pic" ? firstChild(child, "nvPicPr") : child;
+      const cNvPr = holder ? firstChild(holder, "cNvPr") : undefined;
+      if (cNvPr && xsdBoolean(attrOf(cNvPr, "hidden")) === true) return gone;
+    }
+    if (VML_SHAPE_TAGS.has(tag) && VML_HIDDEN_RE.test(attrOf(child, "style") ?? "")) return gone;
+
+    const holds = visit(child, paragraph, inGroup);
+    const onlyHidden = holds.hidden && !holds.visible;
+    if (tag === "p" && onlyHidden) {
+      const pPr = firstChild(child, "pPr");
+      if (!pPr || !firstChild(pPr, "sectPr")) return { keep: false, holds };
+      paragraphs.add(child);
+      return { keep: true, holds };
+    }
+    if (HOLDER_TAGS.has(tag) && onlyHidden) return { keep: false, holds };
+    if (tag === "tr" && onlyHidden) {
+      const trPr = firstChild(child, "trPr");
+      const mark = trPr ? firstChild(trPr, "hidden") : undefined;
+      return { keep: !(mark && onOffEnabled(mark)), holds };
+    }
+    // A shape or drawing is something to see even with nothing in it — unless
+    // its words are what was hidden: it was a text box, and stays out of the
+    // picture count it was never in.
+    if (tag === "wsp" || tag === "drawing" || tag === "pict" || tag === "object") {
+      const pictureFill = tag === "wsp" && hasPictureFill(firstChild(child, "spPr"));
+      if (onlyHidden && !pictureFill) return { keep: false, holds };
+      return { keep: true, holds: { visible: true, hidden: holds.hidden } };
+    }
+    if (VML_SHAPE_TAGS.has(tag)) {
+      return onlyHidden
+        ? { keep: false, holds }
+        : { keep: true, holds: { visible: true, hidden: holds.hidden } };
+    }
+    if (tag === "pic" || tag === "graphicFrame") return { keep: true, holds: VISIBLE };
+    return { keep: true, holds };
+  };
+
+  const { visible, hidden } = visit(root, null, false);
+  if (!hidden) return { found: "none", paragraphs };
+  if (!visible) return { found: "all", paragraphs: new Set() };
+  for (const edit of edits) edit();
+  return { found: "some", paragraphs };
+}
+
+// ---------------------------------------------------------------------------
 // Run properties (for fake-heading + contrast heuristics)
 // ---------------------------------------------------------------------------
 
@@ -635,6 +822,7 @@ function isFakeHeading(
   headingStyles: Map<string, number>,
   structuralStyles: Set<string> = new Set(),
   styles?: StyleInfo,
+  bodyHalfPt = 0,
 ): boolean {
   const styleId = paragraphStyleId(p);
   if (styleId && (headingStyles.has(styleId) || structuralStyles.has(styleId))) return false;
@@ -647,9 +835,103 @@ function isFakeHeading(
     textRuns.length > 0 &&
     textRuns.every((r) => {
       const { bold, sizeHalfPt } = runProps(r, styleId, styles);
-      return bold && sizeHalfPt !== null && sizeHalfPt >= FAKE_HEADING_MIN_HALF_PT;
+      return (
+        bold &&
+        sizeHalfPt !== null &&
+        sizeHalfPt >= FAKE_HEADING_MIN_HALF_PT &&
+        sizeHalfPt > bodyHalfPt
+      );
     })
   );
+}
+
+/**
+ * The size of the document's ordinary text, in half-points: the largest size
+ * that MORE THAN HALF of all its text reaches without being bold (2026-12-21,
+ * owner decision). In a large-print notice set in 18 pt, a bold 18-pt line is
+ * emphasis, exactly as a bold 12-pt line is in a 12-pt letter; every one of
+ * them was a heading typed by hand. A line LARGER than the text around it is
+ * still judged. 0 when no size has a majority (a page of titles, mostly bold
+ * text), which leaves the 14-pt rule as it was.
+ */
+function ordinaryTextHalfPt(
+  paragraphs: PONode[],
+  headingStyles: Map<string, number>,
+  styles: StyleInfo,
+): number {
+  const fallback =
+    (styles.defaultParagraphStyleId
+      ? styles.styleRun.get(styles.defaultParagraphStyleId)?.sizeHalfPt
+      : null) ??
+    styles.defaultSizeHalfPt ??
+    0;
+  const plain = new Map<number, number>();
+  let total = 0;
+  for (const p of paragraphs) {
+    const styleId = paragraphStyleId(p);
+    if (styleId && headingStyles.has(styleId)) continue;
+    for (const r of ownRuns(p)) {
+      let chars = 0;
+      for (const c of childrenOf(r)) if (tagOf(c) === "t") chars += rawText(c).trim().length;
+      if (chars === 0) continue;
+      total += chars;
+      const { bold, sizeHalfPt } = runProps(r, styleId, styles);
+      const size = sizeHalfPt ?? fallback;
+      if (!bold) plain.set(size, (plain.get(size) ?? 0) + chars);
+    }
+  }
+  let reached = 0;
+  for (const size of [...plain.keys()].sort((a, b) => b - a)) {
+    reached += plain.get(size)!;
+    if (reached * 2 > total) return size;
+  }
+  return 0;
+}
+
+/** Which list a paragraph is an item of, and at what level; null when none. */
+function listMembership(p: PONode, styles: StyleInfo): { list: string; level: string } | null {
+  const styleId = paragraphStyleId(p);
+  if (styleId && styles.headingLevels.has(styleId)) return null;
+  if (hasDirectNumbering(p)) {
+    const numPr = firstChild(firstChild(p, "pPr")!, "numPr")!;
+    const val = (tag: string): string | undefined => {
+      const n = firstChild(numPr, tag);
+      return n ? attrOf(n, "val") : undefined;
+    };
+    return { list: `num:${val("numId") ?? styleId ?? ""}`, level: val("ilvl") ?? "0" };
+  }
+  if (styleId && styles.numberedStyles.has(styleId))
+    return { list: `style:${styleId}`, level: "0" };
+  const typed = MANUAL_BULLET_RE.exec(textWithTabs(p));
+  return typed ? { list: /\d/.test(typed[1]!) ? "typed:number" : "typed:mark", level: "0" } : null;
+}
+
+/**
+ * An ITEM OF A LIST is not a heading, however bold and large (2026-12-21,
+ * owner decision): four bold "Bring gloves" lines were four headings typed by
+ * hand. Being numbered is not enough, though — "1. Eligibility", bold, over a
+ * page of rules is a section title with Word's numbering switched on, and the
+ * commonest look-alike there is. The difference is what it stands next to:
+ * an item has another item of the SAME list directly above or below it. One
+ * at another level counts only when it does not itself look like a heading,
+ * so "1. Scope" over "1.1 Who may apply" stays two titles.
+ */
+function isListItemAmongItems(
+  paragraphs: PONode[],
+  index: number,
+  styles: StyleInfo,
+  looksLikeHeading: (p: PONode) => boolean,
+): boolean {
+  const own = listMembership(paragraphs[index]!, styles);
+  if (!own) return false;
+  for (const dir of [-1, 1]) {
+    let j = index + dir;
+    while (paragraphs[j] && textOf(paragraphs[j]!).trim() === "") j += dir;
+    const near = paragraphs[j] ? listMembership(paragraphs[j]!, styles) : null;
+    if (!near || near.list !== own.list) continue;
+    if (near.level === own.level || !looksLikeHeading(paragraphs[j]!)) return true;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -1799,6 +2081,13 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
 
   const styleInfo = buildStyleInfo(stylesRoot);
   const headingStyles = styleInfo.headingLevels;
+  const styleBackgrounds = buildStyleBackgrounds(
+    stylesRoot,
+    schemeMap,
+    stylesXml !== null && !stylesRoot,
+  );
+  // Before anything reads the body.
+  const hidden = dropHiddenContent(body, styleBackgrounds);
 
   // --- metadata ---
   const coreText = (tag: string): string | null => corePropertyText(coreRoot, tag);
@@ -1863,7 +2152,10 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     const val = outline ? Number(attrOf(outline, "val")) : NaN;
     return Number.isInteger(val) && val >= 0 && val <= 5 ? val + 1 : undefined;
   };
-  for (const p of paragraphs) {
+  const bodyHalfPt = ordinaryTextHalfPt(paragraphs, headingStyles, styleInfo);
+  const looksLikeHeading = (p: PONode): boolean =>
+    isFakeHeading(p, headingStyles, styleInfo.structuralStyles, styleInfo, bodyHalfPt);
+  for (const [index, p] of paragraphs.entries()) {
     const styleId = paragraphStyleId(p);
     const level = (styleId ? headingStyles.get(styleId) : undefined) ?? directOutlineLevel(p);
     if (level) {
@@ -1907,10 +2199,16 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
       if (text || pictureHeadingText) headingOf.set(p, text || pictureHeadingText!);
       if (text) headings.push({ level, text });
       else if (pictureHeadingText) headings.push({ level, text: pictureHeadingText });
-      else if (!carriesNonTextContent && !paragraphsWithDeletions.has(p)) emptyHeadingCount++;
+      else if (
+        !carriesNonTextContent &&
+        !paragraphsWithDeletions.has(p) &&
+        !hidden.paragraphs.has(p)
+      )
+        emptyHeadingCount++;
     } else if (
       !hostedParagraphs.has(p) &&
-      isFakeHeading(p, headingStyles, styleInfo.structuralStyles, styleInfo)
+      looksLikeHeading(p) &&
+      !isListItemAmongItems(paragraphs, index, styleInfo, looksLikeHeading)
     ) {
       fakeHeadings.push({
         text: textOf(p).trim(),
@@ -1949,11 +2247,6 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   }
   const images = body ? extractImages(body, sections) : [];
   const links = body ? extractLinks(body, relMap, sections) : [];
-  const styleBackgrounds = buildStyleBackgrounds(
-    stylesRoot,
-    schemeMap,
-    stylesXml !== null && !stylesRoot,
-  );
   const contrast = extractContrast(body, documentBg, schemeMap, styleInfo, styleBackgrounds);
 
   // Auxiliary story parts — headers/footers (letterhead logos are the most
@@ -2013,6 +2306,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
       rootElement(roots, "endnotes");
     if (!partRoot) continue;
     dropTrackedDeletions(partRoot);
+    if (hidden.found !== "all") dropHiddenContent(partRoot, styleBackgrounds);
     const partRels = parseRelationships(
       await read(partName.replace(/^word\/([^/]+)$/, "word/_rels/$1.rels")),
     );
@@ -2152,6 +2446,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     // document of scanned pages — as Excel's count is of cell values, not of
     // its page headers and footers.
     textCharCount: textOf(body).trim().length,
+    ...(hidden.found !== "none" ? { hiddenContent: hidden.found } : {}),
     parse: {
       documentOk: !!body,
       stylesState: partState(stylesXml, stylesRoot),
