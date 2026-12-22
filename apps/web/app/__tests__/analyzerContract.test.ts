@@ -20,12 +20,13 @@
  *   controls/"COVID arrests PDF to post on web-210305T17262965.pdf" (an 18-page
  *   real-world ICJIA publication — chosen because it grades D with a mix of
  *   severities, including 2 Criticals, exercising more UI branches than a
- *   clean A-grade file would). Captured at v1.56.0 (2026-08-07) with qpdf
- *   12.3.2 on PATH and WCAG_VERSION unset (engine default: WCAG 2.2 AA).
+ *   clean A-grade file would). Captured at v1.200.0 (2026-12-21; first at
+ *   v1.56.0) with qpdf 12.3.2 on PATH and WCAG_VERSION unset.
  *   veraPDF was not run, so `pdfUaVerdict` is absent from the payload — the
  *   same shape a real deployment without veraPDF configured produces (see
  *   the `pdfUaVerdict` doc-comment in packages/shared/src/types.ts).
- *   Size ~105KB, under the ~150KB guideline, so nothing was trimmed.
+ *   Size ~340KB (each finding now also carries its code and details); nothing
+ *   was trimmed.
  *   No field has been hand-edited after capture — fidelity to real output
  *   is the entire point of this fixture; if it ever needs to change,
  *   regenerate it, don't touch the JSON directly.
@@ -52,9 +53,8 @@
  *   fixtures/analyzer-output.pdf.meta.json (capturedAtVersion, capturedOn,
  *   sha256, and delete its knownStale block): analyzerFixtureAge.test.ts
  *   fails until the record matches the file, and fails when the capture is
- *   more than 30 minor releases behind the engine. That record's history
- *   also notes the one hand edit this file has had (2026-08-31, six WCAG
- *   chip labels).
+ *   more than 30 minor releases behind the engine. That record keeps
+ *   the history of captures.
  *
  *   Run the script with `pnpm --filter api exec tsx <script>` (qpdf must be on
  *   PATH; do NOT start `pnpm dev` for this). Re-check for absolute
@@ -87,7 +87,12 @@ const fixture: any = JSON.parse(readFileSync(fixturePath, "utf8"));
 // single source of truth both the scorer (getSeverity/severityForScore) and
 // the UI's color map (SEVERITY_COLORS, same file) key off. `null` is the
 // valid 4th state for a not-applicable/not-assessed category (score: null).
-const KNOWN_SEVERITIES: ReadonlyArray<string> = SEVERITY_THRESHOLDS.map((t) => t.severity);
+// "No scored issues" is a perfect category that still reports an advisory
+// (applyAdvisorySeverity, same file): a relabel, so it has no threshold.
+const KNOWN_SEVERITIES: ReadonlyArray<string> = [
+  ...SEVERITY_THRESHOLDS.map((t) => t.severity),
+  "No scored issues",
+];
 
 describe("analyzer output contract (real captured payload)", () => {
   // Guards the fixture itself against silent hand-editing — the header

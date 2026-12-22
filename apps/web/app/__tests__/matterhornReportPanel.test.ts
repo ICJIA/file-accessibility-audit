@@ -512,24 +512,21 @@ describe("buildMatterhornProjection — veraPDF mapping and the tri-state", () =
 });
 
 describe("buildMatterhornProjection — REAL captured payload (marker-drift guard)", () => {
-  it("projects the analyzer-output fixture: 31 rows, title/language issues land on 06/11, veraPDF absent → unchecked", () => {
+  it("projects the analyzer-output fixture: 31 rows, title/language issues land on 06/11, engine censuses count without veraPDF", () => {
     const p = buildMatterhornProjection(realReport)!;
     expect(p).not.toBeNull();
     expect(p.rows).toHaveLength(31);
     // The fixture (grade D) carries confirmed 2.4.2 + 3.1.1 failures.
     expect(rowById(p, "06").status).toBe("issues");
     expect(rowById(p, "11").status).toBe("issues");
-    // Captured before veraPDF ran on audits → tri-state false → unchecked.
+    // Captured without veraPDF → tri-state false.
     expect(p.veraPdfRan).toBe(false);
     // 05 is human review (no UA-1 rules exist for it — see above).
     expect(rowById(p, "05").status).toBe("human");
-    // RB-review F7: the fixture also predates the engine censuses (no
-    // matterhornCensusGeneration), so the census-promoted checkpoints demote
-    // to veraPDF-era coverage — "unchecked" here, never a green "clean" for
-    // checks that never ran.
-    expect(rowById(p, "10").status).toBe("unchecked");
-    expect(rowById(p, "17").status).toBe("unchecked");
-    expect(rowById(p, "21").status).toBe("unchecked");
+    // Captured at census generation 2, so the engine itself checked these. A
+    // report from before the censuses demotes them (RB-review F7, below).
+    expect(realReport.matterhornCensusGeneration).toBe(2);
+    for (const id of ["10", "17", "21"]) expect(rowById(p, id).status, id).toBe("clean");
     // Human rows stay human on real payloads too.
     expect(rowById(p, "04").status).toBe("human");
   });
