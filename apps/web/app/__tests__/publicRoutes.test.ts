@@ -32,6 +32,7 @@ import DataRetentionPage from "../pages/data-retention.vue";
 import TechnicalDetailsPage from "../pages/technical-details.vue";
 import TrustPage from "../pages/trust.vue";
 import Wcag22Page from "../pages/wcag-2-2.vue";
+import MatchReportPage from "../pages/match-report.vue";
 
 // Child components are not this test's concern — stub anything unresolved so
 // a page's own template is what must survive the mount.
@@ -46,6 +47,7 @@ const PAGES: Array<{ route: string; component: unknown; marker: RegExp; h1s?: nu
   { route: "/data-retention", component: DataRetentionPage, marker: /retention|data/i },
   { route: "/technical-details", component: TechnicalDetailsPage, marker: /technical|how/i },
   { route: "/trust", component: TrustPage, marker: /Built to be checked/i },
+  { route: "/match-report", component: MatchReportPage, marker: /nothing is uploaded/i },
   { route: "/wcag-2-2", component: Wcag22Page, marker: /WCAG/i },
 ];
 

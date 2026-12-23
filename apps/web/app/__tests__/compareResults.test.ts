@@ -565,6 +565,27 @@ describe("index.vue — uploading the same filename again offers the comparison"
     wrapper.unmount();
   });
 
+  it("offers the last report for a file saved under a new name, and compares only when asked", async () => {
+    const resetSignal = ref(0);
+    answers = [BEFORE, { ...AFTER, filename: "report-v2.pdf" }];
+    const wrapper = mountIndex(resetSignal);
+    await upload(wrapper, "report.pdf");
+    expect(wrapper.find('[data-testid="compare-offer"]').exists()).toBe(false);
+    resetSignal.value++;
+    await flushPromises();
+    await upload(wrapper, "report-v2.pdf");
+    expect(wrapper.find('[data-testid="comparison-card"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="compare-offer"]').text()).toContain("report.pdf");
+    await wrapper.find('[data-testid="compare-offer-accept"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="comparison-summary"]').text()).toContain(
+      "The score went up by 23",
+    );
+    // The pressed button is gone: focus is on the heading, not lost.
+    expect(document.activeElement?.id).toBe("compare-heading");
+    wrapper.unmount();
+  });
+
   it("the comparison survives a reload, and a Reset forgets the stored copy", async () => {
     const resetSignal = ref(0);
     answers = [BEFORE, AFTER];

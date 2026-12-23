@@ -145,7 +145,7 @@ export const PLAN_COPY: Record<string, PlanCopyEntry> = {
     source: {
       pdf: [
         "Open the original Word (or Google Docs) file",
-        'In Word: File → Save As → PDF → Options → check "Document structure tags for accessibility" (the hidden labels that tell a screen reader what\'s a heading, a list, a table), then save',
+        'In Word: File → Save As → PDF → Options → check "Document structure tags for accessibility" (the hidden labels that tell a screen reader what\'s a heading, a list, a table), then save (on a Mac: File → Save As → File Format: PDF, with "Best for electronic distribution and accessibility" if it is offered)',
       ],
       docx: [
         "Open the original document if you can find it — it has the real text, and a scan of it does not",
@@ -170,19 +170,22 @@ export const PLAN_COPY: Record<string, PlanCopyEntry> = {
     title: "Give the document a title and set its language",
     why: "Without these, screen readers announce the raw filename and guess the wrong language.",
     source: {
-      pdf: ["In Word: File → Info → set Title", "Re-export the PDF (File → Save As → PDF)"],
+      pdf: [
+        "In Word: File → Info → set Title (on a Mac: File → Properties → Summary → Title)",
+        'Re-export the PDF (File → Save As → PDF; on a Mac: File Format: PDF, with "Best for electronic distribution and accessibility" if it is offered)',
+      ],
       docx: [
-        "File → Info → set Title",
-        "Select all the text (Ctrl+A), then Review → Language → Set Proofing Language",
+        "File → Info → set Title (on a Mac: File → Properties → Summary → Title)",
+        "Select all the text (Ctrl+A; ⌘A on a Mac), then Review → Language → Set Proofing Language",
       ],
       pptx: [
-        "File → Info → set Title",
-        "Select the text (View → Outline View, then Ctrl+A), then Review → Language → Set Proofing Language",
+        "File → Info → set Title (on a Mac: File → Properties → Summary → Title)",
+        "Select the text (View → Outline View, then Ctrl+A; ⌘A on a Mac), then Review → Language → Set Proofing Language",
       ],
       // Excel has no document-language setting (no Set Proofing Language
       // command either), so the workbook route is the title alone; a PDF
       // made from Excel gets its language in Acrobat (route below).
-      xlsx: ["File → Info → set Title"],
+      xlsx: ["File → Info → set Title (on a Mac: File → Properties → Summary → Title)"],
     },
     sourceInDesign: [
       "In InDesign: File → File Info → enter a descriptive Document Title",
@@ -486,7 +489,7 @@ const TEXT_EXTRACTABILITY_VARIANTS: Array<{
       source: {
         pdf: [
           "Open the original Word (or Google Docs) file",
-          'In Word: File → Save As → PDF → Options → check "Document structure tags for accessibility" (the hidden labels that tell a screen reader what\'s a heading, a list, a table), then save',
+          'In Word: File → Save As → PDF → Options → check "Document structure tags for accessibility" (the hidden labels that tell a screen reader what\'s a heading, a list, a table), then save (on a Mac: File → Save As → File Format: PDF, with "Best for electronic distribution and accessibility" if it is offered)',
         ],
       },
       sourceInDesign: [
@@ -510,7 +513,7 @@ const TEXT_EXTRACTABILITY_VARIANTS: Array<{
       why: "Most of this document's text is marked as decoration (an \"artifact\"), the mark meant for page numbers and running headers. A screen reader skips everything marked that way, so it never reads the document's own words.",
       source: {
         pdf: [
-          'Open the original file and export the PDF again with accessibility tags turned on (in Word: File → Save As → PDF → Options → check "Document structure tags for accessibility") — a fresh export tags the body text and marks only real page furniture as decoration',
+          'Open the original file and export the PDF again with accessibility tags turned on (in Word: File → Save As → PDF → Options → check "Document structure tags for accessibility"; on a Mac: File → Save As → File Format: PDF, with "Best for electronic distribution and accessibility" if it is offered) — a fresh export tags the body text and marks only real page furniture as decoration',
         ],
       },
       sourceInDesign: [
@@ -532,7 +535,7 @@ const TEXT_EXTRACTABILITY_VARIANTS: Array<{
       why: "Part of this document's text has lost its accessibility tags, the hidden labels a screen reader follows. The words look normal on the page, but a screen reader never reaches them.",
       source: {
         pdf: [
-          'Open the original file and export the PDF again with accessibility tags turned on (in Word: File → Save As → PDF → Options → check "Document structure tags for accessibility")',
+          'Open the original file and export the PDF again with accessibility tags turned on (in Word: File → Save As → PDF → Options → check "Document structure tags for accessibility"; on a Mac: File → Save As → File Format: PDF, with "Best for electronic distribution and accessibility" if it is offered)',
         ],
       },
       sourceInDesign: [
@@ -558,7 +561,7 @@ const TEXT_EXTRACTABILITY_VARIANTS: Array<{
       why: "The document is tagged, but part of its visible text is painted outside the tag structure — a screen reader following the tags never encounters those passages.",
       source: {
         pdf: [
-          'Open the original file and re-export the PDF with accessibility tags enabled (in Word: File → Save As → PDF → Options → check "Document structure tags for accessibility") — a clean re-export usually tags everything',
+          'Open the original file and re-export the PDF with accessibility tags enabled (in Word: File → Save As → PDF → Options → check "Document structure tags for accessibility"; on a Mac: File → Save As → File Format: PDF, with "Best for electronic distribution and accessibility" if it is offered) — a clean re-export usually tags everything',
         ],
       },
       sourceInDesign: [
@@ -887,7 +890,11 @@ const TITLE_LANGUAGE_VARIANTS: Array<{
     entry: {
       title: "Give the workbook a title",
       why: "Without a title, screen readers announce the raw filename when the workbook opens. (Excel has no document-language setting, so there is nothing to set there.)",
-      source: { xlsx: ["File → Info → Properties → set a descriptive Title"] },
+      source: {
+        xlsx: [
+          "File → Info → Properties → set a descriptive Title (on a Mac: File → Properties → Summary → Title)",
+        ],
+      },
     },
   },
   {
@@ -897,10 +904,13 @@ const TITLE_LANGUAGE_VARIANTS: Array<{
       title: "Give the document a title",
       why: "Without a title, screen readers announce the raw filename when the document opens. (This document's language is already set — nothing to do there.)",
       source: {
-        pdf: ["In Word: File → Info → set Title", "Re-export the PDF (File → Save As → PDF)"],
-        docx: ["File → Info → set Title"],
-        pptx: ["File → Info → set Title"],
-        xlsx: ["File → Info → set Title"],
+        pdf: [
+          "In Word: File → Info → set Title (on a Mac: File → Properties → Summary → Title)",
+          'Re-export the PDF (File → Save As → PDF; on a Mac: File Format: PDF, with "Best for electronic distribution and accessibility" if it is offered)',
+        ],
+        docx: ["File → Info → set Title (on a Mac: File → Properties → Summary → Title)"],
+        pptx: ["File → Info → set Title (on a Mac: File → Properties → Summary → Title)"],
+        xlsx: ["File → Info → set Title (on a Mac: File → Properties → Summary → Title)"],
       },
       sourceInDesign: [
         "In InDesign: File → File Info → enter a descriptive Document Title",
@@ -922,14 +932,14 @@ const TITLE_LANGUAGE_VARIANTS: Array<{
       source: {
         pdf: [
           "In Word: Review → Language → Set Proofing Language for the whole document",
-          "Re-export the PDF (File → Save As → PDF)",
+          'Re-export the PDF (File → Save As → PDF; on a Mac: File Format: PDF, with "Best for electronic distribution and accessibility" if it is offered)',
         ],
         docx: [
-          "Select all the text (Ctrl+A)",
+          "Select all the text (Ctrl+A; ⌘A on a Mac)",
           "Review → Language → Set Proofing Language → choose the document's language",
         ],
         pptx: [
-          "Select the text (View → Outline View, then Ctrl+A)",
+          "Select the text (View → Outline View, then Ctrl+A; ⌘A on a Mac)",
           "Review → Language → Set Proofing Language → choose the language",
         ],
         // Excel has no document-language setting, so there is nothing to

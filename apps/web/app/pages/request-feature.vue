@@ -21,5 +21,6 @@ useHead({
       content: "Ask for a new feature in the document accessibility checker.",
     },
   ],
+  link: [{ rel: "canonical", href: `${useRuntimeConfig().public.siteUrl}/request-feature` }],
 });
 </script>

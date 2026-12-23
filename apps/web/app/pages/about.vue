@@ -24,6 +24,12 @@
     </p>
     <UpdateCheck />
 
+    <h2 class="mt-10 text-2xl font-extrabold">If someone sent you a report</h2>
+    <p class="mt-3 text-base text-[var(--text-secondary)]">
+      <NuxtLink to="/match-report" :class="link">Match a report to its file</NuxtLink> shows whether
+      the report was made for the exact file you have.
+    </p>
+
     <h2 class="mt-10 text-2xl font-extrabold">Tell us something</h2>
     <ul class="mt-3 list-disc space-y-2 pl-6 text-base">
       <li><NuxtLink to="/report-issue" :class="link">Report an issue</NuxtLink></li>
@@ -62,5 +68,6 @@ useHead({
       content: "What this document accessibility checker does, who runs it, and how to reach them.",
     },
   ],
+  link: [{ rel: "canonical", href: `${config.public.siteUrl}/about` }],
 });
 </script>

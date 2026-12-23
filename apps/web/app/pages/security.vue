@@ -148,5 +148,6 @@ const DESCRIPTION =
 useHead({
   title: pageTitle("Security reviews"),
   meta: [{ name: "description", content: DESCRIPTION }],
+  link: [{ rel: "canonical", href: `${useRuntimeConfig().public.siteUrl}/security` }],
 });
 </script>

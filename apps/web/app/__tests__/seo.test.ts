@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 // ---------------------------------------------------------------------------
@@ -24,6 +24,7 @@ describe("sitemap.xml", () => {
       "https://audit.icjia.app/technical-details",
       "https://audit.icjia.app/data-retention",
       "https://audit.icjia.app/wcag-2-2",
+      "https://audit.icjia.app/match-report",
     ]) {
       expect(sitemap()).toContain(`<loc>${path}</loc>`);
     }
@@ -43,6 +44,21 @@ describe("sitemap.xml", () => {
   it("robots.txt points crawlers at it", () => {
     expect(robots()).toMatch(/^Sitemap: https:\/\/audit\.icjia\.app\/sitemap\.xml$/m);
   });
+});
+
+// About, Security and the two forms carried only the home page's canonical
+// link, which tells a search engine they are copies of it (2026-12-23).
+describe("every page says its own address", () => {
+  const pages = readdirSync(resolve(WEB, "pages")).filter((f) => f.endsWith(".vue"));
+  it("reads the real folder", () => expect(pages.length).toBeGreaterThan(10));
+  for (const file of pages.filter((f) => f !== "index.vue")) {
+    it(file, () => {
+      const source = readFileSync(resolve(WEB, "pages", file), "utf8");
+      const route = file.replace(/\.vue$/, "");
+      const own = new RegExp(`rel: "canonical",\\s*href: [\`"][^\`"]*/${route}[\`"]`);
+      expect(source).toMatch(own);
+    });
+  }
 });
 
 describe("/trust page SEO", () => {

@@ -45,7 +45,7 @@ useHead({
 });
 
 const remediationEnabled = Boolean(useRuntimeConfig().public.remediationEnabled);
-const POLICY_VERSION = "1.38";
+const POLICY_VERSION = "1.39";
 const POLICY_EFFECTIVE = "2026-08-09";
 // Must equal the date on § 14's newest entry — dataRetentionVersion.test.ts
 // holds both this and POLICY_VERSION to that entry.
@@ -110,6 +110,48 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
         vague language has been avoided in favor of precision.
       </p>
     </header>
+
+    <!-- The whole policy in half a page (2026-12-23). A summary only: every
+         line must say what the section it names says. -->
+    <section
+      aria-labelledby="policy-summary"
+      data-testid="policy-summary"
+      class="rounded-2xl border border-[var(--border)] bg-[var(--surface-card)] p-6"
+    >
+      <h2 id="policy-summary" class="text-xl font-bold text-[var(--text-heading)]">
+        The short version
+      </h2>
+      <ul
+        class="mt-3 list-disc space-y-2 pl-5 text-base leading-relaxed text-[var(--text-secondary)]"
+      >
+        <li>
+          <strong>Your file is not kept.</strong> It is checked on our own server and removed when
+          the check ends (§ 2).
+        </li>
+        <li><strong>No AI is used,</strong> and your file is not sent to anyone (§ 4).</li>
+        <li>
+          <strong>There are no accounts,</strong> and the record of a check does not say who made it
+          (§§ 8 and 9).
+        </li>
+        <li>
+          <strong>We keep a short record of each check for a year:</strong> the file’s name, score,
+          grade, fingerprint and the time (§§ 7 and 8). A file named after a person keeps that
+          person’s name in the record.
+        </li>
+        <li>
+          <strong
+            >A report made on this site is saved on the server only if someone makes a link to
+            it.</strong
+          >
+          A saved report quotes short pieces of the document, anyone with the link can read it, and
+          the link works for a year (§§ 7 and 8).
+        </li>
+      </ul>
+      <p class="mt-3 text-sm text-[var(--text-secondary)]">
+        How long each record is kept is in the table in § 7. The rest of this page is the full
+        policy, and it is the one that counts.
+      </p>
+    </section>
 
     <!-- AT-A-GLANCE: No AI banner -->
     <section

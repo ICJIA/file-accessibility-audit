@@ -67,6 +67,7 @@ Pinned by `apps/web/app/__tests__/fixStepAccuracy2026_11.test.ts` (every test fa
   that the Assistant covers them — needs a real install. Our copy uses only Microsoft's
   documented route (Check reading order → Verify object order).
 - Mac title path (File → Properties → Summary) is from long-standing UI, not a live page.
+  (Confirmed 2026-12-23 in the Berkeley and WebAIM guides; still not on a Microsoft page.)
 - Preflight profile/fixup names ("Embed missing fonts", "Verify compliance with PDF/UA-1"):
   no live Adobe page lists them.
 - "Page Thumbnails" label under the new UI's Side panels; Table Cell Properties → Scope
@@ -75,6 +76,16 @@ Pinned by `apps/web/app/__tests__/fixStepAccuracy2026_11.test.ts` (every test fa
   paths assumed to carry over from the Jun 2, 2026 pages.
 - Adobe help moved to `/desktop/…` URLs; old `/using/` links redirect. Stored help links not
   re-checked.
+
+## December 23, 2026: the Mac steps (v1.206.0)
+
+Every step that named File → Info, Ctrl+A or the "Document structure tags" option now gives the
+Mac way beside it. The PDF export comes from the macOS steps on Microsoft's
+[Create accessible PDFs](https://support.microsoft.com/article/064625e0-56ea-4e16-ad71-3aa33bb4b7ed):
+File Format: PDF, then "Best for electronic distribution and accessibility". Microsoft's own page
+for Word on a Mac does not show that choice and says tagging can be automatic, so the step says
+"if it is offered". Not changed: "Create bookmarks using: Headings", because no page read gives a
+Mac equivalent, and the sentences the analyzer writes into findings.
 
 ## Limits
 

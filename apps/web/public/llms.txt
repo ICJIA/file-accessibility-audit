@@ -14,6 +14,7 @@ This web application analyzes PDF (.pdf), Word (.docx), PowerPoint (.pptx), and 
 - Every PDF report includes a collapsible per-document Matterhorn view: the report's findings regrouped under the 31 checkpoints, each labeled in words (issues found / no machine-detected issues / needs human review / not machine-checked) — never a tally or pass/fail stamp, and never part of the score
 - Scores files only: it does not change or repair a document
 - Provides remediation guidance with WCAG success criteria references for every category
+- Matches a downloaded report to its file at /match-report, in the browser, with nothing uploaded; a batch's reports download as one ZIP file
 - Exports reports as Text (.txt), HTML, Markdown, and JSON; shareable report links stay valid for 1 year
 - JSON export includes machine-readable WCAG mappings, a prioritized remediation plan, and LLM-ready context
 

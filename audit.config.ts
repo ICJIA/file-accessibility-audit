@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "match-report-2026-12-23",
+    badge: "New",
+    summary:
+      "Did someone send you a file and its report? A new page shows whether the report was made for that exact file, and nothing is uploaded.",
+    text: "Did someone send you a file and its report? A new page shows whether the report was made for that exact file, and nothing is uploaded. Choose the document and its Text or HTML report, and the page says “Same file” or “Different file”. It is in the About menu, under “Match a report to its file”. Three more things changed. If you check several files at once, you can now download all the reports in one ZIP file. If you fix a file and save it under a new name, the new report offers to show what changed since the last one. And the steps for fixing Word, PowerPoint and Excel files now say what to do on a Mac. Scores do not change.",
+    linkText: "Match a report to its file",
+    linkTo: "/match-report",
+    linkExternal: false,
+    date: "December 23, 2026",
+  },
+  {
     id: "file-fingerprint-2026-12-23",
     badge: "New",
     summary:

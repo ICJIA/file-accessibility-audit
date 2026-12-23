@@ -9,15 +9,33 @@
       <h3 id="batch-summary-heading" class="text-sm font-semibold text-[var(--text-heading)]">
         Batch summary
       </h3>
-      <button
-        type="button"
-        data-testid="batch-csv"
-        class="rounded-lg border border-[var(--border-input)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)]"
-        @click="downloadCsv"
-      >
-        Download summary (CSV)
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <template v-if="finishedCount > 0">
+          <button
+            v-for="f in ZIP_FORMATS"
+            :key="f.format"
+            type="button"
+            :data-testid="`batch-zip-${f.format}`"
+            :class="buttonClass"
+            :aria-disabled="zipping ? 'true' : undefined"
+            @click="downloadAll(f.format)"
+          >
+            Download all reports ({{ f.label }})
+          </button>
+        </template>
+        <button type="button" data-testid="batch-csv" :class="buttonClass" @click="downloadCsv">
+          Download summary (CSV)
+        </button>
+      </div>
     </div>
+    <p
+      v-if="zipError"
+      role="alert"
+      data-testid="batch-zip-error"
+      class="mb-3 text-sm text-[var(--status-error)]"
+    >
+      {{ zipError }}
+    </p>
 
     <!-- Wide tables scroll sideways INSIDE this box, so the page itself never
          scrolls horizontally at 320 px. Focusable and named so the scrolling
@@ -117,7 +135,8 @@
     </p>
     <p class="mt-2 text-xs text-[var(--text-muted)]">
       The score is each document's overall score out of 100. The CSV holds the same rows, in the
-      order the files were added.
+      order the files were added. “Download all reports” makes one ZIP file with a report for each
+      finished file and the summary.
     </p>
   </section>
 </template>
@@ -133,6 +152,8 @@ import {
   type ScoreSort,
 } from "~/utils/batchSummary";
 import { downloadBlob } from "~/utils/download";
+import { useReportExport } from "~/composables/useReportExport";
+import type { BatchReportFormat } from "~/utils/batchReports";
 
 const props = defineProps<{
   items: BatchSummaryInput[];
@@ -169,6 +190,33 @@ function cycleSort() {
   sort.value =
     sort.value === "none" ? "ascending" : sort.value === "ascending" ? "descending" : "none";
   announcement.value = sortDescription.value;
+}
+
+const ZIP_FORMATS: Array<{ format: BatchReportFormat; label: string }> = [
+  { format: "html", label: "HTML" },
+  { format: "text", label: "Text" },
+];
+const buttonClass =
+  "rounded-lg border border-[var(--border-input)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)]";
+const { exportBatchZip } = useReportExport();
+const finishedCount = computed(() => props.items.filter((i) => i.status === "done").length);
+const zipping = ref(false);
+const zipError = ref("");
+async function downloadAll(format: BatchReportFormat) {
+  if (zipping.value) return;
+  zipping.value = true;
+  zipError.value = "";
+  announcement.value = "Preparing the reports.";
+  try {
+    const count = await exportBatchZip(props.items, format);
+    announcement.value = `${count} ${count === 1 ? "report" : "reports"} downloaded as one ZIP file.`;
+  } catch {
+    announcement.value = "";
+    zipError.value =
+      "The reports could not be put into one file. Try again, or open each report and download it.";
+  } finally {
+    zipping.value = false;
+  }
 }
 
 function downloadCsv() {

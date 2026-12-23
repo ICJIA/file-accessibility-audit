@@ -15,7 +15,7 @@
 export const FINGERPRINT_LABEL = "File fingerprint";
 
 export const FINGERPRINT_NOTE =
-  "The fingerprint changes when the file changes, even if it is only saved again. To see whether this report belongs to a file, check that file with this tool: the two fingerprints must be the same.";
+  "The fingerprint changes when the file changes, even if it is only saved again. To see whether this report belongs to a file, check that file with this tool, or use its page “Match a report to its file”: the two fingerprints must be the same.";
 
 /** The full SHA-256, or null: reports from before v1.205.0 and web-page
  *  reports have none, and a stored value of any other shape is not shown. */

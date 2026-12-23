@@ -189,6 +189,7 @@
           :result="result"
           :earlier="isBatchMode ? null : earlierResult"
           :recheck-of="!isBatchMode && earlierResult ? result.filename : null"
+          :offered="isBatchMode ? null : offeredResult"
           @dismiss="dismissComparison"
         />
 
@@ -290,6 +291,7 @@
                   :result="result"
                   :earlier="isBatchMode ? null : earlierResult"
                   :recheck-of="!isBatchMode && earlierResult ? result.filename : null"
+                  :offered="isBatchMode ? null : offeredResult"
                   @dismiss="dismissComparison"
                 />
               </div>
@@ -1094,6 +1096,7 @@ import {
   readPreviousResult,
   savePreviousResult,
 } from "~/utils/comparePrevious";
+import { looksLikeSameDocument } from "~/utils/versionName";
 import { clearBatchSession, readBatchSession, saveBatchSession } from "~/utils/batchSession";
 import { LINKS_NOT_ACCEPTED, describeUrlAuditError, isApprovedHost } from "~/utils/urlAudit";
 import { ANALYZE_JOB, SHARED_REPORTS } from "../../../../audit.config";
@@ -1177,7 +1180,13 @@ const showingReport = computed(() => hasAnyResult.value && !batchProcessing.valu
 // Detailed view and whenever this upload re-checks an earlier file; as a block
 // near the foot of the Visual view otherwise.
 const compareOnTop = computed(
-  () => viewMode.value !== "visual" || (!isBatchMode.value && !!earlierResult.value),
+  () =>
+    viewMode.value !== "visual" ||
+    (!isBatchMode.value &&
+      (!!earlierResult.value ||
+        (!!offeredResult.value &&
+          !!result.value &&
+          looksLikeSameDocument(offeredResult.value.filename, result.value.filename)))),
 );
 // Switching view replaces the control that was just pressed (the Visual view
 // carries its own compact switch in the report hero), so put keyboard focus
@@ -1266,6 +1275,9 @@ const analysisError = ref<PrefillError | null>(null);
 // Nothing is sent anywhere, and a different filename drops both.
 let lastSingleResult: AnalysisResult | null = null;
 const earlierResult = ref<AnalysisResult | null>(null);
+//   offeredResult    — the last report when the new file has ANOTHER name:
+//     offered in the comparison control, and never compared unasked.
+const offeredResult = ref<AnalysisResult | null>(null);
 const sameName = (a: string, b: string) =>
   a.normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase();
 function dismissComparison() {
@@ -1283,6 +1295,9 @@ function offerComparison(response: AnalysisResult) {
     });
   } else {
     dismissComparison();
+    // A fixed file is often saved under a new name ("report-v2.pdf"). Offer
+    // the last report; the person decides whether the two belong together.
+    if (candidate && candidate !== response) offeredResult.value = candidate;
   }
   lastSingleResult = response;
 }
@@ -1597,6 +1612,7 @@ async function analyzeUrl(url: string) {
   analysisError.value = null;
   if (singleResult.value) lastSingleResult = singleResult.value;
   earlierResult.value = null;
+  offeredResult.value = null;
   singleResult.value = null;
   singleFile.value = null;
   singleFileSize.value = null;
@@ -1673,6 +1689,7 @@ async function analyzeFile(file: File) {
   analysisError.value = null;
   if (singleResult.value) lastSingleResult = singleResult.value;
   earlierResult.value = null;
+  offeredResult.value = null;
   singleResult.value = null;
   singleFile.value = file;
   singleFileSize.value = file.size;

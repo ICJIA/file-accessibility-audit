@@ -16,6 +16,7 @@
     "@file-audit/shared": "workspace:*",
     "@nuxt/ui": "^4.11.1",
     "@tailwindcss/vite": "^4.2.1",
+    "jszip": "^3.10.1",
     "nuxt": "^4.6.4",
     "tailwindcss": "^4.2.1"
   },

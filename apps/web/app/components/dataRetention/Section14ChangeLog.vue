@@ -6,6 +6,12 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.39 · 2026-12-23</strong> — A short summary now opens this page. It repeats what
+        the sections say and changes none of them. The new page that matches a report to its file
+        reads both in the visitor&rsquo;s browser and sends neither to the server. Nothing new is
+        collected. Tool v1.206.0.
+      </li>
+      <li>
         <strong>v1.38 · 2026-12-23</strong> — Reports now show the file&rsquo;s fingerprint, the
         SHA-256 hash the usage log has always kept (§ 8). It lets a person who receives a file and
         its report see that the two belong together. It is part of the report, so it is also in a

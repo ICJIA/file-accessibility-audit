@@ -73,6 +73,7 @@ const AXE_PAGES = [
   "/wcag-2-2",
   "/sample-report",
   "/about",
+  "/match-report",
   "/report-issue",
   "/request-feature",
   "/status",

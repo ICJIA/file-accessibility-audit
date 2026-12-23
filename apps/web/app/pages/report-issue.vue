@@ -18,5 +18,6 @@ useHead({
   meta: [
     { name: "description", content: "Report a problem with the document accessibility checker." },
   ],
+  link: [{ rel: "canonical", href: `${useRuntimeConfig().public.siteUrl}/report-issue` }],
 });
 </script>

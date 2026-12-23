@@ -23,6 +23,8 @@ import { buildJSON } from "~/utils/exportFormats/json";
 import { buildText } from "~/utils/exportFormats/text";
 import { buildHtml } from "~/utils/exportFormats/html";
 import { buildAiAnalysis } from "~/utils/exportFormats/aiAnalysis";
+import { batchReportEntries, buildBatchZip, type BatchReportFormat } from "~/utils/batchReports";
+import type { BatchSummaryInput } from "~/utils/batchSummary";
 import { baseFilename, type ReportResult, type BrandingInfo } from "~/utils/exportFormats/shared";
 
 export { baseFilename, buildMarkdown, buildJSON, buildText, buildHtml, buildAiAnalysis };
@@ -115,6 +117,19 @@ export function useReportExport() {
     const text = buildText(result, branding);
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     downloadBlob(blob, `${baseFilename(result)}.txt`);
+  }
+
+  /** Every finished report of a batch, and the summary, as one ZIP file.
+   *  Returns how many reports it holds. */
+  async function exportBatchZip(
+    items: BatchSummaryInput[],
+    format: BatchReportFormat,
+  ): Promise<number> {
+    const entries = batchReportEntries(items, format, branding);
+    if (entries.length === 0) throw new Error("no finished reports");
+    const date = new Date().toISOString().slice(0, 10);
+    downloadBlob(await buildBatchZip(entries), `accessibility-reports-${format}-${date}.zip`);
+    return entries.length - 1;
   }
 
   // Gather every same-origin stylesheet's rules so the exported file renders
@@ -465,6 +480,7 @@ export function useReportExport() {
   }
 
   return {
+    exportBatchZip,
     exportMarkdown,
     exportJSON,
     exportText,

@@ -51,7 +51,7 @@ export const WCAG_MAP: Record<string, CategoryWcagMeta> = {
     ],
     principle: "Operable / Understandable",
     remediation:
-      "In Acrobat: open Document properties (under the ☰ Menu on Windows, the File menu on Mac; classic UI: File → Properties), set the title on the Description tab and the language on the Advanced tab under Reading Options. In Word, PowerPoint, or Excel: set the title in File → Info → Properties → Title. Set the language via Review → Language → Set Proofing Language — in Word, select all the text first (Ctrl+A); in PowerPoint, select the text in View → Outline View first (text boxes are selected slide by slide). On a Mac the command is Review → Language. Excel workbooks do not store a document language.",
+      "In Acrobat: open Document properties (under the ☰ Menu on Windows, the File menu on Mac; classic UI: File → Properties), set the title on the Description tab and the language on the Advanced tab under Reading Options. In Word, PowerPoint, or Excel: set the title in File → Info → Properties → Title (on a Mac: File → Properties → Summary → Title). Set the language via Review → Language → Set Proofing Language — in Word, select all the text first (Ctrl+A; ⌘A on a Mac); in PowerPoint, select the text in View → Outline View first (text boxes are selected slide by slide). On a Mac the command is Review → Language. Excel workbooks do not store a document language.",
   },
   heading_structure: {
     // 2.4.6 removed 2026-09-02: no gate asserts it (Understanding 2.4.6 "does

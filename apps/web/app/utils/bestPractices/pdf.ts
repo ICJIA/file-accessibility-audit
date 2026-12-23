@@ -1299,7 +1299,7 @@ export const PDF_PRACTICES: BestPractice[] = [
           ],
           fix: {
             source:
-              "In the source document, set a plain-language title (Word: File → Info → Properties → Title) and re-export.",
+              "In the source document, set a plain-language title (Word: File → Info → Properties → Title; on a Mac, File → Properties → Summary → Title) and re-export.",
             app: "In Acrobat, open Document properties → Description → Title and replace it with a plain-language title.",
           },
         };

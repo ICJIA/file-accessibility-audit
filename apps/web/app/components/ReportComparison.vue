@@ -5,13 +5,35 @@
     data-testid="report-comparison"
     data-export-exclude
   >
-    <h3 :id="'compare-heading'" class="text-base font-semibold text-[var(--text-heading)]">
+    <h3
+      :id="'compare-heading'"
+      ref="heading"
+      tabindex="-1"
+      class="text-base font-semibold text-[var(--text-heading)]"
+    >
       <template v-if="comparison && recheckOf">This is a re-check of {{ recheckOf }}</template>
       <template v-else>Compare with an earlier report</template>
     </h3>
 
     <!-- ── The control: supply an earlier report ─────────────────────────── -->
     <div v-if="!comparison" class="mt-2">
+      <!-- The file checked just before this one, under another name. Offered,
+           never compared unasked: it may be a different document. -->
+      <div v-if="offered" data-testid="compare-offer" class="mb-4">
+        <p class="text-sm text-[var(--text-secondary)]">
+          Before this you checked
+          <strong class="break-all">{{ offered.filename }}</strong
+          >. Is this a newer version of it?
+        </p>
+        <button
+          type="button"
+          data-testid="compare-offer-accept"
+          class="mt-2 rounded-lg border border-[var(--border-input)] px-3 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)]"
+          @click="acceptOffer"
+        >
+          Yes, compare the two
+        </button>
+      </div>
       <p class="text-sm text-[var(--text-secondary)]">
         Fixed this document since an earlier check? Add the earlier report to see what changed.
         Nothing is uploaded or saved: the comparison is made in your browser.
@@ -201,7 +223,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, useId, watch } from "vue";
+import { computed, nextTick, reactive, ref, useId, watch } from "vue";
 import {
   COMPARE_MAX_FILE_BYTES,
   compareResults,
@@ -217,6 +239,8 @@ const props = defineProps<{
   earlier?: Record<string, any> | null;
   /** Set with `earlier` when this upload re-checks a file seen in this tab. */
   recheckOf?: string | null;
+  /** The report made just before this one, for a file with another name. */
+  offered?: Record<string, any> | null;
 }>();
 const emit = defineEmits<{ dismiss: [] }>();
 
@@ -232,6 +256,7 @@ const link = ref("");
 const error = ref("");
 const loading = ref(false);
 const announcement = ref("");
+const heading = ref<HTMLElement | null>(null);
 
 const earlierReport = computed(() => supplied.value ?? props.earlier ?? null);
 const comparison = computed(() =>
@@ -280,6 +305,14 @@ function accept(report: Record<string, any>) {
   error.value = "";
   shown.fixed = shown.new = shown.remaining = INITIAL;
   announcement.value = `Comparison ready. ${comparison.value?.summary ?? ""}`;
+}
+
+async function acceptOffer() {
+  if (!props.offered) return;
+  accept(props.offered);
+  // The button that was pressed is gone; the comparison's heading takes focus.
+  await nextTick();
+  heading.value?.focus();
 }
 
 async function onFile(e: Event) {

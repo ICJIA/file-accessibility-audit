@@ -264,12 +264,12 @@ const ROUTES = {
   },
   dcTitle: {
     source:
-      "Set the document's Title in the source (Word: File → Info → Title; InDesign: File → File Info) and re-export — the exporter writes it into the PDF's metadata for you.",
+      "Set the document's Title in the source (Word: File → Info → Title, or Properties in the File menu on a Mac; InDesign: File → File Info) and re-export — the exporter writes it into the PDF's metadata for you.",
     pdf: "Acrobat: Document properties (☰ Menu on Windows, File menu on Mac; classic UI: File → Properties) → Description tab → Title, then save — Acrobat writes the matching metadata entry. The accessibility fix-ups repair it too.",
   },
   xmpMetadata: {
     source:
-      "Set the document's properties in the source (Word: File → Info) and re-export — the exporter writes the metadata stream.",
+      "Set the document's properties in the source (Word: File → Info, or Properties in the File menu on a Mac) and re-export — the exporter writes the metadata stream.",
     pdf: "Run Acrobat's accessibility fix-ups, or set the Description fields in Document properties (☰ Menu on Windows, File menu on Mac; classic UI: File → Properties) — Acrobat writes the XMP metadata stream for you.",
   },
   identifier: {

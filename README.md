@@ -77,8 +77,8 @@ The live tool is at **[audit.icjia.app](https://audit.icjia.app)**; this README 
 | **0** | Files retained | Audit: nothing is kept. A PDF's working copy is in a private temporary folder for the seconds its tools run, then deleted; Word, PowerPoint and Excel files stay in memory. |
 | **$0** | No AI, no third-party document APIs | Every step of a check runs on your own server. No data sent to vision models, hosted AI services, or commercial PDF/Office SDKs. |
 | **100%** | Open source | Apache 2.0 / MIT / MPL toolchain. No per-document fees, no SDK licensing. Designed for state agencies that need control over their pipeline. |
-| **25** | Files per batch | Upload up to 25 files (PDF, Word, PowerPoint, or Excel) at once and download a summary of the batch as a spreadsheet (CSV). Programs can audit a document on an approved government site by its address with `POST /api/analyze-url`; the site itself takes uploaded files only. |
-| **Before / after** | Re-check comparison | Upload a fixed file again under the same name and the report shows what changed, check by check — or compare against an exported JSON report or an earlier share link. The comparison is made in the browser; nothing new is stored on the server. A [sample report](https://audit.icjia.app/sample-report) shows what a report looks like before anything is uploaded. |
+| **25** | Files per batch | Upload up to 25 files (PDF, Word, PowerPoint, or Excel) at once, then download every report in one ZIP file, or a summary of the batch as a spreadsheet (CSV). Programs can audit a document on an approved government site by its address with `POST /api/analyze-url`; the site itself takes uploaded files only. |
+| **Before / after** | Re-check comparison | Upload a fixed file again under the same name and the report shows what changed, check by check; under a new name, it offers to compare the two — or compare against an exported JSON report or an earlier share link. The comparison is made in the browser; nothing new is stored on the server. A [sample report](https://audit.icjia.app/sample-report) shows what a report looks like before anything is uploaded. |
 | **43** | Best practices evaluated | A separate report section evaluates every non-scored best practice for the file's format — 21 for PDF, 22 across Word, PowerPoint and Excel — and lists only the ones **this** document meets or could act on, with the evidence found in the document itself, both fix routes, and a link to the rule. Nothing in it is scored, and the section says so. |
 | **4** | Export formats | Text / HTML / Markdown / JSON report exports, with the download right beside the grade. 1-year shareable links — no account needed (the tool has none). |
 
@@ -1014,9 +1014,10 @@ In **Where the score comes from**, every bar is drawn as a percentage of an iden
 
 ## Before and After
 
-A person fixes a document and uploads it again; the report says what changed (`ReportComparison.vue`, `utils/compareResults.ts`). Three ways to get a comparison:
+A person fixes a document and uploads it again; the report says what changed (`ReportComparison.vue`, `utils/compareResults.ts`). Four ways to get a comparison:
 
 - **Automatically** — upload a file again under the same filename in the same tab (Start over, then upload the fixed file, is the ordinary way) and the new report opens with "This is a re-check of …". The earlier report is kept in the tab's `sessionStorage` (`utils/comparePrevious.ts`) so a reload keeps the comparison.
+- **When the fixed file has a new name** (since v1.206.0) — the new report offers the one made just before it: "Before this you checked report.pdf. Is this a newer version of it?" Nothing is compared until the person says yes. When the two names look like versions of one document (`utils/versionName.ts`), the offer is at the top of the report. It is not kept across a reload.
 - **From an exported report** — choose a JSON report downloaded earlier.
 - **From a share link** — paste an earlier `/report/<id>` link; the page reads that report from this site's own API.
 
@@ -1038,7 +1039,11 @@ A report has a link only when somebody asks for one. "Copy link to this report",
 
 **Where it is.** "Download your report" is right under the verdict, beside the grade, in both views and on shared reports (since v1.204.0, `ReportDownloadTop.vue`). It offers **Text** and **HTML**, and "Other formats" goes to the Download Report section at the foot of the page, which has all of them. It is there because people may be asked for two things when they submit a file for publishing: the file, and its accessibility report. Any format is fine for that. The [sample report](https://audit.icjia.app/sample-report) has no download.
 
-**File fingerprint** (since v1.205.0, `utils/fileFingerprint.ts`, `contentHash` in the API result). Every report shows which exact file it is about: the first 16 characters of the file's SHA-256 under the file name, and the whole value under "About this document", in every export and on shared reports. To see whether a report belongs to a file, check the file here again and compare the two fingerprints, or compute the file's own SHA-256:
+**Match a report to its file** (since v1.206.0, [`/match-report`](https://audit.icjia.app/match-report), `utils/matchReport.ts`). For the person who receives a submission: choose the document and its Text, HTML, Markdown or JSON report, and the page says "Same file" or "Different file". Both are read in the browser and nothing is sent to the server. A report saved as PDF, or made before v1.205.0, cannot be matched, and the page says so. It is in the About menu. It shows which file was checked, not whether the report was edited afterwards; to be sure of a grade, check the file.
+
+**All reports of a batch** (since v1.206.0, `utils/batchReports.ts`). "Download all reports" above the batch summary makes one ZIP file, in HTML or Text, with a report for each finished file and the summary (CSV). It is built in the browser; `jszip` is loaded only when the button is pressed.
+
+**File fingerprint** (since v1.205.0, `utils/fileFingerprint.ts`, `contentHash` in the API result). Every report shows which exact file it is about: the first 16 characters of the file's SHA-256 under the file name, and the whole value under "About this document", in every export and on shared reports. To see whether a report belongs to a file, use [Match a report to its file](https://audit.icjia.app/match-report) (below), check the file here again and compare the two fingerprints, or compute the file's own SHA-256:
 
 ```bash
 shasum -a 256 report.pdf        # macOS, Linux

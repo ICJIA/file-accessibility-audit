@@ -569,10 +569,11 @@ describe("the About menu", () => {
   afterEach(() => {
     document.body.innerHTML = "";
   });
-  it("lists the four entries, and Update only when there is one", async () => {
+  it("lists the five entries, and Update only when there is one", async () => {
     const w = await open();
     expect(w.findAll("li").map((l) => l.text())).toEqual([
       "About this tool",
+      "Match a report to its file",
       "Report an issue",
       "Request a feature",
       "Status",

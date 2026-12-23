@@ -91,3 +91,18 @@ describe("the version note", () => {
     expect(FIX_STEPS_VERSION_NOTE).toMatch(/Mac/);
   });
 });
+
+// On a Mac there is no File → Info, no Ctrl key, and no Options button in the
+// PDF export (2026-12-23). Microsoft's "Create accessible PDFs" page, macOS.
+describe("steps in the Office apps work on a Mac too", () => {
+  const steps = Object.values(PLAN_COPY).flatMap((e) => Object.values(e.source).flat() as string[]);
+  it.each([
+    [/File → Info/, /on a Mac: File → Properties/],
+    [/Ctrl\+A/, /⌘A on a Mac/],
+    [/Document structure tags|Re-export the PDF \(File/, /Best for electronic distribution/],
+  ])("every step with %s also has the Mac way", (windows, mac) => {
+    const found = steps.filter((s) => windows.test(s));
+    expect(found.length).toBeGreaterThan(0);
+    for (const s of found) expect(s).toMatch(mac);
+  });
+});

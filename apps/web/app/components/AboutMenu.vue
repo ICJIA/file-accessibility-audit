@@ -29,6 +29,7 @@
     </button>
     <ul v-show="open" :id="listId" class="about-menu-list" data-testid="about-menu-list">
       <li><NuxtLink to="/about" @click="go">About this tool</NuxtLink></li>
+      <li><NuxtLink to="/match-report" @click="go">Match a report to its file</NuxtLink></li>
       <li><NuxtLink to="/report-issue" @click="go">Report an issue</NuxtLink></li>
       <li><NuxtLink to="/request-feature" @click="go">Request a feature</NuxtLink></li>
       <li v-if="updateReady" data-testid="about-menu-update">
