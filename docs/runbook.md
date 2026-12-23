@@ -216,6 +216,11 @@ ISOLATION=off pm2 restart ecosystem.config.cjs --only file-audit-api --update-en
 That lasts until the next `rebuild.sh`. The next restart without it switches
 isolation back on.
 
+An API killed outright in the instant a program is starting can leave that
+program running. PDF and Office workers end by themselves at a fixed deadline;
+veraPDF and Chrome have none. `ps -eo pid,ppid,etimes,args | grep '[b]wrap'`
+lists them: one whose parent is 1 and that is minutes old can be killed.
+
 ## 3. Environment variables
 
 PM2 only sees variables that are in the environment when the processes are
