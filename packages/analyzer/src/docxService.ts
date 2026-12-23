@@ -10,6 +10,7 @@
  * The output `DocxAnalysis` is the DOCX analogue of `QpdfResult` + `PdfjsResult`
  * and feeds `scoreDocx()` in scorer.ts.
  */
+import { ScriptCensus, type DominantScript } from "./scriptPlausibility.js";
 import JSZip from "jszip";
 import { DOCX, OOXML } from "#config";
 import {
@@ -166,6 +167,14 @@ export interface DocxAnalysis {
    *  styles. A mismatch is never asserted for a language listed here: where
    *  the file marks it, a screen reader switches to it. */
   declaredLanguages?: string[];
+  /** The alphabet most of the text is written in, when it is not the Latin one
+   *  (scriptPlausibility.ts, 2026-12-23). */
+  dominantScript?: DominantScript | null;
+  /** Languages declared for text in other alphabets. Word keeps the language of
+   *  Chinese, Japanese and Korean text in w:eastAsia and of right-to-left text
+   *  in w:bidi, beside the w:val of the rest. Kept apart from
+   *  `declaredLanguages`: they say nothing about Latin text. */
+  otherScriptLanguages?: string[];
   /** Floating (anchored) drawings — content whose reading position is not
    *  the text flow (wp:anchor, vs wp:inline). */
   floatingObjectCount?: number;
@@ -2387,6 +2396,16 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     for (const l of descendants(root, "lang"))
       addLanguagePrimary(declaredLanguageSet, attrOf(l, "val"));
   }
+  const scripts = new ScriptCensus();
+  for (const p of paragraphs) scripts.add(textOf(p));
+  const otherScriptLanguageSet = new Set<string>();
+  for (const root of [body, stylesRoot]) {
+    if (!root) continue;
+    for (const l of descendants(root, "lang")) {
+      addLanguagePrimary(otherScriptLanguageSet, attrOf(l, "eastAsia"));
+      addLanguagePrimary(otherScriptLanguageSet, attrOf(l, "bidi"));
+    }
+  }
 
   // Floating (anchored) drawings — reading position not guaranteed by flow.
   const floatingObjectCount = body ? descendants(body, "anchor").length : 0;
@@ -2459,6 +2478,8 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     ...(textLanguage ? { languageFromText: true } : {}),
     textSample: languageSampler.text(language),
     declaredLanguages: [...declaredLanguageSet].sort(),
+    dominantScript: scripts.dominant(),
+    otherScriptLanguages: [...otherScriptLanguageSet].sort(),
     floatingObjectCount,
     contentControlCount,
     legacyFieldCount,

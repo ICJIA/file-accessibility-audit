@@ -551,6 +551,8 @@ function xlsx(
     shapes?: string;
     /** Raw <cols>…</cols>, before the rows (2026-12-07) — hidden columns. */
     colsXml?: string;
+    /** Raw <conditionalFormatting> blocks, after the rows (2026-12-23). */
+    rulesXml?: string;
   }[],
   opts: {
     title?: string | null;
@@ -636,7 +638,7 @@ ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     // relationship, so the rels part is what makes the table real; <tableParts>
     // is emitted too because that is what Excel writes.
     files[`xl/worksheets/sheet${i + 1}.xml`] = `${XMLDECL}
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${s.colsXml ?? ""}<sheetData>${rows}</sheetData>${links.length ? `<hyperlinks>${links.map((l, k) => `<hyperlink ref="${l.ref}" r:id="rIdL${k + 1}"/>`).join("")}</hyperlinks>` : ""}${hasDrawing ? '<drawing r:id="rIdD1"/>' : ""}${s.table ? `<tableParts count="1"><tablePart r:id="rIdT1"/></tableParts>` : ""}</worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${s.colsXml ?? ""}<sheetData>${rows}</sheetData>${s.rulesXml ?? ""}${links.length ? `<hyperlinks>${links.map((l, k) => `<hyperlink ref="${l.ref}" r:id="rIdL${k + 1}"/>`).join("")}</hyperlinks>` : ""}${hasDrawing ? '<drawing r:id="rIdD1"/>' : ""}${s.table ? `<tableParts count="1"><tablePart r:id="rIdT1"/></tableParts>` : ""}</worksheet>`;
     if (hasDrawing) {
       files[`xl/drawings/drawing${i + 1}.xml`] = `${XMLDECL}
 <wsDr xmlns="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing">${pictures
@@ -1224,6 +1226,59 @@ const INKED_ROWS = (argb: string) => [
 /** Cell format 0: black text, no fill. Format 1: white text on a solid fill. */
 const CELL_FORMATS = (fill: string) =>
   `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="${fill}"/></patternFill></fill></fills><borders count="1"><border/></borders><cellXfs count="2"><xf fontId="0" fillId="0" borderId="0"/><xf fontId="1" fillId="2" borderId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>`;
+// Text in another alphabet, and colors set by a rule (2026-12-23) --
+/** A notice in Chinese about a village library, invented for this test. */
+const CHINESE_NOTICE = [
+  "图书馆每天开放，星期日除外，时间是上午九点到下午六点。所有的人都可以进来看书。",
+  "图书可以借回家三个星期，杂志只能在大厅里看。如果您不能来，请给我们打电话，我们会把书送到您的家里。",
+  "星期六上午有给孩子们的读书会，不用报名就可以来。大门在花园的一边，那里有坡道，也有电梯到二楼。",
+];
+/** A notice in Russian, and the English of it, for a bilingual page. */
+const RUSSIAN_LINES = [
+  "Библиотека работает каждый день, кроме воскресенья, с девяти утра до шести вечера.",
+  "Книги можно брать домой на три недели, а журналы только читать в зале.",
+  "Если вы не можете прийти сами, позвоните нам, и мы привезем книги к вам домой.",
+];
+const ENGLISH_LINES = [
+  "The library is open every day except Sunday, from nine in the morning until six.",
+  "Books may be taken home for three weeks, and magazines are read in the hall.",
+  "If you cannot come yourself, please call us and we will bring the books to you.",
+];
+const P_EAST_ASIAN = (text: string, lang: string) =>
+  `<w:p><w:r><w:rPr><w:rFonts w:hint="eastAsia"/><w:lang w:eastAsia="${lang}"/></w:rPr><w:t>${text}</w:t></w:r></w:p>`;
+const otherAlphabet =
+  (format: "docx" | "pptx", expected: boolean): Sample["check"] =>
+  (r) => {
+    const said = hasCode(r, "title_language", `${format}.title_language.language_other_alphabet`);
+    if (!expected)
+      return said ? "the document was told its alphabet does not match its language" : cleared()(r);
+    if (!said) return "text in another alphabet declared as English was not reported";
+    return failsCriterion(r, "3.1.1", "title_language") ? null : "3.1.1 was not named";
+  };
+/** The orchard log whose first row is white text with no fill of its own. A
+ *  rule paints that row: `look` is what the rule applies. */
+const ruledXlsx = (look: string) =>
+  xlsx(
+    [
+      {
+        name: "Orchard Log",
+        rows: [
+          ["Plot", "Trees", "Notes"],
+          ["North", "14", "All pruned"],
+          ["South", "9", "Two are sick"],
+        ],
+        rulesXml:
+          '<conditionalFormatting sqref="A1:C1"><cfRule type="expression" dxfId="0" priority="1"><formula>ROW()=1</formula></cfRule></conditionalFormatting>',
+      },
+    ],
+    {
+      title: "Orchard Log",
+      stylesXml: CELL_FORMATS("FFFFFFFF")
+        .replace('<xf fontId="1" fillId="2"', '<xf fontId="1" fillId="0"')
+        .replace("</styleSheet>", `<dxfs count="1"><dxf>${look}</dxf></dxfs></styleSheet>`),
+      styleOf: (ref) => (/^[A-C]1$/.test(ref) ? 1 : 0),
+    },
+  );
 const inkedXlsx = (argb: string, fill?: string) =>
   xlsx([{ name: "Orchard Log", rows: INKED_ROWS(argb) }], {
     title: "Orchard Log",
@@ -5154,10 +5209,87 @@ const SAMPLES: Sample[] = [
     build: () => inkedXlsx("FFFFFF66", "FF1F3864"),
     check: cleared(),
   },
+  {
+    file: "synthetic-370-docx-chinese-declared-english.docx",
+    truth:
+      "A library notice in Chinese in a document set to English, with no mark of its own on the text. The language check knew the common words of seven languages, all in the Latin alphabet, so it said nothing and the file scored 100/A. The report must say the text is Chinese, name 3.1.1 and take the points.",
+    build: () =>
+      docx([HEADING(1, "图书馆通知"), ...CHINESE_NOTICE.map((t) => P(t))].join(""), {
+        title: "Library Notice",
+        styles: true,
+      }),
+    check: otherAlphabet("docx", true),
+  },
+  {
+    file: "synthetic-371-docx-chinese-marked-as-word-marks-it-twin.docx",
+    truth:
+      "The notice of synthetic-370 with its text marked as Chinese the way Word marks it: Word keeps the language of East Asian text in an attribute of its own (w:eastAsia), beside the one for the rest. A real agency notice in Chinese is built like this. The language is declared: 100/A.",
+    build: () =>
+      docx(
+        [HEADING(1, "Library Notice"), ...CHINESE_NOTICE.map((t) => P_EAST_ASIAN(t, "zh-CN"))].join(
+          "",
+        ),
+        { title: "Library Notice", styles: true },
+      ),
+    check: otherAlphabet("docx", false),
+  },
+  {
+    file: "synthetic-372-docx-notice-in-english-and-russian.docx",
+    truth:
+      "The same notice twice, in Russian and then in English, in a document set to English. Half the text is in another alphabet and none of it is marked. Which of the two is the document's language is for a person to say, and English is not wrong: the check must stay silent. 100/A.",
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Library Notice"),
+          ...[...RUSSIAN_LINES, ...ENGLISH_LINES].map((t) => P(t)),
+        ].join(""),
+        { title: "Library Notice", styles: true },
+      ),
+    check: otherAlphabet("docx", false),
+  },
+  {
+    file: "synthetic-373-pptx-russian-declared-english.pptx",
+    truth:
+      "A deck in Russian whose every run is marked as English, which is what PowerPoint writes when nobody sets the language. The mark is the mistake. The report must say the text is in the Cyrillic alphabet, name 3.1.1 and take the points.",
+    build: () =>
+      pptx([
+        SLIDE_TITLE("Библиотека открыта для всех жителей") + SLIDE_BODY(RUSSIAN_LINES[0]!),
+        SLIDE_TITLE("Книги домой") + SLIDE_BODY(RUSSIAN_LINES.slice(1).join(" ")),
+      ]),
+    check: otherAlphabet("pptx", true),
+  },
+  {
+    file: "synthetic-374-xlsx-white-headings-on-a-fill-from-a-rule.xlsx",
+    truth:
+      "White column headings on a dark blue row. The blue comes from a conditional formatting rule, not from the cells, and the report measured the white text against the white grid, 1:1, and graded the workbook 79/C. Which rules apply on screen takes Excel to work out. Where a rule could make the text readable the report must not say that it is not: no contrast failure, and the headings are listed as not checked.",
+    build: () => ruledXlsx('<fill><patternFill><bgColor rgb="FF1F3864"/></patternFill></fill>'),
+    check: (r) => {
+      if ((r.conformance?.failures ?? []).length > 0)
+        return "white headings on a fill from a rule were called unreadable";
+      if (!hasCode(r, "color_contrast", "xlsx.color_contrast.styles_unchecked"))
+        return "the report does not say the headings were not checked";
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
+  {
+    file: "synthetic-375-xlsx-white-headings-a-rule-cannot-help.xlsx",
+    truth:
+      "The workbook of synthetic-374 with a rule that paints the row pale yellow. White on white and white on pale yellow are both unreadable, so the rule changes nothing and is no excuse: color contrast loses points and 1.4.3 is named.",
+    build: () => ruledXlsx('<fill><patternFill><bgColor rgb="FFFFFFCC"/></patternFill></fill>'),
+    check: (r) =>
+      failsCriterion(r, "1.4.3", "color_contrast")
+        ? null
+        : "a rule that cannot help was taken as an excuse",
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-370-docx-chinese-declared-english.docx",
+    good: "synthetic-371-docx-chinese-marked-as-word-marks-it-twin.docx",
+    category: "title_language",
+  },
   {
     bad: "synthetic-358-xlsx-pale-words-inside-a-cell.xlsx",
     good: "synthetic-359-xlsx-dark-words-inside-a-cell-twin.xlsx",
@@ -5522,6 +5654,30 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   "synthetic-359-xlsx-dark-words-inside-a-cell-twin.xlsx": {
     label: "Excel: the same four words in dark red",
     chip: "held",
+  },
+  "synthetic-370-docx-chinese-declared-english.docx": {
+    label: "Word: a notice in Chinese that declares English",
+    chip: "bug",
+  },
+  "synthetic-371-docx-chinese-marked-as-word-marks-it-twin.docx": {
+    label: "Word: the same notice, marked as Chinese the way Word marks it",
+    chip: "held",
+  },
+  "synthetic-372-docx-notice-in-english-and-russian.docx": {
+    label: "Word: one notice in English and in Russian",
+    chip: "held",
+  },
+  "synthetic-373-pptx-russian-declared-english.pptx": {
+    label: "PowerPoint: a deck in Russian marked as English",
+    chip: "bug",
+  },
+  "synthetic-374-xlsx-white-headings-on-a-fill-from-a-rule.xlsx": {
+    label: "Excel: white headings on a dark row painted by a rule",
+    chip: "bug",
+  },
+  "synthetic-375-xlsx-white-headings-a-rule-cannot-help.xlsx": {
+    label: "Excel: white headings and a rule that cannot help",
+    chip: "caught",
   },
   "synthetic-360-xlsx-pale-words-on-a-dark-cell.xlsx": {
     label: "Excel: pale words on a blue cell, judged against the blue",

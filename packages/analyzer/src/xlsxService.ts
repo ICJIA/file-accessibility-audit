@@ -516,6 +516,9 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
     cells: new Map(),
     inks: new Map(),
     sharedInks,
+    ruled: new Map(),
+    ruledGroups: 0,
+    nextRuleId: 0,
   };
   // Cross-sheet accumulators for the defined-table, drawing-REL, drawing-
   // object, and hyperlink caps (FIX C, + D1 pre-merge re-audit). Kept local
@@ -766,14 +769,44 @@ async function collectSheetContent(
     const none = !everywhere && styledTableRanges.length === 0;
     // Where a style's cells are, for contrast: only the cells that are shown.
     const notShown = cellsNotShown(sheetRoot, refs);
+    const ruledRanges = ruledRangesOf(sheetRoot, tablePlacement);
+    // The ranges that reach the row being read: cells come row by row.
+    let ruledRow = -1;
+    let onRow: RuledRange[] = [];
+    const rulesOver = (cell: PONode): RuledRange[] | "everywhere" => {
+      if (ruledRanges === "everywhere" || ruledRanges.length === 0) return ruledRanges;
+      const at = rangeOfRef(refs.get(cell) ?? attrOf(cell, "r"));
+      if (!at) return "everywhere";
+      if (at.row1 !== ruledRow) {
+        ruledRow = at.row1;
+        onRow = ruledRanges.filter((r) => at.row1 >= r.range.row1 && at.row1 <= r.range.row2);
+      }
+      return onRow.filter((r) => at.col1 >= r.range.col1 && at.col1 <= r.range.col2);
+    };
     for (const cell of descendants(sheetRoot, "c")) {
       if (!cellHasValue(cell) || notShown.has(cell)) continue;
       const st = attrOf(cell, "s");
       const styleIndex = st !== undefined ? Number(st) : 0;
       const inks = inksOfCell(cell, tablePlacement.sharedInks);
+      const ruled = ruledCellsFor(tablePlacement, styleIndex, rulesOver(cell));
+      if (ruled) {
+        const ref = refs.get(cell) ?? attrOf(cell, "r");
+        const at = everywhere || none ? null : rangeOfRef(ref);
+        const inside =
+          !none &&
+          (everywhere ||
+            !at ||
+            styledTableRanges.some(
+              (r) =>
+                at.col1 >= r.col1 && at.col1 <= r.col2 && at.row1 >= r.row1 && at.row1 <= r.row2,
+            ));
+        notePlace(ruled.cells, "", sheetName, ref, inside);
+        noteInksIn(ruled.inks, inks, sheetName, ref, inside);
+        continue;
+      }
       if (none) {
         noteInks(
-          tablePlacement,
+          tablePlacement.inks,
           styleIndex,
           inks,
           sheetName,
@@ -799,7 +832,7 @@ async function collectSheetContent(
         );
       (inside ? tablePlacement.inStyledTable : tablePlacement.onGrid).add(styleIndex);
       const ref = refs.get(cell) ?? attrOf(cell, "r");
-      noteInks(tablePlacement, styleIndex, inks, sheetName, ref, inside);
+      noteInks(tablePlacement.inks, styleIndex, inks, sheetName, ref, inside);
       notePlace(tablePlacement.cells, styleIndex, sheetName, ref, inside);
     }
   }
@@ -1071,6 +1104,141 @@ function notePlace<K>(
   }
 }
 
+/**
+ * CONDITIONAL FORMATTING (2026-12-23). A rule can repaint a cell when a
+ * condition is met: white header text on a dark blue that a rule supplies was
+ * judged against the white grid, 1:1, and cost the workbook its grade. Which
+ * rules apply on screen needs Excel's formulas, which this tool does not run,
+ * so a cell under a rule that COULD make failing text readable is left
+ * unresolved. A cell no rule could rescue still fails.
+ */
+interface CellRule {
+  /** The look the rule applies: a `dxf` inline (Excel 2010 extension), or its
+   *  number in styles.xml. */
+  dxf: PONode | number;
+}
+/** Rules that paint a color worked out from the values (color scales, data
+ *  bars), or that this reader cannot place: the cell's look is unknown. */
+const ANY_LOOK = "any" as const;
+type RuleSet = CellRule[] | typeof ANY_LOOK;
+
+/** A style's cells under one set of rules, kept apart until its colors are
+ *  known. */
+interface RuledCells {
+  rules: RuleSet;
+  cells: Map<string, StyleCells[]>;
+  inks: Map<string, { font: PONode; cells: Map<string, StyleCells[]> }>;
+}
+
+/** Ranges with rules read on one sheet; more, and any cell may be under one. */
+const MAX_RULED_RANGES = 1000;
+/** Different (style, rule set) pairs kept for one workbook. */
+const MAX_RULED_GROUPS = 5000;
+
+interface RuledRange {
+  range: NonNullable<ReturnType<typeof rangeOfRef>>;
+  rules: RuleSet;
+  id: number;
+}
+
+/** A sheet's conditional-format ranges, or "everywhere". */
+function ruledRangesOf(sheetRoot: PONode, placement: TablePlacement): RuledRange[] | "everywhere" {
+  const out: RuledRange[] = [];
+  for (const block of descendants(sheetRoot, "conditionalFormatting")) {
+    const rules: CellRule[] = [];
+    let any = false;
+    for (const rule of childrenOf(block)) {
+      if (tagOf(rule) !== "cfRule") continue;
+      const type = attrOf(rule, "type");
+      // An icon is drawn beside the text and changes no color.
+      if (type === "iconSet") continue;
+      if (type === "colorScale" || type === "dataBar") {
+        any = true;
+        continue;
+      }
+      const inline = firstChild(rule, "dxf");
+      const id = attrOf(rule, "dxfId");
+      if (inline) rules.push({ dxf: inline });
+      else if (id !== undefined && /^\d+$/.test(id)) rules.push({ dxf: Number(id) });
+    }
+    if (!any && rules.length === 0) continue;
+    // The range is an attribute, or an element in the 2010 extension.
+    const own = attrOf(block, "sqref");
+    const refs =
+      own ??
+      childrenOf(block)
+        .filter((c) => tagOf(c) === "sqref")
+        .map(rawText)
+        .join(" ");
+    const id = placement.nextRuleId++;
+    for (const ref of refs.split(/\s+/)) {
+      if (!ref) continue;
+      const range = rangeOfRef(ref) ?? wholeLinesOf(ref);
+      if (!range || out.length >= MAX_RULED_RANGES) return "everywhere";
+      out.push({ range, rules: any ? ANY_LOOK : rules, id });
+    }
+  }
+  return out;
+}
+
+/** "A:C" and "2:5": whole columns and whole rows. */
+function wholeLinesOf(ref: string): ReturnType<typeof rangeOfRef> {
+  const cols = /^\$?([A-Z]{1,3}):\$?([A-Z]{1,3})$/.exec(ref.toUpperCase());
+  if (cols) return rangeOfRef(`${cols[1]}1:${cols[2]}1048576`);
+  const rows = /^\$?(\d{1,7}):\$?(\d{1,7})$/.exec(ref);
+  return rows ? rangeOfRef(`A${rows[1]}:XFD${rows[2]}`) : null;
+}
+
+/** The style's group for a cell under these rules, or null under none. */
+function ruledCellsFor(
+  placement: TablePlacement,
+  styleIndex: number,
+  over: RuledRange[] | "everywhere",
+): RuledCells | null {
+  if (over !== "everywhere" && over.length === 0) return null;
+  let groups = placement.ruled.get(styleIndex);
+  if (!groups) placement.ruled.set(styleIndex, (groups = new Map()));
+  const unknown = over === "everywhere" || over.some((r) => r.rules === ANY_LOOK);
+  let key = unknown ? ANY_LOOK : [...new Set(over.map((r) => r.id))].join(",");
+  let group = groups.get(key);
+  if (!group && placement.ruledGroups >= MAX_RULED_GROUPS) {
+    key = ANY_LOOK;
+    group = groups.get(key);
+  }
+  if (!group) {
+    placement.ruledGroups++;
+    const rules: RuleSet =
+      key === ANY_LOOK || over === "everywhere"
+        ? ANY_LOOK
+        : over.flatMap((r) => (r.rules === ANY_LOOK ? [] : r.rules));
+    groups.set(key, (group = { rules, cells: new Map(), inks: new Map() }));
+  }
+  return group;
+}
+
+/** Add one set of places to another, sheet by sheet. */
+function mergePlaces(into: Map<string, StyleCells[]>, from: StyleCells[] | undefined): void {
+  if (!from) return;
+  let sheets = into.get("");
+  if (!sheets) into.set("", (sheets = []));
+  mergeInto(sheets, from);
+}
+function mergeInto(sheets: StyleCells[], from: StyleCells[]): void {
+  for (const f of from) {
+    const same = sheets.find((e) => e.sheet === f.sheet);
+    if (!same) {
+      if (sheets.length < MAX_STYLE_SHEETS) {
+        sheets.push({ ...f, grid: [...f.grid], inside: [...f.inside] });
+      }
+      continue;
+    }
+    same.gridCount += f.gridCount;
+    same.insideCount += f.insideCount;
+    same.grid = [...same.grid, ...f.grid].slice(0, MAX_STYLE_CELLS_PER_SHEET);
+    same.inside = [...same.inside, ...f.inside].slice(0, MAX_STYLE_CELLS_PER_SHEET);
+  }
+}
+
 /** cellXfs indices by where their non-empty cells sit on visible sheets: in
  *  the range of a defined table that names a table style, or on the open
  *  grid. A style can be in both. */
@@ -1084,6 +1252,12 @@ interface TablePlacement {
   inks: Map<number, Map<string, { font: PONode; cells: Map<string, StyleCells[]> }>>;
   /** The colored run fonts of each shared string, by its index. */
   sharedInks: PONode[][];
+  /** Cells under conditional formatting, by style and then by rule set. They
+   *  are in none of the sets above until collectStylesContrast has judged
+   *  them. */
+  ruled: Map<number, Map<string, RuledCells>>;
+  ruledGroups: number;
+  nextRuleId: number;
 }
 
 /** Different run fonts kept for one cell style. */
@@ -1127,7 +1301,7 @@ function inkKey(font: PONode): string {
 }
 
 function noteInks(
-  placement: TablePlacement,
+  inks: Map<number, Map<string, { font: PONode; cells: Map<string, StyleCells[]> }>>,
   styleIndex: number,
   fonts: PONode[],
   sheet: string,
@@ -1135,8 +1309,18 @@ function noteInks(
   inside: boolean,
 ): void {
   if (fonts.length === 0) return;
-  let byKey = placement.inks.get(styleIndex);
-  if (!byKey) placement.inks.set(styleIndex, (byKey = new Map()));
+  let byKey = inks.get(styleIndex);
+  if (!byKey) inks.set(styleIndex, (byKey = new Map()));
+  noteInksIn(byKey, fonts, sheet, ref, inside);
+}
+
+function noteInksIn(
+  byKey: Map<string, { font: PONode; cells: Map<string, StyleCells[]> }>,
+  fonts: PONode[],
+  sheet: string,
+  ref: string | undefined,
+  inside: boolean,
+): void {
   const seen = new Set<string>();
   for (const font of fonts) {
     const key = inkKey(font);
@@ -1149,6 +1333,45 @@ function noteInks(
     }
     notePlace(ink.cells, "", sheet, ref, inside);
   }
+}
+
+/**
+ * Sort one style's cells that are under conditional formatting: `unknown` says
+ * whether the style's text (or, given a font, the words colored by themselves)
+ * fails as it stands but could be repainted readable. Those stay out; the rest
+ * are put with the style's other cells. True when any stayed out.
+ */
+function settleRuledCells(
+  placement: TablePlacement,
+  styleIndex: number,
+  unknown: (rules: RuleSet, ink?: PONode) => boolean,
+): boolean {
+  let left = false;
+  for (const group of placement.ruled.get(styleIndex)?.values() ?? []) {
+    for (const [key, ink] of group.inks) {
+      if (unknown(group.rules, ink.font)) {
+        left = true;
+        continue;
+      }
+      let byKey = placement.inks.get(styleIndex);
+      if (!byKey) placement.inks.set(styleIndex, (byKey = new Map()));
+      let known = byKey.get(key);
+      if (!known) byKey.set(key, (known = { font: ink.font, cells: new Map() }));
+      mergePlaces(known.cells, ink.cells.get(""));
+    }
+    if (unknown(group.rules)) {
+      left = true;
+      continue;
+    }
+    const places = group.cells.get("") ?? [];
+    let own = placement.cells.get(styleIndex);
+    if (!own) placement.cells.set(styleIndex, (own = []));
+    mergeInto(own, places);
+    if (places.some((p) => p.gridCount > 0)) placement.onGrid.add(styleIndex);
+    if (places.some((p) => p.insideCount > 0)) placement.inStyledTable.add(styleIndex);
+  }
+  placement.ruled.delete(styleIndex);
+  return left;
 }
 
 /** A cell or range ref as 1-based bounds: "B2:D9" → cols 2–4, rows 2–9;
@@ -1255,6 +1478,42 @@ async function collectStylesContrast(
     return null;
   };
 
+  const dxfsEl = firstChild(stylesRoot, "dxfs");
+  const dxfs = dxfsEl ? childrenOf(dxfsEl).filter((c) => tagOf(c) === "dxf") : [];
+  // The colors a set of rules can bring. `null` in a list: a color this reader
+  // cannot name (a pattern, a gradient, "automatic").
+  const looksOf = (rules: CellRule[]): { inks: (string | null)[]; fills: (string | null)[] } => {
+    const inks = new Set<string | null>();
+    const fills = new Set<string | null>();
+    for (const rule of rules) {
+      const dxf = typeof rule.dxf === "number" ? dxfs[rule.dxf] : rule.dxf;
+      if (!dxf) continue;
+      const font = firstChild(dxf, "font");
+      const color = font && firstChild(font, "color");
+      if (color) inks.add(resolveColorEl(color));
+      const fill = firstChild(dxf, "fill");
+      if (!fill) continue;
+      const pattern = firstChild(fill, "patternFill");
+      const type = pattern ? attrOf(pattern, "patternType") : undefined;
+      // In a rule's look the color of a solid fill is bgColor, not fgColor as
+      // in a cell's own fill; a rule with no pattern named is solid.
+      const bgEl = pattern && firstChild(pattern, "bgColor");
+      fills.add(bgEl && (type === undefined || type === "solid") ? resolveColorEl(bgEl) : null);
+    }
+    return { inks: [...inks], fills: [...fills] };
+  };
+  /** Could these rules make failing text readable? */
+  const couldRescue = (rules: RuleSet, ink: string, behind: string, large: boolean): boolean => {
+    if (rules === ANY_LOOK) return true;
+    const looks = looksOf(rules);
+    const min = large ? CONTRAST_MIN_LARGE : CONTRAST_MIN_NORMAL;
+    // Two rules can apply to one cell, one giving the text its color and the
+    // other the fill, so every pair is possible.
+    return [ink, ...looks.inks].some((i) =>
+      [behind, ...looks.fills].some((b) => i === null || b === null || contrastRatio(i, b) >= min),
+    );
+  };
+
   xfs.forEach((xf, idx) => {
     // FIX B: a style no NON-EMPTY cell applies produces no contrast signal at
     // all (not checked, not unresolved, not failing). openpyxl and
@@ -1279,21 +1538,11 @@ async function collectStylesContrast(
     // (2026-11-12): see collectSheetContent. A style applied only there is
     // unresolved; one that is also applied on the open grid is judged there,
     // against white, and its table cells are counted as the unresolved rest.
-    const inStyledTable = tablePlacement.inStyledTable.has(idx);
-    const onlyInStyledTable = inStyledTable && !tablePlacement.onGrid.has(idx);
     const noFill =
       childrenOf(fill).length === 0 ||
       (!!pattern &&
         (patternType === "none" ||
           (patternType === undefined && !fgColorEl && !firstChild(pattern, "bgColor"))));
-    const bg =
-      patternType === "solid"
-        ? fgColorEl
-          ? resolveColorEl(fgColorEl)
-          : null
-        : noFill && !pictureSheetStyleIndices.has(idx) && !onlyInStyledTable
-          ? "FFFFFF"
-          : null;
     const fontSize = (f: PONode): number => {
       const el = firstChild(f, "sz");
       return el ? Number(attrOf(el, "val")) : NaN;
@@ -1306,6 +1555,28 @@ async function collectStylesContrast(
       const bold = !!bNode && onOffEnabled(bNode);
       return (Number.isFinite(sz) && sz >= 18) || (bold && Number.isFinite(sz) && sz >= 14);
     };
+    // Cells under conditional formatting first: those a rule could make
+    // readable are left out here, and the rest join the style's other cells.
+    const fgEarly = resolveColorEl(firstChild(font, "color"));
+    const ruledLeft = settleRuledCells(tablePlacement, idx, (rules, inkFont) => {
+      const own = patternType === "solid" ? resolveColorEl(fgColorEl) : noFill ? "FFFFFF" : null;
+      const ink = inkFont ? resolveColorEl(firstChild(inkFont, "color")) : fgEarly;
+      if (!own || !ink) return false;
+      const large = inkFont ? isLarge(inkFont, fontSize(font)) : isLarge(font);
+      const min = large ? CONTRAST_MIN_LARGE : CONTRAST_MIN_NORMAL;
+      return contrastRatio(ink, own) < min && couldRescue(rules, ink, own, large);
+    });
+    if (ruledLeft) analysis.contrast.unresolvedRuns++;
+    const inStyledTable = tablePlacement.inStyledTable.has(idx);
+    const onlyInStyledTable = inStyledTable && !tablePlacement.onGrid.has(idx);
+    const bg =
+      patternType === "solid"
+        ? fgColorEl
+          ? resolveColorEl(fgColorEl)
+          : null
+        : noFill && !pictureSheetStyleIndices.has(idx) && !onlyInStyledTable
+          ? "FFFFFF"
+          : null;
     // Where failing text is. A no-fill style was judged against the white
     // grid, so only its cells on the grid are named; a style with its own
     // fill is the same wherever it sits.
@@ -1370,6 +1641,8 @@ async function collectStylesContrast(
     }
 
     if (!colorEl) return; // default ink — nothing explicit to check
+    // Every cell of this style is under a rule that could repaint it.
+    if (ruledLeft && !tablePlacement.cells.has(idx)) return;
     if (!fg || !bg) {
       // Auto colors, non-solid patterns, gradients and picture-backed sheets
       // stay unresolved; rgb=, theme= (+tint) and indexed= all resolve since

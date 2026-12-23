@@ -41,7 +41,8 @@
  */
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
-import { analyzeWithQpdfAsync } from "./qpdfService.js";
+import { analyzeWithQpdfAsync, readDeclaredLanguages } from "./qpdfService.js";
+import { isLatinLanguageTag } from "./scriptPlausibility.js";
 import {
   analyzeWithPdfjs,
   type PdfMetadata,
@@ -188,6 +189,12 @@ export async function analyzePdfInProcess(
   // refused, not graded (emptyDocument.ts, 2026-12-04).
   const empty = pdfEmptiness(qpdfResult, pdfjsResult);
   if (empty) throw new EmptyDocumentError(empty);
+
+  // The text is in another alphabet than the declared language: before saying
+  // so, look for that language everywhere a PDF can declare one.
+  if (pdfjsResult.dominantScript && isLatinLanguageTag(qpdfResult.lang || pdfjsResult.lang)) {
+    pdfjsResult.declaredLanguages = await readDeclaredLanguages(buffer);
+  }
 
   // No single string in a result is longer than
   // ANALYSIS.MAX_RESULT_STRING_CHARS — a document's "title" can be megabytes

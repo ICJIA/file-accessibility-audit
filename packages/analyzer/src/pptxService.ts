@@ -6,6 +6,7 @@
  * p:sldIdLst + presentation rels (filename order as fallback); master
  * bodyStyle bullets are inherited for body-placeholder paragraphs.
  */
+import { ScriptCensus, type DominantScript } from "./scriptPlausibility.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import JSZip from "jszip";
 import { PPTX, OOXML } from "#config";
@@ -162,6 +163,13 @@ export interface PptxAnalysis {
    *  runs and paragraph defaults, the presentation, or the master. A
    *  mismatch is never asserted for a language listed here. */
   declaredLanguages?: string[];
+  /** The alphabet most of the text is written in, when it is not the Latin one
+   *  (scriptPlausibility.ts, 2026-12-23). */
+  dominantScript?: DominantScript | null;
+  /** Languages declared for text in other alphabets. PowerPoint's second
+   *  language of a run, `altLang`. Kept apart from
+   *  `declaredLanguages`: they say nothing about Latin text. */
+  otherScriptLanguages?: string[];
 }
 
 export class PptxParseError extends Error {
@@ -1154,11 +1162,15 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
   // (a:defRPr) and paragraph ends (a:endParaRPr); every one counts.
   const LANG_CARRIERS = ["rPr", "defRPr", "endParaRPr"];
   const declaredLanguageSet = new Set<string>();
+  const otherScriptLanguageSet = new Set<string>();
+  const scripts = new ScriptCensus();
   const collectLangs = (root: PONode | undefined): void => {
     if (!root) return;
     for (const tag of LANG_CARRIERS) {
       for (const el of descendants(root, tag))
         addLanguagePrimary(declaredLanguageSet, attrOf(el, "lang"));
+      for (const el of descendants(root, tag))
+        addLanguagePrimary(otherScriptLanguageSet, attrOf(el, "altLang"));
     }
   };
   collectLangs(presRoot);
@@ -1400,7 +1412,9 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     // vouch for a language.
     if (shown) {
       collectLangs(slideRoot);
-      languageSampler.add(descendants(slideRoot, "p"));
+      const slideParagraphs = descendants(slideRoot, "p");
+      languageSampler.add(slideParagraphs);
+      for (const p of slideParagraphs) scripts.add(textOf(p));
     }
 
     // A HIDDEN SLIDE IS NOT CHECKED (2026-11-12). It is not presented to any
@@ -1465,6 +1479,8 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
   }
   analysis.textSample = languageSampler.text(analysis.metadata.language);
   analysis.declaredLanguages = [...declaredLanguageSet].sort();
+  analysis.dominantScript = scripts.dominant();
+  analysis.otherScriptLanguages = [...otherScriptLanguageSet].sort();
   // Slide text only — runs and fields. Layout and master text (footers,
   // placeholders' prompts) is page furniture, as headers and footers are in
   // Word and Excel, and is not counted.

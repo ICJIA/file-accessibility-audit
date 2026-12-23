@@ -33,6 +33,14 @@ import type { TableAnalysis } from "../qpdfStructTree.js";
 import type { TableRegion } from "../pdfjsService.js";
 import { detectLanguageMismatch, LANGUAGE_NAMES } from "../languagePlausibility.js";
 import type { LanguageMismatch } from "../languagePlausibility.js";
+import {
+  detectScriptMismatch,
+  latinLanguageName,
+  scriptMismatchGateReason,
+  SCRIPTS,
+  type DominantScript,
+  type ScriptMismatch,
+} from "../scriptPlausibility.js";
 import type { ConformanceVerdict } from "./conformance.js";
 import { generateSummary } from "./summary.js";
 import { fd } from "./findingDetails.js";
@@ -236,6 +244,32 @@ export function textMarkedAsArtifact(
     artifactChars + (pdfjs.taggedVisibleChars ?? 0) + (pdfjs.untaggedVisibleChars ?? 0);
   const share = artifactChars / Math.max(1, totalChars);
   return share > ARTIFACT_TEXT_MAJORITY ? { artifactChars, totalChars, share } : null;
+}
+
+/**
+ * Whole pages marked as decoration, in a document that is otherwise readable
+ * (2026-12-23). textMarkedAsArtifact() above takes the documents that are
+ * mostly hidden; this takes the rest. `share` is of the document's visible text.
+ */
+export function pagesMarkedAsArtifact(
+  qpdf: { hasStructTree: boolean },
+  pdfjs: Parameters<typeof textMarkedAsArtifact>[1] & {
+    decorationPages?: { count: number; pages: number[]; chars: number };
+  },
+): { count: number; pages: number[]; chars: number; share: number } | null {
+  const found = pdfjs.decorationPages;
+  if (!qpdf.hasStructTree || !found || textMarkedAsArtifact(qpdf, pdfjs)) return null;
+  const total =
+    (pdfjs.artifactVisibleChars ?? 0) +
+    (pdfjs.taggedVisibleChars ?? 0) +
+    (pdfjs.untaggedVisibleChars ?? 0);
+  return { ...found, share: found.chars / Math.max(1, total) };
+}
+
+/** "page 3", or "pages 3, 5, 8 and 2 more". */
+export function hiddenPageNames(found: { count: number; pages: number[] }): string {
+  const more = found.count - found.pages.length;
+  return `page${found.count === 1 ? "" : "s"} ${found.pages.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
 }
 
 /** From this share of a document's visible text, words that no tag leads to
@@ -856,15 +890,32 @@ export function isPlausibleLanguageTag(tag: string): boolean {
 // to it there.
 // ---------------------------------------------------------------------------
 export type DeclaredLanguageVerdict =
-  { kind: "ok" } | { kind: "unusable" } | { kind: "mismatch"; mismatch: LanguageMismatch };
+  | { kind: "ok" }
+  | { kind: "unusable" }
+  | { kind: "mismatch"; mismatch: LanguageMismatch }
+  | { kind: "script"; mismatch: ScriptMismatch };
+
+/** What a Word or PowerPoint analysis knows about its text and languages. */
+export interface LanguageEvidence {
+  textSample?: string;
+  declaredLanguages?: string[];
+  dominantScript?: DominantScript | null;
+  otherScriptLanguages?: string[];
+}
 
 export function judgeDeclaredLanguage(
   declared: string,
-  textSample: string | undefined,
-  declaredElsewhere: readonly string[] = [],
+  evidence: LanguageEvidence,
 ): DeclaredLanguageVerdict {
+  const { textSample, declaredLanguages: declaredElsewhere = [] } = evidence;
   const tag = declared.trim();
   if (!isPlausibleLanguageTag(tag)) return { kind: "unusable" };
+  // Another alphabet altogether (2026-12-23) — scriptPlausibility.ts.
+  const script = detectScriptMismatch(evidence.dominantScript, tag, [
+    ...declaredElsewhere,
+    ...(evidence.otherScriptLanguages ?? []),
+  ]);
+  if (script) return { kind: "script", mismatch: script };
   const mismatch = detectLanguageMismatch(textSample ?? "", tag);
   if (!mismatch || declaredElsewhere.includes(mismatch.detected)) return { kind: "ok" };
   return { kind: "mismatch", mismatch };
@@ -893,6 +944,8 @@ export function officeLanguageFindings(
           mismatch: "docx.title_language.language_mismatch",
           evidence: "docx.title_language.language_mismatch_evidence",
           mismatchFix: "docx.title_language.language_mismatch_fix",
+          script: "docx.title_language.language_other_alphabet",
+          scriptEvidence: "docx.title_language.language_other_alphabet_evidence",
           mixed: "docx.title_language.language_mismatch_mixed_note",
         } as const)
       : ({
@@ -901,6 +954,8 @@ export function officeLanguageFindings(
           mismatch: "pptx.title_language.language_mismatch",
           evidence: "pptx.title_language.language_mismatch_evidence",
           mismatchFix: "pptx.title_language.language_mismatch_fix",
+          script: "pptx.title_language.language_other_alphabet",
+          scriptEvidence: "pptx.title_language.language_other_alphabet_evidence",
           mixed: "pptx.title_language.language_mismatch_mixed_note",
         } as const);
   if (verdict.kind === "unusable") {
@@ -911,6 +966,23 @@ export function officeLanguageFindings(
       fd(
         code.unusableFix,
       )`How to fix: Word and PowerPoint only ever write standard codes, so a value like this comes from the program that generated the file. Set the language there to a standard code such as "en-US" and regenerate the ${noun}.`,
+    ];
+  }
+  if (verdict.kind === "script") {
+    const m = verdict.mismatch;
+    const declaredName = latinLanguageName(m.declared);
+    const { writtenIn, letters } = SCRIPTS[m.script];
+    return [
+      fd(
+        code.script,
+      )`The ${noun} declares its language as "${declared}" (${declaredName}), but its text is written in ${writtenIn}. A screen reader follows the declaration, so it would try to read this ${noun} with ${declaredName} pronunciation rules: the words come out wrong, or are skipped altogether.`,
+      fd(
+        code.scriptEvidence,
+      )`What the check saw: ${m.letters.toLocaleString()} ${letters} letters and ${m.latinLetters.toLocaleString()} letters of the Latin alphabet, which ${declaredName} uses — and no language written that way is declared anywhere in the file.`,
+      fd(code.mismatchFix)`How to fix: ${howToFixMismatch}`,
+      fd(
+        code.mixed,
+      )`If part of this ${noun} really is in ${declaredName}, that is handled differently: mark just the other passages with their own language, and leave the ${noun} language as the one most of the text is written in.`,
     ];
   }
   const m = verdict.mismatch;
@@ -939,6 +1011,7 @@ export function officeLanguageGateReason(
   if (verdict.kind === "unusable") {
     return `The declared language "${declared}" is not a usable language code, so the ${noun}'s language cannot be programmatically determined — screen readers fall back to their default pronunciation. Use a standard code such as "en-US".`;
   }
+  if (verdict.kind === "script") return scriptMismatchGateReason(verdict.mismatch, declared, noun);
   const m = verdict.mismatch;
   const detectedName = languageName(m.detected);
   return `The ${noun} declares its language as "${declared}" but the text reads as ${detectedName} (${m.detectedHits} common ${detectedName} words vs ${m.declaredHits} in the declared language, of ${m.wordCount.toLocaleString()} sampled), and ${detectedName} is declared nowhere in the file. The programmatically determined language is not the language of the text, so screen readers pronounce the ${noun} with the wrong rules.`;

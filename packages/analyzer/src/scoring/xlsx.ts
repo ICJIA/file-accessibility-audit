@@ -637,7 +637,7 @@ function scoreXlsxColorContrast(a: XlsxAnalysis): CategoryResult {
       ? [
           fd("xlsx.color_contrast.styles_unchecked", {
             count: unresolvedRuns,
-          })`Advisory — not scored: ${unresolvedRuns} more cell style(s) could not be checked — automatic colors, patterned or gradient fills, cells inside a styled table, and sheets with a background picture are not assessed, so the result above does not cover them. Check those by eye or with a contrast checker.`,
+          })`Advisory — not scored: ${unresolvedRuns} more cell style(s) could not be checked — automatic colors, patterned or gradient fills, cells inside a styled table, cells whose colors a conditional formatting rule can change, and sheets with a background picture are not assessed, so the result above does not cover them. Check those by eye or with a contrast checker.`,
         ]
       : [];
   if (checkedRuns === 0) {

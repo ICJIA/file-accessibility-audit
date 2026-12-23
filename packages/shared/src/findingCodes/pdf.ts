@@ -199,6 +199,19 @@ export const PDF_FINDING_CODES = defineFindingCodes({
     "howto",
     "How to tag body text that was marked as decoration.",
   ],
+  "pdf.text_extractability.pages_marked_as_artifact_heading": [
+    "divider",
+    "Heading of the whole-pages-marked-as-decoration section.",
+  ],
+  "pdf.text_extractability.pages_marked_as_artifact": [
+    "failure",
+    "The text of whole pages is marked as decoration (artifact), so a screen reader skips those pages.",
+    ["1.3.1"],
+  ],
+  "pdf.text_extractability.pages_marked_as_artifact_fix": [
+    "howto",
+    "How to tag the text of pages that were marked as decoration.",
+  ],
 
   // Title & language
   "pdf.title_language.title_present": ["info", "The document's title."],
@@ -234,6 +247,23 @@ export const PDF_FINDING_CODES = defineFindingCodes({
   "pdf.title_language.title_missing_why": [
     "info",
     "Why a document title matters to screen-reader users.",
+  ],
+  "pdf.title_language.language_other_alphabet": [
+    "failure",
+    "The declared language is written in the Latin alphabet and the text is not.",
+    ["3.1.1"],
+  ],
+  "pdf.title_language.language_other_alphabet_evidence": [
+    "info",
+    "The letters counted, and that no language of that alphabet is declared.",
+  ],
+  "pdf.title_language.language_other_alphabet_fix": [
+    "howto",
+    "How to declare the language the text is written in.",
+  ],
+  "pdf.title_language.language_other_alphabet_mixed_note": [
+    "info",
+    "What to do when part of the document really is in the declared language.",
   ],
   "pdf.title_language.language_mismatch": [
     "failure",

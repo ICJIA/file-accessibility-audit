@@ -238,7 +238,7 @@ function scorePptxTitleLanguage(a: PptxAnalysis): CategoryResult {
     // PDF's two language checks (2026-10-05) — see scoreDocxTitleLanguage.
     // PowerPoint stamps a language on every run, so the declared-elsewhere
     // guard reads the runs themselves.
-    const verdict = judgeDeclaredLanguage(a.metadata.language, a.textSample, a.declaredLanguages);
+    const verdict = judgeDeclaredLanguage(a.metadata.language, a);
     if (verdict.kind === "ok") {
       score += 50;
       findings.push(

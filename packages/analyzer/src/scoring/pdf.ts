@@ -19,6 +19,7 @@ import type { CategoryResult, ImageLocation, WeightedProfile } from "@file-audit
 import type { QpdfResult, TableAnalysis } from "../qpdfService.js";
 import type { PdfjsResult } from "../pdfjsService.js";
 import { detectLanguageMismatch, LANGUAGE_NAMES } from "../languagePlausibility.js";
+import { detectScriptMismatch, latinLanguageName, SCRIPTS } from "../scriptPlausibility.js";
 import {
   getGrade,
   getSeverity,
@@ -42,6 +43,8 @@ import {
   fdEach,
   withFindingDetails,
   textMarkedAsArtifact,
+  pagesMarkedAsArtifact,
+  hiddenPageNames,
   unreachableTextCeiling,
   textOutsideTagTree,
   documentIsPicturesOfPages,
@@ -716,6 +719,35 @@ function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): Category
     );
   }
 
+  // Whole pages marked as decoration, in a document whose other pages are
+  // readable (2026-12-23). The rule above asks about MOST of the text, so a
+  // page-long table hidden in an annual report scored 100. The score follows
+  // the share of the document, as for text outside the tags.
+  const hiddenPages = pagesMarkedAsArtifact(qpdf, pdfjs);
+  if (hiddenPages && qpdf.accessibilityAllowed !== false) {
+    score = Math.min(
+      score,
+      hiddenPages.share >= 0.1 ? unreachableTextCeiling(hiddenPages.share) : 85,
+    );
+    findings.push(
+      fd(
+        "pdf.text_extractability.pages_marked_as_artifact_heading",
+      )`--- Whole Pages Marked as Decoration ---`,
+    );
+    findings.push(
+      fd("pdf.text_extractability.pages_marked_as_artifact", {
+        count: hiddenPages.count,
+        total: pdfjs.pageCount,
+        pages: hiddenPages.pages,
+      })`The text on ${hiddenPageNames(hiddenPages)} is marked as decoration (an "artifact"): ${hiddenPages.chars.toLocaleString()} characters. A screen reader skips everything marked as decoration, so it passes over ${hiddenPages.count === 1 ? "this page" : "these pages"} and gives no sign that anything was there (WCAG 1.3.1). The mark is meant for page numbers and running headers and footers.`,
+    );
+    findings.push(
+      fd("pdf.text_extractability.pages_marked_as_artifact_fix")(
+        "How to fix: In Adobe Acrobat, open the Content panel (☰ Menu on Windows or View menu on Mac → Show/Hide → Side panels → Content), find the Artifact containers on the pages named above, and tag that text instead: select it on the page, then in the Tags panel choose Create Tag from Selection (a paragraph is P, a heading is H1, H2 and so on). With the original file, exporting it again with tags turned on is usually quicker.",
+      ),
+    );
+  }
+
   return {
     id: "text_extractability",
     label: "Text Extractability",
@@ -826,7 +858,36 @@ function scoreTitleLanguage(qpdf: QpdfResult, pdfjs: PdfjsResult): CategoryResul
     hasLang && isPlausibleLanguageTag(langValue)
       ? detectLanguageMismatch(pdfjs.textSample ?? "", langValue)
       : null;
-  if (mismatch) {
+  // Another alphabet altogether (2026-12-23) — scriptPlausibility.ts.
+  const otherAlphabet =
+    hasLang && isPlausibleLanguageTag(langValue)
+      ? detectScriptMismatch(pdfjs.dominantScript, langValue, pdfjs.declaredLanguages)
+      : null;
+  if (otherAlphabet) {
+    score += 25;
+    const declaredName = latinLanguageName(otherAlphabet.declared);
+    const { writtenIn, letters } = SCRIPTS[otherAlphabet.script];
+    findings.push(
+      fd(
+        "pdf.title_language.language_other_alphabet",
+      )`The document declares its language as "${langValue}" (${declaredName}), but its text is written in ${writtenIn}. A screen reader follows the declaration, so it would try to read this document with ${declaredName} pronunciation rules: the words come out wrong, or are skipped altogether.`,
+    );
+    findings.push(
+      fd(
+        "pdf.title_language.language_other_alphabet_evidence",
+      )`What the check saw: ${otherAlphabet.letters.toLocaleString()} ${letters} letters and ${otherAlphabet.latinLetters.toLocaleString()} letters of the Latin alphabet, which ${declaredName} uses — and no language written that way is declared anywhere in the file.`,
+    );
+    findings.push(
+      fd("pdf.title_language.language_other_alphabet_fix")(
+        "How to fix: In Adobe Acrobat, open Document properties (under the ☰ Menu on Windows, the File menu on Mac; classic UI: File → Properties) → Advanced tab → Reading Options → set Language to the language the document is actually written in. If that language is not in the list, type its standard code (Russian is ru, Chinese is zh, Arabic is ar), then save. In Word, set the proofing language for the whole document (Review → Language → Set Proofing Language) before exporting.",
+      ),
+    );
+    findings.push(
+      fd(
+        "pdf.title_language.language_other_alphabet_mixed_note",
+      )`If part of this document really is in ${declaredName}, that is handled differently: mark just those passages with their own language, and leave the document language as the one most of the text is written in.`,
+    );
+  } else if (mismatch) {
     score += 25;
     const declaredName = LANGUAGE_NAMES[mismatch.declared] ?? mismatch.declared;
     const detectedName = LANGUAGE_NAMES[mismatch.detected] ?? mismatch.detected;

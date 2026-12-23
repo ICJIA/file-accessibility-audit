@@ -85,6 +85,15 @@ export const DOCX_FINDING_CODES = defineFindingCodes({
     "howto",
     "How to fix a language value that is not a standard code.",
   ],
+  "docx.title_language.language_other_alphabet": [
+    "failure",
+    "The declared language is written in the Latin alphabet and the text is not.",
+    ["3.1.1"],
+  ],
+  "docx.title_language.language_other_alphabet_evidence": [
+    "info",
+    "The letters counted, and that no language of that alphabet is declared.",
+  ],
   "docx.title_language.language_mismatch": [
     "failure",
     "The declared language contradicts the language the text is written in.",

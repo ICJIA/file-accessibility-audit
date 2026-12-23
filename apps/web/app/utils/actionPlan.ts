@@ -527,6 +527,28 @@ const TEXT_EXTRACTABILITY_VARIANTS: Array<{
     },
   },
   {
+    // 2026-12-23: the document is readable, but whole pages of it are marked
+    // as decoration. The variant above takes a document that is mostly hidden.
+    matches: (f) => f.has(FINDING.planPagesMarkedAsArtifact),
+    entry: {
+      title: "Tag the pages that are marked as decoration",
+      why: 'The text of one or more whole pages is marked as decoration (an "artifact"), the mark meant for page numbers and running headers. A screen reader skips everything marked that way, so it goes past those pages without a word.',
+      source: {
+        pdf: [
+          'Open the original file and export the PDF again with accessibility tags turned on (in Word: File → Save As → PDF → Options → check "Document structure tags for accessibility"; on a Mac: File → Save As → File Format: PDF, with "Best for electronic distribution and accessibility" if it is offered)',
+        ],
+      },
+      sourceInDesign: [
+        'In InDesign, add the text frames of those pages to the Articles panel (or anchor them in the main story) so they are exported as content, then export again with "Create Tagged PDF" checked',
+      ],
+      acrobat: [
+        "Open the Content panel (☰ Menu on Windows or View menu on Mac → Show/Hide → Side panels → Content) and find the Artifact containers on the pages named in the finding",
+        "Select that text on the page, then in the Tags panel choose Create Tag from Selection and give it the right type (P for a paragraph, H1, H2 for headings)",
+        "Leave page numbers and running headers and footers marked as decoration",
+      ],
+    },
+  },
+  {
     // 2026-12-23: the words carry their marks, but the tags are gone. Before
     // the untagged-text variant: making the tags again fixes both.
     matches: (f) => f.has(FINDING.planTextOutsideTree),

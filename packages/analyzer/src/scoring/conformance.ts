@@ -34,6 +34,7 @@ import type { XlsxAnalysis } from "../xlsxService.js";
 import type { CategoryResult } from "../scorer.js";
 import { computeReadingOrderFidelity } from "./readingOrderFidelity.js";
 import { detectLanguageMismatch, LANGUAGE_NAMES } from "../languagePlausibility.js";
+import { detectScriptMismatch, scriptMismatchGateReason } from "../scriptPlausibility.js";
 import {
   isPlausibleLanguageTag,
   judgeDeclaredLanguage,
@@ -44,6 +45,8 @@ import {
   imagesInTextElements,
   structTreeIsContentFree,
   textMarkedAsArtifact,
+  pagesMarkedAsArtifact,
+  hiddenPageNames,
   textOutsideTagTree,
   documentIsPicturesOfPages,
   hasHeaderStructure,
@@ -646,8 +649,21 @@ export function evaluateConformance(
         `The declared language "${langValueC}" is not a usable language code, so the document's language cannot be programmatically determined — screen readers fall back to their default pronunciation. Use a standard code such as "en-US".`,
       );
     } else if (hasLangC && isPlausibleLanguageTag(langValueC)) {
+      const scriptC = detectScriptMismatch(
+        pdfjs.dominantScript,
+        langValueC,
+        pdfjs.declaredLanguages,
+      );
       const mismatchC = detectLanguageMismatch(pdfjs.textSample ?? "", langValueC);
-      if (mismatchC) {
+      if (scriptC) {
+        add(
+          "3.1.1",
+          "Language of Page",
+          "A",
+          "title_language",
+          scriptMismatchGateReason(scriptC, langValueC, "document"),
+        );
+      } else if (mismatchC) {
         add(
           "3.1.1",
           "Language of Page",
@@ -819,6 +835,21 @@ export function evaluateConformance(
         "A",
         "text_extractability",
         `${hidden.artifactChars.toLocaleString()} of ${hidden.totalChars.toLocaleString()} visible character(s) — ${Math.round(hidden.share * 100)}% of the text — are marked as decoration (artifacts), which a screen reader skips, so most of the document's text is hidden from assistive technology.`,
+      );
+    }
+  }
+
+  // 7d-2b. Whole pages marked as decoration (2026-12-23). Mirrors
+  //     scoreTextExtractability exactly — the one predicate decides both.
+  {
+    const hiddenPages = pagesMarkedAsArtifact(qpdf, pdfjs);
+    if (hiddenPages) {
+      add(
+        "1.3.1",
+        "Info and Relationships",
+        "A",
+        "text_extractability",
+        `The text on ${hiddenPageNames(hiddenPages)} (${hiddenPages.chars.toLocaleString()} characters) is marked as decoration (artifacts), which a screen reader skips, so ${hiddenPages.count === 1 ? "that page is" : "those pages are"} hidden from assistive technology.`,
       );
     }
   }
@@ -1285,11 +1316,7 @@ export function evaluateDocxConformance(analysis: DocxAnalysis): ConformanceVerd
   //     4b/4c, through the same judgeDeclaredLanguage the scorer uses
   //     (2026-10-05).
   if (analysis.metadata.language) {
-    const verdict = judgeDeclaredLanguage(
-      analysis.metadata.language,
-      analysis.textSample,
-      analysis.declaredLanguages,
-    );
+    const verdict = judgeDeclaredLanguage(analysis.metadata.language, analysis);
     if (verdict.kind !== "ok") {
       add(
         "3.1.1",
@@ -1543,11 +1570,7 @@ export function evaluatePptxConformance(analysis: PptxAnalysis): ConformanceVerd
   // 2b. Declared but unusable, or contradicted by the text → 3.1.1 — the
   //     docx gate's rule 2b (2026-10-05).
   if (analysis.metadata.language) {
-    const verdict = judgeDeclaredLanguage(
-      analysis.metadata.language,
-      analysis.textSample,
-      analysis.declaredLanguages,
-    );
+    const verdict = judgeDeclaredLanguage(analysis.metadata.language, analysis);
     if (verdict.kind !== "ok") {
       add(
         "3.1.1",
@@ -1897,7 +1920,7 @@ export function evaluateXlsxConformance(analysis: XlsxAnalysis): ConformanceVerd
       name: "Contrast (Minimum)",
       level: "AA",
       reason:
-        "No cell style with a resolvable font color was found (literal, theme-based, and legacy indexed colors are checked against a solid fill, or the white grid when the cell has no fill; automatic colors, patterned or gradient fills, and sheets with a background picture are not), so contrast could not be evaluated.",
+        "No cell style with a resolvable font color was found (literal, theme-based, and legacy indexed colors are checked against a solid fill, or the white grid when the cell has no fill; automatic colors, patterned or gradient fills, colors a conditional formatting rule can change, and sheets with a background picture are not), so contrast could not be evaluated.",
       url: wcagUrl("1.4.3"),
     });
   }

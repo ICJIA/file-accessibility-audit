@@ -1,3 +1,4 @@
+import { ScriptCensus, type DominantScript } from "./scriptPlausibility.js";
 import {
   visualHeadingCensus,
   untaggedVisualHeadings,
@@ -28,6 +29,13 @@ export interface PdfjsResult {
    *  plausibility check only (scoring/pdf.ts). Bounded so a 246-page report
    *  cannot balloon the result object. */
   textSample?: string;
+  /** The alphabet most of the text is written in, when it is not the Latin one
+   *  (scriptPlausibility.ts, 2026-12-23). Counted over the whole document. */
+  dominantScript?: DominantScript | null;
+  /** Every language the file declares for any of its text, read only when
+   *  `dominantScript` contradicts the document's language (pdfWorker.ts).
+   *  Null: could not be read. */
+  declaredLanguages?: string[] | null;
   title: string | null;
   // The title is present but looks like a filename / tool-generated string
   // ("report_v3_final.pdf", "Microsoft Word - …"). Advisory signal: the
@@ -243,6 +251,9 @@ export interface PdfjsResult {
    *  runs and it is more than a line or two (ARTIFACT_PAGE_MIN_CHARS),
    *  ascending, capped at 12 — the pages to open. */
   artifactTextPages?: number[];
+  /** Whole pages of text marked as decoration (2026-12-23): how many, the
+   *  first 12, and the characters on them. See decorationPages(). */
+  decorationPages?: { count: number; pages: number[]; chars: number };
   error: string | null;
 }
 
@@ -494,6 +505,8 @@ export async function analyzeWithPdfjs(
       unreliablePages: new Set(),
     };
     const tableCellText: Record<string, string> = {};
+    const scripts = new ScriptCensus();
+    const decoration = new DecorationPages();
     // Visible characters on each page, artifact text included (index = page - 1).
     const pageVisibleChars: number[] = [];
     const pendingTablePages = new Map<number, { tree: unknown; boxes: Map<string, number[]> }>();
@@ -518,6 +531,7 @@ export async function analyzeWithPdfjs(
       );
       const pageText = textItems.map((item: any) => item.str || "").join(" ");
       totalText += pageText + " ";
+      scripts.add(pageText);
 
       // Track empty pages (pages with negligible text content)
       if (pageText.trim().length < 10) {
@@ -554,6 +568,12 @@ export async function analyzeWithPdfjs(
         tree = await page.getStructTree();
         if (tree) textById = buildMarkedContentTextMap(textContent.items);
       } catch {}
+      decoration.addPage(
+        i,
+        artifactTexts(textContent.items),
+        census.taggedVisibleChars + census.untaggedVisibleChars,
+        tree ? hasDescribedPicture(tree) : false,
+      );
 
       // Whether this page's text could be attributed to its tags at all —
       // computed ONCE and honored by every census that reads textById: the
@@ -1075,6 +1095,9 @@ export async function analyzeWithPdfjs(
     result.textLength = totalText.trim().length;
     result.hasText = result.textLength > 50; // Minimum meaningful text
     result.textSample = totalText.trim().slice(0, 4000);
+    result.dominantScript = scripts.dominant();
+    const hiddenPages = decoration.result();
+    if (hiddenPages) result.decorationPages = hiddenPages;
   } catch (err) {
     // An abort is the caller's own timeout, already reported as one.
     if (!signal?.aborted) console.error("pdfjs-dist error:", err);
@@ -1304,6 +1327,106 @@ export function censusTextItems(items: unknown[]): TextCensus {
     } else census.untaggedVisibleChars += visible;
   }
   return census;
+}
+
+/** The strings painted inside /Artifact runs on one page. Exported for tests. */
+export function artifactTexts(items: unknown[]): string[] {
+  const out: string[] = [];
+  const stack: boolean[] = [];
+  let open = 0;
+  for (const raw of items) {
+    const item = raw as any;
+    if (item?.type === "beginMarkedContent" || item?.type === "beginMarkedContentProps") {
+      const artifact = item.tag === "Artifact" || item.tag === "/Artifact";
+      stack.push(artifact);
+      if (artifact) open++;
+    } else if (item?.type === "endMarkedContent") {
+      if (stack.pop()) open--;
+    } else if (open > 0 && typeof item?.str === "string" && item.str.trim() !== "") {
+      out.push(item.str);
+    }
+  }
+  return out;
+}
+
+/** Whether the page has a picture or formula with a description: a chart's
+ *  labels are rightly decoration when the chart itself is described. */
+export function hasDescribedPicture(node: any, depth = 0): boolean {
+  if (!node || depth > 200) return false;
+  if (
+    typeof node.alt === "string" &&
+    node.alt.trim() !== "" &&
+    !/^(Span|Link|Reference|Note)$/.test(node.role ?? "")
+  ) {
+    return true;
+  }
+  return (
+    Array.isArray(node.children) &&
+    node.children.some((c: any) => hasDescribedPicture(c, depth + 1))
+  );
+}
+
+/** From this share of a page's text, the page as a whole is hidden. */
+export const DECORATION_PAGE_MIN_SHARE = 0.9;
+
+/**
+ * Finds whole pages whose text is marked as decoration (2026-12-23).
+ *
+ * textMarkedAsArtifact() asks whether MOST of a document is hidden, so one page
+ * of a table in an annual report, every word of it decoration, scored 100. A
+ * page counts when at least ARTIFACT_PAGE_MIN_CHARS characters on it are
+ * decoration, they are at least nine tenths of its text, and it has no
+ * described picture. Text that is also decoration on another page is not
+ * counted: that is a header, a footer or a notice, the proper use of the mark.
+ */
+export class DecorationPages {
+  private onPages = new Map<string, number>();
+  private candidates: Array<{ page: number; texts: string[]; readable: number }> = [];
+
+  /** Digits aside, so "Page 3 of 9" is the same text as "Page 4 of 9". */
+  private static key(text: string): string | null {
+    const key = text.replace(/\s+/g, " ").trim().replace(/\d+/g, "#");
+    return key.length >= 8 ? key.slice(0, 200) : null;
+  }
+  private static visible(text: string): number {
+    return text.replace(/\s/g, "").length;
+  }
+
+  addPage(page: number, texts: string[], readable: number, describedPicture: boolean): void {
+    const seen = new Set<string>();
+    let chars = 0;
+    for (const text of texts) {
+      chars += DecorationPages.visible(text);
+      const key = DecorationPages.key(text);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const n = this.onPages.get(key);
+      if (n !== undefined || this.onPages.size < 50_000) this.onPages.set(key, (n ?? 0) + 1);
+    }
+    if (describedPicture || chars < ARTIFACT_PAGE_MIN_CHARS) return;
+    if (chars / (chars + readable) >= DECORATION_PAGE_MIN_SHARE) {
+      this.candidates.push({ page, texts, readable });
+    }
+  }
+
+  result(): { count: number; pages: number[]; chars: number } | null {
+    const pages: number[] = [];
+    let total = 0;
+    for (const c of this.candidates) {
+      let chars = 0;
+      for (const text of c.texts) {
+        const key = DecorationPages.key(text);
+        if (!key || (this.onPages.get(key) ?? 1) < 2) chars += DecorationPages.visible(text);
+      }
+      if (chars < ARTIFACT_PAGE_MIN_CHARS) continue;
+      if (chars / (chars + c.readable) < DECORATION_PAGE_MIN_SHARE) continue;
+      pages.push(c.page);
+      total += chars;
+    }
+    return pages.length > 0
+      ? { count: pages.length, pages: pages.slice(0, 12), chars: total }
+      : null;
+  }
 }
 
 // Build "p{pageObjId}_mc{mcid}" → text from a getTextContent({

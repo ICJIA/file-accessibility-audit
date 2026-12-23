@@ -464,6 +464,74 @@ export function analyzeWithQpdf(buffer: Buffer): QpdfResult {
   }
 }
 
+/** Largest unpacked copy readDeclaredLanguages may write, and its time. */
+const UNPACKED_MAX_MB = 256;
+const UNPACK_TIMEOUT_MS = 5_000;
+
+/**
+ * Every language a PDF declares, anywhere: the catalog, the tags, and the marks
+ * inside its pages, which qpdf's JSON does not show and pdf.js does not pass on
+ * (2026-12-23). Word writes a passage's language as such a mark, so a Chinese
+ * document whose every line is marked `zh-CN` can still have `en-US` as the
+ * language of the file, and must not be told that nothing says it is Chinese.
+ *
+ * qpdf writes an unpacked copy, which is searched for `/Lang`. It costs a
+ * second qpdf run, so it is done only for a file about to be told its language
+ * is wrong (pdfWorker.ts). Null when the copy could not be made or read.
+ */
+export async function readDeclaredLanguages(buffer: Buffer): Promise<string[] | null> {
+  const tmpDir = auditTempDir();
+  const from = path.join(tmpDir, `${randomUUID()}.pdf`);
+  const to = path.join(tmpDir, `${randomUUID()}.pdf`);
+  try {
+    fs.writeFileSync(from, buffer, { mode: 0o600 });
+    // Made first, so the copy is never readable by anyone else.
+    fs.writeFileSync(to, "", { mode: 0o600 });
+    const cmd = qpdfCommand(
+      ["--decrypt", "--stream-data=uncompress", "--object-streams=disable", from, to],
+      { fileSizeMb: UNPACKED_MAX_MB },
+    );
+    await new Promise<void>((resolve, reject) => {
+      execFile(
+        cmd.file,
+        cmd.args,
+        { timeout: UNPACK_TIMEOUT_MS, env: buildChildSpawnEnv() },
+        // 3 is qpdf's "finished, with warnings".
+        (err) => (err && (err as { code?: unknown }).code !== 3 ? reject(err) : resolve()),
+      );
+    });
+    const found = new Set<string>();
+    let tail = "";
+    for await (const chunk of fs.createReadStream(to, {
+      encoding: "latin1",
+      highWaterMark: 1 << 20,
+    })) {
+      const text = tail + (chunk as string);
+      for (const m of text.matchAll(/\/Lang\s*(?:\(([^)]{1,80})\)|<([0-9A-Fa-f\s]{4,160})>)/g)) {
+        const raw = m[1] ?? Buffer.from(m[2]!.replace(/\s/g, ""), "hex").toString("latin1");
+        // UTF-16 text is the same letters with a zero byte before each.
+        const code = /^[a-z]{2,3}(?![a-z])/.exec(
+          raw
+            .replace(/^\u00fe\u00ff|\\376\\377/, "")
+            .replace(/\0|\\000/g, "")
+            .toLowerCase(),
+        );
+        if (code && found.size < 64) found.add(code[0]);
+      }
+      tail = text.slice(-200);
+    }
+    return [...found].sort();
+  } catch {
+    return null;
+  } finally {
+    for (const file of [from, to]) {
+      try {
+        fs.unlinkSync(file);
+      } catch {}
+    }
+  }
+}
+
 export async function analyzeWithQpdfAsync(buffer: Buffer): Promise<QpdfResult> {
   const tmpDir = auditTempDir();
   const tmpPath = path.join(tmpDir, `${randomUUID()}.pdf`);

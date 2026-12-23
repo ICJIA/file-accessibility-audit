@@ -1,7 +1,13 @@
 import type { QpdfResult } from "../qpdfService.js";
 import type { PdfjsResult } from "../pdfjsService.js";
 import type { CategoryResult } from "../scorer.js";
-import { structTreeIsContentFree, textMarkedAsArtifact, fd, fdEach } from "./common.js";
+import {
+  structTreeIsContentFree,
+  textMarkedAsArtifact,
+  pagesMarkedAsArtifact,
+  fd,
+  fdEach,
+} from "./common.js";
 
 // ---------------------------------------------------------------------------
 // Tags that are one capital letter away from a standard structure type.
@@ -750,6 +756,12 @@ export function appendSupplementaryFindings(
         fd("pdf.text_extractability.artifacts_hold_body_text", {
           count: artifactCount,
         })`  ${artifactCount} element(s) are marked as artifacts, and most of the document's text is inside them — so the marks hide content from screen readers rather than separating decoration from it`,
+      );
+    } else if (artifactCount > 0 && pagesMarkedAsArtifact(qpdf, pdfjs)) {
+      textCat.findings.push(
+        fd("pdf.text_extractability.artifacts_hold_pages", {
+          count: artifactCount,
+        })`  ${artifactCount} element(s) are marked as artifacts, and some hold the text of whole pages (named above) — there the marks hide content from screen readers rather than separating decoration from it`,
       );
     } else if (artifactCount > 0) {
       textCat.findings.push(

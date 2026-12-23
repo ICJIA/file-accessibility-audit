@@ -284,6 +284,11 @@ export const FINDING = {
     ["pdf.text_extractability.text_marked_as_artifact"],
     text('are marked as decoration (an "artifact")'),
   ),
+  // Whole pages marked as decoration (2026-12-23); no stored report has it.
+  planPagesMarkedAsArtifact: rule(
+    ["pdf.text_extractability.pages_marked_as_artifact"],
+    text('is marked as decoration (an "artifact")'),
+  ),
   // Text whose tags are missing from the tree (2026-12-23); no stored report has it.
   planTextOutsideTree: rule(
     ["pdf.text_extractability.text_outside_tree"],
@@ -376,12 +381,15 @@ export const FINDING = {
     [
       "docx.title_language.language_missing",
       "docx.title_language.language_mismatch",
+      "docx.title_language.language_other_alphabet",
       "docx.title_language.language_unusable",
       "pdf.title_language.language_missing",
       "pdf.title_language.language_mismatch",
+      "pdf.title_language.language_other_alphabet",
       "pdf.title_language.language_unusable",
       "pptx.title_language.language_missing",
       "pptx.title_language.language_mismatch",
+      "pptx.title_language.language_other_alphabet",
       "pptx.title_language.language_unusable",
     ],
     /No language declaration found|No document language is declared|No (?:default )?presentation language is declared|not a usable language code|declares its language as/,

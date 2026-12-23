@@ -351,7 +351,7 @@ function scoreDocxTitleLanguage(a: DocxAnalysis): CategoryResult {
     // code, or a code the text overwhelmingly contradicts, earns half credit
     // — never for a language the file itself declares on some run or style
     // (judgeDeclaredLanguage). conformance.ts rule 2b mirrors this.
-    const verdict = judgeDeclaredLanguage(a.metadata.language, a.textSample, a.declaredLanguages);
+    const verdict = judgeDeclaredLanguage(a.metadata.language, a);
     if (verdict.kind === "ok") {
       score += 50;
       findings.push(

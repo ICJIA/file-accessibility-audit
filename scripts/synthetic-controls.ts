@@ -749,6 +749,123 @@ function deletedTagsDoc(tags: number | "none"): Buffer {
     "<< /Title (Beehives by the River) >>",
   );
 }
+/** A report of three tagged pages. `second`: whether its second page, a long
+ *  list, is tagged or marked as decoration. `picturePage`: the third page is a
+ *  described picture, and its only text is the notice every page carries. */
+function hiddenPageDoc(second: "decoration" | "tagged"): Buffer {
+  const NOTICE =
+    "BT /F1 8 Tf 72 40 Td (This report was made by the orchard club for its members. Copies may be given to anyone who asks at the packing shed.) Tj 0 -10 Td (The club keeps no list of readers. Send corrections to the shed before the end of the season, and please keep the pages dry.) Tj 0 -10 Td (Printed on paper from the shed's own supply.) Tj ET\n";
+  const notice = `/Artifact BMC\n${NOTICE.replace("shed's", "shed")}EMC\n`;
+  const rows = Array.from(
+    { length: 10 },
+    (_, i) => `(Tree ${i + 1} in the lower field was pruned, tied and given a new label.) Tj T*`,
+  ).join("\n");
+  const story = Array.from(
+    { length: 30 },
+    (_, i) =>
+      `(In week ${i + 1} the club walked the lower field and wrote down what it found.) Tj T*`,
+  ).join("\n");
+  const list = `BT /F1 11 Tf 72 720 Td 18 TL\n${rows}\nET\n`;
+  const pages = [
+    `/H1 << /MCID 0 >> BDC\nBT /F1 18 Tf 72 740 Td (Trees in the Lower Field) Tj ET\nEMC\n/P << /MCID 1 >> BDC\nBT /F1 11 Tf 72 700 Td 18 TL\n${story}\nET\nEMC\n${notice}`,
+    second === "tagged"
+      ? `/P << /MCID 0 >> BDC\n${list}EMC\n${notice}`
+      : `/Artifact BMC\n${list}EMC\n${notice}`,
+    `/P << /MCID 0 >> BDC\nBT /F1 11 Tf 72 740 Td (Map) Tj ET\nEMC\n${notice}`,
+  ];
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 9 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R 5 0 R 7 0 R] /Count 3 >>",
+      ...pages.flatMap((content, i) => [
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 15 0 R >> >> /Contents ${4 + i * 2} 0 R /StructParents ${i} /Tabs /S >>`,
+        stream(content),
+      ]),
+      "<< /Type /StructTreeRoot /K 10 0 R >>",
+      `<< /Type /StructElem /S /Document /P 9 0 R /K [11 0 R 12 0 R${second === "tagged" ? " 13 0 R" : ""} 14 0 R] >>`,
+      "<< /Type /StructElem /S /H1 /P 10 0 R /Pg 3 0 R /K 0 >>",
+      "<< /Type /StructElem /S /P /P 10 0 R /Pg 3 0 R /K 1 >>",
+      second === "tagged"
+        ? "<< /Type /StructElem /S /P /P 10 0 R /Pg 5 0 R /K 0 >>"
+        : "<< /Comment (not used) >>",
+      "<< /Type /StructElem /S /P /P 10 0 R /Pg 7 0 R /K 0 >>",
+      FONT,
+    ],
+    "<< /Title (Trees in the Lower Field) >>",
+  );
+}
+
+/** A notice in Russian about a village library, invented for this test. */
+const RUSSIAN_NOTICE = [
+  "Библиотека открыта для всех жителей",
+  "Библиотека работает каждый день, кроме воскресенья, с девяти утра до шести вечера.",
+  "Книги можно брать домой на три недели, а журналы только читать в зале.",
+  "Для детей в субботу утром проходят громкие чтения, приходить можно без записи.",
+  "Если вы не можете прийти сами, позвоните нам, и мы привезем книги к вам домой.",
+  "Вход со стороны сада, там есть пандус и широкая дверь, а лифт поднимает на второй этаж.",
+];
+/** One tagged page of lines in letters outside the Latin alphabet, declared
+ *  en-US. The font maps each code to its letter by name and by ToUnicode, as
+ *  an exporter does. `mark`: a language on every passage, written inside the
+ *  page the way Word writes it. */
+function otherAlphabetDoc(lines: string[], title: string, mark?: string): Buffer {
+  const letters = [...new Set(lines.join(""))].filter((c) => c.charCodeAt(0) > 126);
+  if (letters.length > 120) throw new Error("too many different letters for one simple font");
+  const code = new Map(letters.map((c, i) => [c, 128 + i]));
+  const hex = (n: number, width: number) => n.toString(16).toUpperCase().padStart(width, "0");
+  const encoded = (text: string) =>
+    [...text].map((c) => hex(code.get(c) ?? c.charCodeAt(0), 2)).join("");
+  const uni = (c: string) => hex(c.charCodeAt(0), 4);
+  const cmap = `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CMapName /Test def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n1 beginbfrange\n<20> <7E> <0020>\nendbfrange\n${Array.from(
+    { length: Math.ceil(letters.length / 100) },
+    (_, k) => letters.slice(k * 100, k * 100 + 100),
+  )
+    .map(
+      (part) =>
+        `${part.length} beginbfchar\n${part.map((c) => `<${hex(code.get(c)!, 2)}> <${uni(c)}>`).join("\n")}\nendbfchar`,
+    )
+    .join("\n")}\nendcmap\nend\nend\n`;
+  const lang = mark ? ` /Lang (${mark})` : "";
+  const content = lines
+    .map(
+      (line, i) =>
+        `/${i === 0 ? "H1" : "P"} << /MCID ${i}${lang} >> BDC\nBT /F1 ${i === 0 ? 18 : 10} Tf 72 ${740 - i * 30} Td <${encoded(line)}> Tj ET\nEMC\n`,
+    )
+    .join("");
+  const first = 7;
+  const font = first + lines.length;
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents 4 0 R /StructParents 0 /Tabs /S >>`,
+      stream(content),
+      "<< /Type /StructTreeRoot /K 6 0 R >>",
+      `<< /Type /StructElem /S /Document /P 5 0 R /K [${lines.map((_, i) => `${first + i} 0 R`).join(" ")}] >>`,
+      ...lines.map(
+        (_, i) => `<< /Type /StructElem /S /${i === 0 ? "H1" : "P"} /P 6 0 R /Pg 3 0 R /K ${i} >>`,
+      ),
+      `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [128 ${letters.map((c) => `/uni${uni(c)}`).join(" ")}] >> /ToUnicode ${font + 1} 0 R >>`,
+      stream(cmap),
+    ],
+    `<< /Title (${title}) >>`,
+  );
+}
+/** The same shape of notice in English, whose font names its letters wrongly:
+ *  every word comes out as rare Chinese characters. */
+const BROKEN_MAP_NOTICE = (() => {
+  const lines = [
+    "the library is open to everyone",
+    "come in by the garden door and ask at the desk for a card and a map",
+    "books may be kept for three weeks and papers are read in the hall",
+    "on saturday mornings there are readings for children and no booking is needed",
+    "if you cannot come to us then call and we will bring the books to your door",
+  ];
+  return lines.map((l) =>
+    [...l].map((c) => (c === " " ? c : String.fromCharCode(0x9a00 + c.charCodeAt(0) * 7))).join(""),
+  );
+})();
+const OTHER_ALPHABET = "pdf.title_language.language_other_alphabet";
 const lostTags: Sample["check"] = (r) => {
   const t = cat("text_extractability")(r);
   if (!hasCode(r, "text_extractability", "pdf.text_extractability.text_outside_tree"))
@@ -6165,6 +6282,72 @@ const SAMPLES: Sample[] = [
         ? "a tenth of the text was treated as a fifth"
         : null,
   },
+  // ---- 2026-12-23 (accuracy): whole pages hidden, and other alphabets ----
+  {
+    file: "synthetic-365-one-page-of-three-marked-as-decoration.pdf",
+    truth:
+      "A report of three pages whose second page, a list of ten trees, is marked as decoration from top to bottom. A screen reader goes from page 1 to page 3 and gives no sign that a page was there. The rule asked only whether MOST of a document was hidden. Four real reports were built this way, one with a whole page of grants. Page 2 must be named, text extractability loses points and 1.3.1 is named. Page 3 has nothing but one word and the club's notice, which every page carries as decoration: that is what the mark is for, so page 3 must not be named.",
+    build: () => hiddenPageDoc("decoration"),
+    check: (r) => {
+      const d = (cat("text_extractability")(r)?.findingDetails ?? []).find(
+        (x) => x.code === "pdf.text_extractability.pages_marked_as_artifact",
+      );
+      if (!d) return "a page marked as decoration was not reported";
+      if (JSON.stringify(d.pages) !== "[2]") return `pages named: ${JSON.stringify(d.pages)}`;
+      if (hasCode(r, "text_extractability", "pdf.text_extractability.artifacts_tagged"))
+        return "the report still praises the artifact marks";
+      if (!planOf(r).some((s) => s.title === "Tag the pages that are marked as decoration"))
+        return "the to-do list does not say to tag the page";
+      return namesCriterion(r, "1.3.1", "text_extractability") ? null : "1.3.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-366-the-same-notice-on-every-page-twin.pdf",
+    truth:
+      "The report of synthetic-365 with the list on page 2 tagged. The club's notice is still marked as decoration on every page, and on page 3 it is nearly all of the text. A notice that repeats is the proper use of the mark: nothing is hidden and nothing may be reported. 100/A.",
+    build: () => hiddenPageDoc("tagged"),
+    check: (r) =>
+      (r.conformance?.failures ?? []).length > 0
+        ? "a repeated notice was reported as hidden content"
+        : r.overallScore === 100
+          ? null
+          : `graded ${r.overallScore}, not 100`,
+  },
+  {
+    file: "synthetic-367-russian-text-declared-english.pdf",
+    truth:
+      "A library notice in Russian, tagged and titled, that declares its language as English. A screen reader follows the declaration. The language check compared common words of seven languages, none written in Cyrillic, so it said nothing and the file scored 100/A. The letters settle it: title and language loses points, 3.1.1 is named, and the report says Cyrillic, which it can see, not Russian, which it cannot tell from its neighbors.",
+    build: () => otherAlphabetDoc(RUSSIAN_NOTICE, "Village Library Notice"),
+    check: (r) => {
+      if (!hasCode(r, "title_language", OTHER_ALPHABET))
+        return "Russian text declared as English was not reported";
+      if (cat("title_language")(r)?.score !== 75)
+        return `title_language ${cat("title_language")(r)?.score}, not 75`;
+      return namesCriterion(r, "3.1.1", "title_language") ? null : "3.1.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-368-russian-text-marked-inside-the-page-twin.pdf",
+    truth:
+      "The notice of synthetic-367, with every passage marked as Russian inside the page. That is how Word records the language of a passage when it makes a PDF, and neither the tags nor the document's properties show it. A screen reader is told to switch, so the file must not be accused: 100/A.",
+    build: () => otherAlphabetDoc(RUSSIAN_NOTICE, "Village Library Notice", "ru-RU"),
+    check: (r) =>
+      hasCode(r, "title_language", OTHER_ALPHABET)
+        ? "text marked with its language inside the page was reported"
+        : r.overallScore === 100
+          ? null
+          : `graded ${r.overallScore}, not 100`,
+  },
+  {
+    file: "synthetic-369-english-with-a-broken-letter-map.pdf",
+    truth:
+      "An English notice whose font names its letters wrongly, so that every word comes out as rare Chinese characters. The document is in English and declares English. Characters picked at random are not Chinese text, and the report must not say the document is written in Chinese.",
+    build: () => otherAlphabetDoc(BROKEN_MAP_NOTICE, "Village Library Notice"),
+    check: (r) =>
+      hasCode(r, "title_language", OTHER_ALPHABET)
+        ? "a font with a broken letter map was taken for Chinese"
+        : null,
+  },
   // ---- 2026-12-04 (accuracy review): pictures the image count missed ----
   {
     file: "synthetic-264-same-image-reused-outside-the-tags.pdf",
@@ -6903,6 +7086,26 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-365-one-page-of-three-marked-as-decoration.pdf": {
+    label: "One whole page of three marked as decoration",
+    chip: "bug",
+  },
+  "synthetic-366-the-same-notice-on-every-page-twin.pdf": {
+    label: "The page tagged; a notice repeated on every page stays decoration",
+    chip: "held",
+  },
+  "synthetic-367-russian-text-declared-english.pdf": {
+    label: "A notice in Russian that declares its language as English",
+    chip: "bug",
+  },
+  "synthetic-368-russian-text-marked-inside-the-page-twin.pdf": {
+    label: "The same notice, marked as Russian inside the page",
+    chip: "held",
+  },
+  "synthetic-369-english-with-a-broken-letter-map.pdf": {
+    label: "English whose font names its letters wrongly — not Chinese",
+    chip: "held",
+  },
   "synthetic-361-most-tags-deleted.pdf": {
     label: "Sixteen of twenty paragraphs lost their tags; the marks on the page remain",
     chip: "bug",
@@ -7656,6 +7859,16 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-365-one-page-of-three-marked-as-decoration.pdf",
+    good: "synthetic-366-the-same-notice-on-every-page-twin.pdf",
+    category: "text_extractability",
+  },
+  {
+    bad: "synthetic-367-russian-text-declared-english.pdf",
+    good: "synthetic-368-russian-text-marked-inside-the-page-twin.pdf",
+    category: "title_language",
+  },
   {
     bad: "synthetic-361-most-tags-deleted.pdf",
     good: "synthetic-363-every-tag-in-place-twin.pdf",
