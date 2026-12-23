@@ -18,5 +18,9 @@ export default defineConfig({
   test: {
     environment: "happy-dom",
     include: ["app/__tests__/**/*.test.ts"],
+    // Wall-clock time, not work: the first mount of a large page takes under a
+    // second alone and passed the 5 s default when every suite ran at once, on
+    // CI and locally (2026-12-23). A test that hangs still fails.
+    testTimeout: 20_000,
   },
 });
