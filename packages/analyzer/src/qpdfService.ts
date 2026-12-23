@@ -880,7 +880,11 @@ function parseQpdfJson(json: any): QpdfResult {
     const structTreeRoot = findStructTreeRoot(objects);
     const docHasStructTree = structTreeRoot !== null;
     const { catalog: docCatalog, known: catalogKnown } = findCatalog(objects);
-    const tagsBelongToNoDocument = !docHasStructTree && catalogKnown;
+    // Neither do tags beside a root with no /K (2026-12-23): the list is empty,
+    // so nothing leads to them. A report built that way kept its credit for
+    // headings and reading order on the strength of leftovers.
+    const rootIsEmpty = catalogKnown && !!structTreeRoot && (structTreeRoot["/K"] ?? null) === null;
+    const tagsBelongToNoDocument = rootIsEmpty || (!docHasStructTree && catalogKnown);
     for (const obj of Object.values(objects)) {
       const o = obj as any;
       if (!o || typeof o !== "object") continue;
@@ -901,7 +905,6 @@ function parseQpdfJson(json: any): QpdfResult {
     const liveStructRefs = docHasStructTree
       ? collectLiveStructRefs(structTreeRoot, objects)
       : new Set<string>();
-
     /** A field's tooltip (/TU) as a label (2026-12-04). Present was enough
      *  until then, so a tooltip of one space, of "undefined", or of the form
      *  tool's own field name ("Text1") counted as the field's accessible

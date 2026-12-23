@@ -37,18 +37,23 @@ number. The count of tagged text looked at the marks alone. It now looks the num
 the tag tree (`textOutsideTagTree` in `packages/analyzer/src/scoring/common.ts`).
 
 It fails from 20% of the text and 200 characters. In 689 tagged PDFs from past agency
-audits, one has no working tags at all (100%), and the next highest are at 13% and 9%.
+audits, the highest shares are 13% and 9%, so none of them is named by this rule.
 Text under the line is not reported, so a document can still lose a page's worth of tags
 in a long report without a word about it. If the tree cannot be followed to its end, or a
 page cannot be told, nothing is claimed.
 
+**An empty tag list** is the extreme case, and it is graded as an untagged document. Tags
+left over in the file used to earn credit for headings and reading order although nothing
+led to them, and re-saving the file, which throws them away, changed the grade
+(`rootIsEmpty` in `packages/analyzer/src/qpdfService.ts`).
+
 ## Evidence
 
-- **No grade moved** in the 466 documents already in the ledger.
+- **No grade moved** in the 474 documents already in the ledger.
 - 729 different Office files from past audits and the test set, before and after: two
   changed. A real announcement in Polish went from 69/D to 79/C (its other problems
   remain). A real questionnaire with red words on pale green, 3.37:1, lost points for
   contrast; its grade stayed 79/C.
-- 689 tagged PDFs: one is named by the new rule, a report whose tag list is empty. It was
+- 689 tagged PDFs, before and after: one changed, a report whose tag list is empty. It was
   already 55/F and is now 35/F.
 - Traps 355–364, and `threeScoringGaps.test.ts` for the edges.

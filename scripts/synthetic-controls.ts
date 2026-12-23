@@ -749,18 +749,16 @@ function deletedTagsDoc(tags: number | "none"): Buffer {
     "<< /Title (Beehives by the River) >>",
   );
 }
-const lostTags =
-  (severity: "Critical" | "Moderate"): Sample["check"] =>
-  (r) => {
-    const t = cat("text_extractability")(r);
-    if (!hasCode(r, "text_extractability", "pdf.text_extractability.text_outside_tree"))
-      return "text that no tag leads to was not reported";
-    if (t?.severity !== severity)
-      return `text_extractability ${t?.score}/${t?.severity}, not ${severity}`;
-    const step = planOf(r).some((s) => s.title === "Give the text its missing tags back");
-    if (!step) return "the to-do list does not say to give the text its tags back";
-    return namesCriterion(r, "1.3.1", "text_extractability") ? null : "1.3.1 was not named";
-  };
+const lostTags: Sample["check"] = (r) => {
+  const t = cat("text_extractability")(r);
+  if (!hasCode(r, "text_extractability", "pdf.text_extractability.text_outside_tree"))
+    return "text that no tag leads to was not reported";
+  if (t?.severity !== "Critical")
+    return `text_extractability ${t?.score}/${t?.severity}, not Critical`;
+  const step = planOf(r).some((s) => s.title === "Give the text its missing tags back");
+  if (!step) return "the to-do list does not say to give the text its tags back";
+  return namesCriterion(r, "1.3.1", "text_extractability") ? null : "1.3.1 was not named";
+};
 
 /** One picture on a `pictureDoc` page: which stored image it paints (or an
  *  inline image written straight into the page), where and how large it is
@@ -6130,14 +6128,21 @@ const SAMPLES: Sample[] = [
     truth:
       "A page of twenty paragraphs whose tags were deleted for sixteen of them. The words still carry their marks on the page, so a count of marked text called all of it tagged and the file scored 100/A. A screen reader starts from the tags and hears a fifth of the page: text extractability is Critical, 1.3.1 is named, and the to-do list says to make the tags again.",
     build: () => deletedTagsDoc(4),
-    check: lostTags("Critical"),
+    check: lostTags,
   },
   {
     file: "synthetic-362-tag-list-with-nothing-in-it.pdf",
     truth:
-      "The page of synthetic-361 with an empty tag list: the document says it is tagged, every paragraph is marked, and there is not one tag to follow. A screen reader gets nothing. Text extractability is Critical and 1.3.1 is named.",
+      "The page of synthetic-361 with an empty tag list: the document says it is tagged, every paragraph is marked, a heading tag is left over in the file, and nothing leads to any of it. A screen reader gets no structure at all. The leftover tag earned full credit for headings and reading order, and the file scored 100/A. It must be graded like a document without tags, whose 1.3.1 and 1.3.2 failures are named: 69/D.",
     build: () => deletedTagsDoc("none"),
-    check: lostTags("Critical"),
+    check: (r) => {
+      if (!hasCode(r, "text_extractability", "pdf.text_extractability.struct_tree_empty"))
+        return "the empty tag list was not reported";
+      if (cat("heading_structure")(r)?.score === 100) return "a leftover heading tag earned credit";
+      if (!namesCriterion(r, "1.3.1", "text_extractability")) return "1.3.1 was not named";
+      if (!namesCriterion(r, "1.3.2", "reading_order")) return "1.3.2 was not named";
+      return r.overallScore === 69 ? null : `graded ${r.overallScore}, not 69`;
+    },
   },
   {
     file: "synthetic-363-every-tag-in-place-twin.pdf",
@@ -6904,7 +6909,7 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-362-tag-list-with-nothing-in-it.pdf": {
     label: "Says it is tagged, and its tag list is empty",
-    chip: "caught",
+    chip: "bug",
   },
   "synthetic-363-every-tag-in-place-twin.pdf": {
     label: "The same page with every tag in place",

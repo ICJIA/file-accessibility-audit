@@ -1,0 +1,34 @@
+<template>
+  <section
+    aria-label="Download your report"
+    data-testid="download-top"
+    data-export-exclude
+    class="print-hide border-l-4 border-[var(--brand)] bg-[var(--surface-card)] p-4 sm:p-5"
+  >
+    <!-- Beside the grade (owner request, 2026-12-23): agencies ask for the report
+       together with the file, so people must be able to see the grade and take
+       the report without looking for it. Every format is still in the Download
+       Report section below, which "Other formats" goes to.
+       data-export-exclude: controls have no place in a downloaded report. -->
+    <p class="text-lg font-bold text-[var(--text-heading)]">Download your report</p>
+    <p class="mt-1 mb-3 text-sm text-[var(--text-secondary)] leading-relaxed">
+      Keep it with your file: you may be asked for both when you submit the file to be published on
+      the web. Text or HTML is suggested; any format works.
+    </p>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <ReportDownloadBar :result="result" variant="suggested" />
+      <a
+        href="#export-section"
+        class="text-sm font-semibold underline text-[var(--link)] hover:text-[var(--link-hover)]"
+        >Other formats</a
+      >
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import ReportDownloadBar from "~/components/ReportDownloadBar.vue";
+import type { ReportResult } from "~/composables/useReportExport";
+
+defineProps<{ result: ReportResult }>();
+</script>

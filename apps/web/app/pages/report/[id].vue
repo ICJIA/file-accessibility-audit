@@ -127,6 +127,7 @@
           >
             <!-- In the Visual view the banner heads the summary column, beside
                  the grade block; the Detailed view keeps it above. -->
+            <template #download><ReportDownloadTop :result="data.report" /></template>
             <template #actions>
               <div data-export-exclude>
                 <ReportViewToggle
@@ -162,6 +163,7 @@
                 :heading-level="2"
               />
             </div>
+            <ReportDownloadTop :result="data.report" class="mb-8" />
 
             <!-- BLOCKING information first. The PDF/UA panel below can show a
              green "Pass" on a document that still has Critical WCAG failures
@@ -294,7 +296,8 @@
 
         <!-- Downloads + CTA -->
         <div
-          class="mt-8 text-center rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-6"
+          id="export-section"
+          class="scroll-mt-6 mt-8 text-center rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-6"
         >
           <div class="flex flex-col items-center gap-3">
             <p class="text-xs text-[var(--text-secondary)] uppercase tracking-wide font-medium">
@@ -356,6 +359,7 @@ import IssuesSummary from "~/components/IssuesSummary.vue";
 import ReportFileBanner from "~/components/ReportFileBanner.vue";
 import MethodologyCard from "~/components/MethodologyCard.vue";
 import ReportDownloadBar from "~/components/ReportDownloadBar.vue";
+import ReportDownloadTop from "~/components/ReportDownloadTop.vue";
 import ReportVisualView from "~/components/ReportVisualView.vue";
 import MatterhornReportPanel from "~/components/MatterhornReportPanel.vue";
 import ReportViewToggle from "~/components/ReportViewToggle.vue";

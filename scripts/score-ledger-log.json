@@ -122,6 +122,17 @@
       "gradesChanged": 0,
       "gradeMoves": [],
       "ledgerSha256": "b4b80de513a4415a17b942793c84af08b668be2635e58679217c8fceffc4fefe"
+    },
+    {
+      "date": "2026-12-23",
+      "reason": "Ten new trap documents (355-364) for the three scoring fixes of v1.204.0: text marked with its own language is left out of the language check, words colored inside an Excel cell are checked for contrast, and PDF text that no tag leads to (or an empty tag list) is no longer counted as tagged. No existing row moved.",
+      "rows": 484,
+      "rowsAdded": 10,
+      "rowsRemoved": 0,
+      "rowsChanged": 0,
+      "gradesChanged": 0,
+      "gradeMoves": [],
+      "ledgerSha256": "3039ce6db76271de9cbe1196e42682267de71b859bf228d2382d923db40b7045"
     }
   ]
 }

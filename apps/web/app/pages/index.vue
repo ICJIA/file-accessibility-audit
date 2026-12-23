@@ -255,7 +255,8 @@
                 class="mb-6"
               />
             </template>
-            <!-- The view switch and Export, in the hero (Start over is above the
+            <template #download><ReportDownloadTop :result="result" /></template>
+            <!-- The view switch, in the hero (Start over is above the
                  report). data-export-exclude:
                  controls have no place in a downloaded report. -->
             <template #actions>
@@ -265,9 +266,6 @@
                   :model-value="viewMode"
                   @update:model-value="switchView"
                 />
-                <button type="button" class="pk-btn pk-btn-brand" @click="scrollToExport">
-                  Download
-                </button>
               </div>
               <!-- Beside the group, not in it: a full-width row inside it would push
                    the group off the "See the fixes" line. -->
@@ -356,6 +354,7 @@
                 :link-manual-review="true"
               />
             </div>
+            <ReportDownloadTop :result="result" class="mb-8" />
 
             <!-- BLOCKING information first. The PDF/UA panel below can show a
              green "Pass" on a document that still has Critical WCAG failures
@@ -1061,6 +1060,7 @@ import ReportFileBanner from "~/components/ReportFileBanner.vue";
 import MethodologyCard from "~/components/MethodologyCard.vue";
 import ScrollToTop from "~/components/ScrollToTop.vue";
 import ReportDownloadBar from "~/components/ReportDownloadBar.vue";
+import ReportDownloadTop from "~/components/ReportDownloadTop.vue";
 import ReportVisualView from "~/components/ReportVisualView.vue";
 import ReportViewToggle from "~/components/ReportViewToggle.vue";
 import BatchFileSwitcher from "~/components/BatchFileSwitcher.vue";

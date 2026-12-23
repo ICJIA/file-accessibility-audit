@@ -56,6 +56,8 @@
             {{ planSteps.length }} {{ planSteps.length === 1 ? "fix" : "fixes" }} in the plan below.
           </p>
         </div>
+        <!-- The host's download block, straight after the answer. -->
+        <slot name="download" />
         <SeverityTiles v-if="hasCategories" :categories="displayedCategories" class="max-w-xl" />
         <div class="flex flex-wrap items-center gap-3">
           <!-- Straight to the work. data-export-exclude: a jump link has no

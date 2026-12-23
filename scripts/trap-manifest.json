@@ -762,7 +762,7 @@
     {
       "file": "synthetic-362-tag-list-with-nothing-in-it.pdf",
       "label": "Says it is tagged, and its tag list is empty",
-      "chip": "caught"
+      "chip": "bug"
     },
     {
       "file": "synthetic-363-every-tag-in-place-twin.pdf",

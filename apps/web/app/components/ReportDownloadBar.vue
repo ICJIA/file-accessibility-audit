@@ -1,9 +1,28 @@
 <template>
   <div
     class="flex flex-wrap"
-    :class="variant === 'compact' ? 'justify-center gap-3' : 'gap-2 justify-center'"
+    :class="
+      variant === 'suggested'
+        ? 'gap-3'
+        : variant === 'compact'
+          ? 'justify-center gap-3'
+          : 'gap-2 justify-center'
+    "
   >
-    <template v-if="variant === 'compact'">
+    <template v-if="variant === 'suggested'">
+      <button
+        v-for="btn in buttons"
+        :key="btn.format"
+        type="button"
+        class="pk-btn pk-btn-brand"
+        :aria-label="btn.ariaLabel"
+        :data-export="btn.format"
+        @click="btn.handler"
+      >
+        {{ btn.label }}
+      </button>
+    </template>
+    <template v-else-if="variant === 'compact'">
       <button
         v-for="btn in buttons"
         :key="btn.format"
@@ -83,8 +102,9 @@ interface DownloadButtonDef {
 
 const props = defineProps<{
   result: ReportResult;
-  /** "cards" (default) = index.vue's UButton treatment; "compact" = report/[id].vue's plain-button treatment. */
-  variant?: "cards" | "compact";
+  /** "cards" (default) = index.vue's UButton treatment; "compact" = report/[id].vue's plain-button treatment;
+   *  "suggested" = the two formats offered beside the grade (ReportDownloadTop). */
+  variant?: "cards" | "compact" | "suggested";
 }>();
 
 const { exportText, exportHtml, exportMarkdown, exportJSON, exportPdfViaBrowserPrint } =
@@ -216,8 +236,14 @@ const compactButtons = computed<DownloadButtonDef[]>(() => [
 // the visible "Text (.txt)", so a voice-control user saying "click Text"
 // could miss the button (axe label-content-name-mismatch). The description
 // follows the label, so the name still says what the button does.
+const shown = computed(() => {
+  if (props.variant === "compact") return compactButtons.value;
+  if (props.variant === "suggested")
+    return cardButtons.value.filter((b) => b.format === "text" || b.format === "html");
+  return cardButtons.value;
+});
 const buttons = computed(() =>
-  (props.variant === "compact" ? compactButtons.value : cardButtons.value).map((b) => ({
+  shown.value.map((b) => ({
     ...b,
     ariaLabel: `${b.label}: ${b.ariaLabel.charAt(0).toLowerCase()}${b.ariaLabel.slice(1)}`,
   })),
