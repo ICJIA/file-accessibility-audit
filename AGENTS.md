@@ -334,7 +334,7 @@ generous rate tier and the URL-allowlist bypass):
 | `/api/analyze-job/:id` | GET | Poll a job (`?t=<token>`): step states, then the result (or the error body `/api/analyze` would send) exactly once. Exempt from the global limiter; has its own |
 | `/api/analyze-url` | POST | Audit a document (PDF/DOCX/PPTX/XLSX) by URL — returns the full AnalysisResult, not persisted |
 | `/api/audit-url` | POST | Audit by URL **and** persist a shareable report — returns trimmed CSV-friendly shape with reportUrl. Hash-dedups by content (hash alone since v1.68.0). For fleet inventory automation. |
-| `/api/audit-url-page` | POST | Audit a web PAGE (not a document) by URL: renders it in headless Chromium, runs axe-core, persists a shareable page report. API-only — for the fleet audit; the site has no form for it. Its own allowance since v1.192.0: 30 an hour per address without the token; a page is looked up by its address without the `#` part and with its query in a fixed order |
+| `/api/audit-url-page` | POST | Audit a web PAGE (not a document) by URL: renders it in headless Chromium, runs axe-core, persists a shareable page report. API-only — for the fleet audit; the site has no form for it. **Service token only** (403 without it, since 2026-12-23): it runs live pages in a browser without Chromium's sandbox. A page is looked up by its address without the `#` part and with its query in a fixed order |
 | `/api/bulk-from-inventory` | POST | Batch variant taking a filecap NDJSON inventory |
 | `/api/reports` | POST | Save a shareable report (UUID id). Accepts only a result carrying a valid server `seal` (HMAC over the whole result, v1.168.0) — post it back exactly as received. The same result posted again returns the link that already exists (v1.192.0) |
 | `/api/reports/:id` | GET | Retrieve a saved report |
@@ -352,7 +352,8 @@ URL-fetching endpoints (`/analyze-url`, `/audit-url`, `/audit-url-page`,
 list is `URL_FETCH.APPROVED_HOSTS` in `audit.config.ts`; the matcher in
 `apps/api/src/services/urlPolicy.ts` accepts exact-host and any subdomain,
 and operators can extend it per deployment via `ANALYZE_URL_ALLOWED_HOSTS`.
-An anonymous caller is REFUSED any host off the list on all four.
+An anonymous caller is REFUSED any host off the list, and is refused
+`/audit-url-page` altogether.
 
 **The site has no field for typing a link, and must not get one back
 without asking.** For one day (v1.180.0 – v1.181.3, 2026-11-25) the home

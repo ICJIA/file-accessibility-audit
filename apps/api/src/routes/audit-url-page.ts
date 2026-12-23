@@ -1,4 +1,4 @@
-import { Router, Request, Response, type IRouter } from "express";
+import { Router, Request, Response, type IRouter, type NextFunction } from "express";
 import { forLog } from "../services/logSanitize.js";
 import { engineVersion } from "../services/engineVersion.js";
 import crypto from "node:crypto";
@@ -25,6 +25,7 @@ import { auditPage, type PageAuditResult } from "../services/pageAuditor.js";
 import { sanitizeStoredReport } from "../services/reportSanitize.js";
 import { classifyAuditFailure } from "../services/auditFailure.js";
 import { setBusyRetryAfter } from "../services/busy.js";
+import { sendApiError } from "../services/apiError.js";
 
 const router: IRouter = Router();
 
@@ -43,7 +44,8 @@ const router: IRouter = Router();
 // PDF endpoint emits.
 //
 // Body: { url: string, force?: boolean }
-// Auth: none — the tool has no accounts (v1.68.0); per-IP rate limits apply.
+// Auth: the service token (API_PRIVILEGED_TOKEN), since 2026-12-23 — see
+// requireServiceToken below. Not a user account: the tool has none.
 //
 // Hash-based dedup keyed by sha256(url) — same URL won't re-render while
 // an unexpired report exists. Pass force=true to bypass.
@@ -103,12 +105,33 @@ export function pageIdentity(url: string): string {
 
 const sha256 = (s: string): string => crypto.createHash("sha256").update(s).digest("hex");
 
+/**
+ * This route is for the service token only (2026-12-23). It opens a live page,
+ * scripts included, in a browser on this server, and that browser runs without
+ * Chromium's own sandbox (services/pageAuditor.ts). Open to everyone, it let
+ * anybody choose any page of any approved site for it to run. Nothing on this
+ * site calls it; the fleet audit does, and holds the token. No token set on
+ * the server = the route is off. Refused before the address is looked at, so
+ * the answer is the same for every address.
+ */
+function requireServiceToken(req: Request, res: Response, next: NextFunction): void {
+  if (isPrivilegedRequest(req)) {
+    next();
+    return;
+  }
+  sendApiError(res, 403, {
+    error: "Page audits need the service token.",
+    details:
+      "This endpoint is used by ICJIA's own inventory tools. Documents can be checked without a token.",
+  });
+}
+
 router.post(
   "/audit-url-page",
   analyzeLimiter,
-  // Each new page audit starts a browser. Its own, smaller allowance
-  // (RATE_LIMITS.pageAudit): the analyze allowance of 500 an hour was 500
-  // browser loads an hour aimed at any approved site, from one address.
+  requireServiceToken,
+  // Each new page audit starts a browser, so it has an allowance of its own
+  // (RATE_LIMITS.pageAudit).
   pageAuditLimiter,
   async (req: Request, res: Response) => {
     try {

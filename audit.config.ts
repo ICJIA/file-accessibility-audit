@@ -2980,6 +2980,10 @@ export const RATE_LIMITS = {
    * hour at any approved site). The fleet's token keeps the larger number;
    * its requests answered from a stored report are refunded as before.
    *
+   * Since 2026-12-23 the route refuses a request without the service token
+   * (requireServiceToken in audit-url-page.ts), so `anon` is a second lock: it
+   * would apply only if that check were ever removed.
+   *
    * SAFE TO CHANGE: Yes.
    */
   pageAudit: {

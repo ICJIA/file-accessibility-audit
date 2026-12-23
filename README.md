@@ -857,7 +857,7 @@ Same as `/api/analyze-url` (25 MB file cap, 30-second fetch timeout, `analyzeLim
 
 ### Companion: page audits
 
-`POST /api/audit-url-page` (JSON body: `{ "url": "...", "force": false }`) is the same idea for **HTML pages** instead of documents: it renders the URL in headless Chromium, runs axe-core against the rendered DOM, persists a shareable report, and returns the same `{ score, grade, reportUrl }` shape plus an axe summary. The fleet pipeline uses it to answer "is the page that links to this file accessible too?". Same hash-dedup (keyed on the normalised URL). Without the service token an address may run 30 page audits an hour (`RATE_LIMITS.pageAudit`), on top of the shared analyze limit.
+`POST /api/audit-url-page` (JSON body: `{ "url": "...", "force": false }`) is the same idea for **HTML pages** instead of documents: it renders the URL in headless Chromium, runs axe-core against the rendered DOM, persists a shareable report, and returns the same `{ score, grade, reportUrl }` shape plus an axe summary. The fleet pipeline uses it to answer "is the page that links to this file accessible too?". Same hash-dedup (keyed on the normalised URL). It needs the service token (`Authorization: Bearer <API_PRIVILEGED_TOKEN>`) and answers `403` without it: it opens a live page in a browser on the server, and nothing on the site uses it.
 
 ## Bulk Inventory Scoring
 
@@ -1701,6 +1701,8 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 | `selfTest.test.ts` | 9 | The service's own test document: a valid one-page PDF that goes through the real analysis path; two failures in a row report `self_test`, one success clears it, a full line is not a failure |
 | `severityBoundaries.test.ts` | 16 | The severity bands at exactly 39, 40, 69 and 70, through the real scorer |
 | `storedReportGrowth.test.ts` | 9 | The same sealed result posted again returns the existing link; a web page has one identity however its address is typed; page audits have their own allowance |
+| `pageAuditServiceToken.test.ts` | 5 | Over HTTP: `/api/audit-url-page` answers 403 without the service token, with a wrong one, or where none is set; the answer is the same for every address and no browser starts; with the token it works as before |
+| `chromePin.test.ts` | 3 | The Chrome build named in `.puppeteerrc.cjs` is a full build number, is not older than the last security fix it was raised for, and is the one puppeteer starts |
 | `supersededReports.test.ts` | 12 | A document's saved reports are kept only from its two newest engine versions; rows added for the same version cannot push a report out; hand-saved reports are never touched; the sweep chooses from the index alone |
 | `sweepPrivacy20261204.test.ts` | 3 | The retention sweep removes a purged repair's file name from its event and folds the write-ahead log back, so a purged name is in neither database file |
 | `tableHeaderPlacement.test.ts` | 11 | Header cells must be in the first row or start a row; a Scope pointing the wrong way loses the direction points; title rows and two-tier headers still pass |

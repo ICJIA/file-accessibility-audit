@@ -409,6 +409,8 @@ export function buildOpenApiDocument(): Json {
           tags: ["Audit a web page"],
           operationId: "auditUrlPage",
           summary: "Render a web page, run axe-core on it, and store a shareable report.",
+          description: "Needs the service token.",
+          security: [{ serviceToken: [] }],
           parameters: [FORCE_QUERY],
           requestBody: URL_BODY(true),
           responses: {
@@ -416,6 +418,7 @@ export function buildOpenApiDocument(): Json {
             "400": errorResponse(
               "`url` is missing (`INVALID_REQUEST`), or is not allowed (`URL_NOT_ALLOWED`).",
             ),
+            "403": errorResponse("The service token is missing or wrong (`FORBIDDEN`)."),
             "429": RATE_LIMITED,
             "500": INTERNAL,
             "502": errorResponse("The page could not be rendered or audited (`FETCH_FAILED`)."),

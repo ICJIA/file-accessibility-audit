@@ -964,6 +964,15 @@ echo "Installing dependencies..."
 _stage="pnpm-install"
 _run pnpm install --frozen-lockfile
 
+# The browser the page audits run (.puppeteerrc.cjs). `pnpm install` downloads
+# it only when puppeteer itself changed, so a newer Chrome named there alone
+# would never arrive. Does nothing when the build is already here. A failed
+# download is a warning: documents are checked without it, and /status says
+# that page audits are down.
+echo "Checking the browser for page audits..."
+pnpm --filter api exec puppeteer browsers install chrome ||
+  echo "WARNING: the browser for page audits was not downloaded (docs/runbook.md, Chromium is failing)."
+
 echo "Building..."
 # The root `pnpm build` is three steps. They are run one at a time here so
 # that this script knows WHICH one failed, and — the point — whether the web

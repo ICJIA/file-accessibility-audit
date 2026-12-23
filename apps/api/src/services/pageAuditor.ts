@@ -508,10 +508,8 @@ export const PAGE_HARDENING_SOURCE = `(() => {
  *      pinned document host; every other host is fetched by safeFetch, pinned
  *      to the address it checked, and answered with request.respond() — see
  *      createRequestHandler and OffHostBudget.
- *   2. Dedicated Workers (`new Worker(...)`) keep their own global scope, so
- *      the WebSocket removal above does not reach inside one. Blocking
- *      workers outright would change what legitimate pages render, and
- *      therefore what axe reports.
+ *   2. Dedicated Workers — FIXED 2026-11-30: `Worker` is removed with the
+ *      others above.
  *   3. A script could recover a removed constructor from a fresh same-origin
  *      realm it creates before this script runs there. evaluateOnNewDocument
  *      covers every frame Chromium creates, so this is believed closed, but
@@ -520,10 +518,8 @@ export const PAGE_HARDENING_SOURCE = `(() => {
  *      before denyPopups guards and closes it; a request issued in that
  *      moment is not intercepted. (axe's own blank page is guarded but left
  *      open — see denyPopups.)
- *   The audited page's own HTML is fetched only from an allowlisted (or, for
- *   the privileged tier, operator-chosen) host, which is what keeps these
- *   residual paths hard to reach: the attacker must first control content on
- *   such a host.
+ *   Only the service token can ask for a page audit (2026-12-23), so these
+ *   residual paths need content on a page the operator chose to audit.
  */
 export async function hardenPage(page: import("puppeteer").Page): Promise<void> {
   // Never let a service worker answer or issue this page's requests.

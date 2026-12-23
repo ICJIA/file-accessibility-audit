@@ -90,6 +90,23 @@ const json = (path: string, body: unknown, init: RequestInit = {}) =>
     ...init,
   });
 
+/** Send one request as the fleet's tools do, with the service token. */
+async function withServiceToken(send: (init: RequestInit) => Promise<Response>): Promise<Response> {
+  const before = process.env.API_PRIVILEGED_TOKEN;
+  process.env.API_PRIVILEGED_TOKEN = "error-codes-test-token";
+  try {
+    return await send({
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer error-codes-test-token",
+      },
+    });
+  } finally {
+    if (before === undefined) delete process.env.API_PRIVILEGED_TOKEN;
+    else process.env.API_PRIVILEGED_TOKEN = before;
+  }
+}
+
 function fileForm(name: string, type: string, bytes = new Uint8Array(64)): FormData {
   const form = new FormData();
   form.append("file", new Blob([bytes], { type }), name);
@@ -203,18 +220,18 @@ const cases: Case[] = [
     error: "URL not allowed",
   },
   {
+    name: "POST /api/audit-url-page without the service token",
+    send: () => json("/api/audit-url-page", { url: "https://icjia.illinois.gov/" }),
+    status: 403,
+    code: "FORBIDDEN",
+    error: "Page audits need the service token.",
+  },
+  {
     name: "POST /api/audit-url-page with no url",
-    send: () => json("/api/audit-url-page", {}),
+    send: () => withServiceToken((init) => json("/api/audit-url-page", {}, init)),
     status: 400,
     code: "INVALID_REQUEST",
     error: "Missing required field: url",
-  },
-  {
-    name: "POST /api/audit-url-page with a host that is not allowed",
-    send: () => json("/api/audit-url-page", { url: "https://example.com/" }),
-    status: 400,
-    code: "URL_NOT_ALLOWED",
-    error: "URL not allowed",
   },
   {
     name: "POST /api/bulk-from-inventory with no inventory",

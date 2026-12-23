@@ -52,7 +52,7 @@ outside.
 | qpdf | 10 or newer (11+ advised) | Every PDF audit, and remediation | `qpdf --version` |
 | Java (OpenJDK) | 17 or newer advised; 11 is the floor | PDF remediation (OpenDataLoader) and veraPDF | `java -version` |
 | veraPDF | A current release. **1.30.4** on the server since 2026-11-30 (1.30.1 before). The parser handles the 1.26.x and 1.30.x output formats. Updating: § 2.1 | PDF/UA and WCAG machine checks on PDF reports. Optional: without it reports say "Did not run" | `/opt/verapdf/verapdf --version` |
-| Chromium | The build puppeteer downloads during `pnpm install` | The web-page audit service (`/api/audit-url-page`) only | § 2.2 |
+| Chromium | The build named in `.puppeteerrc.cjs`, downloaded by `./rebuild.sh` | The web-page audit service (`/api/audit-url-page`) only | § 2.2 |
 | git, curl, unzip | any | Deploys, smoke checks, installing veraPDF | |
 | nginx | Forge's | Reverse proxy, TLS | `sudo nginx -t` |
 
@@ -144,8 +144,10 @@ cache. It does not.)
 
 ### 2.2 Chromium
 
-`pnpm install` runs puppeteer's install step, which downloads its own Chromium
-into `/home/forge/.cache/puppeteer/`. To fetch it by hand:
+The build is named in `.puppeteerrc.cjs`, with how to update it. `pnpm install`
+downloads it into `/home/forge/.cache/puppeteer/` when puppeteer changed, and
+`./rebuild.sh` checks for it on every deploy. **Keep it on Chrome's current
+stable build:** `pnpm audit` does not watch it. To fetch it by hand:
 
 ```bash
 cd ~/audit.icjia.app/file-accessibility-audit

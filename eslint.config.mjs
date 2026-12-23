@@ -55,6 +55,7 @@ export default tseslint.config(
       "packages/shared/**/*.{ts,mts,cts,js,mjs,cjs}",
       "scripts/**/*.{ts,mts,cts,js,mjs,cjs}",
       "*.config.{ts,mts,cts,js,mjs,cjs}",
+      ".puppeteerrc.cjs",
       "audit.config.ts",
     ],
     languageOptions: {
