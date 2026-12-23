@@ -58,7 +58,6 @@ const filesWithTables = [
   // pages/technical-details.vue left this list in v1.98.0: the page now
   // renders <TechnicalExplainer /> (one content source with the audit page's
   // collapsible) and carries no tables of its own.
-  "pages/remediate/[jobId].vue",
 ];
 
 describe("Table semantics: every <table> has a <caption> (Task F6)", () => {

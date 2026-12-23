@@ -82,10 +82,6 @@ export interface PrintablePlanOptions {
   reportUrl?: string | null;
   /** Injected so tests are deterministic; defaults to now. */
   generatedAt?: Date;
-  /** Heading, so the remediation page can say what this plan is about. */
-  heading?: string;
-  /** One line under the heading explaining the context. */
-  intro?: string;
 }
 
 const STYLE = `
@@ -345,7 +341,7 @@ export function buildPrintablePlan(o: PrintablePlanOptions): string {
     month: "long",
     day: "numeric",
   });
-  const heading = o.heading || "Accessibility fix plan";
+  const heading = "Accessibility fix plan";
 
   // Understanding-page link for a criterion number; quickref when the slug
   // is unknown; null (render plain text) when the caller wired no links.
@@ -515,7 +511,6 @@ ${
   `${o.manualChecks?.length ? " The &ldquo;Still worth checking by hand&rdquo; section below is that half of the job." : ""}` +
   ` If you have additional questions about file accessibility, contact your agency accessibility coordinator.</p></div>`
 }
-${o.intro ? `<p class="note">${escapeHtml(o.intro)}</p>` : ""}
 ${steps}
 ${practices}
 ${checks}

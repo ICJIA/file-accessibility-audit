@@ -112,13 +112,6 @@ function seedRejection(db: DB, filename: string, agoMs = 0): void {
   ).run(STATUS.REJECTION_EVENT_TYPES[0], filename, at);
 }
 
-function seedRemediation(db: DB, status: string, agoMs = 0): void {
-  db.prepare(
-    `INSERT INTO remediation_jobs (id, input_filename, status, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?)`,
-  ).run(`job-${Math.random()}`, "x.pdf", status, T0 - agoMs, T0 + DAY);
-}
-
 const OK_ENGINES: EngineProbes = {
   qpdf: async () => ({ ok: true, version: "12.3.2" }),
   verapdf: async () => ({ ok: true, version: "1.26.1" }),
@@ -137,7 +130,6 @@ function makeService(
     probes,
     version: "1.38.2",
     startedAtMs: T0 - (2 * DAY + 3 * HOUR),
-    remediationEnabled: true,
     backupStatusFile: "/nonexistent/backups/last-backup.json",
     diskPath: ".",
     loadProbe,
@@ -376,21 +368,17 @@ describe("document counting", () => {
     expect(rej.by_format_30d).toEqual({ doc: 1, xls: 0, ppt: 0, rtf: 0, csv: 1, other: 0 });
   });
 
-  it("cannot satisfy the remediation audit-gate, because the hash is NULL", async () => {
-    // The gate (hasRecentAudit) matches on content_hash with NO event_type
-    // filter, so the only thing keeping "this content was refused" from
-    // passing a check that means "this content was audited" is the NULL
-    // hash. This asserts the SQL semantics that guarantee it — a future
-    // COALESCE or IS NOT DISTINCT FROM in that query would fail here.
+  it("carries no content hash, so it never reads as an audit of those bytes", async () => {
+    // A hash on a row says "this content was audited"; a refused file was not.
     const db = freshDb();
     seedRejection(db, "old.doc");
 
-    const gateSql = `SELECT 1 FROM audit_log
+    const byHash = `SELECT 1 FROM audit_log
                       WHERE content_hash = ?
                       LIMIT 1`;
     // Any hash at all, including the empty string, must miss a NULL column.
     for (const probe of ["", "deadbeef", "0".repeat(64)]) {
-      expect(db.prepare(gateSql).get(probe)).toBeUndefined();
+      expect(db.prepare(byHash).get(probe)).toBeUndefined();
     }
     // Sanity: the row really is there, so the miss is about NULL, not an
     // empty table.
@@ -447,20 +435,6 @@ describe("document counting", () => {
     expect(payload.documents_audited.total).toBe(0);
     expect(payload.last_audit_at).toBeNull();
     expect(payload.status).toBe("ok");
-  });
-});
-
-describe("remediation counts", () => {
-  it("counts completed and failed jobs in the last 24h using the ms-epoch column", async () => {
-    const db = freshDb();
-    seedRemediation(db, "complete", HOUR);
-    seedRemediation(db, "complete", 2 * HOUR);
-    seedRemediation(db, "failed", 3 * HOUR);
-    seedRemediation(db, "complete", 2 * DAY); // outside the window
-    seedRemediation(db, "running", HOUR); // neither complete nor failed
-
-    const payload = await makeService(db).getStatus();
-    expect(payload.remediation.jobs_24h).toEqual({ complete: 2, failed: 1 });
   });
 });
 
@@ -525,7 +499,6 @@ describe("tiered failure semantics", () => {
       probes: OK_ENGINES,
       version: "1.38.2",
       startedAtMs: T0 - DAY,
-      remediationEnabled: false,
       backupStatusFile: "/nonexistent/backups/last-backup.json",
       diskPath: ".",
     });
@@ -805,7 +778,6 @@ describe("payload shape", () => {
     expect(payload.database).toBe("ok");
     expect(payload.engines.qpdf).toEqual({ ok: true, version: "12.3.2" });
     expect(payload.engines.checked_at).toBe("2026-08-03T14:22:10Z");
-    expect(payload.remediation.enabled).toBe(true);
   });
 
   it("omits `degraded` entirely on the happy path", async () => {
@@ -1215,7 +1187,6 @@ describe("getHealthSummary systems — what the header's tooltip names", () => {
         probes: OK_ENGINES,
         version: "1.38.2",
         startedAtMs: T0,
-        remediationEnabled: true,
         backupStatusFile: file,
         diskPath: ".",
       });
@@ -1834,7 +1805,6 @@ describe("privileged_window", () => {
       probes: OK_ENGINES,
       version: "1.38.2",
       startedAtMs: T0 - HOUR,
-      remediationEnabled: true,
       backupStatusFile: "/nonexistent/backups/last-backup.json",
       diskPath: ".",
       privilegedWindow,

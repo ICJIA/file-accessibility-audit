@@ -20,10 +20,9 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 // The export writes to <repo-root>/logs by default; point it at the temp dir so
 // the test never touches the real checkout.
 process.env.ACTIVITY_LOG_DIR = join(tmpDir, "logs");
-process.env.REMEDIATION_ENABLED = "false";
 const LOG_DIR = process.env.ACTIVITY_LOG_DIR;
 
-let cleanup: typeof import("../services/remediationCleanup.js");
+let cleanup: typeof import("../services/retentionSweep.js");
 
 beforeAll(async () => {
   mkdirSync(LOG_DIR, { recursive: true });
@@ -34,7 +33,7 @@ beforeAll(async () => {
       throw new Error("export boom");
     },
   }));
-  cleanup = await import("../services/remediationCleanup.js");
+  cleanup = await import("../services/retentionSweep.js");
 });
 
 afterAll(() => {

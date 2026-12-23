@@ -47,7 +47,7 @@ describe("data-retention policy v1.12: failed audits + daily activity files", ()
   it("§ 7's usage-log row and the sweep paragraph include failed audits and the export step", () => {
     const t = visible(s07);
     expect(t).toMatch(/Usage log — audits, failed audits, and refused-upload attempts/);
-    expect(t).toMatch(/eight tasks/);
+    expect(t).toMatch(/ten tasks/);
     expect(t).toMatch(/write the previous day's activity file/);
     expect(t).not.toMatch(/seven tasks/);
   });

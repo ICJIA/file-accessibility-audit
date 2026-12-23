@@ -13,10 +13,9 @@
  *     — it defaults to Infinity, so the upgrade alone leaves this open.
  *
  * These drive the REAL parsers over a real socket: each upload route's multer
- * middleware is lifted out of its router, the way remediateAuthz.test lifts
- * handlers, so the rate limiter and the remediation feature flag never run.
+ * middleware is lifted out of its router, so the rate limiter never runs.
  * Per route, not once, because a limit set on one parser and forgotten on
- * another is exactly the bug worth catching — /api/remediate builds its own.
+ * another is exactly the bug worth catching.
  *
  * The CPU payload is never sent whole. Its first field alone proves the limit
  * holds, and the second would freeze the suite on a build without it.
@@ -59,10 +58,6 @@ beforeAll(async () => {
     "POST /api/analyze-job",
     liftParser((await import("../routes/analyzeJob.js")).default, "/analyze-job"),
   );
-  parsers.set(
-    "POST /api/remediate",
-    liftParser((await import("../routes/remediate.js")).default, "/remediate"),
-  );
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -94,7 +89,7 @@ async function post(
   }
 }
 
-const ROUTES = ["POST /api/analyze", "POST /api/analyze-job", "POST /api/remediate"];
+const ROUTES = ["POST /api/analyze", "POST /api/analyze-job"];
 
 describe.each(ROUTES)("%s — multipart field-name limits", (route) => {
   it("refuses a field name whose array index is above the limit", async () => {

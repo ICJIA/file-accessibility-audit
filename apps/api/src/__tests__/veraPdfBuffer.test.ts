@@ -20,9 +20,9 @@ vi.mock("../services/veraPdf.js", () => ({ runVeraPdf }));
 // VERAPDF_PATH is read from #config; override per test via the mock below.
 const { cfg } = vi.hoisted(() => ({
   cfg: {
-    REMEDIATION: {
-      VERAPDF_PATH: "/usr/bin/verapdf" as string | null,
-      VERAPDF_AUDIT_TIMEOUT_MS: 30_000,
+    VERAPDF: {
+      PATH: "/usr/bin/verapdf" as string | null,
+      AUDIT_TIMEOUT_MS: 30_000,
       // veraPDF now takes a concurrency slot before writing its temp file
       // (see veraPdfBuffer.ts). These must mirror the real config or every
       // call queues forever and silently reports available:false.
@@ -32,8 +32,8 @@ const { cfg } = vi.hoisted(() => ({
       // production deliberately: the pool hands the released slot to the
       // waiting pass, and this suite is what proves that still returns two
       // verdicts rather than deadlocking or degrading one to "Did not run".
-      VERAPDF_MAX_CONCURRENT: 1,
-      VERAPDF_QUEUE_TIMEOUT_MS: 60_000,
+      MAX_CONCURRENT: 1,
+      QUEUE_TIMEOUT_MS: 60_000,
     },
   },
 }));
@@ -46,12 +46,12 @@ beforeEach(() => {
   // clearAllMocks keeps implementations: the "profile is missing" test sets
   // this to false, and every WCAG test that ran after it saw no profile.
   existsSync.mockReturnValue(true);
-  cfg.REMEDIATION.VERAPDF_PATH = "/usr/bin/verapdf";
+  cfg.VERAPDF.PATH = "/usr/bin/verapdf";
 });
 
 describe("runVeraPdfOnBuffer", () => {
   it("returns available:false without writing a temp file when VERAPDF_PATH is unset", async () => {
-    cfg.REMEDIATION.VERAPDF_PATH = null;
+    cfg.VERAPDF.PATH = null;
     const verdict = await runVeraPdfOnBuffer(Buffer.from("%PDF-1.4"));
     expect(verdict.available).toBe(false);
     expect(writeFileSync).not.toHaveBeenCalled();
@@ -76,7 +76,7 @@ describe("runVeraPdfOnBuffer", () => {
     // the profile FILE — undefined for the PDF/UA run (built-in flavour).
     expect(runVeraPdf).toHaveBeenCalledWith(
       tmpPath,
-      cfg.REMEDIATION.VERAPDF_AUDIT_TIMEOUT_MS,
+      cfg.VERAPDF.AUDIT_TIMEOUT_MS,
       "ua1",
       undefined,
     );
@@ -154,7 +154,7 @@ describe("runVeraPdfChecksOnBuffer (v1.97.0 — the WCAG second opinion)", () =>
   });
 
   it("engine unconfigured: pdfUa unavailable, wcag null — no temp file at all", async () => {
-    cfg.REMEDIATION.VERAPDF_PATH = null;
+    cfg.VERAPDF.PATH = null;
     const r = await runVeraPdfChecksOnBuffer(Buffer.from("%PDF-1.4"), { wcag: true });
     expect(r.pdfUa.available).toBe(false);
     expect(r.wcag).toBeNull();

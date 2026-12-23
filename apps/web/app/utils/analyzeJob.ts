@@ -154,8 +154,7 @@ const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  *  or the server's own Retry-After) and asks again, up to a bounded run of
  *  consecutive failures; any success resets the run. Only a real terminal
  *  answer — the job's own result or error, a 404 on a resume, or a
- *  non-transient HTTP error — ends the loop. Mirrors
- *  composables/useRemediationJob.ts. */
+ *  non-transient HTTP error — ends the loop. */
 async function pollUntilDone(
   jobId: string,
   token: string,

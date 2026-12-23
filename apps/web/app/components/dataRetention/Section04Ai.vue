@@ -35,27 +35,11 @@
         covers every past, current, and future version from every provider, listed here or not.
       </p>
       <p class="text-sm text-[var(--text-secondary)] mb-3 leading-relaxed">
-        The auto-remediation pipeline uses three open-source software tools (qpdf, OpenDataLoader
-        PDF, veraPDF — see § 5), all of which operate on
-        <strong>rule-based, deterministic algorithms</strong>. None of these tools load or run a
-        machine-learning model at runtime. Their source code is publicly available and auditable.
-      </p>
-      <p class="text-sm text-[var(--text-secondary)] mb-3 leading-relaxed">
-        The audit pipeline — which covers all four supported formats — is built the same way: qpdf
-        and pdfjs-dist read a PDF; JSZip and fast-xml-parser read a Word, PowerPoint, or Excel file
-        (see § 5). Every one of these libraries is rule-based and deterministic; none of them loads
-        or runs a machine-learning model, and none of them make an outbound network call.
-      </p>
-      <p class="text-sm text-[var(--text-secondary)] mb-3 leading-relaxed">
-        A future feature on the project roadmap (Phase 1, documented at
-        <code class="text-xs font-mono"
-          >docs/archive/pdf-remediation-alt-text-walkthrough-spec.md</code
-        >) adds an interactive walkthrough that lets users manually author alt-text for figures in
-        their remediated PDFs. This feature is
-        <strong>specifically designed to be AI-free</strong> — the user types descriptions
-        themselves, and the descriptions are written back into the PDF by the deterministic
-        <code class="text-xs font-mono">pdf-lib</code>
-        library. No AI suggestion, no autocomplete from a model, no inference of any kind.
+        The audit uses open-source software only: qpdf, pdfjs-dist and veraPDF read a PDF; JSZip and
+        fast-xml-parser read a Word, PowerPoint, or Excel file (see § 5). Every one of these tools
+        works by <strong>rule-based, deterministic algorithms</strong>; none of them loads or runs a
+        machine-learning model, and none of them make an outbound network call. Their source code is
+        publicly available and auditable.
       </p>
       <p class="text-sm text-[var(--text-secondary)] leading-relaxed">
         <strong
@@ -76,7 +60,7 @@
       <DiagramFigure
         name="no-ai"
         title="No AI services contacted"
-        desc="Flowchart showing the ICJIA server talks only to local tools (qpdf, OpenDataLoader, veraPDF, SQLite). It NEVER sends data to ChatGPT, Claude, Gemini, or Copilot."
+        desc="Flowchart showing the ICJIA server talks only to local tools (qpdf, veraPDF, SQLite). It NEVER sends data to ChatGPT, Claude, Gemini, or Copilot."
       />
     </div>
   </section>

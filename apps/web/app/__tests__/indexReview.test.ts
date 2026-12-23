@@ -46,7 +46,6 @@ function mountIndex(resetSignal = ref(0)) {
         ReportCopyLink: false,
         ProcessingOverlay: true,
         AnnouncementBanner: true,
-        RemediateButton: true,
         SourceDocumentNotice: true,
         ScoreCard: true,
         PdfUaVerdict: true,

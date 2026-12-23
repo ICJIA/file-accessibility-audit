@@ -12,7 +12,6 @@ import { statusLimiter, privilegedWindowStatus } from "../middleware/rateLimiter
 import db, { schemaAhead } from "../db/sqlite.js";
 import { analyzePDF } from "../services/pdfAnalyzer.js";
 import { buildSelfTestPdf, createSelfTest } from "../services/selfTest.js";
-import { REMEDIATION } from "#config";
 import {
   createStatusService,
   defaultBackupStatusFile,
@@ -43,7 +42,6 @@ export const service = createStatusService({
   probes: defaultProbes,
   version: readApiVersion(),
   startedAtMs: STARTED_AT_MS,
-  remediationEnabled: REMEDIATION.ENABLED,
   backupStatusFile: defaultBackupStatusFile(),
   // The API's own data directory — where uploaded files are briefly written
   // and the SQLite database lives. Measuring the volume that actually matters

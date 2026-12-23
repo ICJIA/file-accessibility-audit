@@ -319,9 +319,6 @@ importers:
         specifier: ~26.1.0
         version: 26.1.0(yauzl@2.10.0)
     devDependencies:
-      '@opendataloader/pdf':
-        specifier: ^2.4.3
-        version: 2.4.3
       '@types/better-sqlite3':
         specifier: ^7.6.12
         version: 7.6.13
@@ -1552,11 +1549,6 @@ packages:
 
   '@one-ini/wasm@0.2.1':
     resolution: {integrity: sha512-TUqERXGNTifZ9y2g3wPxQrw3HpHv/02DsW3D90T9x0hhonrL1ZqpSmNrU2XkoIq0fP1N6gZfVQzy2Fw1ZvGBNg==}
-
-  '@opendataloader/pdf@2.4.3':
-    resolution: {integrity: sha512-Aqh00mdqAM6T2GWg1XWhGL6YKqG2YFtXXzeFb4/67hw6zNYcIe5zdxGioCcu8Np5ggQ9FBHgTaIun/q0WmACVg==}
-    engines: {node: '>=20.19.0'}
-    hasBin: true
 
   '@oxc-project/types@0.155.0':
     resolution: {integrity: sha512-SeE8JPwW1xs1tHeNycjUtUBdhorRa8o4jlvjwk49R7/Z291i+4DQa7JJIgOm/TaYQZx+QrPQbVJ/9c8dMIZN8Q==}
@@ -8293,10 +8285,6 @@ snapshots:
       - unplugin
 
   '@one-ini/wasm@0.2.1': {}
-
-  '@opendataloader/pdf@2.4.3':
-    dependencies:
-      commander: 14.0.3
 
   '@oxc-project/types@0.155.0': {}
 

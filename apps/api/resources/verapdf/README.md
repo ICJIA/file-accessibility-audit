@@ -16,7 +16,7 @@ machine cannot prove).
 - **Verified on the production engine 2026-08-26:** `verapdf --profile
   WCAG-2-2-Machine.xml --format json <pdf>` exits 0/1 with the standard
   `validationResult` JSON (profileName "WCAG 2.2 machine validation profile"),
-  ~5 s wall with a cold JVM — inside `REMEDIATION.VERAPDF_AUDIT_TIMEOUT_MS`.
+  ~5 s wall with a cold JVM — inside `VERAPDF.AUDIT_TIMEOUT_MS`.
 
 Used by `apps/api/src/services/veraPdfBuffer.ts` to run the WCAG machine
 check alongside the PDF/UA check on every PDF audit (kill switch:

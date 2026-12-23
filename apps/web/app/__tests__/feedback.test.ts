@@ -54,7 +54,7 @@ describe("the shared rules", () => {
   });
   it("sends the kind of page, never the identifier that opens somebody's report", () => {
     expect(routePattern("/report/:id()")).toBe("/report/[id]");
-    expect(routePattern("/remediate/:jobId()")).toBe("/remediate/[jobId]");
+    expect(routePattern("/page-report/:id()")).toBe("/page-report/[id]");
     expect(routePattern("/:slug(.*)*")).toBe("/[slug]");
     expect(routePattern(undefined)).toBe("");
   });

@@ -21,7 +21,7 @@ import { describe, it, expect } from "vitest";
 import { analyticsPagePath } from "../utils/analyticsUrl";
 
 describe("analyticsPagePath", () => {
-  it("collapses per-job remediation URLs to the route", () => {
+  it("collapses an old bookmark of the removed repair page", () => {
     expect(analyticsPagePath("/remediate/1eaaee2c-422f-4022-b53c-d24b1ecc633f")).toBe("/remediate");
     expect(analyticsPagePath("/remediate/b3d2e1c3-ee21-4ad3-b8b4-635904bfd28f")).toBe("/remediate");
     expect(analyticsPagePath("/remediate/")).toBe("/remediate");
@@ -54,7 +54,7 @@ describe("analyticsPagePath", () => {
       )
       .map((dir) => dir.name);
 
-    expect(dynamicRoutes.length).toBeGreaterThanOrEqual(3);
+    expect(dynamicRoutes.length).toBeGreaterThanOrEqual(2);
     for (const route of dynamicRoutes) {
       expect(analyticsPagePath(`/${route}/0123456789abcdef0123456789abcdef`)).toBe(`/${route}`);
     }

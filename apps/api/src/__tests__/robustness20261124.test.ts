@@ -3,8 +3,6 @@
  *
  *   a. A refused audit no longer leaves a veraPDF JVM running (a real child
  *      process, really killed).
- *   b. A remediation worker's stderr reaches the error log (a real child that
- *      really crashes while starting).
  *   d. A job already failed by the hard timeout cannot have a result attached
  *      afterwards.
  *   g. /api/bulk-from-inventory returns the same report link /api/audit-url
@@ -21,7 +19,7 @@ import {
   writeFileSync,
 } from "node:fs";
 
-const { root, veraScript, pidFile, analysis, spawned } = vi.hoisted(() => {
+const { root, veraScript, pidFile, analysis } = vi.hoisted(() => {
   const root = `${process.env.TMPDIR ?? "/tmp"}/robustness-test-${process.pid}-${Date.now()}`;
   process.env.DB_PATH = `${root}/test.db`;
   process.env.ACTIVITY_LOG_DIR = `${root}/logs`;
@@ -31,7 +29,6 @@ const { root, veraScript, pidFile, analysis, spawned } = vi.hoisted(() => {
     veraScript: `${root}/fake-verapdf.sh`,
     pidFile: `${root}/verapdf.pid`,
     analysis: { impl: null as null | (() => Promise<unknown>) },
-    spawned: [] as Array<{ args: string[]; options: any }>,
   };
 });
 
@@ -39,11 +36,11 @@ vi.mock("#config", async (importOriginal) => {
   const actual = (await importOriginal()) as any;
   return {
     ...actual,
-    REMEDIATION: {
-      ...actual.REMEDIATION,
-      VERAPDF_PATH: veraScript,
-      VERAPDF_WCAG_ENABLED: false,
-      VERAPDF_MAX_CONCURRENT: 1,
+    VERAPDF: {
+      ...actual.VERAPDF,
+      PATH: veraScript,
+      WCAG_ENABLED: false,
+      MAX_CONCURRENT: 1,
     },
   };
 });
@@ -54,26 +51,6 @@ vi.mock("../services/analyzer.js", async (importActual) => ({
   detectFileType: async () => "pdf",
   analyzeDocument: () => analysis.impl!(),
 }));
-
-// For (b): the worker is replaced by a real process that fails while
-// starting, launched with the very stdio the queue chose.
-vi.mock("node:child_process", async (importActual) => {
-  const actual = await importActual<typeof import("node:child_process")>();
-  return {
-    ...actual,
-    spawn: (cmd: string, args: string[], options: any) => {
-      if (Array.isArray(args) && args.some((a) => String(a).endsWith("jobs/remediate.ts"))) {
-        spawned.push({ args, options });
-        return actual.spawn(
-          process.execPath,
-          ["-e", "console.error('worker boot crash: cannot find module x'); process.exit(7)"],
-          { ...options, detached: false },
-        );
-      }
-      return actual.spawn(cmd, args, options);
-    },
-  };
-});
 
 const PDF = Buffer.from("%PDF-1.4\n%%EOF\n");
 
@@ -86,7 +63,7 @@ beforeAll(() => {
 });
 
 afterAll(async () => {
-  const { stopCleanupInterval } = await import("../services/remediationCleanup.js");
+  const { stopCleanupInterval } = await import("../services/retentionSweep.js");
   stopCleanupInterval();
   rmSync(root, { recursive: true, force: true });
 });
@@ -182,54 +159,6 @@ describe("a. a refused audit stops its veraPDF run", () => {
     expect(verdict.pdfUa.available).toBe(false);
     expect(existsSync(pidFile)).toBe(false);
     expect(tempCopies()).toEqual([]);
-  });
-});
-
-describe("b. a remediation worker's stderr reaches the error log", () => {
-  it("a worker that crashes while starting leaves its message in today's errors-*.log", async () => {
-    const { spawnWorker } = await import("../services/remediationQueue.js");
-    const { errorLogFileName } = await import("../services/errorLog.js");
-    const { localDate } = await import("../services/activityDays.js");
-    const { DEPLOY } = await import("#config");
-
-    const child = spawnWorker("00000000-0000-4000-8000-000000000001");
-    await new Promise((r) => child.once("exit", r));
-
-    // stdin and stdout are still discarded; stderr is a file descriptor.
-    const { options } = spawned.at(-1)!;
-    expect(options.stdio[0]).toBe("ignore");
-    expect(options.stdio[1]).toBe("ignore");
-    expect(typeof options.stdio[2]).toBe("number");
-    expect(options.detached).toBe(true);
-
-    const file = `${root}/logs/${errorLogFileName(localDate(Date.now(), DEPLOY.LOCAL_TIME_ZONE))}`;
-    await until(() => existsSync(file) && readFileSync(file, "utf8").includes("worker boot crash"));
-    // The same file the API's own errors go to: pruned by the same rule
-    // (pruneErrorLogs matches errors-YYYY-MM-DD.log), owner-only.
-    const { statSync } = await import("node:fs");
-    expect(statSync(file).mode & 0o777).toBe(0o600);
-    expect(statSync(`${root}/logs`).mode & 0o777).toBe(0o700);
-    const { pruneErrorLogs } = await import("../services/errorLog.js");
-    expect(
-      pruneErrorLogs(`${root}/logs`, Date.now() + 400 * 86_400_000, 30, DEPLOY.LOCAL_TIME_ZONE),
-    ).toBe(1);
-    expect(existsSync(file)).toBe(false);
-  });
-
-  it("the worker still starts when the log cannot be opened", async () => {
-    const queue = await import("../services/remediationQueue.js");
-    const prev = process.env.ACTIVITY_LOG_DIR;
-    // A path under a regular FILE: the directory cannot be created.
-    writeFileSync(`${root}/not-a-dir`, "x");
-    process.env.ACTIVITY_LOG_DIR = `${root}/not-a-dir/logs`;
-    try {
-      expect(queue.openWorkerStderr()).toBe("ignore");
-      const child = queue.spawnWorker("00000000-0000-4000-8000-000000000002");
-      await new Promise((r) => child.once("exit", r));
-      expect(spawned.at(-1)!.options.stdio).toEqual(["ignore", "ignore", "ignore"]);
-    } finally {
-      process.env.ACTIVITY_LOG_DIR = prev;
-    }
   });
 });
 

@@ -1,7 +1,7 @@
 <template>
   <!-- The always-on half of the automation-honesty pair: every report, every
        grade, both heroes (ReportGradeHero for the Visual view, ScoreCard for
-       the Detailed view and the remediation before/after cards), directly
+       the Detailed view), directly
        under the score and ABOVE the fix-progress meter (v1.74.1: the
        reassuring parts must not be reachable without passing this).
 
@@ -182,8 +182,7 @@ withDefaults(
      *  count claim rather than asserting a zero it cannot back. */
     notAssessedCount?: number | null;
     /** Render the in-page link to ManualReviewCard's heading. Off by default
-     *  because the remediation page shows ScoreCards with no such card — an
-     *  anchor there would jump nowhere. */
+     *  because on a page without that card the anchor would jump nowhere. */
     linkManualReview?: boolean;
   }>(),
   { notAssessedCount: null, linkManualReview: false },

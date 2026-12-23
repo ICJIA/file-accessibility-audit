@@ -11,7 +11,7 @@
 #     shared_reports   — saved / shared report JSON
 #
 # It does NOT touch remediation_jobs or remediation_events (the
-# long-retention remediation compliance trail). Since v1.68.0 those four —
+# long-retention records of earlier PDF repairs). Since v1.68.0 those four —
 # audit_log, shared_reports, remediation_jobs, remediation_events — are the
 # only tables in the database (otp_codes / access_tokens / revoked_jtis were
 # dropped with the auth system).
@@ -99,7 +99,7 @@ echo "    backup OK — $(du -h "$BACKUP" | cut -f1), integrity check passed"
 
 # --- clear the tables, restart ----------------------------------------------
 echo "==> Clearing audit_log + shared_reports, then VACUUM..."
-# busy_timeout: if a detached remediation worker happens to hold a write
+# busy_timeout: if another process happens to hold a write
 # lock, wait for it rather than failing VACUUM with "database is locked".
 sqlite3 "$DB" "PRAGMA busy_timeout = 10000;
                DELETE FROM audit_log;

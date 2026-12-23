@@ -147,10 +147,7 @@ function goBack(): void {
         >
           <div class="text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">History</div>
           <div class="text-sm font-semibold text-[var(--text-heading)]">Changelog ↗</div>
-          <p class="text-xs text-[var(--text-muted)] mt-1">
-            Per-release notes for every version, including the addition of the auto-remediation
-            feature in v1.18.0.
-          </p>
+          <p class="text-xs text-[var(--text-muted)] mt-1">Per-release notes for every version.</p>
         </a>
       </div>
     </section>

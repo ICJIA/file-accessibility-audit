@@ -127,7 +127,6 @@ describe("/status", () => {
         } as never,
         version: "0.0.0",
         startedAtMs: Date.now(),
-        remediationEnabled: false,
         backupStatusFile: join(tmpdir(), "no-such-backup-status.json"),
         diskPath: tmpdir(),
         selfTestFailing: () => failing,

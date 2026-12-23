@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ANALYSIS, REMEDIATION } from "#config";
+import { ANALYSIS } from "#config";
 import { limitedCommand, LIMIT_SHELL } from "@file-audit/analyzer/limitedCommand";
 import { qpdfCommand, QPDF_BIN } from "@file-audit/analyzer/qpdfService";
 
@@ -76,19 +76,14 @@ describe("every qpdf call is limited", () => {
     expect(a.args.slice(2)).toEqual([QPDF_BIN, "--json", "f.pdf"]);
     const b = qpdfCommand(["in", "out"], {
       bin: "qpdf",
-      fileSizeMb: REMEDIATION.MAX_WORKING_FILE_MB,
+      fileSizeMb: 256,
     });
     expect(b.args[1]).toMatch(/ulimit -f \d+/);
   });
 
   it("no source file starts qpdf any other way", () => {
     const root = path.resolve(__dirname, "../../../..");
-    const files = [
-      "packages/analyzer/src/qpdfService.ts",
-      "apps/api/src/services/qpdfNormalize.ts",
-      "apps/api/src/services/pdfDocMetadata.ts",
-      "apps/api/src/jobs/remediate.ts",
-    ];
+    const files = ["packages/analyzer/src/qpdfService.ts"];
     for (const f of files) {
       const src = fs.readFileSync(path.join(root, f), "utf8");
       // The only direct uses left are the `qpdf --version` probes that find

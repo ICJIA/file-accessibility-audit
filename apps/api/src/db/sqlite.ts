@@ -36,11 +36,11 @@ enableSecureDelete(db);
 // fast-forward that lets an already-provisioned production database adopt
 // version tracking without re-running any ALTER TABLE ADD COLUMN).
 //
-// ONLY THE API MIGRATES (2026-12-04). The repair worker opens this same file
-// through this same module, and it starts from whatever source is on disk —
-// which, in the minutes between a deploy's `git pull` and its restart, is the
-// NEW code. A repair requested in that window therefore migrated the live
-// database before the deploy had taken its "before" snapshot, so a failed
+// ONLY THE API MIGRATES (2026-12-04). A second process that opens this file
+// through this module starts from whatever source is on disk — which, in the
+// minutes between a deploy's `git pull` and its restart, is the NEW code. The
+// PDF repair's worker (removed in v1.208.0) was one, and a repair requested
+// in that window migrated the live database before the deploy had taken its "before" snapshot, so a failed
 // deploy could not be undone by restoring it (a review reproduced this: a
 // worker took a version-18 database to 19). A process started with
 // FILE_AUDIT_DB_ROLE=worker now changes nothing, and refuses a database

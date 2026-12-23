@@ -10,8 +10,7 @@ import { AUDIT_FAILURE_REASONS, type AuditFailureReason } from "./auditFailure.j
  * audit_log is the canonical "this content has been audited" record.
  * Every audit path (browser upload, URL submit, fleet bulk, audit-url
  * persist) calls this so a single SQL query against (content_hash,
- * created_at) can answer "has this PDF been audited recently?" — used
- * by /api/remediate to gate remediation behind a prior audit.
+ * created_at) can answer "has this file been audited, and when?".
  *
  * The function is best-effort. A logging failure must not block the
  * audit response that produced the event. The caller decides whether
@@ -220,8 +219,7 @@ export function sanitizeStoredFilename(raw: unknown): string {
   // (red/blue audit 2026-08-05, finding R2). A filename is a single line by
   // definition, and anything downstream that renders these rows line-by-line
   // or exports them as delimited text would inherit the gap. Fixed here rather
-  // than by narrowing the shared config regex, which routes/remediate.ts also
-  // uses to build on-disk names.
+  // than by narrowing the shared config regex.
   //
   // TOTAL (review 2026-11-12): the parameter is `unknown` on purpose. Callers
   // pass values parsed from client JSON (an inventory entry's `filename`),
@@ -309,12 +307,9 @@ export function recordAudit(input: RecordAuditInput): void {
  * (STATUS.REJECTION_EVENT_TYPES), so refusals never inflate documents_audited
  * and never land in the grade distribution.
  *
- * Never writes a content_hash. The remediation audit-gate matches on
- * content_hash with no event_type filter, so a hash here would let
- * "this content was refused" satisfy a check that means "this content was
- * audited". Passing nothing means the column is NULL, which cannot match.
- * (The multer filter has no buffer to hash at that point anyway — the
- * guarantee and the mechanics agree.)
+ * Never writes a content_hash: a hash on a row says "this content was
+ * audited", and a refused file was not. (The multer filter has no buffer to
+ * hash at that point anyway.)
  *
  * Best-effort like recordAudit: a logging failure must never turn a clean 400
  * into a 500.
@@ -360,9 +355,8 @@ const FILE_NAME_EVENTS: ReadonlySet<FailureEventBase> = new Set(["analyze", "bul
  * `<type>-failed` row: the same fields as a successful audit, score / grade /
  * content_hash NULL, plus a one-word reason from the closed set in
  * services/auditFailure.ts. Failure event types are outside every counting
- * allow-list in services/status.ts, so they inflate nothing; the NULL hash
- * means a failure can never satisfy the remediation audit-gate (same reasoning
- * as recordRejectedUpload). Capacity (503) and refusals are not failures —
+ * allow-list in services/status.ts, so they inflate nothing; the hash
+ * is NULL for the reason given at recordRejectedUpload. Capacity (503) and refusals are not failures —
  * classifyAuditFailure answers null for them and callers record nothing.
  *
  * Best-effort like the other writers: a logging failure never changes the
@@ -394,29 +388,4 @@ export function recordAuditFailure(input: RecordAuditFailureInput): void {
   } catch (err) {
     console.error("audit_log failure write failed:", err);
   }
-}
-
-/**
- * "Has this content been audited within the window?" Used by POST
- * /api/remediate to enforce the audit-before-remediate gate.
- *
- * Content-hash only (v1.68.0): identity storage is gone, so the gate binds
- * to the BYTES — remediation still requires that these exact bytes passed
- * through an audit recently (any path: browser upload, URL submit, fleet
- * bulk), which is the property that stops callers bypassing the audit
- * pipeline's rate limit by jumping straight to remediation. The per-caller
- * daily cap that used to ride the same identity lives in
- * services/remediationCap.ts (in-memory, transient).
- */
-const findRecentAuditStmt = db.prepare(
-  `SELECT 1 FROM audit_log
-    WHERE content_hash = ?
-      AND created_at > datetime(?, 'unixepoch')
-    LIMIT 1`,
-);
-
-export function hasRecentAudit(contentHash: string, windowMs: number): boolean {
-  const sinceUnixSec = Math.floor((Date.now() - windowMs) / 1000);
-  const row = findRecentAuditStmt.get(contentHash, sinceUnixSec);
-  return !!row;
 }

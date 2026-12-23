@@ -3,15 +3,15 @@
  *
  * veraPDF (https://verapdf.org/) is the open-source validator maintained
  * by the PDF Association and Dual Lab. Used here to provide a technical
- * conformance check on the remediated output, surfaced in the UI as part
- * of the IITAA compliance disclaimer.
+ * conformance verdict on each uploaded PDF, reported beside the grade and
+ * never part of it.
  *
  * Honest framing: veraPDF tells us the machine-checkable parts of
  * PDF/UA-1 conformance — tag presence, MarkInfo, structure tree depth,
  * etc. It cannot judge alt-text quality or whether the reading order
  * makes sense to a sighted reader. Those still require manual review.
  */
-import { REMEDIATION } from "#config";
+import { VERAPDF } from "#config";
 import { buildChildSpawnEnv } from "./childSpawnEnv.js";
 import { execFileKillingGroup } from "./execGroup.js";
 import {
@@ -45,27 +45,17 @@ export interface VeraPdfVerdict {
 }
 
 /**
- * Whether veraPDF is started in a process group of its own (execGroup.ts).
- * True in the API process. The remediation worker turns it off: the worker
- * is killed as one group, and veraPDF must stay inside that group.
- */
-let veraPdfOwnGroup = true;
-export function keepVeraPdfInCallersGroup(): void {
-  veraPdfOwnGroup = false;
-}
-
-/**
  * Run veraPDF against a PDF and return a structured verdict.
  * Never throws — returns `available: false` if veraPDF isn't installed
  * or any error happens. Callers should record the verdict regardless.
  */
 export async function runVeraPdf(
   pdfPath: string,
-  timeoutMs: number = REMEDIATION.VERAPDF_TIMEOUT_MS,
+  timeoutMs: number = VERAPDF.AUDIT_TIMEOUT_MS,
   // v1.94.0: a PDF 2.0 document declaring PDF/UA-2 is validated against the
   // ua2 profile instead of being mis-framed by ua1 rules. Callers detect the
   // declared part (see detectPdfUaFlavour in veraPdfBuffer.ts); default
-  // stays ua1 — the remediation pipeline's outputs are UA-1 territory.
+  // is ua1.
   flavour: "ua1" | "ua2" = "ua1",
   // v1.97.0: when set, run a validation-profile FILE (-p/--profile) instead
   // of a built-in flavour — used for the vendored WCAG 2.2 machine profile.
@@ -77,7 +67,7 @@ export async function runVeraPdf(
   // "produced no output" verdict as any other failed invocation.
   signal?: AbortSignal,
 ): Promise<VeraPdfVerdict> {
-  const bin = REMEDIATION.VERAPDF_PATH;
+  const bin = VERAPDF.PATH;
   const fallbackLabel = profileFile ? profileFile.label : flavour;
   if (!bin) {
     return {
@@ -100,10 +90,10 @@ export async function runVeraPdf(
     javaTmp = makeJavaTempDir();
     // Started in its own process group and killed as a group on timeout or
     // abort (execGroup.ts): the launcher script's JVM must not outlive it.
-    // The JVM also gets a heap limit here, as it has in the remediation
-    // worker — without one it sizes its heap from the machine's memory.
+    // The JVM also gets a heap limit — without one it sizes its heap from
+    // the machine's memory.
     const env = buildChildSpawnEnv();
-    const heapFlag = `-Xmx${REMEDIATION.JVM_HEAP_MB}m`;
+    const heapFlag = `-Xmx${VERAPDF.HEAP_MB}m`;
     if (!(env.JAVA_TOOL_OPTIONS ?? "").includes("-Xmx")) {
       env.JAVA_TOOL_OPTIONS = `${env.JAVA_TOOL_OPTIONS ?? ""} ${heapFlag}`.trim();
     }
@@ -113,13 +103,13 @@ export async function runVeraPdf(
       profileFile
         ? ["--profile", profileFile.path, "--format", "json", pdfPath]
         : ["--flavour", flavour, "--format", "json", pdfPath],
-      // Bound the veraPDF JVM so a pathological tagged output can't hang the
-      // remediation pipeline. A timeout surfaces as a rejection handled by
+      // Bound the veraPDF JVM so a pathological tagged PDF can't hang the
+      // audit. A timeout surfaces as a rejection handled by
       // the catch below (treated as "could not validate"), never blocking.
-      // env: same rationale as the qpdf spawn sites (RB3-2) and the OOXML /
-      // remediation workers (RB2-d) — veraPDF parses ATTACKER-CONTROLLED PDF
+      // env: same rationale as the qpdf spawn sites (RB3-2) and the document
+      // workers (RB2-d) — veraPDF parses ATTACKER-CONTROLLED PDF
       // bytes and must not inherit the API's own secrets.
-      { maxBuffer: 32 * 1024 * 1024, timeoutMs, env, signal, ownGroup: veraPdfOwnGroup },
+      { maxBuffer: 32 * 1024 * 1024, timeoutMs, env, signal },
     );
     stdout = result.stdout;
   } catch (e) {

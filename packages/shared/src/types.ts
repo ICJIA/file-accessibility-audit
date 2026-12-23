@@ -187,9 +187,7 @@ export interface ScoreProfileResult {
  * this package is the one already shared by api, web, and cli.
  *
  * `adobeParity` is intentionally omitted from AnalysisResult: it's part of
- * the real API response but is not read by any current report view (only
- * the separate remediation-receipt path surfaces an Adobe-parity summary,
- * typed locally in useRemediationJob.ts).
+ * the real API response but is not read by any current report view.
  */
 export interface ConformanceFinding {
   /** WCAG success criterion number, e.g. "1.1.1" (2.1 or 2.2). */

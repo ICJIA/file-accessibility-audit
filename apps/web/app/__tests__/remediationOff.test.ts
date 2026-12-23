@@ -1,25 +1,34 @@
 /**
  * The tool scores files; it does not repair them (owner's decision,
- * 2026-12-23). Switching repair back on is a decision, not a leftover server
- * variable: the live site kept it on after a deploy that was meant to end it.
+ * 2026-12-23). The PDF repair was switched off in v1.203.0 and its code was
+ * removed in v1.208.0. What stays is the deletion of its old records.
  */
 import "./test-helpers";
 import fs from "node:fs";
 import path from "node:path";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { REMEDIATION } from "../../../../audit.config";
+import * as config from "../../../../audit.config";
 import TechnicalExplainer from "../components/TechnicalExplainer.vue";
 import MethodologyCard from "../components/MethodologyCard.vue";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), "utf8");
 
-describe("automatic repair is off", () => {
-  it("is off in the configuration, whatever the server's environment says", () => {
-    expect(REMEDIATION.ENABLED).toBe(false);
+describe("automatic repair is gone", () => {
+  it("has no switch, no page, no route and no library", () => {
+    expect(config).not.toHaveProperty("REMEDIATION");
+    for (const f of [
+      "apps/web/app/pages/remediate",
+      "apps/web/app/components/RemediateButton.vue",
+      "apps/api/src/routes/remediate.ts",
+      "apps/api/src/jobs",
+    ]) {
+      expect(fs.existsSync(path.join(ROOT, f)), f).toBe(false);
+    }
+    expect(read("apps/api/package.json")).not.toContain("opendataloader");
     for (const f of ["audit.config.ts", "rebuild.sh", "ecosystem.config.cjs"]) {
-      expect(read(f), f).not.toMatch(/env\.REMEDIATION_ENABLED|\$\{?REMEDIATION_ENABLED/);
+      expect(read(f), f).not.toMatch(/REMEDIATION_ENABLED|REMEDIATION_JAVA_PATH/);
     }
   });
 

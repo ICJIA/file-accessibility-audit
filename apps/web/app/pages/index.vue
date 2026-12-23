@@ -299,25 +299,6 @@
             <template #notice>
               <SourceDocumentNotice variant="audit" :file-type="result?.fileType" class="mb-4" />
             </template>
-            <template #cta>
-              <!-- Auto-Remediate (component self-hides on score ≥ 90 or when
-               REMEDIATION feature is off). Identical element/props/wrapper to
-               the Detailed view's instance below, so the default (Visual)
-               view keeps the remediation CTA. -->
-              <div
-                v-if="result?.fileType === 'pdf'"
-                class="mb-6 flex justify-center"
-                data-export-exclude
-              >
-                <RemediateButton
-                  :key="remediateKey"
-                  :file="activeFile"
-                  :expected-file="activeExpectedFile"
-                  :input-score="result?.overallScore ?? null"
-                  :categories="result?.categories"
-                />
-              </div>
-            </template>
           </ReportVisualView>
 
           <!-- DETAILED VIEW -->
@@ -402,27 +383,6 @@
                  detailed report is just as likely to be the person who has to go
                  and make the fixes. -->
             <PrintPlanButton :result="result" class="mb-8" />
-
-            <!-- Auto-Remediate (component
-             self-hides on score ≥ 90 or when REMEDIATION feature is off).
-             In batch mode this targets the currently-active tab — each
-             tab can be remediated independently. PDF-only: the remediation
-             pipeline does not apply to Word, PowerPoint, or Excel documents,
-             so gate on the positive fileType === 'pdf' (a negative !== check
-             regresses every time a new format ships). -->
-            <div
-              v-if="result?.fileType === 'pdf'"
-              class="mb-6 flex justify-center"
-              data-export-exclude
-            >
-              <RemediateButton
-                :key="remediateKey"
-                :file="activeFile"
-                :expected-file="activeExpectedFile"
-                :input-score="result?.overallScore ?? null"
-                :categories="result?.categories"
-              />
-            </div>
 
             <!-- Best path to a11y starts at the source document -->
             <div class="mb-8">
@@ -1129,12 +1089,8 @@ interface BatchItem {
   id: string;
   filename: string;
   // Nulled out once the item reaches a terminal state (done/error/cancelled)
-  // to free the in-memory File — utils/batchRun.ts does it. So on a finished
-  // batch this is ALWAYS null; see activeFile / activeExpectedFile below.
+  // to free the in-memory File — utils/batchRun.ts does it.
   file: File | null;
-  /** The file's size in bytes — kept after the File is freed, so a file
-   *  re-selected for repair can be checked against the one that was audited. */
-  fileSize: number | null;
   status: "queued" | "processing" | "done" | "error" | "cancelled";
   result: AnalysisResult | null;
   error: PrefillError | null;
@@ -1257,9 +1213,6 @@ function fileTypeFromName(name: string): "pdf" | "docx" | "pptx" | "xlsx" | null
   return m ? (m[1]!.toLowerCase() as "pdf" | "docx" | "pptx" | "xlsx") : null;
 }
 const singleResult = ref<AnalysisResult | null>(null);
-const singleFile = ref<File | null>(null);
-// The size of the single file that was audited, when this page load saw it.
-const singleFileSize = ref<number | null>(null);
 const analysisError = ref<PrefillError | null>(null);
 
 // --- Before and after (2026-11-24) ---
@@ -1334,38 +1287,6 @@ const result = computed(() => {
   return singleResult.value;
 });
 
-// Active File — used by RemediateButton. Held only for a single-file upload
-// made in this page load. In a batch it is ALWAYS null: runBatch frees each
-// File the moment its audit finishes (utils/batchRun.ts — up to
-// BATCH.MAX_FILES documents of 25 MB each do not belong in memory), and a
-// report restored after a reload never had one. RemediateButton then asks
-// for the file again and checks the answer against `activeExpectedFile`.
-const activeFile = computed<File | null>(() => {
-  if (isBatchMode.value) {
-    return activeItem.value?.file || null;
-  }
-  return singleFile.value;
-});
-// What the page still knows about the audited file once the File itself is
-// gone: its name, and its size when it was uploaded in this page load.
-// RemediateButton refuses a re-selected file that does not match.
-const activeExpectedFile = computed(() => {
-  if (!result.value) return null;
-  if (isBatchMode.value) {
-    const item = activeItem.value;
-    return item ? { name: item.filename, size: item.fileSize ?? null } : null;
-  }
-  return { name: result.value.filename, size: singleFile.value?.size ?? singleFileSize.value };
-});
-// One RemediateButton instance per report: its title and language fields are
-// seeded from the report, and a reused instance kept document A's title on
-// screen while document B's file was sent.
-const remediateKey = computed(() =>
-  isBatchMode.value
-    ? `batch:${activeItem.value?.id ?? activeTabIndex.value}`
-    : `single:${result.value?.filename ?? ""}`,
-);
-
 const hasAnyResult = computed(() => {
   if (isBatchMode.value) {
     return batchItems.value.some(
@@ -1439,12 +1360,6 @@ onMounted(async () => {
       previous && sameName(String(previous.filename), session.result.filename)
         ? (previous as unknown as AnalysisResult)
         : null;
-    // The File itself is not storable — not serialisable, and a 7 MB PDF
-    // would blow the quota that the report barely fits inside. The one
-    // consumer, RemediateButton, already handles a null file by opening a
-    // picker (it has to: shared report views never had one either), so a
-    // restored report offers remediation with one extra click.
-    singleFile.value = null;
     return;
   }
 
@@ -1511,7 +1426,6 @@ function persistBatch() {
     items: batchItems.value.map((i) => ({
       id: i.id,
       filename: i.filename,
-      fileSize: i.fileSize,
       status: i.status as "done" | "error" | "cancelled",
       result: i.result as Record<string, any> | null,
       error: i.error,
@@ -1536,7 +1450,6 @@ function restoreBatch() {
     filename: i.filename,
     // The File was freed when its audit finished and was never storable.
     file: null,
-    fileSize: i.fileSize,
     status: i.status,
     result: i.result as AnalysisResult | null,
     error: i.error,
@@ -1614,8 +1527,6 @@ async function analyzeUrl(url: string) {
   earlierResult.value = null;
   offeredResult.value = null;
   singleResult.value = null;
-  singleFile.value = null;
-  singleFileSize.value = null;
   batchItems.value = [];
   activeTabIndex.value = 0;
   clearShare();
@@ -1691,8 +1602,6 @@ async function analyzeFile(file: File) {
   earlierResult.value = null;
   offeredResult.value = null;
   singleResult.value = null;
-  singleFile.value = file;
-  singleFileSize.value = file.size;
   batchItems.value = [];
   clearBatchSession();
   batchUnsaved.value = false;
@@ -1810,7 +1719,6 @@ async function analyzeBatch(files: File[]) {
     id: `batch-${i}-${Date.now()}`,
     filename: file.name,
     file,
-    fileSize: file.size,
     status: "queued",
     result: null,
     error: null,
@@ -1935,8 +1843,6 @@ function clearResults() {
   if (singleResult.value) lastSingleResult = singleResult.value;
   dismissComparison();
   singleResult.value = null;
-  singleFile.value = null;
-  singleFileSize.value = null;
   // Belt and braces: every single-file run (upload, rejoin, link) is a
   // `singleRun` and was ended above, but nothing may leave the overlay up
   // after a reset.

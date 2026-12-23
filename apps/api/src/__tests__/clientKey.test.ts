@@ -2,20 +2,15 @@
  * Review 2026-11-12, finding 3: every per-IP bucket was keyed on the FULL
  * address. An IPv6 caller owns a whole /64, and express-rate-limit 7.x does
  * no subnet masking, so rotating addresses inside one /64 walked past every
- * limiter and the daily remediation cap. One shared helper now keys IPv6 by
+ * limiter (and the cap on repairs, since removed). One shared helper now keys IPv6 by
  * /64 — and this file pins both the helper and that EVERY limiter and the cap
  * actually use it.
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { clientKeyFromIp } from "../services/clientKey.js";
 import { ipKey, tierKey } from "../middleware/rateLimiter.js";
-import {
-  capKeyFromIp,
-  reserveRemediationSlot,
-  _resetRemediationCap,
-} from "../services/remediationCap.js";
 
 describe("clientKeyFromIp", () => {
   it("leaves an IPv4 address unchanged", () => {
@@ -58,9 +53,7 @@ describe("clientKeyFromIp", () => {
   });
 });
 
-describe("wiring: the limiters and the cap all use the shared key", () => {
-  beforeEach(() => _resetRemediationCap());
-
+describe("wiring: the limiters all use the shared key", () => {
   it("ipKey (every plain per-IP limiter) buckets a /64 together", () => {
     expect(ipKey({ ip: "2001:db8:1:2::1" })).toBe(ipKey({ ip: "2001:db8:1:2:9:9:9:9" }));
     expect(ipKey({ ip: "::ffff:198.51.100.4" })).toBe("198.51.100.4");
@@ -89,21 +82,5 @@ describe("wiring: the limiters and the cap all use the shared key", () => {
       ]).toContain(g);
     // … and req.ip is read in exactly one place: ipKey itself.
     expect(src.match(/req\??\.ip\b/g)).toHaveLength(1);
-  });
-
-  it("the remediation cap cannot be escaped by rotating inside a /64", () => {
-    const day = 24 * 60 * 60_000;
-    expect(capKeyFromIp("2001:db8:1:2::1")).toBe(capKeyFromIp("2001:db8:1:2::2"));
-    expect(reserveRemediationSlot(capKeyFromIp("2001:db8:1:2::1"), 2, day)).toBe(true);
-    expect(reserveRemediationSlot(capKeyFromIp("2001:db8:1:2::2"), 2, day)).toBe(true);
-    // A third address from the same /64 is the same caller: refused.
-    expect(reserveRemediationSlot(capKeyFromIp("2001:db8:1:2::3"), 2, day)).toBe(false);
-    // A different /64 is unaffected.
-    // Another /64 of the SAME /56 is the same caller (2026-12-04: a home
-    // connection is handed a /56, and five repairs were started from one).
-    expect(capKeyFromIp("2001:db8:1:99::1")).toBe(capKeyFromIp("2001:db8:1:2::1"));
-    expect(reserveRemediationSlot(capKeyFromIp("2001:db8:1:99::1"), 2, day)).toBe(false);
-    // A different /56 is someone else.
-    expect(reserveRemediationSlot(capKeyFromIp("2001:db8:1:199::1"), 2, day)).toBe(true);
   });
 });

@@ -29,7 +29,6 @@
     "puppeteer": "~26.1.0"
   },
   "devDependencies": {
-    "@opendataloader/pdf": "^2.4.3",
     "@types/better-sqlite3": "^7.6.12",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.25",

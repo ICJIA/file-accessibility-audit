@@ -30,7 +30,6 @@ Related: `docs/deploys.md` (deploy and rollback), `docs/database-backups.md`
 | Checkout | `/home/forge/audit.icjia.app/file-accessibility-audit/` |
 | Database | `<checkout>/apps/api/data/audit.db` (SQLite, WAL mode) |
 | Report-seal key | `<checkout>/apps/api/data/report-seal.key` (mode 0600) |
-| Remediation job files | `<checkout>/apps/api/data/remediation/` (deleted 30 minutes after a job) |
 | Activity + error logs | `<checkout>/logs/` |
 | Database snapshots | `/home/forge/audit.icjia.app/backups/` and `backups/pre-deploy/` |
 | Deploy logs, discarded-edit patches, last-healthy marker | `/home/forge/deploy-logs/` |
@@ -49,8 +48,8 @@ outside.
 | pnpm | 10 or newer installed; 12 is what runs | Install and build. `package.json` pins the exact version (`packageManager`), and an installed pnpm from 10 up fetches and runs it by itself — run `pnpm --version` INSIDE the checkout to see the pinned one. `rebuild.sh` stops before installing if the major does not match | `pnpm --version` |
 | PM2 | current (7.x was in use, 2026-11) | Process supervision. `rebuild.sh` refuses to start without it | `pm2 --version` |
 | pm2-logrotate | 3.x | Keeps PM2's logs from filling the disk — § 4 | `pm2 conf pm2-logrotate` |
-| qpdf | 10 or newer (11+ advised) | Every PDF audit, and remediation | `qpdf --version` |
-| Java (OpenJDK) | 17 or newer advised; 11 is the floor | PDF remediation (OpenDataLoader) and veraPDF | `java -version` |
+| qpdf | 10 or newer (11+ advised) | Every PDF audit | `qpdf --version` |
+| Java (OpenJDK) | 17 or newer advised; 11 is the floor | veraPDF | `java -version` |
 | veraPDF | A current release. **1.30.4** on the server since 2026-11-30 (1.30.1 before). The parser handles the 1.26.x and 1.30.x output formats. Updating: § 2.1 | PDF/UA and WCAG machine checks on PDF reports. Optional: without it reports say "Did not run" | `/opt/verapdf/verapdf --version` |
 | Chromium | The build named in `.puppeteerrc.cjs`, downloaded by `./rebuild.sh` | The web-page audit service (`/api/audit-url-page`) only | § 2.2 |
 | git, curl, unzip | any | Deploys, smoke checks, installing veraPDF | |
@@ -191,8 +190,8 @@ restarts with `--update-env`.
 
 | Name | Secret? | Purpose |
 | --- | --- | --- |
-| `REMEDIATION_ENABLED` | No | Not read since v1.203.0; the line can be deleted. PDF repair is switched off in `audit.config.ts` (`REMEDIATION.ENABLED`) |
-| `REMEDIATION_VERAPDF_PATH` | No | Path to the `verapdf` launcher. `rebuild.sh` finds the usual locations for a deploy, but only this line makes it survive a reboot |
+| `REMEDIATION_ENABLED`, `REMEDIATION_JAVA_PATH` | No | Read by nothing; the lines can be deleted. They belonged to the PDF repair, removed in v1.208.0 |
+| `REMEDIATION_VERAPDF_PATH` | No | Path to the `verapdf` launcher (the name is from the removed PDF repair). `rebuild.sh` finds the usual locations for a deploy, but only this line makes it survive a reboot |
 | `API_PRIVILEGED_TOKEN` | **Yes** | The fleet audit's service token: higher rate limits and audits of hosts outside the allowlist. Unset = the feature is off. Not a user account |
 
 ### Optional
@@ -202,7 +201,6 @@ restarts with `--update-env`.
 | `RESEND_API_KEY` | **Yes** | Report an issue / Request a feature, by email. All three or it is off |
 | `REPORT_FROM` | No | The sender, on a domain verified in Resend |
 | `REPORT_TO` | Private | The recipients, separated by commas, no spaces |
-| `REMEDIATION_JAVA_PATH` | No | Path to `java` if it is not on `PATH` |
 | `QPDF_PATH` | No | Path to `qpdf` if it is not on `PATH` |
 | `REPORT_SEAL_SECRET` | **Yes** | Replaces the generated `report-seal.key` file. Leave unset unless there is a reason |
 | `ANALYZE_URL_ALLOWED_HOSTS` | No | Extra hosts the audit-by-URL endpoints may fetch from, comma-separated |
@@ -530,8 +528,6 @@ du -sh ~/.pm2/logs ~/deploy-logs ~/audit.icjia.app/backups \
 ```
 
 - `~/.pm2/logs` large: pm2-logrotate is missing or was not saved (§ 4).
-- `apps/api/data/remediation` large: job files are not being deleted. Look in
-  the error log for the sweep; restarting the API runs the sweep at once.
 - `apps/api/data/*.pre-restore-*`: copies set aside by an earlier restore.
   The nightly backup deletes them once they are older than 5 days; delete
   them sooner once the restore is known to be good.
@@ -628,8 +624,7 @@ Signs: people in one office see "Too many requests" while others do not.
 
 Why it happens: limits are per caller address, and an office behind one
 gateway is one address. The limits (in `audit.config.ts`, `RATE_LIMITS`): 100
-requests a minute overall, 500 audits an hour, 10 saved reports an hour, 100
-remediation jobs a day.
+requests a minute overall, 500 audits an hour, 10 saved reports an hour.
 
 ```bash
 ./logs.sh errors | grep "rate-limit" | tail -40

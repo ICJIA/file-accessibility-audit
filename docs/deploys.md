@@ -144,8 +144,7 @@ be made at a quiet time, by hand, with the terminal watched.
 Between `git pull` and `pm2 restart` — several minutes — the running site and
 the deploy share one directory:
 
-- the API runs from source, and every Word, PowerPoint or Excel audit and
-  every remediation job starts a new worker that loads **whatever is on disk at
+- the API runs from source, and every audit starts a new worker that loads **whatever is on disk at
   that moment**: new worker code under an old parent process;
 - `pnpm install` relinks `node_modules` under both running processes;
 - `nuxt build` rewrites `apps/web/.output` under the running web process.
@@ -162,7 +161,7 @@ They do not remove the window.
 │   └── 20261120T090000-<sha>/     previous release, kept for rollback
 ├── current -> releases/20261124T101500-<sha>     symlink; PM2's cwd is under it
 ├── shared/
-│   ├── data/                      audit.db, -wal, -shm, report-seal.key, remediation/
+│   ├── data/                      audit.db, -wal, -shm, report-seal.key
 │   └── logs/                      activity export, error logs
 └── backups/                       unchanged
 ```
@@ -177,10 +176,8 @@ Each of these has to be done and checked **on the server** — which is why it
 has not been done from the repository.
 
 1. **Move state out of the checkout.** Three things live inside it today:
-   `apps/api/data/` (the database with its `-wal`/`-shm` files,
-   `report-seal.key`, and `remediation/` — the job outputs, whose location is
-   `REMEDIATION.OUTPUT_DIR` in `audit.config.ts`, not an environment variable)
-   and `logs/` at the checkout root. The simplest move needs no configuration
+   `apps/api/data/` (the database with its `-wal`/`-shm` files and
+   `report-seal.key`) and `logs/` at the checkout root. The simplest move needs no configuration
    change: stop the API, move both directories to `shared/`, and have the
    deploy script create two symlinks in every release
    (`apps/api/data -> ../../../../shared/data`, `logs -> ../../shared/logs`)
@@ -222,7 +219,7 @@ has not been done from the repository.
   refuse to restart unless `apps/api/data` is a symlink into `shared/`.
 - **Temp files** (a PDF's short-lived qpdf copy) live under the system temp
   directory, or `TMP_DIR` when set — outside the checkout, not affected.
-- **In-flight work.** A remediation job running at the switch finishes on the
+- **In-flight work.** An audit running at the switch finishes on the
   old release's worker code, which is the right behaviour — but a release must
   not be deleted while one of its workers is alive. Keeping three releases
   covers this.

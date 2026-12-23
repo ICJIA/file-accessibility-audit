@@ -4,11 +4,10 @@ import {
   tierLimit,
   tierKey,
   tieredLimiter,
-  isRemediationStatusRequest,
   isStatusRequest,
   isGlobalLimitExempt,
   globalLimiter,
-  remediationStatusLimiter,
+  analyzeJobStatusLimiter,
   authOutcome,
   warnIfTokenRejected,
   resetBadTokenWarnThrottle,
@@ -206,38 +205,6 @@ describe("tieredLimiter (integration)", () => {
   });
 
   // -------------------------------------------------------------------------
-  // Remediation status-poll exemption (the 2026-07 "auto remediate reported
-  // Too many requests" bug): the progress page polls GET
-  // /api/remediate/:jobId/status, which must not drain the global burst
-  // budget. It gets its own generous limiter instead.
-  // -------------------------------------------------------------------------
-
-  describe("isRemediationStatusRequest", () => {
-    it("matches GET /api/remediate/:jobId/status", () => {
-      expect(
-        isRemediationStatusRequest(
-          makeReq({ method: "GET", path: "/api/remediate/abc-123/status" }),
-        ),
-      ).toBe(true);
-    });
-
-    it("does not match other methods, other remediation routes, or other paths", () => {
-      const cases = [
-        { method: "POST", path: "/api/remediate/abc-123/status" },
-        { method: "GET", path: "/api/remediate/abc-123/download" },
-        { method: "GET", path: "/api/remediate/abc-123/receipt" },
-        { method: "GET", path: "/api/remediate" },
-        { method: "GET", path: "/api/remediate//status" },
-        { method: "GET", path: "/api/remediate/a/b/status" },
-        { method: "GET", path: "/api/analyze" },
-      ];
-      for (const c of cases) {
-        expect(isRemediationStatusRequest(makeReq(c))).toBe(false);
-      }
-    });
-  });
-
-  // -------------------------------------------------------------------------
   // Public /api/status exemption. The Nitro tier proxies /status over
   // loopback, so every browser hit arrives as 127.0.0.1 and shares ONE global
   // bucket. Under globalLimiter, ordinary site traffic could 429 the status
@@ -256,7 +223,7 @@ describe("tieredLimiter (integration)", () => {
         { method: "GET", path: "/api/status/detail" },
         { method: "GET", path: "/api/statuses" },
         { method: "GET", path: "/status" },
-        { method: "GET", path: "/api/remediate/abc/status" },
+        { method: "GET", path: "/api/analyze-job/abc" },
       ];
       for (const c of cases) {
         expect(isStatusRequest(makeReq(c))).toBe(false);
@@ -265,11 +232,11 @@ describe("tieredLimiter (integration)", () => {
   });
 
   describe("isGlobalLimitExempt", () => {
-    it("exempts both the remediation poll and the public status document", () => {
+    it("exempts both the audit progress poll and the public status document", () => {
       expect(isGlobalLimitExempt(makeReq({ method: "GET", path: "/api/status" }))).toBe(true);
-      expect(
-        isGlobalLimitExempt(makeReq({ method: "GET", path: "/api/remediate/abc/status" })),
-      ).toBe(true);
+      expect(isGlobalLimitExempt(makeReq({ method: "GET", path: "/api/analyze-job/abc" }))).toBe(
+        true,
+      );
     });
 
     it("exempts nothing else — the global cap still covers every real route", () => {
@@ -307,9 +274,9 @@ describe("tieredLimiter (integration)", () => {
     expect((await hit(limiter, normal())).limited).toBe(true); // 3rd > cap
   });
 
-  it("globalLimiter exempts remediation status polls but still caps everything else", async () => {
+  it("globalLimiter exempts audit progress polls but still caps everything else", async () => {
     const ip = "198.51.100.70";
-    const statusPoll = () => makeReq({ ip, method: "GET", path: "/api/remediate/job-1/status" });
+    const statusPoll = () => makeReq({ ip, method: "GET", path: "/api/analyze-job/job-1" });
     const other = () => makeReq({ ip, method: "GET", path: "/api/health" });
 
     // Sustained polling past the anon cap (100/min) — never limited.
@@ -327,23 +294,23 @@ describe("tieredLimiter (integration)", () => {
     expect(overCap.status).toBe(429);
   });
 
-  it("remediationStatusLimiter caps a single IP at its own generous limit", async () => {
+  it("analyzeJobStatusLimiter caps a single IP at its own generous limit", async () => {
     const ip = "198.51.100.80";
-    const statusPoll = () => makeReq({ ip, method: "GET", path: "/api/remediate/job-1/status" });
+    const statusPoll = () => makeReq({ ip, method: "GET", path: "/api/analyze-job/job-1" });
 
-    for (let i = 0; i < RATE_LIMITS.remediationStatus.max; i++) {
-      expect((await hit(remediationStatusLimiter, statusPoll())).limited).toBe(false);
+    for (let i = 0; i < RATE_LIMITS.analyzeJobStatus.max; i++) {
+      expect((await hit(analyzeJobStatusLimiter, statusPoll())).limited).toBe(false);
     }
-    const overCap = await hit(remediationStatusLimiter, statusPoll());
+    const overCap = await hit(analyzeJobStatusLimiter, statusPoll());
     expect(overCap.limited).toBe(true);
     expect(overCap.status).toBe(429);
   });
 
-  it("remediationStatusLimiter is sized so legitimate polling cannot trip it", () => {
+  it("analyzeJobStatusLimiter is sized so legitimate polling cannot trip it", () => {
     // Client polls at 1 s → 60/min/job. The cap must comfortably allow
     // several concurrent tabs/jobs from one office IP.
-    expect(RATE_LIMITS.remediationStatus.windowMs).toBe(60_000);
-    expect(RATE_LIMITS.remediationStatus.max).toBeGreaterThanOrEqual(300);
+    expect(RATE_LIMITS.analyzeJobStatus.windowMs).toBe(60_000);
+    expect(RATE_LIMITS.analyzeJobStatus.max).toBeGreaterThanOrEqual(300);
   });
 
   // -------------------------------------------------------------------------

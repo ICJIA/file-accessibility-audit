@@ -1,16 +1,15 @@
 // PM2 ecosystem config.
 //
-// Remediation feature flag + tool paths are forwarded from the shell
-// environment (process.env), so the flow is:
+// The path to veraPDF is forwarded from the shell environment
+// (process.env), so the flow is:
 //
-//   export REMEDIATION_JAVA_PATH=/path/to/java                     # only if not on PATH
 //   export REMEDIATION_VERAPDF_PATH=/opt/verapdf/verapdf           # optional PDF/UA check
 //   ./rebuild.sh
 //
 // `pm2 restart ecosystem.config.cjs --update-env` re-evaluates this file
 // for ENVIRONMENT variables only — env values are picked up fresh on every
-// redeploy, and unset variables fall back to safe defaults (feature off,
-// tool not configured).
+// redeploy, and unset variables fall back to safe defaults (tool not
+// configured).
 //
 // It does NOT apply changed RESTART OPTIONS (max_restarts, min_uptime,
 // restart_delay, exp_backoff_restart_delay, …) to an already-registered
@@ -26,11 +25,11 @@
 // old process's environment. Verify with:
 //   pm2 prettylist | grep -E "max_restarts|min_uptime" )
 //
-// For permanent enable in production, set the vars in /etc/environment
-// (or Forge's "Environment" page) so they survive shell sessions.
+// In production, set it in /etc/environment (or Forge's "Environment"
+// page) so it survives shell sessions. The name is from the PDF repair
+// feature, removed in v1.208.0; it stays so no server needs a change.
 
-const remediationEnv = {
-  REMEDIATION_JAVA_PATH: process.env.REMEDIATION_JAVA_PATH || "",
+const toolEnv = {
   REMEDIATION_VERAPDF_PATH: process.env.REMEDIATION_VERAPDF_PATH || "",
 };
 
@@ -138,7 +137,7 @@ module.exports = {
         RESEND_API_KEY: process.env.RESEND_API_KEY || "",
         REPORT_FROM: process.env.REPORT_FROM || "",
         REPORT_TO: process.env.REPORT_TO || "",
-        ...remediationEnv,
+        ...toolEnv,
       },
       watch: false,
       ...restartPolicy,
@@ -170,7 +169,7 @@ module.exports = {
         REPORT_TO: "",
         // Web doesn't read the API-side paths but forwarding is harmless
         // and keeps both processes in sync if the flag ever moves.
-        ...remediationEnv,
+        ...toolEnv,
       },
       watch: false,
       ...restartPolicy,

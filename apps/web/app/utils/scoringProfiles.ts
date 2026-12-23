@@ -1,7 +1,7 @@
 // As of v1.21.0 the UI shows only the Strict (WCAG + IITAA §E205.4) score.
 // The previous Practical / PDF-UA flavored profile was retired because the
 // PDF/UA signal it tried to summarize is now more authoritatively surfaced
-// by the optional veraPDF check on the remediation result page.
+// by the optional veraPDF check.
 //
 // `ScoringMode` is retained as a type so server payloads with
 // `scoreProfiles.strict` / `scoreProfiles.remediation` still type-check —

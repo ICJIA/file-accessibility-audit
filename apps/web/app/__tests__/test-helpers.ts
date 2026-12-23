@@ -71,7 +71,6 @@ _global.useRuntimeConfig = () => ({
     faqsUrl: "",
     githubUrl: "",
     appVersion: "0.0.0-test",
-    remediationEnabled: false,
     docxEnabled: true,
     pptxEnabled: true,
     xlsxEnabled: true,

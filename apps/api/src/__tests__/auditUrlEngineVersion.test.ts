@@ -6,9 +6,8 @@
  *      detection change, fleet callers that never send `force` kept the old
  *      findings. Each stored report now records the engine version; another
  *      version — or none (rows from before migration 17) — is a cache miss.
- *  (b) A cache hit wrote no audit_log row, so remediating straight after a
- *      cached audit-url answered 403 "Audit required" although that message
- *      says audit-url counts. A hit now satisfies the gate like a fresh audit.
+ *  (b) A cache hit wrote no audit_log row. It now leaves one, under an event
+ *      type of its own that no public count includes.
  *
  * Real SQLite on the migrated schema; the real route handler.
  */
@@ -172,19 +171,16 @@ describe("audit-url dedup is engine-version aware", () => {
   });
 });
 
-describe("a cache hit satisfies the remediation audit-gate", () => {
+describe("a cache hit is on record", () => {
   const hash = () => auditLog.sha256Hex(BYTES);
 
   it("records the hit with the content hash, under its own event type", async () => {
     await call();
-    // Remove the fresh audit's row: only a row written by the HIT can now
-    // satisfy the gate.
+    // Remove the fresh audit's row: what is left was written by the HIT.
     db.exec("DELETE FROM audit_log");
-    expect(auditLog.hasRecentAudit(hash(), 60 * 60_000)).toBe(false);
 
     const hit = await call();
     expect(hit._json.cached).toBe(true);
-    expect(auditLog.hasRecentAudit(hash(), 60 * 60_000)).toBe(true);
     expect(logTypes()).toEqual(["audit-url-cached"]);
 
     const row = db.prepare("SELECT * FROM audit_log").get() as Record<string, unknown>;

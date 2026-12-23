@@ -23,12 +23,11 @@ import { join } from "node:path";
 const tmpDir = mkdtempSync(join(tmpdir(), "cleanup-summary-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 process.env.ACTIVITY_LOG_DIR = join(tmpDir, "logs");
-process.env.REMEDIATION_ENABLED = "false";
 
-let cleanup: typeof import("../services/remediationCleanup.js");
+let cleanup: typeof import("../services/retentionSweep.js");
 
 beforeAll(async () => {
-  cleanup = await import("../services/remediationCleanup.js");
+  cleanup = await import("../services/retentionSweep.js");
 });
 afterAll(() => {
   cleanup.stopCleanupInterval();
@@ -37,11 +36,7 @@ afterAll(() => {
 afterEach(() => vi.restoreAllMocks());
 
 const idle = () => ({
-  expiredOutputs: 0,
-  stuckJobs: 0,
-  queueExpiredJobs: 0,
-  jobDirsPurged: 0,
-  orphanDirs: 0,
+  oldRepairDirs: 0,
   purgedJobs: 0,
   purgedEvents: 0,
   purgedAuditLog: 0,
@@ -59,10 +54,10 @@ describe("summarizeCleanup", () => {
       ...idle(),
       activityFilesWritten: 364,
       purgedAuditLog: 12,
-      expiredOutputs: 2,
+      oldRepairDirs: 2,
     });
     expect(line).toBe(
-      "[sweep] activity files: 364 written, 0 pruned · error logs pruned: 0 · audit_log rows purged: 12 · shared reports purged: 0 · superseded reports removed: 0 · temp files purged: 0 · remediation: 2 expired, 0 stuck, 0 orphans, 0 queue-expired, 0 job dirs purged, 0 jobs purged, 0 events purged · errors: 0",
+      "[sweep] activity files: 364 written, 0 pruned · error logs pruned: 0 · audit_log rows purged: 12 · shared reports purged: 0 · superseded reports removed: 0 · temp files purged: 0 · old repair records: 2 folders, 0 jobs, 0 events purged · errors: 0",
     );
     expect(line).not.toContain("\n");
   });
@@ -136,6 +131,6 @@ describe("runScheduledSweep (what index.ts and the interval call)", () => {
       }),
     ).resolves.toBeUndefined();
     expect(error).toHaveBeenCalledTimes(1);
-    expect(String(error.mock.calls[0][0])).toBe("Remediation cleanup sweep failed:");
+    expect(String(error.mock.calls[0][0])).toBe("Retention sweep failed:");
   });
 });

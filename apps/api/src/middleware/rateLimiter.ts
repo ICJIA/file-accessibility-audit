@@ -8,8 +8,8 @@ import { clientKeyFromIp, guardKey } from "../services/clientKey.js";
 // default MemoryStore never touches disk and forgets everything on restart.
 //
 // The key is NOT the bare address: IPv6 callers are bucketed by their /64 and
-// IPv4-mapped IPv6 by the embedded IPv4 address (services/clientKey.ts —
-// shared with the remediation cap), so one /64 cannot rotate addresses past
+// IPv4-mapped IPv6 by the embedded IPv4 address (services/clientKey.ts),
+// so one /64 cannot rotate addresses past
 // every limit. Exported for the wiring tests.
 export function ipKey(req: any): string {
   return clientKeyFromIp(req?.ip);
@@ -217,21 +217,8 @@ function loggedHandler(limiterName: string, message: Record<string, string>) {
 }
 
 // ---------------------------------------------------------------------------
-// Remediation status-poll exemption
+// Requests the global burst guard skips
 // ---------------------------------------------------------------------------
-// The remediation progress page polls GET /api/remediate/:jobId/status once
-// per second until the job finishes. Counting those polls against the global
-// burst guard made the app rate-limit itself: any job longer than ~25 s
-// drained the anon 100/min budget and the UI reported "Too many requests"
-// mid-remediation. The poll is exempt from globalLimiter and governed by
-// remediationStatusLimiter (below) on the route instead.
-const REMEDIATION_STATUS_PATH = /^\/api\/remediate\/[^/]+\/status$/;
-
-export function isRemediationStatusRequest(req: any): boolean {
-  return (
-    req?.method === "GET" && typeof req?.path === "string" && REMEDIATION_STATUS_PATH.test(req.path)
-  );
-}
 
 // GET /api/status — the public service-status document. Exempt from
 // globalLimiter and governed by statusLimiter (below) instead.
@@ -246,9 +233,8 @@ export function isStatusRequest(req: any): boolean {
 }
 
 // GET /api/analyze-job/:id — the audit progress poll (review 2026-11-12).
-// Same failure as the remediation poll above, one NAT wider: two people in one
-// office polling their own audits shared the anon 100/min global budget,
-// 429'd each other and lost healthy audits. Exempt from globalLimiter and
+// Two people in one office polling their own audits shared the anon 100/min
+// global budget, 429'd each other and lost healthy audits. Exempt from globalLimiter and
 // governed by analyzeJobStatusLimiter on the route instead. Safe to exempt:
 // the route answers only to the job's own bearer token (404 otherwise) and is
 // an in-memory Map lookup. POST /api/analyze-job is NOT exempt.
@@ -263,7 +249,7 @@ export function isAnalyzeJobStatusRequest(req: any): boolean {
 // Single skip predicate for globalLimiter. Kept separate from the individual
 // predicates so each stays independently testable.
 export function isGlobalLimitExempt(req: any): boolean {
-  return isRemediationStatusRequest(req) || isStatusRequest(req) || isAnalyzeJobStatusRequest(req);
+  return isStatusRequest(req) || isAnalyzeJobStatusRequest(req);
 }
 
 // ---------------------------------------------------------------------------
@@ -449,9 +435,9 @@ export const bulkLimiter = rateLimit({
 });
 
 // Two-tier catch-all burst guard, applied to every route in index.ts.
-// Remediation status polls and the public /api/status document are exempt
-// (each has its own limiter below) so neither a long-running job's progress
-// page nor the status page can be starved by the shared budget.
+// Audit progress polls and the public /api/status document are exempt (each
+// has its own limiter below) so neither a long audit's progress nor the status
+// page can be starved by the shared budget.
 export const globalLimiter = tieredLimiter({
   name: "global",
   windowMs: RATE_LIMITS.global.windowMs,
@@ -459,20 +445,6 @@ export const globalLimiter = tieredLimiter({
   privileged: RATE_LIMITS.global.privileged,
   message: { error: "Too many requests. Please slow down." },
   skip: isGlobalLimitExempt,
-});
-
-// Flood guard for the (cheap, poll-heavy) remediation status endpoint —
-// the only cap that applies to it, since globalLimiter skips it. The
-// client treats a 429 from here as back-off feedback, not a job failure.
-const REMEDIATION_STATUS_MESSAGE = { error: "Too many status requests. Please slow down." };
-export const remediationStatusLimiter = rateLimit({
-  windowMs: RATE_LIMITS.remediationStatus.windowMs,
-  max: RATE_LIMITS.remediationStatus.max,
-  keyGenerator: ipKey,
-  message: REMEDIATION_STATUS_MESSAGE,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: loggedHandler("remediationStatus", REMEDIATION_STATUS_MESSAGE),
 });
 
 // Flood guard for the audit progress poll (GET /api/analyze-job/:id) — the

@@ -25,7 +25,8 @@ Concretely: the `audit_totals` numbers (no name, hash or date), and one `audit_l
 row per audit and per refused upload — timestamp, sanitized file name, score,
 grade, content hash: **metadata about the audit event**, data about the file,
 never the file — plus `shared_reports` rows for reports someone chose to share
-and the `remediation_jobs`/`remediation_events` compliance trail. Since
+and the `remediation_jobs`/`remediation_events` records of earlier
+PDF repairs (the feature was removed in v1.208.0). Since
 v1.68.0 that is the whole database: there is no email, IP-address, or
 user-agent column anywhere in the schema (migration 11 dropped the columns and
 their data), and the `otp_codes`, `access_tokens`, and `revoked_jtis` tables
@@ -185,7 +186,7 @@ There are two backups, and they answer different questions.
 A droplet backup is a picture of the whole disk at one moment in the day.
 Restoring it puts **everything** back to that moment:
 
-- up to 24 hours of audit records, saved reports and remediation history made
+- up to 24 hours of audit records, and saved reports made
   since the backup are gone;
 - the checkout goes back to whatever commit was deployed then — run
   `./rebuild.sh` afterwards to return to the current release;

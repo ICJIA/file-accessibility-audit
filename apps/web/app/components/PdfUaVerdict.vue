@@ -16,9 +16,8 @@ const props = defineProps<{
   grade?: string;
   /**
    * Scoring categories, used only to warn that a PDF/UA-1 Pass is not a
-   * publishing green light while Critical WCAG issues remain. Optional: the
-   * remediation page reuses this panel with no categories, and the caveat
-   * simply doesn't render there.
+   * publishing green light while Critical WCAG issues remain. Optional: without
+   * them the caveat simply doesn't render.
    */
   categories?: Array<{ severity?: string | null }>;
 }>();
@@ -51,9 +50,7 @@ const couldNotValidate = computed(
 // Both mean the machine-checkable PDF/UA-1 rules were never evaluated.
 // Hiding the panel (the pre-v1.91.0 behavior) let that absence read as "no
 // news is good news"; the disclosure exists so absence is never mistaken
-// for a pass. The remediation result page keeps its own unavailable markup
-// and only mounts this component when available === true, so this branch
-// renders on the audit surfaces (inline result, shared report) only.
+// for a pass.
 const didNotRun = computed(() => !props.verdict || props.verdict.available === false);
 
 // v1.94.0: PDF/UA-2 documents are validated against the ua2 profile — the
@@ -66,8 +63,8 @@ const isoLabel = computed(() => (uaLabel.value === "PDF/UA-2" ? "ISO 14289-2" : 
 
 // Grade-aware reassurance. The "Don't Panic" framing only applies when the WCAG
 // grade — the measure that matters for real users — is actually good; we never
-// tell someone with a failing grade that they're fine. Grade is optional (the
-// remediation page reuses this panel with no grade → neutral explainer).
+// tell someone with a failing grade that they're fine. Grade is optional
+// (without one: a neutral explainer).
 const isFail = computed(() => !couldNotValidate.value && !props.verdict?.passed);
 const gradeKnown = computed(() => typeof props.grade === "string" && props.grade.length > 0);
 const gradeIsGood = computed(() => props.grade === "A" || props.grade === "B");

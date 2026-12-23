@@ -16,19 +16,17 @@
  * and the RAM budget — and re-read the measurements above first.
  */
 import { describe, it, expect } from "vitest";
-import { REMEDIATION, ANALYSIS } from "#config";
+import { ANALYSIS, VERAPDF } from "#config";
 
 describe("veraPDF JVM budget", () => {
   it("runs one veraPDF JVM at a time", () => {
-    expect(REMEDIATION.VERAPDF_MAX_CONCURRENT).toBe(1);
+    expect(VERAPDF.MAX_CONCURRENT).toBe(1);
   });
 
   it("never budgets more JVMs than concurrent analyses", () => {
     // A JVM is several times the cost of an analysis slot, so the JVM budget
     // exceeding the analysis budget would be backwards in any configuration.
-    expect(REMEDIATION.VERAPDF_MAX_CONCURRENT).toBeLessThanOrEqual(
-      ANALYSIS.MAX_CONCURRENT_ANALYSES,
-    );
+    expect(VERAPDF.MAX_CONCURRENT).toBeLessThanOrEqual(ANALYSIS.MAX_CONCURRENT_ANALYSES);
   });
 
   it("gives a queued pass long enough to wait out the pass ahead of it", () => {
@@ -36,8 +34,6 @@ describe("veraPDF JVM budget", () => {
     // finish. That wait must comfortably exceed one pass's own timeout, or the
     // second verdict would degrade to "Did not run" on exactly the large
     // documents this budget exists to protect.
-    expect(REMEDIATION.VERAPDF_QUEUE_TIMEOUT_MS).toBeGreaterThan(
-      REMEDIATION.VERAPDF_AUDIT_TIMEOUT_MS,
-    );
+    expect(VERAPDF.QUEUE_TIMEOUT_MS).toBeGreaterThan(VERAPDF.AUDIT_TIMEOUT_MS);
   });
 });

@@ -125,10 +125,6 @@ describe("finding 1: a request is counted before any of its body is held", () =>
     expect(clean).toBeLessThan(page.indexOf("INSERT INTO shared_reports"));
   });
 
-  it("a failed qpdf check's reason goes through the same path-stripping as every other event text", () => {
-    expect(read("jobs/remediate.ts")).not.toMatch(/reason: \(e as Error\)\.message/);
-  });
-
   it("headers get 20 seconds, not Node's 60", () => {
     expect(read("index.ts")).toMatch(/server\.headersTimeout = REQUEST_BODY\.HEADERS_TIMEOUT_MS/);
   });
@@ -179,14 +175,6 @@ describe("smaller findings", () => {
     const get = await fetch(url);
     expect(get.status).toBe(200);
     expect(JSON.stringify(await get.json())).toContain("91");
-  });
-
-  it("a download name cut through a surrogate pair can still be encoded", async () => {
-    const { wellFormed } = await import("../routes/remediate.js");
-    const cut = `${"a".repeat(249)}😀`.slice(0, 250);
-    expect(() => encodeURIComponent(cut)).toThrow();
-    expect(() => encodeURIComponent(wellFormed(cut))).not.toThrow();
-    expect(wellFormed("plain 😀 name")).toBe("plain 😀 name");
   });
 });
 

@@ -45,8 +45,8 @@ export const AUDIT_TEMP_PROFILE_PATTERN =
  * `java-<random UUID>`.
  *
  * veraPDF's parser writes every decoded stream of the PDF it is checking that
- * is larger than a few kilobytes to `java.io.tmpdir` as `tmp_pdf_file<n>.pdf`,
- * and OpenDataLoader does the same kind of thing. Nothing told either JVM
+ * is larger than a few kilobytes to `java.io.tmpdir` as `tmp_pdf_file<n>.pdf`.
+ * Nothing told the JVM
  * where that is, so pieces of uploaded documents went into the shared system
  * temp directory, readable by every account, and a JVM killed on a timeout
  * left them there until the machine restarted. Each run now gets a folder of

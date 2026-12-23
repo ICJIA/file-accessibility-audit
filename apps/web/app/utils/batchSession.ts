@@ -27,7 +27,6 @@ export const BATCH_SESSION_MAX_CHARS = 3_000_000;
 export interface StoredBatchItem {
   id: string;
   filename: string;
-  fileSize: number | null;
   status: "done" | "error" | "cancelled";
   result: Record<string, any> | null;
   error: { error: string; details?: string } | null;
@@ -87,7 +86,6 @@ function validItem(v: unknown): v is StoredBatchItem {
   const i = v as Record<string, unknown>;
   if (typeof i.id !== "string" || typeof i.filename !== "string") return false;
   if (i.status !== "done" && i.status !== "error" && i.status !== "cancelled") return false;
-  if (i.fileSize !== null && typeof i.fileSize !== "number") return false;
   if (i.status === "done") {
     const r = i.result as Record<string, unknown> | null;
     return (

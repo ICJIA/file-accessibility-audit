@@ -33,10 +33,8 @@ const MERMAID_BUNDLE = rootRequire.resolve("mermaid/dist/mermaid.min.js");
 const NAME_MAP = {
   auditFlowDiagram: "audit-flow",
   twoToolDiagram: "two-tool",
-  remediationFlowDiagram: "remediation-flow",
   architectureDiagram: "architecture",
   auditPipelineDiagram: "audit-pipeline",
-  remediationPipelineDiagram: "remediation-pipeline",
   noAiDiagram: "no-ai",
 };
 
@@ -142,7 +140,6 @@ const INLINE_SOURCES = {
   "no-ai": `flowchart TD
   A[Your PDF] --> B[ICJIA server]
   B --> C[qpdf local]
-  B --> D[OpenDataLoader local]
   B --> E[veraPDF local]
   B --> F[SQLite local]
   B -. NEVER .-> X[ChatGPT, Claude, Gemini, Copilot]`,

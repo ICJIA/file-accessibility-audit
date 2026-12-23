@@ -210,12 +210,6 @@ describe("the era gate is wired end to end (2026-08-30)", () => {
       ':analyzed-at="analyzedAt"',
     );
   });
-  it("the remediation page opts its 'What still needs fixing' printout out of best practices", () => {
-    const src = pageSource("remediate/[jobId].vue");
-    expect(src.match(/<PrintPlanButton\b[\s\S]*?\/>/)?.[0] ?? "").toContain(
-      ':include-best-practices="false"',
-    );
-  });
 });
 
 describe("the analysing overlay is told which document it is working on (2026-08-31)", () => {

@@ -14,8 +14,8 @@ export type MultipartLimits = NonNullable<multer.Options["limits"]> & {
 
 /**
  * The largest array index any multipart field name may carry — on EVERY
- * multer instance in this API, which is why it is exported: /api/remediate
- * builds its own parser and must apply the same number.
+ * multer instance in this API, which is why it is exported: a
+ * route that builds its own parser must apply the same number.
  *
  * Zero, because no upload form here sends a text field at all: the web app
  * and the CLI append a single "file" part and nothing else, so no field name

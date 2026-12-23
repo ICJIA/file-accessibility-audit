@@ -156,18 +156,6 @@ describe("buildPrintablePlan", () => {
     const html = buildPrintablePlan({ filename: "a.pdf", steps: [step()], generatedAt: AT });
     expect(html).toContain("can tell you a document is accessible");
   });
-
-  it("takes a heading and intro, so the remediation page can retitle it", () => {
-    const html = buildPrintablePlan({
-      filename: "a.pdf",
-      steps: [step()],
-      heading: "What still needs fixing",
-      intro: "Automatic remediation has already run.",
-      generatedAt: AT,
-    });
-    expect(html).toContain("<h1>What still needs fixing</h1>");
-    expect(html).toContain("Automatic remediation has already run.");
-  });
 });
 
 describe("PrintPlanButton", () => {
@@ -284,15 +272,8 @@ describe("the print button reaches every surface that shows a report", () => {
     ["Visual view", "components/ReportVisualView.vue"],
     ["Detailed view — audit page", "pages/index.vue"],
     ["Detailed view — shared report", "pages/report/[id].vue"],
-    ["Remediation result", "pages/remediate/[jobId].vue"],
   ])("%s renders PrintPlanButton", (_label, file) => {
     expect(read(file)).toContain("<PrintPlanButton");
-  });
-
-  it("gives the remediation copy its own heading, since it prints a different thing", () => {
-    const src = read("pages/remediate/[jobId].vue");
-    expect(src).toContain('heading="What still needs fixing"');
-    expect(src).toMatch(/Automatic remediation has already run/);
   });
 });
 
@@ -434,14 +415,6 @@ describe("the printed header link", () => {
   it("is omitted entirely when no URL is given", () => {
     const html = buildPrintablePlan({ filename: "a.pdf", steps: [], generatedAt: AT });
     expect(html).not.toContain("<a href=");
-  });
-
-  it("is suppressed on the remediation page", () => {
-    // That job page expires, and it is not somewhere the reader should return
-    // to: the file has already been remediated, and the page cannot show the
-    // original audit either. A dead link on a printout is worse than no link.
-    const src = readFileSync(resolve(__dirname, "..", "pages/remediate/[jobId].vue"), "utf8");
-    expect(src).toContain(':show-url="false"');
   });
 
   it("is kept on the audit report, which is a live shareable page", () => {

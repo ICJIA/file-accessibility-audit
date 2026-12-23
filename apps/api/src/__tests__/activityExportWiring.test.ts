@@ -14,9 +14,8 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 // The export writes to <repo-root>/logs by default; point it at the temp dir so
 // the test never touches the real checkout.
 process.env.ACTIVITY_LOG_DIR = join(tmpDir, "logs");
-process.env.REMEDIATION_ENABLED = "false";
 
-let cleanup: typeof import("../services/remediationCleanup.js");
+let cleanup: typeof import("../services/retentionSweep.js");
 let db: (typeof import("../db/sqlite.js"))["default"];
 let days: typeof import("../services/activityDays.js");
 let DEPLOY: (typeof import("#config"))["DEPLOY"];
@@ -24,7 +23,7 @@ const LOG_DIR = process.env.ACTIVITY_LOG_DIR!;
 
 beforeAll(async () => {
   ({ DEPLOY } = await import("#config"));
-  cleanup = await import("../services/remediationCleanup.js");
+  cleanup = await import("../services/retentionSweep.js");
   db = (await import("../db/sqlite.js")).default;
   days = await import("../services/activityDays.js");
 });

@@ -16,7 +16,6 @@ g.useSeoMeta = () => {};
 
 import SamplePage from "../pages/sample-report.vue";
 import sample from "../data/sampleReport.json";
-import { currentDocMetadata } from "../utils/remediationMetadata";
 
 const raw = readFileSync(resolve(__dirname, "../data/sampleReport.json"), "utf8");
 const data = sample as Record<string, any>;
@@ -57,7 +56,8 @@ describe("the bundled sample result", () => {
   });
 
   it("still reads as a document with no title — so the plan has a real first step", () => {
-    expect(currentDocMetadata(data.categories).title).toBeNull();
+    const title = data.categories.find((c: any) => c.id === "title_language");
+    expect(title.findings.join(" ")).toContain("No document title found in metadata");
   });
 });
 

@@ -3,7 +3,7 @@
  *
  * SQLite's default is to mark a deleted row's space as free and leave the old
  * bytes where they were until something else is written over them. Every
- * retention purge in services/remediationCleanup.ts is a DELETE, so a purged
+ * retention purge in services/retentionSweep.ts is a DELETE, so a purged
  * row — a file name, a saved report's quoted labels — stayed readable in the
  * raw file (and in every snapshot copied from it) by anyone holding the file
  * and a hex editor, for as long as that page went unused. The data-retention
@@ -21,8 +21,8 @@
  *                         once per database file — and again, correctly, for
  *                         a file restored from a snapshot taken before it.
  *
- * compactOnce never throws: a database another process has open (a detached
- * remediation worker) makes VACUUM fail with SQLITE_BUSY, and that must not
+ * compactOnce never throws: a database another process has open (an
+ * operator's sqlite3 shell) makes VACUUM fail with SQLITE_BUSY, and that must not
  * stop the API from starting. The mark is not written, so the next start
  * tries again.
  */

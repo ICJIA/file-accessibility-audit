@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
-import { REMEDIATION } from "#config";
+import { VERAPDF } from "#config";
 import { auditTempDir } from "@file-audit/analyzer/tempDir";
 import { runVeraPdf, type VeraPdfVerdict } from "./veraPdf.js";
 
@@ -52,7 +52,7 @@ function wcagProfileAvailable(): boolean {
 // routes/analyze.ts runs this check via `Promise.all` alongside
 // analyzeDocument, and only analyzeDocument takes the analysis semaphore — so
 // without a bound here, every in-flight upload spawned its own JVM. See
-// REMEDIATION.VERAPDF_MAX_CONCURRENT for the sizing rationale.
+// VERAPDF.MAX_CONCURRENT for the sizing rationale.
 //
 // Deliberately its OWN budget rather than sharing the analysis semaphore:
 // sharing would make one request consume two of the two available analysis
@@ -62,7 +62,7 @@ let active = 0;
 const waiting: Array<{ grant: () => void; deny: () => void }> = [];
 
 function acquireSlot(): Promise<boolean> {
-  if (active < REMEDIATION.VERAPDF_MAX_CONCURRENT) {
+  if (active < VERAPDF.MAX_CONCURRENT) {
     active++;
     return Promise.resolve(true);
   }
@@ -78,7 +78,7 @@ function acquireSlot(): Promise<boolean> {
       const i = waiting.indexOf(entry);
       if (i >= 0) waiting.splice(i, 1);
       entry.deny();
-    }, REMEDIATION.VERAPDF_QUEUE_TIMEOUT_MS);
+    }, VERAPDF.QUEUE_TIMEOUT_MS);
     // Never keep the process alive just to hand out a veraPDF slot.
     if (typeof timer.unref === "function") timer.unref();
     waiting.push(entry);
@@ -172,7 +172,7 @@ export async function runVeraPdfChecksOnBuffer(
   },
 ): Promise<{ pdfUa: VeraPdfVerdict; wcag: VeraPdfVerdict | null }> {
   const wantWcag = opts.wcag;
-  if (!REMEDIATION.VERAPDF_PATH) {
+  if (!VERAPDF.PATH) {
     return { pdfUa: unavailable(), wcag: null };
   }
 
@@ -235,7 +235,7 @@ export async function runVeraPdfChecksOnBuffer(
     try {
       return await runVeraPdf(
         tmpPath,
-        REMEDIATION.VERAPDF_AUDIT_TIMEOUT_MS,
+        VERAPDF.AUDIT_TIMEOUT_MS,
         flavour,
         undefined,
         ...signalArg(opts.signal),
@@ -263,7 +263,7 @@ export async function runVeraPdfChecksOnBuffer(
       if (opts.signal?.aborted) return unavailable(WCAG_PROFILE_LABEL);
       return await runVeraPdf(
         tmpPath,
-        REMEDIATION.VERAPDF_AUDIT_TIMEOUT_MS,
+        VERAPDF.AUDIT_TIMEOUT_MS,
         flavour,
         { path: WCAG_PROFILE_PATH, label: WCAG_PROFILE_LABEL },
         ...signalArg(opts.signal),

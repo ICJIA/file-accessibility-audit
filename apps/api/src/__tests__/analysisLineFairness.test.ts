@@ -200,9 +200,6 @@ describe("every route says who is asking", () => {
         /analyzeDocument\([^)]*\{ caller: slotCaller\(req\) \}\)/,
       );
     }
-    expect(read("routes/remediate.ts")).toMatch(
-      /analyzePDF\([^)]*\{ caller: slotCaller\(req\) \}\)/,
-    );
   });
 
   it("a caller is the widened address; the service token is one uncapped caller", async () => {

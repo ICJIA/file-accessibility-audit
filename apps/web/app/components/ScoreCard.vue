@@ -50,7 +50,6 @@
          (v1.74.1); both must match or switching views contradicts itself.
          Ungated since v1.102.0 — every grade gets the full subset band. -->
     <AutomationLimitBand
-      v-if="limitBand"
       :not-assessed-count="notAssessedCount"
       :link-manual-review="linkManualReview"
       class="mx-auto max-w-lg"
@@ -205,7 +204,7 @@
          points to PAC / veraPDF for the formal PDF/UA-1 (ISO 14289-1) test.
          Suppressed via showPdfUaSignals on the audit and shared-report pages,
          which render it themselves BELOW the blocking issues — see the prop's
-         note. Still shown inline for the remediation before/after cards. -->
+         note. -->
     <PdfUaSignalsCard
       v-if="result.pdfUa && showPdfUaSignals"
       :signals="result.pdfUa"
@@ -349,8 +348,7 @@ const props = withDefaults(
     };
     // The prominent ReportFileBanner now carries the filename above the card on
     // the live + shared report pages, which pass showFilename: false to avoid
-    // duplicating it. Defaults true so other callers (e.g. the remediation
-    // before/after cards) keep showing the filename line unchanged.
+    // duplicating it.
     showFilename?: boolean;
     // PDF/UA-1 signals describe formal tagging markers, NOT whether the
     // document is usable — so rendering them inside the score hero put
@@ -358,27 +356,20 @@ const props = withDefaults(
     // before publishing" banner, where a reader could take them as a clean
     // bill of health. The audit and shared-report pages pass false and place
     // the card themselves, below the blocking issues and beside the veraPDF
-    // verdict. Defaults true so the remediation before/after cards are
-    // unchanged.
+    // verdict.
     showPdfUaSignals?: boolean;
-    /** The "a human has to check the rest" band. False only where a second
-     *  card on the same page would repeat it (the repair page's "before"
-     *  card): two bands gave the page two regions with one name. */
-    limitBand?: boolean;
     // The automation-limit band's in-page link to ManualReviewCard. Off by
-    // default: the remediation page mounts this card twice with no
-    // ManualReviewCard anywhere, so the anchor would jump nowhere. The audit
-    // and shared-report pages opt in.
+    // default: without a ManualReviewCard on the page the anchor would jump
+    // nowhere. The audit and shared-report pages opt in.
     linkManualReview?: boolean;
     /** Level of the conformance box's heading. The shared report page puts
-     *  the card straight under its h1 and passes 2; the home page and the
-     *  remediation page nest it inside their own sections. */
+     *  the card straight under its h1 and passes 2; the home page nests it
+     *  inside its own section. */
     headingLevel?: 2 | 3 | 4;
   }>(),
   {
     showFilename: true,
     showPdfUaSignals: true,
-    limitBand: true,
     linkManualReview: false,
     headingLevel: 3,
   },

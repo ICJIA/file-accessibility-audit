@@ -1,14 +1,13 @@
 #!/bin/bash
 # start-dev-server.sh — local dev convenience wrapper around `pnpm dev`.
 #
-# Finds the Java and veraPDF installs and exports their paths, so the PDF/UA
-# check runs on a developer's machine:
+# Checks for Java, finds the veraPDF install and exports its path, so the
+# PDF/UA check runs on a developer's machine:
 #
-#   REMEDIATION_JAVA_PATH=<path to brew openjdk>
 #   REMEDIATION_VERAPDF_PATH=<path to verapdf>  # optional
 #
-# The script auto-detects the Java path for macOS (Apple Silicon + Intel)
-# and Ubuntu/Linux. It does not require sudo. It is safe to re-run.
+# The script looks for Java where macOS (Apple Silicon + Intel) and
+# Ubuntu/Linux put it. It does not require sudo. It is safe to re-run.
 
 set -e
 cd "$(dirname "$0")"
@@ -72,9 +71,7 @@ else
     if [ -z "$JAVA_MAJOR" ] || [ "$JAVA_MAJOR" -lt 11 ]; then
       print_warn "Java at '$JAVA_PATH' reports version $JAVA_MAJOR (need 11+)."
     else
-      export REMEDIATION_JAVA_PATH="$JAVA_PATH"
       print_ok "Java $JAVA_MAJOR found: $JAVA_PATH"
-      print_info "REMEDIATION_JAVA_PATH exported"
     fi
   fi
 fi
@@ -118,19 +115,15 @@ print_header "qpdf"
 if command -v qpdf > /dev/null 2>&1; then
   QPDF_VERSION_LINE=$(qpdf --version 2>/dev/null | head -1)
   print_ok "${QPDF_VERSION_LINE}"
-  # qpdf 12.x reorganized help into topic pages, so grepping the
-  # top-level --help for 'object-streams' produces a false negative.
-  # Version-based check is reliable: --object-streams=disable shipped
-  # in qpdf 10.x and remains supported in every release since.
+  # qpdf 10 is the oldest version whose JSON output the audit reads.
   QPDF_MAJOR=$(echo "$QPDF_VERSION_LINE" | grep -oE '[0-9]+' | head -1)
   if [ -z "$QPDF_MAJOR" ] || [ "$QPDF_MAJOR" -lt 10 ]; then
-    print_warn "qpdf < 10.x detected — --object-streams=disable may not be supported."
-    print_info "Remediation will skip preprocessing on tagged-input PDFs."
+    print_warn "qpdf < 10.x detected. PDF audits need 10.x or newer."
     print_info "Upgrade: brew upgrade qpdf (macOS) or apt upgrade qpdf (Ubuntu)."
   fi
 else
   print_warn "qpdf not found on PATH."
-  print_info "Audit pipeline and remediation BOTH need this."
+  print_info "Every PDF audit needs this."
   print_info "Install: brew install qpdf (macOS)"
   print_info "         sudo apt install -y qpdf (Ubuntu)"
 fi

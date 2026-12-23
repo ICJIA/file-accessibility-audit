@@ -185,8 +185,4 @@ describe("WcagMachineChecks — wiring", () => {
       expect(block).not.toContain(`${expr} ?? null`);
     });
   }
-
-  it("the remediation result page does NOT render the WCAG panel", () => {
-    expect(read("pages/remediate/[jobId].vue")).not.toContain("WcagMachineChecks");
-  });
 });

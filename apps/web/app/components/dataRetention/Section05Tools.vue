@@ -28,9 +28,7 @@
         <tbody class="text-[var(--text-secondary)]">
           <tr class="border-b border-[var(--border)]/40">
             <td class="py-3 pr-4 font-mono text-xs">qpdf</td>
-            <td class="py-3 pr-4 text-xs">
-              PDF structure parsing (audit) and PDF normalization + validity checking (remediation)
-            </td>
+            <td class="py-3 pr-4 text-xs">PDF structure parsing</td>
             <td class="py-3 pr-4 text-xs">Apache 2.0</td>
             <td class="py-3 text-xs">
               <a
@@ -90,38 +88,13 @@
               >
             </td>
           </tr>
-          <tr class="border-b border-[var(--border)]/40">
-            <td class="py-3 pr-4 font-mono text-xs">OpenDataLoader PDF</td>
-            <td class="py-3 pr-4 text-xs">
-              Rule-based PDF auto-tagging (remediation pipeline only)
-            </td>
-            <td class="py-3 pr-4 text-xs">Apache 2.0</td>
-            <td class="py-3 text-xs">
-              <a
-                href="https://github.com/opendataloader-project/opendataloader-pdf"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-[var(--link)] hover:text-[var(--link-hover)]"
-                >opendataloader-project</a
-              >
-              (ICJIA fork:
-              <a
-                href="https://github.com/ICJIA/opendataloader-pdf"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-[var(--link)] hover:text-[var(--link-hover)]"
-                >ICJIA/opendataloader-pdf</a
-              >)
-            </td>
-          </tr>
           <tr>
             <td class="py-3 pr-4 font-mono text-xs">veraPDF</td>
             <td class="py-3 pr-4 text-xs">
               PDF/UA conformance validation — PDF/UA-1 (ISO 14289-1), or PDF/UA-2 (ISO 14289-2) when
-              a document declares it (every PDF audit since v1.37.0, plus the remediation pipeline;
-              optional) — and, since v1.97.0, a second pass per PDF audit against its
-              machine-testable WCAG 2.2 validation profile (a repository-vendored rule file; same
-              engine, same temp-copy lifecycle)
+              a document declares it (every PDF audit since v1.37.0; optional) — and, since v1.97.0,
+              a second pass per PDF audit against its machine-testable WCAG 2.2 validation profile
+              (a repository-vendored rule file; same engine, same temp-copy lifecycle)
             </td>
             <td class="py-3 pr-4 text-xs">MPL 2.0</td>
             <td class="py-3 text-xs">
@@ -138,17 +111,15 @@
       </table>
     </div>
     <p class="text-sm text-[var(--text-secondary)] mt-4 leading-relaxed">
-      Each tool is invoked as a separate operating-system process (qpdf, OpenDataLoader, veraPDF),
-      or as a Node.js library running inside a dedicated, short-lived child process spawned for that
-      one request (pdfjs-dist for PDF; JSZip and fast-xml-parser for Word, PowerPoint, and Excel).
-      No document is parsed inside the main API process. That child process receives the file buffer
-      over a local, in-memory channel and is terminated if it exceeds its analysis timeout; the PDF
-      one is also terminated if it uses more memory than it is allowed. (For a PDF, the child writes
-      the short-lived temporary copy that qpdf reads, described in § 8a; for Word, PowerPoint, and
-      Excel no temporary file is written at all.) None of these tools opens an outbound network
-      connection during processing. The code that runs a remediation job makes no outbound network
-      connection: the only data store is the local SQLite database (no network), and no email is
-      sent about it. (The same service can email an issue report or feature request a visitor
+      Each tool is invoked as a separate operating-system process (qpdf, veraPDF), or as a Node.js
+      library running inside a dedicated, short-lived child process spawned for that one request
+      (pdfjs-dist for PDF; JSZip and fast-xml-parser for Word, PowerPoint, and Excel). No document
+      is parsed inside the main API process. That child process receives the file buffer over a
+      local, in-memory channel and is terminated if it exceeds its analysis timeout; the PDF one is
+      also terminated if it uses more memory than it is allowed. (For a PDF, the child writes the
+      short-lived temporary copy that qpdf reads, described in § 8a; for Word, PowerPoint, and Excel
+      no temporary file is written at all.) None of these tools opens an outbound network connection
+      during processing. (The same service can email an issue report or feature request a visitor
       writes, which is unrelated to any document; § 7.)
     </p>
   </section>

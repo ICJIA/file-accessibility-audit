@@ -56,7 +56,6 @@ function mountIndex(options: { attachTo?: HTMLElement } = {}) {
         ProcessingOverlay: true,
         BatchProgress: true,
         AnnouncementBanner: true,
-        RemediateButton: true,
         SourceDocumentNotice: true,
         ScoreCard: true,
         PdfUaVerdict: true,

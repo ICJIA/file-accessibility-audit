@@ -320,7 +320,7 @@ router.post(
         engineVersion(),
       );
 
-      // Audit-log metadata for the remediation-gate / usage accounting.
+      // Audit-log metadata for the usage accounting.
       recordAudit({
         // Tier recorded so /status can report privileged (fleet) volume.
         privileged,

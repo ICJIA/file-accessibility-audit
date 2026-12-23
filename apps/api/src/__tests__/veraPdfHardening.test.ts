@@ -61,12 +61,11 @@ vi.mock("@file-audit/analyzer/tempDir", () => ({
 
 const { cfg } = vi.hoisted(() => ({
   cfg: {
-    REMEDIATION: {
-      VERAPDF_PATH: "/opt/verapdf/verapdf" as string | null,
-      VERAPDF_TIMEOUT_MS: 120_000,
-      VERAPDF_AUDIT_TIMEOUT_MS: 30_000,
-      VERAPDF_MAX_CONCURRENT: 2,
-      VERAPDF_QUEUE_TIMEOUT_MS: 60_000,
+    VERAPDF: {
+      PATH: "/opt/verapdf/verapdf" as string | null,
+      AUDIT_TIMEOUT_MS: 30_000,
+      MAX_CONCURRENT: 2,
+      QUEUE_TIMEOUT_MS: 60_000,
     },
   },
 }));
@@ -79,9 +78,9 @@ const PDF = Buffer.from("%PDF-1.4");
 
 beforeEach(() => {
   vi.clearAllMocks();
-  cfg.REMEDIATION.VERAPDF_PATH = "/opt/verapdf/verapdf";
-  cfg.REMEDIATION.VERAPDF_MAX_CONCURRENT = 2;
-  cfg.REMEDIATION.VERAPDF_QUEUE_TIMEOUT_MS = 60_000;
+  cfg.VERAPDF.PATH = "/opt/verapdf/verapdf";
+  cfg.VERAPDF.MAX_CONCURRENT = 2;
+  cfg.VERAPDF.QUEUE_TIMEOUT_MS = 60_000;
 });
 
 /** Resolve execFile's callback with a successful, minimal veraPDF report. */
@@ -99,7 +98,7 @@ function respondOk(): void {
 
 describe("veraPDF concurrency is bounded", () => {
   it("never runs more JVMs at once than VERAPDF_MAX_CONCURRENT", async () => {
-    cfg.REMEDIATION.VERAPDF_MAX_CONCURRENT = 2;
+    cfg.VERAPDF.MAX_CONCURRENT = 2;
     let inFlight = 0;
     let peak = 0;
     const release: Array<() => void> = [];
@@ -125,7 +124,7 @@ describe("veraPDF concurrency is bounded", () => {
   });
 
   it("does not write a temp file for calls still queued for a slot", async () => {
-    cfg.REMEDIATION.VERAPDF_MAX_CONCURRENT = 1;
+    cfg.VERAPDF.MAX_CONCURRENT = 1;
     const release: Array<() => void> = [];
     execFileMock.mockImplementation((_bin, _args, _opts, cb) => {
       release.push(() => cb(null, JSON.stringify({ report: { jobs: [] } }), ""));
@@ -145,8 +144,8 @@ describe("veraPDF concurrency is bounded", () => {
   });
 
   it("degrades to available:false instead of failing the audit when the queue times out", async () => {
-    cfg.REMEDIATION.VERAPDF_MAX_CONCURRENT = 1;
-    cfg.REMEDIATION.VERAPDF_QUEUE_TIMEOUT_MS = 5;
+    cfg.VERAPDF.MAX_CONCURRENT = 1;
+    cfg.VERAPDF.QUEUE_TIMEOUT_MS = 5;
     const release: Array<() => void> = [];
     execFileMock.mockImplementation((_bin, _args, _opts, cb) => {
       release.push(() => cb(null, JSON.stringify({ report: { jobs: [] } }), ""));

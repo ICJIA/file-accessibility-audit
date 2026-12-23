@@ -33,7 +33,7 @@ useHead({
     {
       name: "description",
       content:
-        "Auditor-ready data retention policy: how uploaded files (PDF, Word, PowerPoint, Excel) are stored, processed, and deleted; AI usage statement; lifecycle audit trail; retention periods; contact information.",
+        "Auditor-ready data retention policy: how uploaded files (PDF, Word, PowerPoint, Excel) are stored, processed, and deleted; AI usage statement; retention periods; contact information.",
     },
   ],
   link: [
@@ -44,8 +44,7 @@ useHead({
   ],
 });
 
-const remediationEnabled = Boolean(useRuntimeConfig().public.remediationEnabled);
-const POLICY_VERSION = "1.40";
+const POLICY_VERSION = "1.41";
 const POLICY_EFFECTIVE = "2026-08-09";
 // Must equal the date on § 14's newest entry — dataRetentionVersion.test.ts
 // holds both this and POLICY_VERSION to that entry.
@@ -206,17 +205,6 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
             Files retained after processing
           </p>
         </div>
-        <div
-          v-if="remediationEnabled"
-          class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-4"
-        >
-          <div class="text-3xl sm:text-4xl font-black text-[var(--accent-green)] leading-none mb-2">
-            ≤30 min
-          </div>
-          <p class="text-xs text-[var(--text-muted)] leading-tight">
-            Maximum remediation-output retention
-          </p>
-        </div>
         <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-4">
           <div class="text-3xl sm:text-4xl font-black text-[var(--accent-green)] leading-none mb-2">
             0
@@ -231,25 +219,6 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
             Documents sent to third parties
           </p>
         </div>
-        <div
-          v-if="remediationEnabled"
-          class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-4"
-        >
-          <div class="text-3xl sm:text-4xl font-black text-[var(--accent-green)] leading-none mb-2">
-            100%
-          </div>
-          <p class="text-xs text-[var(--text-muted)] leading-tight">
-            Of repaired files: deletion checked on disk (fs.stat)
-          </p>
-        </div>
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-4">
-          <div class="text-3xl sm:text-4xl font-black text-[var(--accent-green)] leading-none mb-2">
-            7 yr
-          </div>
-          <p class="text-xs text-[var(--text-muted)] leading-tight">
-            Remediation audit-trail retention (configurable)
-          </p>
-        </div>
         <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-4">
           <div class="text-3xl sm:text-4xl font-black text-[var(--accent-green)] leading-none mb-2">
             100%
@@ -258,10 +227,10 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
         </div>
         <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-4">
           <div class="text-3xl sm:text-4xl font-black text-[var(--accent-green)] leading-none mb-2">
-            6
+            5
           </div>
           <p class="text-xs text-[var(--text-muted)] leading-tight">
-            Open-source tools (qpdf · pdfjs · JSZip · fast-xml-parser · ODL · veraPDF)
+            Open-source tools (qpdf · pdfjs · JSZip · fast-xml-parser · veraPDF)
           </p>
         </div>
       </div>
@@ -285,7 +254,7 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
         </li>
         <li>
           <a href="#remediation-flow" class="text-[var(--link)] hover:text-[var(--link-hover)]"
-            >3. Remediation pipeline (optional) — how a PDF is handled during a repair</a
+            >3. PDF repair — removed, and what is still kept from it</a
           >
         </li>
         <li>
@@ -295,13 +264,12 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
         </li>
         <li>
           <a href="#tools" class="text-[var(--link)] hover:text-[var(--link-hover)]"
-            >5. The open-source toolchain (qpdf · pdfjs · JSZip · fast-xml-parser · OpenDataLoader ·
-            veraPDF)</a
+            >5. The open-source toolchain (qpdf · pdfjs · JSZip · fast-xml-parser · veraPDF)</a
           >
         </li>
         <li>
           <a href="#audit-trail" class="text-[var(--link)] hover:text-[var(--link-hover)]"
-            >6. Lifecycle audit trail (the auditor's evidence)</a
+            >6. Records of earlier repairs</a
           >
         </li>
         <li>
@@ -415,8 +383,8 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
             github.com/ICJIA/file-accessibility-audit
           </div>
           <p class="text-xs text-[var(--text-muted)] mt-1">
-            The complete TypeScript / Vue source for the API, web UI, and remediation worker. All
-            claims here are verifiable against this repository.
+            The complete TypeScript / Vue source for the API and the web pages. All claims here are
+            verifiable against this repository.
           </p>
         </a>
         <a
@@ -430,8 +398,7 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
           </div>
           <div class="text-sm font-semibold text-[var(--text-heading)]">CHANGELOG.md</div>
           <p class="text-xs text-[var(--text-muted)] mt-1">
-            Version history of every behavior change, including the introduction of the
-            auto-remediation feature in v1.18.0.
+            Version history of every behavior change.
           </p>
         </a>
         <a
@@ -446,57 +413,6 @@ const TOOL_VERSION = runtimeConfig.public.appVersion;
           <div class="text-sm font-semibold text-[var(--text-heading)]">README.md</div>
           <p class="text-xs text-[var(--text-muted)] mt-1">
             Feature overview, quick-start instructions, and the per-release security-audit log.
-          </p>
-        </a>
-        <a
-          href="https://github.com/ICJIA/file-accessibility-audit/blob/main/docs/archive/pdf-remediation-integration-plan.md"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="rounded-lg border border-[var(--border)] bg-[var(--surface-deep)] p-4 hover:border-blue-700/40 transition-colors"
-        >
-          <div class="text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">
-            Integration plan
-          </div>
-          <div class="text-sm font-semibold text-[var(--text-heading)]">
-            pdf-remediation-integration-plan.md
-          </div>
-          <p class="text-xs text-[var(--text-muted)] mt-1">
-            Full architectural spec for the auto-remediation feature including threat model and the
-            per-event audit-trail design.
-          </p>
-        </a>
-        <a
-          href="https://github.com/ICJIA/file-accessibility-audit/blob/main/docs/archive/spike-remediation-results.md"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="rounded-lg border border-[var(--border)] bg-[var(--surface-deep)] p-4 hover:border-blue-700/40 transition-colors"
-        >
-          <div class="text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">
-            Feasibility spike
-          </div>
-          <div class="text-sm font-semibold text-[var(--text-heading)]">
-            spike-remediation-results.md
-          </div>
-          <p class="text-xs text-[var(--text-muted)] mt-1">
-            Results from testing OpenDataLoader against 12 representative ICJIA-style PDFs.
-            Documents the rationale for the qpdf preprocessing step.
-          </p>
-        </a>
-        <a
-          href="https://github.com/ICJIA/file-accessibility-audit/blob/main/docs/archive/pdf-remediation-alt-text-walkthrough-spec.md"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="rounded-lg border border-[var(--border)] bg-[var(--surface-deep)] p-4 hover:border-blue-700/40 transition-colors"
-        >
-          <div class="text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">
-            Alt-text walkthrough spec
-          </div>
-          <div class="text-sm font-semibold text-[var(--text-heading)]">
-            pdf-remediation-alt-text-walkthrough-spec.md
-          </div>
-          <p class="text-xs text-[var(--text-muted)] mt-1">
-            Design spec for the planned Phase 1 follow-on feature (interactive, AI-free alt-text
-            authoring).
           </p>
         </a>
       </div>

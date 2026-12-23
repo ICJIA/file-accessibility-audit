@@ -5,7 +5,8 @@
  * qpdf had a time limit and an output-buffer limit, and nothing else. Both
  * act too late against a file built to expand: a 1.6 MB PDF made qpdf use
  * 3.3 GB of memory before it printed a byte, and `--object-streams=disable`
- * turned a 1 MB upload into a 1 GB file in the remediation folder. Neither
+ * turned a 1 MB upload into a 1 GB file on disk (in the PDF repair, since
+ * removed). Neither
  * limit can be kept from Node — the memory is in another process, and a
  * file is on disk before its size can be looked at.
  *

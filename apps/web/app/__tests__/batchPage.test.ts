@@ -34,7 +34,7 @@ function mountIndex(resetSignal = ref(0)) {
     global: {
       provide: { resetSignal },
       components: { DropZone, UButton, BatchSummaryTable },
-      stubs: { UButton: false, BatchSummaryTable: false, RemediateButton: true },
+      stubs: { UButton: false, BatchSummaryTable: false },
     },
   });
 }

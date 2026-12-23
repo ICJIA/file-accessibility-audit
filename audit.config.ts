@@ -52,7 +52,7 @@ export const BRANDING = {
 
   /**
    * URL for the Illinois Information Technology Accessibility Act
-   * (IITAA) reference. Shown in the post-remediation compliance
+   * (IITAA) reference. Shown in the compliance
    * disclaimer so users can read the standard our outputs aim to
    * support. Update if the State of Illinois reorganizes the canonical
    * page. Empty string hides the link.
@@ -60,7 +60,7 @@ export const BRANDING = {
   IITAA_URL: "https://doit.illinois.gov/initiatives/accessibility/iitaa.html",
 
   /**
-   * URL for the veraPDF homepage. Shown in the post-remediation
+   * URL for the veraPDF homepage. Shown in the
    * compliance disclaimer so users can learn what veraPDF is and why
    * we use it (open-source PDF/UA-1 / PDF/UA-2 validator backed by
    * the PDF Association and Dual Lab). Empty string hides the link.
@@ -138,7 +138,7 @@ export const ANALYTICS = {
 //     conformance verdict (labels, links, and the 2.2 "not assessed" additions)
 //     switches immediately.
 //   - Web: rebuild + restart. Nuxt bakes runtimeConfig.public at `nuxt build`
-//     time (same as REMEDIATION.ENABLED), so the front end picks up 2.2 only
+//     time, so the front end picks up 2.2 only
 //     after `pnpm build` and a restart — not on a bare env change.
 // A normal redeploy (which rebuilds the web app) does both at once.
 // Unset the variable to return to the 2.1 default, by the same two steps.
@@ -2155,18 +2155,11 @@ export const DEPLOY = {
    * the contract, and deployLimits.test.ts fails the build if the caps below
    * ever outgrow it. Changing the number here does NOT change the server.
    *
-   * Why it is not derived from ANALYSIS.MAX_FILE_SIZE_MB: the binding
-   * constraint is REMEDIATION.MAX_FILE_SIZE_MB (50), which is deliberately
-   * DOUBLE the 25 MB audit cap because remediation handles annual reports and
-   * multi-section dossiers. Sizing the proxy to the audit cap alone silently
-   * breaks remediation for every file between the two.
-   *
-   * That is not hypothetical. On 2026-08-13 this location block was narrowed
-   * to 35 MB on the reasoning that 25 MB uploads + headroom was all that was
-   * needed. Remediation uploads between 35 and 50 MB immediately began failing
-   * with a 413 from nginx, before the request reached the app — invisible to
-   * every test, because no test can see the proxy. Restored to 60 MB the same
-   * day; this constant and its test exist so the reasoning cannot be repeated.
+   * It must stay above ANALYSIS.MAX_FILE_SIZE_MB: nginx answers 413 before
+   * the request reaches the app, and no test can see the proxy. On 2026-08-13
+   * the block was narrowed below the largest upload then accepted, and those
+   * uploads failed at once. (That was 50 MB, for the PDF repair feature since
+   * removed; 60 MB is now more than twice what the app takes.)
    *
    * SAFE TO CHANGE: Only together with the real nginx config. Raise nginx
    * FIRST, then this constant — never the other way round.
@@ -3065,13 +3058,6 @@ export const RATE_LIMITS = {
    *                matters (icjia.illinois.gov has ~657 pages; the page-audit
    *                burst previously hit 100/min → 499 HTTP 429s, which is why
    *                the privileged tier exists).
-   *
-   * EXEMPTION: GET /api/remediate/:jobId/status is skipped here (see
-   * isRemediationStatusRequest in rateLimiter.ts) and governed by
-   * `remediationStatus` below instead — the remediation progress page
-   * polls it, and that polling must not drain the budget shared with
-   * real endpoints (it did in v1.32.0: a >25 s job hit this cap and the
-   * UI showed "Too many requests" mid-remediation).
    */
   global: {
     windowMs: 60 * 1000, // 1 minute
@@ -3080,24 +3066,8 @@ export const RATE_LIMITS = {
   },
 
   /**
-   * GET /api/remediate/:jobId/status — the remediation progress poll,
-   * exempt from `global` (see above) and capped here per IP instead.
-   * The endpoint is a single prepared-statement SELECT by primary key,
-   * so the guard only needs to stop request floods, not meter usage.
-   *
-   * Sizing: the client polls at 1 s (60/min/job, backing off on 429);
-   * 600/min admits ~10 concurrent jobs/tabs from one office IP before
-   * throttling. The client treats a 429 here as silent backoff, never
-   * a job failure.
-   *
-   * SAFE TO CHANGE: Yes. Keep max ≥ 300 (asserted in rateLimiter.test.ts)
-   * so a handful of parallel jobs can't reintroduce the v1.32.0 bug.
-   */
-  remediationStatus: { max: 600, windowMs: 60 * 1000 }, // 600 / min / IP
-
-  /**
    * GET /api/analyze-job/:id — the audit progress poll. Exempt from `global`
-   * for the same reason as the remediation poll (review 2026-11-12): two
+   * (review 2026-11-12): two
    * people behind one office NAT polling at the same time drained the shared
    * 100/min budget, 429'd each other and lost healthy audits. The endpoint is
    * an in-memory Map lookup gated by the job's own bearer token, so this
@@ -3318,8 +3288,8 @@ export const ACTIVITY_EXPORT = {
 
 export const STATUS = {
   /**
-   * How long the database aggregates (document counts, last-audit time,
-   * remediation job counts) stay cached, in ms.
+   * How long the database aggregates (document counts, last-audit time)
+   * stay cached, in ms.
    *
    * These are pure SQL — a COUNT(*) over a few thousand rows is sub-
    * millisecond — so this is NOT a cost control. It exists only to coalesce
@@ -3429,12 +3399,8 @@ export const STATUS = {
    * 'ungraded' bucket, making that number meaningless. The separation is what
    * lets both figures stay honest.
    *
-   * Rejection rows are written with content_hash NULL, deliberately. The
-   * remediation audit-gate (hasRecentAudit in services/auditLog.ts) matches on
-   * content_hash with NO event_type filter, so a hash on a refusal row
-   * would make "this content was refused" satisfy a check that means "this
-   * content was audited". NULL can never match, which closes that by
-   * construction rather than by remembering to filter.
+   * Rejection rows are written with content_hash NULL, deliberately: a hash
+   * says "this content was audited", and a refused file was not.
    *
    * SAFE TO CHANGE: Only alongside the counting helpers in services/status.ts.
    */
@@ -3452,9 +3418,8 @@ export const STATUS = {
    * helper in services/status.ts is an allow-list, so these rows are
    * excluded by construction; status.test.ts pins that anyway.
    *
-   * Failure rows are written with content_hash NULL (recordAuditFailure), so
-   * a failure can never satisfy the remediation audit-gate — identical to the
-   * rejection reasoning above. Their one-word `reason` column is a closed set
+   * Failure rows are written with content_hash NULL (recordAuditFailure), for
+   * the same reason. Their one-word `reason` column is a closed set
    * (services/auditFailure.ts), never error text.
    *
    * SAFE TO CHANGE: Only alongside recordAuditFailure's FailureEventBase type.
@@ -3756,18 +3721,6 @@ export const UI = {
 } as const;
 
 // ---------------------------------------------------------------------------
-// PDF AUTO-REMEDIATION (v1 — basic OpenDataLoader + qpdf preprocessing)
-// ---------------------------------------------------------------------------
-// Tunables for the "Remediate this PDF" feature. v1 ships basic ODL only;
-// hybrid mode and AI alt text are on the roadmap (see
-// docs/archive/pdf-remediation-integration-plan.md).
-//
-// The privacy posture is the load-bearing decision here: PDFs are NOT cached
-// between audit and remediation. The user re-uploads to remediate. Inputs are
-// deleted between pipeline stages; outputs are deleted on first download or
-// after OUTPUT_TTL_MS, whichever comes first.
-
-// ---------------------------------------------------------------------------
 // JSON AND TEXT REQUEST BODIES (red/blue review, 2026-11-30)
 // ---------------------------------------------------------------------------
 export const REQUEST_BODY = {
@@ -3872,7 +3825,7 @@ export const UPLOAD_GUARD = {
   /**
    * The most upload bytes that may be ARRIVING at once, all callers and all
    * upload routes together. Uploads are held in memory; without a total,
-   * sixteen unfinished 50 MB remediation uploads took the API past its
+   * sixteen unfinished 50 MB uploads once took the API past its
    * 768 MB restart limit. Past this, a new upload is answered 503 before
    * its body is read.
    *
@@ -3887,8 +3840,8 @@ export const UPLOAD_GUARD = {
    * caller's four allowed uploads could declare enough between them to fill
    * the whole total, and every other visitor would be answered 503.
    *
-   * SAFE TO CHANGE: Yes — keep it at or above REMEDIATION.MAX_FILE_SIZE_MB
-   * (one remediation upload must fit) and well under MAX_RECEIVING_BYTES.
+   * SAFE TO CHANGE: Yes — keep it at or above ANALYSIS.MAX_FILE_SIZE_MB (one
+   * upload must fit) and well under MAX_RECEIVING_BYTES.
    */
   MAX_RECEIVING_BYTES_PER_CALLER: 60 * 1024 * 1024,
 
@@ -4031,85 +3984,36 @@ export const ANALYZE_JOB = {
   BUSY_RETRY_TOTAL_MS: 2 * 60 * 1000,
 } as const;
 
-export const REMEDIATION = {
+// ---------------------------------------------------------------------------
+// The PDF/UA check (veraPDF)
+// ---------------------------------------------------------------------------
+export const VERAPDF = {
   /**
-   * Feature flag: automatic repair of PDFs. OFF (owner's decision,
-   * 2026-12-23): this tool scores files, it does not repair them. When false,
-   * the API's repair routes answer 404 and the site neither offers nor
-   * describes a repair. The PDF/UA check (veraPDF) does not depend on it.
+   * Path to the veraPDF launcher (https://verapdf.org/), or null: then PDF
+   * reports carry no PDF/UA verdict and nothing else changes. Needs Java.
    *
-   * This line is the only switch. It used to read REMEDIATION_ENABLED from the
-   * server's environment, where a line nobody remembered kept the feature on.
-   * That variable is no longer read.
+   * Reads from env: REMEDIATION_VERAPDF_PATH. The name is from the PDF repair
+   * feature this check first belonged to (removed in v1.208.0); servers have
+   * it in /etc/environment, so it stays. Installing it: docs/runbook.md.
    *
-   * SAFE TO CHANGE: It is a decision — remediationOff.test.ts pins it. Needs a
-   * rebuild, because the web app reads it at build time
-   * (runtimeConfig.public.remediationEnabled).
+   * SAFE TO CHANGE: Yes.
    */
-  ENABLED: false as boolean,
+  PATH: (process.env.REMEDIATION_VERAPDF_PATH || null) as string | null,
 
   /**
-   * Maximum file size for PDFs submitted to remediation, in megabytes.
-   * Larger than ANALYSIS.MAX_FILE_SIZE_MB because remediation handles
-   * documents the audit may have flagged as needing structure work
-   * (annual reports, multi-section dossiers). The Juvenile fixture in the
-   * spike was 7MB / 246 pages.
-   *
-   * SAFE TO CHANGE: Yes — keep ≤ nginx client_max_body_size minus headroom.
-   * Increasing past 100MB risks JVM OOM on a 4GB droplet.
-   */
-  MAX_FILE_SIZE_MB: 50,
-
-  /**
-   * Maximum page count accepted for remediation. Pathological PDFs with
-   * thousands of pages are rejected pre-pipeline (not the audit pipeline's
-   * concern; this is specifically for the remediation worker).
-   *
-   * SAFE TO CHANGE: Yes — 500 covers all realistic ICJIA reports including
-   * the 246-page Juvenile fixture. Lower if you want faster failure.
-   */
-  MAX_PAGE_COUNT: 500,
-
-  /**
-   * Wall-clock timeout for the remediation worker, in milliseconds.
-   * The JVM child is killed if the whole pipeline takes longer than this.
-   * Typical reports finish in 0.4–2s; the 246-page Juvenile took 37s in
-   * basic mode. 5 minutes is generous and catches runaway/stuck cases.
-   *
-   * SAFE TO CHANGE: Yes — lower for stricter resource use, higher only
-   * if you regularly hit the cap on legitimate documents.
-   *
-   * Enforced (v1.27.0) as: (1) a `timeout` on every pipeline subprocess
-   * (qpdf normalize, qpdf --check, veraPDF), and (2) a master self-timer in
-   * the worker that SIGKILLs its entire process group — worker + the
-   * OpenDataLoader JVM + any qpdf child — when this budget elapses.
-   */
-  WORKER_TIMEOUT_MS: 300_000,
-
-  /**
-   * Wall-clock timeout for the optional veraPDF conformance check, in ms.
-   * Separate from WORKER_TIMEOUT_MS so the (informational, non-blocking)
-   * veraPDF JVM can be bounded more tightly than the whole pipeline. On
-   * timeout the check is recorded as unavailable and remediation proceeds.
-   *
-   * SAFE TO CHANGE: Yes — raise if legitimate large outputs time out.
-   */
-  VERAPDF_TIMEOUT_MS: 120_000,
-
-  /**
-   * Shorter wall-clock timeout for the veraPDF check on the synchronous AUDIT
-   * path (runVeraPdfOnBuffer), so an interactive audit isn't stalled by a
-   * pathological tagged PDF. The background remediation job keeps the longer
-   * VERAPDF_TIMEOUT_MS. On timeout the verdict degrades to "could not validate".
+   * Wall-clock timeout for one veraPDF pass over an uploaded document. On
+   * timeout the verdict becomes "could not validate"; the audit goes on.
    *
    * 45s since 2026-08-28 (was 30s). One PDF/UA pass over a 246-page annual
    * report measured 25.3s on an IDLE production droplet, and a real audit runs
    * it while pdfjs works alongside — so 30s was losing the verdict on exactly
    * the documents whose conformance is most worth reporting. With the passes
-   * now serialized (VERAPDF_MAX_CONCURRENT: 1) the worst-case veraPDF stretch
-   * is 45 + 45 = 90s, inside the two minutes the overlay promises.
+   * serialized (MAX_CONCURRENT: 1) the worst-case veraPDF stretch is
+   * 45 + 45 = 90s, inside the two minutes the overlay promises.
+   *
+   * SAFE TO CHANGE: Yes, within QUEUE_TIMEOUT_MS below.
    */
-  VERAPDF_AUDIT_TIMEOUT_MS: 45_000,
+  AUDIT_TIMEOUT_MS: 45_000,
 
   /**
    * Maximum veraPDF JVMs running at once across the whole process.
@@ -4130,17 +4034,17 @@ export const REMEDIATION = {
    * health endpoint could not answer either, so visitors saw "audit server
    * offline" with nothing actually down. At 1 the passes serialize: half the
    * peak memory, each pass gets the cores to itself, and the second verdict
-   * waits out the first inside VERAPDF_QUEUE_TIMEOUT_MS.
+   * waits out the first inside QUEUE_TIMEOUT_MS.
    *
    * The cost is real but small: two SIMULTANEOUS uploads now queue for the one
-   * JVM slot, and a pass that waits longer than VERAPDF_QUEUE_TIMEOUT_MS
+   * JVM slot, and a pass that waits longer than QUEUE_TIMEOUT_MS
    * degrades to an honest "Did not run" instead of failing the audit.
    *
    * SAFE TO CHANGE: Yes — but raise it only alongside MAX_CONCURRENT_ANALYSES
    * and the RAM budget, on a box with cores to spare. Pinned by
    * veraPdfJvmBudget.test.ts, which carries the measurements.
    */
-  VERAPDF_MAX_CONCURRENT: 1,
+  MAX_CONCURRENT: 1,
 
   /**
    * How long a veraPDF check waits for a concurrency slot before giving up.
@@ -4148,14 +4052,14 @@ export const REMEDIATION = {
    * simply hidden) rather than failing the audit — the check is supplementary,
    * so it must never take the whole upload down with it.
    *
-   * MUST stay comfortably above VERAPDF_AUDIT_TIMEOUT_MS: with the passes
+   * MUST stay comfortably above AUDIT_TIMEOUT_MS: with the passes
    * serialized, an audit's WCAG pass waits out its own UA pass, so a queue
    * budget below one pass's budget would drop the second verdict by
    * construction. 90s against a 45s pass. Pinned by veraPdfJvmBudget.test.ts.
    *
    * SAFE TO CHANGE: Yes.
    */
-  VERAPDF_QUEUE_TIMEOUT_MS: 90_000,
+  QUEUE_TIMEOUT_MS: 90_000,
 
   /**
    * Run veraPDF's machine-testable WCAG 2.2 validation profile alongside the
@@ -4164,7 +4068,7 @@ export const REMEDIATION = {
    * is vendored at apps/api/resources/verapdf/WCAG-2-2-Machine.xml,
    * version-matched to the installed 1.30.x engine (provenance in the README
    * beside it). Cost: a second JVM per PDF audit, bounded by the same
-   * VERAPDF_MAX_CONCURRENT slots — under saturation the WCAG check degrades
+   * MAX_CONCURRENT slots — under saturation the WCAG check degrades
    * to "Did not run" before the PDF/UA check does.
    *
    * Reads from env: VERAPDF_WCAG_ENABLED. Set to the string "false" to turn
@@ -4173,249 +4077,59 @@ export const REMEDIATION = {
    *
    * SAFE TO CHANGE: Yes — it is a kill switch; scoring never depends on it.
    */
-  VERAPDF_WCAG_ENABLED: process.env.VERAPDF_WCAG_ENABLED !== "false",
+  WCAG_ENABLED: process.env.VERAPDF_WCAG_ENABLED !== "false",
 
   /**
-   * JVM max heap size for the OpenDataLoader child process.
-   * Passed via JAVA_TOOL_OPTIONS=-Xmx<value>m. Caps memory a single
-   * remediation can consume regardless of input pathology.
+   * JVM heap limit for one veraPDF run, in megabytes.
    *
-   * SAFE TO CHANGE: Yes — raise if you see "OutOfMemoryError" in worker
-   * logs on legitimate documents. Lower to be more frugal. 768MB handled
-   * every spike fixture comfortably; 512MB is the safe lower bound.
+   * SAFE TO CHANGE: Yes — raise it if veraPDF reports OutOfMemoryError on
+   * legitimate documents.
    */
-  JVM_HEAP_MB: 768,
+  HEAP_MB: 768,
+} as const;
 
+// ---------------------------------------------------------------------------
+// The retention sweep, and what the removed PDF repair feature left behind
+// ---------------------------------------------------------------------------
+export const RETENTION = {
   /**
-   * Maximum remediation jobs a single caller can start in a rolling
-   * 24-hour window. Enforced at POST /api/remediate after the
-   * audit-gate check (v1.20.1+). Since v1.68.0 the count lives in
-   * process memory keyed by the caller's IP (used transiently, never
-   * stored anywhere), so it resets on API restart — acceptable for an
-   * abuse brake. Prevents the "thousands of automated remediations"
-   * abuse case while leaving plenty of headroom for a legitimate
-   * agency clearing a backlog of ~50 PDFs.
-   *
-   * Sizing rationale: ICJIA's typical agency fleet runs into the
-   * tens of PDFs; an unusually large day is ~50. 100 covers a 2×
-   * burst without forcing legit users to coordinate. 3000 attempted
-   * by an attacker would take 30 days at the cap — meaningful
-   * friction without breaking real workflows.
-   *
-   * SAFE TO CHANGE: Yes — raise if a real fleet workload trips it,
-   * lower if abuse surfaces.
-   */
-  MAX_JOBS_PER_DAY_PER_CALLER: 100,
-
-  /**
-   * Maximum remediation workers running at once, across ALL callers
-   * (review 2026-11-12). Each worker is a detached node process plus an
-   * OpenDataLoader JVM (-Xmx JVM_HEAP_MB) and then a veraPDF JVM; before this
-   * cap one caller could start dozens at once on a 4 GB box. Jobs over the
-   * cap wait in a queue (below) and are started as slots free up. The count
-   * is derived from the remediation_jobs rows, not process memory, so it
-   * stays right across an API restart (workers are detached and survive one).
-   *
-   * SAFE TO CHANGE: Yes — raise only with the RAM to back it
-   * (≈ JVM_HEAP_MB + ~300 MB per worker).
-   */
-  MAX_CONCURRENT_JOBS: 2,
-
-  /**
-   * Maximum jobs WAITING for a worker slot. Past this, POST /api/remediate
-   * answers 503 with Retry-After instead of queueing. Each queued job holds
-   * its uploaded PDF on disk (≤ MAX_FILE_SIZE_MB) until it runs.
+   * How often the retention sweep runs, in milliseconds
+   * (services/retentionSweep.ts lists what it deletes).
    *
    * SAFE TO CHANGE: Yes.
    */
-  MAX_QUEUED_JOBS: 10,
+  SWEEP_INTERVAL_MS: 5 * 60_000,
 
   /**
-   * How long a job may wait in the queue before the sweep fails it and
-   * deletes its uploaded file, in milliseconds. Keep
-   * MAX_QUEUE_WAIT_MS + the 10-minute stuck-worker window + CLEANUP_INTERVAL_MS
-   * under OUTPUT_TTL_MS: no document bytes may outlive that published bound.
+   * How long the row of an old repair job is kept, in days. The feature was
+   * switched off in v1.203.0 and removed in v1.208.0 (owner's decision,
+   * 2026-12-23), so no new rows are written. The limits stay as published in
+   * the data-retention policy, § 7.
    *
-   * SAFE TO CHANGE: Yes, within the constraint above.
+   * DO NOT CHANGE without changing the policy.
    */
-  MAX_QUEUE_WAIT_MS: 10 * 60_000,
+  OLD_REPAIR_JOB_DAYS: 30,
 
   /**
-   * Maximum remediation jobs ONE caller may have queued or running at the
-   * same time. Without it a single caller with a dozen slow PDFs takes both
-   * worker slots and the whole queue, and everyone else gets 503. Over the
-   * limit the caller gets 429 and is told to wait for one to finish. Counted
-   * in process memory by the same per-caller key the rate limiters use (IPv6
-   * by /64) — never written to the database — and released when a job
-   * reaches a terminal state.
+   * How long the event rows of old repairs are kept, in days: which step ran
+   * when, and that each file was deleted. No document content.
    *
-   * SAFE TO CHANGE: Yes. Keep ≤ MAX_CONCURRENT_JOBS + MAX_QUEUED_JOBS.
+   * DO NOT CHANGE without changing the policy.
    */
-  MAX_ACTIVE_JOBS_PER_CALLER: 2,
+  OLD_REPAIR_EVENT_DAYS: 7 * 365,
 
   /**
-   * The "you must audit this PDF before remediating it" window, in
-   * milliseconds. Enforced at POST /api/remediate (v1.20.1+) by
-   * looking for a recent audit_log row matching the same content_hash
-   * regardless of caller (v1.68.0: the gate is content-bound; no caller
-   * identity exists). Any audit path counts: browser upload via
-   * /api/analyze, URL audit via /api/analyze-url or /api/audit-url,
-   * fleet bulk via /api/bulk-from-inventory. 60 minutes is the
-   * sweet spot — long enough for a slow user to read results before
-   * clicking remediate; short enough that direct curl-bypass
-   * attempts need to re-audit each time.
+   * Where the repair feature kept its files, relative to apps/api/. The sweep
+   * deletes any job folder still there. Beside the database when DB_PATH is
+   * set, so a test run never touches a live server's folder.
    *
-   * SAFE TO CHANGE: Yes — longer is friendlier to natural workflow;
-   * shorter is tighter against abuse. 60 min is conservative.
+   * DO NOT CHANGE: it is where the old files are.
    */
-  AUDIT_REQUIRED_WINDOW_MS: 60 * 60_000,
-
-  /**
-   * How long the remediated output PDF lives on disk after the job
-   * completes successfully, in milliseconds. Cleanup deletes the file
-   * when this TTL expires, even if the user never downloads. First
-   * successful download also deletes the file regardless of TTL.
-   *
-   * SAFE TO CHANGE: Yes — shorter is better for privacy; longer if users
-   * complain about lost downloads. 30 minutes is the privacy-vs-UX
-   * default.
-   */
-  OUTPUT_TTL_MS: 30 * 60_000,
-
-  /**
-   * How long the `remediation_jobs` row is kept after job completion,
-   * in days. The row never contains PDF content — only metadata — so
-   * retention is cheap. Used for short-term operational visibility
-   * ("my recent remediations").
-   *
-   * SAFE TO CHANGE: Yes — independent of EVENT_LOG_RETENTION_DAYS below.
-   */
-  JOB_ROW_RETENTION_DAYS: 30,
-
-  /**
-   * How long lifecycle audit events are kept, in days. These rows are
-   * the auditor-facing record: timestamps for every step of the
-   * pipeline including post-deletion fs.stat verification. They contain
-   * no PDF content, so long retention is safe.
-   *
-   * SAFE TO CHANGE: Yes — matches your agency's records-retention
-   * policy. 7 years (~2555 days) is a common default for state-agency
-   * compliance.
-   */
-  EVENT_LOG_RETENTION_DAYS: 7 * 365,
-
-  /**
-   * How often the cleanup sweep runs, in milliseconds. The sweep:
-   *  1. Deletes output files past OUTPUT_TTL_MS.
-   *  2. Marks jobs stuck in `running` >10 min as failed.
-   *  3. Removes orphan files (no matching DB row).
-   *  4. Purges `remediation_jobs` rows past JOB_ROW_RETENTION_DAYS.
-   *  5. Purges `remediation_events` rows past EVENT_LOG_RETENTION_DAYS.
-   *
-   * SAFE TO CHANGE: Yes — shorter means more frequent disk hygiene at
-   * the cost of CPU. 5 minutes is a reasonable default.
-   */
-  CLEANUP_INTERVAL_MS: 5 * 60_000,
-
-  /**
-   * Largest file any step of a remediation job may write, in megabytes
-   * (red/blue review 2026-11-30). qpdf is held to it by the operating system
-   * while it writes; OpenDataLoader's output is checked the moment it
-   * exists. A 1 MB upload built from compressed object streams used to
-   * normalize to a 1 GB file, and a 50 MB one would have filled the disk.
-   *
-   * SAFE TO CHANGE: Yes — keep it several times MAX_FILE_SIZE_MB: turning
-   * off object streams legitimately makes a PDF larger.
-   */
-  MAX_WORKING_FILE_MB: 400,
-
-  /**
-   * V8 heap limit for the remediation worker process itself (the Node
-   * process, not the Java tools it starts), in megabytes.
-   *
-   * SAFE TO CHANGE: Yes.
-   */
-  WORKER_HEAP_MB: 512,
-
-  /**
-   * How often the service checks for a repaired PDF that has reached
-   * OUTPUT_TTL_MS, in milliseconds — a small check of its own, separate from
-   * the full sweep above (data-retention review 2026-11-30).
-   *
-   * The full sweep used to be the only thing that enforced the limit, so a
-   * file could stay on disk for OUTPUT_TTL_MS plus up to one whole
-   * CLEANUP_INTERVAL_MS — 35 minutes against a published 30. Each check now
-   * deletes every output due to expire before the NEXT check, so a file is
-   * deleted at its limit or up to this long before it, never after.
-   *
-   * SAFE TO CHANGE: Yes — shorter is more exact at the cost of one small
-   * indexed query per check; the download window is shorter than
-   * OUTPUT_TTL_MS by at most this much.
-   */
-  EXPIRY_CHECK_INTERVAL_MS: 30_000,
-
-  /**
-   * Storage location for output PDFs (resolved relative to apps/api/).
-   * Each job's output lives at `${OUTPUT_DIR}/<jobId>.pdf`; the worker's
-   * scratch dir is `${OUTPUT_DIR}/<jobId>/work/` and is removed at the
-   * end of the job.
-   *
-   * SAFE TO CHANGE: Yes — but make sure the path is gitignored, has 0700
-   * mode in production, and has enough free disk for your throughput.
-   */
-  //
-  // Beside the DATABASE when DB_PATH is set (2026-12-04). The test suite gives
-  // each run a database of its own through DB_PATH, but the output folder was
-  // fixed, relative to the working directory — so a test run beside a live
-  // development server swept the live server's job folders as "orphans" (a
-  // review lost a repaired file that way, twelve minutes into its thirty).
-  // Production sets no DB_PATH, so nothing moves there.
-  OUTPUT_DIR:
+  OLD_REPAIR_DIR:
     process.env.REMEDIATION_OUTPUT_DIR ||
     (process.env.DB_PATH && /[\\/]/.test(process.env.DB_PATH)
       ? `${process.env.DB_PATH.replace(/[\\/][^\\/]*$/, "")}/remediation`
       : "./data/remediation"),
-
-  /**
-   * Optional explicit path to the Java binary. If null, the worker uses
-   * `java` from PATH. Set this on macOS dev boxes where brew's openjdk
-   * isn't symlinked into /usr/bin (e.g., "/opt/homebrew/opt/openjdk@17/bin/java").
-   * On Ubuntu/DigitalOcean with `apt install openjdk-17-jre-headless`,
-   * leave null — `java` is already on PATH.
-   *
-   * Reads from env: REMEDIATION_JAVA_PATH overrides this. For macOS
-   * local dev:
-   *   REMEDIATION_JAVA_PATH=/opt/homebrew/opt/openjdk@17/bin/java
-   *
-   * SAFE TO CHANGE: Yes.
-   */
-  JAVA_PATH: (process.env.REMEDIATION_JAVA_PATH || null) as string | null,
-
-  /**
-   * Optional path to the veraPDF CLI binary. veraPDF
-   * (https://verapdf.org/) is the open-source PDF/UA-1 / PDF/UA-2
-   * validator maintained by the PDF Association + Dual Lab. When set,
-   * the worker runs `verapdf --flavour ua1 --format json <output>` on
-   * the remediated PDF and records the verdict in remediation_jobs +
-   * remediation_events. The UI surfaces the result in the
-   * compliance-disclaimer card on the result page.
-   *
-   * On Ubuntu/DigitalOcean: install from
-   *   https://software.verapdf.org/rel/verapdf-installer.zip
-   * (Unzip, run ./verapdf-install verapdf-auto-install.xml,
-   *  set VERAPDF_PATH to the installed `verapdf` shell script.)
-   *
-   * On macOS: brew has no veraPDF formula; download the same installer
-   * and run it. Typical path:
-   *   /Applications/verapdf/verapdf
-   *
-   * Reads from env: REMEDIATION_VERAPDF_PATH. If null/missing, the
-   * worker skips veraPDF (event recorded as 'verapdf_unavailable')
-   * and the UI shows a "veraPDF not run" notice.
-   *
-   * SAFE TO CHANGE: Yes.
-   */
-  VERAPDF_PATH: (process.env.REMEDIATION_VERAPDF_PATH || null) as string | null,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -4468,17 +4182,16 @@ export const TEMP_FILES = {
    *
    * SAFE TO CHANGE: Yes — but keep it well above the longest time a tool may
    * legitimately hold a copy (ANALYSIS.QPDF_TIMEOUT_MS and
-   * REMEDIATION.VERAPDF_QUEUE_TIMEOUT_MS + VERAPDF_AUDIT_TIMEOUT_MS), or the
+   * VERAPDF.QUEUE_TIMEOUT_MS + VERAPDF.AUDIT_TIMEOUT_MS), or the
    * sweep could delete a file that is still being read.
    */
   MAX_AGE_MS: 15 * 60_000,
 
   /**
    * At startup, temp copies older than this are deleted at once, in
-   * milliseconds. Not zero on purpose: remediation workers are separate
-   * processes that survive an API restart and use the same directory, so a
-   * copy written in the last few seconds may belong to one that is still
-   * running. Anything that young and abandoned is removed by the sweep once
+   * milliseconds. Not zero on purpose: an analysis process may outlive a
+   * killed API by a moment and uses the same directory, so a copy written in
+   * the last few seconds may still be in use. Anything that young and abandoned is removed by the sweep once
    * it passes MAX_AGE_MS.
    *
    * SAFE TO CHANGE: Yes. Keep it above a few seconds.

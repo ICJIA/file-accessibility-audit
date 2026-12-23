@@ -36,8 +36,8 @@
       >
         <table class="w-full text-sm">
           <caption class="sr-only">
-            The uploaded document and its remediation intermediates: where each briefly exists,
-            maximum retention, and whether it's configurable
+            The uploaded document: where it briefly exists, maximum retention, and whether it's
+            configurable
           </caption>
           <thead>
             <tr class="text-left text-[var(--text-muted)] border-b border-[var(--border)] text-xs">
@@ -48,7 +48,7 @@
             </tr>
           </thead>
           <tbody class="text-[var(--text-secondary)] text-xs">
-            <tr class="border-b border-[var(--border)]/40">
+            <tr>
               <td class="px-4 py-3 font-medium">
                 Uploaded document (audit) — PDF, Word, PowerPoint, or Excel
               </td>
@@ -66,57 +66,6 @@
                 >
               </td>
               <td class="px-4 py-3">No</td>
-            </tr>
-            <tr class="border-b border-[var(--border)]/40">
-              <td class="px-4 py-3 font-medium">Uploaded PDF (remediation input)</td>
-              <td class="px-4 py-3">
-                <code class="font-mono">data/remediation/&lt;jobId&gt;/work/input.pdf</code>
-              </td>
-              <td class="px-4 py-3">
-                <span
-                  class="inline-block whitespace-nowrap rounded-full border border-emerald-700/50 bg-emerald-950/40 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-300"
-                  >Seconds</span
-                >
-                <span class="block mt-1 text-[var(--text-muted)]"
-                  >Deleted after qpdf normalize stage</span
-                >
-              </td>
-              <td class="px-4 py-3">No</td>
-            </tr>
-            <tr class="border-b border-[var(--border)]/40">
-              <td class="px-4 py-3 font-medium">Normalized intermediate PDF</td>
-              <td class="px-4 py-3">
-                <code class="font-mono">data/remediation/&lt;jobId&gt;/work/normalized.pdf</code>
-              </td>
-              <td class="px-4 py-3">
-                <span
-                  class="inline-block whitespace-nowrap rounded-full border border-emerald-700/50 bg-emerald-950/40 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-300"
-                  >Seconds</span
-                >
-                <span class="block mt-1 text-[var(--text-muted)]"
-                  >Deleted after OpenDataLoader tag stage</span
-                >
-              </td>
-              <td class="px-4 py-3">No</td>
-            </tr>
-            <tr>
-              <td class="px-4 py-3 font-medium">Remediated tagged PDF (output)</td>
-              <td class="px-4 py-3">
-                <code class="font-mono">data/remediation/&lt;jobId&gt;/output.pdf</code>
-              </td>
-              <td class="px-4 py-3">
-                <span
-                  class="inline-block whitespace-nowrap rounded-full border border-emerald-700/50 bg-emerald-950/40 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-300"
-                  >≤ 30 min</span
-                >
-                <span class="block mt-1 text-[var(--text-muted)]"
-                  >First completed download OR 30 minutes (whichever first)</span
-                >
-              </td>
-              <td class="px-4 py-3">
-                Yes —
-                <code class="font-mono">REMEDIATION.OUTPUT_TTL_MS</code>
-              </td>
             </tr>
           </tbody>
         </table>
@@ -138,8 +87,8 @@
       >
         <table class="w-full text-sm">
           <caption class="sr-only">
-            The service's own records about audits and remediations: where each is stored, maximum
-            retention, and whether it's configurable
+            The service's own records: where each is stored, maximum retention, and whether it's
+            configurable
           </caption>
           <thead>
             <tr class="text-left text-[var(--text-muted)] border-b border-[var(--border)] text-xs">
@@ -151,7 +100,9 @@
           </thead>
           <tbody class="text-[var(--text-secondary)] text-xs">
             <tr class="border-b border-[var(--border)]/40">
-              <td class="px-4 py-3 font-medium">Remediation job row (metadata only)</td>
+              <td class="px-4 py-3 font-medium">
+                Row of an earlier PDF repair (none are added since 2026-12-23)
+              </td>
               <td class="px-4 py-3">
                 SQLite,
                 <code class="font-mono">remediation_jobs</code> table
@@ -165,11 +116,13 @@
               </td>
               <td class="px-4 py-3">
                 Yes —
-                <code class="font-mono">REMEDIATION.JOB_ROW_RETENTION_DAYS</code>
+                <code class="font-mono">RETENTION.OLD_REPAIR_JOB_DAYS</code>
               </td>
             </tr>
             <tr class="border-b border-[var(--border)]/40">
-              <td class="px-4 py-3 font-medium">Lifecycle events (audit trail)</td>
+              <td class="px-4 py-3 font-medium">
+                Steps of an earlier PDF repair (none are added since 2026-12-23)
+              </td>
               <td class="px-4 py-3">
                 SQLite,
                 <code class="font-mono">remediation_events</code> table
@@ -183,7 +136,7 @@
               </td>
               <td class="px-4 py-3">
                 Yes —
-                <code class="font-mono">REMEDIATION.EVENT_LOG_RETENTION_DAYS</code>
+                <code class="font-mono">RETENTION.OLD_REPAIR_EVENT_DAYS</code>
                 <span class="block mt-1 text-[var(--text-muted)]"
                   >The file's name is taken out of a repair's first event when the job's own row is
                   deleted (30 days), since tool v1.192.0. Before that the name stayed in the event
@@ -455,10 +408,9 @@
                 Whole-server disk backups (DigitalOcean — outside this application). The hosting
                 provider's backup feature copies the server's entire disk. That disk holds this
                 database, its snapshots and the log files listed above — so the same metadata, and
-                never a document that has already been deleted. A PDF's working copy, or a repair's
-                files, that exist at the moment such a backup runs can be in it. Listed here since
-                2026-11-30; earlier versions of this policy described only the application's own
-                snapshots
+                never a document that has already been deleted. A PDF's working copy that exists at
+                the moment such a backup runs can be in it. Listed here since 2026-11-30; earlier
+                versions of this policy described only the application's own snapshots
               </td>
               <td class="px-4 py-3">
                 DigitalOcean's backup storage, inside ICJIA's own DigitalOcean account — the same
@@ -547,21 +499,19 @@
     </p>
     <p class="text-sm text-[var(--text-secondary)] mt-3 leading-relaxed">
       A <strong>periodic cleanup sweep</strong> runs every 5 minutes within the API process and on
-      every API startup — regardless of whether the optional remediation feature is enabled (tool
-      v1.51.0+). It performs nine tasks idempotently: expire outputs past
-      <code class="text-xs font-mono">expires_at</code>; mark stuck jobs as failed; remove orphan
-      directories; purge old <code class="text-xs font-mono">remediation_jobs</code> rows; purge old
-      <code class="text-xs font-mono">remediation_events</code> rows; purge
+      every API startup (tool v1.51.0+). It performs ten tasks, and a failure in one does not stop
+      the others: delete any folder left by an old repair job; delete old
+      <code class="text-xs font-mono">remediation_jobs</code> rows; take the file name out of the
+      events of a job whose row is gone; delete old
+      <code class="text-xs font-mono">remediation_events</code> rows; delete
       <code class="text-xs font-mono">audit_log</code> rows past their 365-day retention (the
-      database adds each one to the all-time totals as it goes); delete
-      <code class="text-xs font-mono">shared_reports</code> rows roughly 30 days after their link
-      expires; and write the previous day's activity file, deleting activity files past the same
-      365-day window, and delete application error-log files past their 30-day window (tool
-      v1.88.0+); and delete leftover temp copies of documents, and leftover browser profile folders,
-      older than 15 minutes (tool v1.176.0; this list said &ldquo;eight tasks&rdquo; and omitted it
-      until 2026-11-30). Separately, a smaller check runs every 30 seconds for one purpose: to
-      delete a repaired PDF at its 30-minute limit (tool v1.184.0). Source:
-      <code class="text-xs font-mono">apps/api/src/services/remediationCleanup.ts</code>.
+      database adds each one to the all-time totals as it goes); delete saved reports that newer
+      ones have replaced, and <code class="text-xs font-mono">shared_reports</code> rows roughly 30
+      days after their link expires; write the previous day's activity file, and delete activity
+      files past the same 365-day window; delete application error-log files past their 30-day
+      window (tool v1.88.0+); and delete leftover temp copies of documents, and leftover browser
+      profile folders, older than 15 minutes (tool v1.176.0). Source:
+      <code class="text-xs font-mono">apps/api/src/services/retentionSweep.ts</code>.
     </p>
     <p class="text-sm text-[var(--text-secondary)] mt-3 leading-relaxed">
       <strong>Backups interact with retention honestly:</strong> only the 5 newest nightly snapshots

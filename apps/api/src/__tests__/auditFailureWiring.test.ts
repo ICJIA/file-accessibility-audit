@@ -58,7 +58,6 @@ function mockCommon(privileged: boolean) {
     recordRejectedUpload: vi.fn(),
     sanitizeStoredFilename: (s: string) => s,
     sha256Hex: vi.fn(() => "hash"),
-    hasRecentAudit: vi.fn(() => false),
   }));
   vi.doMock("../middleware/rateLimiter.js", () => ({
     // The analysis line's caller (2026-12-04): what the real helper returns.

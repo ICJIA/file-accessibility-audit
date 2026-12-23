@@ -6,6 +6,15 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.41 · 2026-12-23</strong> — The PDF repair, switched off since tool v1.203.0, is
+        now removed from the software. § 3 no longer describes how it worked; it says what is still
+        kept from it. The records of earlier repairs keep their limits: 30 days for a job&rsquo;s
+        row and 7 years for its list of steps (§ 7). No repaired file is kept: the limit was 30
+        minutes, and the cleanup sweep deletes any job folder still on the server. §§ 1, 4 to 9 and
+        11 to 13 are shortened to match. Nothing is kept longer and nothing new is collected. Tool
+        v1.208.0.
+      </li>
+      <li>
         <strong>v1.40 · 2026-12-23</strong> — For a few PDFs, those whose text is in another
         alphabet than the language they declare, the check makes two more short-lived temp copies (§
         2). They are private and are deleted within the same request, like the first. Nothing is

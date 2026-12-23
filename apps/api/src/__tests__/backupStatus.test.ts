@@ -176,7 +176,6 @@ describe("status payload backup section", () => {
       probes,
       version: "test",
       startedAtMs: NOW - 60_000,
-      remediationEnabled: false,
       backupStatusFile,
       diskPath: ".",
     }).getStatus();

@@ -28,7 +28,7 @@ import os from "node:os";
 import { access, constants } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEPLOY, REMEDIATION, STATUS } from "#config";
+import { DEPLOY, STATUS, VERAPDF } from "#config";
 import { GRADE_THRESHOLDS, formatBytes } from "@file-audit/shared";
 import { QPDF_BIN } from "./qpdfService.js";
 import { defaultDataDir } from "./dataDir.js";
@@ -238,10 +238,6 @@ export interface StatusPayload {
    *  zone of the people who read this page. Null when there is no audit yet,
    *  or when Node lacks full ICU (the UTC field is always present). */
   last_audit_at_chicago: string | null;
-  remediation: {
-    enabled: boolean;
-    jobs_24h: { complete: number; failed: number };
-  };
   /** Last successful database backup, read from the status file the backup
    *  job writes only after a snapshot passes its integrity check. Since
    *  v1.52.0, "stale" joins the `degraded` list (a dead nightly job should
@@ -378,7 +374,6 @@ export interface StatusDeps {
   version: string;
   /** ms epoch at which the API process started. */
   startedAtMs: number;
-  remediationEnabled: boolean;
   /** Path of the backup job's last-backup.json. Injected (like the clock and
    *  DB) so tests point it at fixtures; production uses
    *  defaultBackupStatusFile(). */
@@ -837,25 +832,6 @@ function lastAuditAt(db: StatusDb): string | null {
   return sqliteUtcToIso(row?.t);
 }
 
-/** remediation_jobs.created_at is an INTEGER ms epoch — NOT the UTC datetime
- *  string audit_log uses. Comparing it with datetime() would match nothing. */
-function remediationJobs24h(db: StatusDb, nowMs: number): { complete: number; failed: number } {
-  const out = { complete: 0, failed: 0 };
-  const rows = db
-    .prepare(
-      `SELECT status, COUNT(*) AS n FROM remediation_jobs
-        WHERE created_at > ?
-        GROUP BY status`,
-    )
-    .all(nowMs - DAY_MS);
-  for (const raw of rows) {
-    const row = raw as { status?: string; n?: number };
-    if (row.status === "complete") out.complete = row.n ?? 0;
-    else if (row.status === "failed") out.failed = row.n ?? 0;
-  }
-  return out;
-}
-
 export interface AggregateSnapshot {
   database: "ok" | "down";
   documents_audited: DocumentCounts;
@@ -864,7 +840,6 @@ export interface AggregateSnapshot {
   privileged_audits: PrivilegedCounts;
   documents_rejected: RejectedCounts;
   last_audit_at: string | null;
-  remediation_jobs_24h: { complete: number; failed: number };
 }
 
 /** All database-derived figures, in one place so the caller caches one object.
@@ -921,7 +896,6 @@ export function collectAggregates(db: StatusDb, nowMs: number): AggregateSnapsho
         ),
       },
       last_audit_at: lastAuditAt(db),
-      remediation_jobs_24h: remediationJobs24h(db, nowMs),
     };
   } catch (err) {
     console.error("[status] aggregate query failed:", err);
@@ -948,7 +922,6 @@ export function collectAggregates(db: StatusDb, nowMs: number): AggregateSnapsho
         by_format_total: emptyRejectedFormatCounts(),
       },
       last_audit_at: null,
-      remediation_jobs_24h: { complete: 0, failed: 0 },
     };
   }
 }
@@ -1040,8 +1013,8 @@ export const defaultProbes: EngineProbes = {
   async verapdf() {
     // "Not configured" is a distinct state from "broken": veraPDF is
     // optional, and an unset path is a deployment choice, not a fault.
-    if (!REMEDIATION.VERAPDF_PATH) return { ok: false, reason: "not_configured" };
-    const out = await probeVersion(REMEDIATION.VERAPDF_PATH);
+    if (!VERAPDF.PATH) return { ok: false, reason: "not_configured" };
+    const out = await probeVersion(VERAPDF.PATH);
     return { ok: true, version: extractVersion(out) };
   },
 
@@ -1340,10 +1313,6 @@ export function createStatusService(deps: StatusDeps) {
       // UTC value above. Date.parse of an ISO string with an explicit Z is
       // zone-unambiguous, so this is a pure re-rendering of the same instant.
       last_audit_at_chicago: agg.last_audit_at ? chicagoTime(Date.parse(agg.last_audit_at)) : null,
-      remediation: {
-        enabled: deps.remediationEnabled,
-        jobs_24h: agg.remediation_jobs_24h,
-      },
       backup,
       privileged_tier: privilegedTier,
       privileged_window: privilegedWindow,

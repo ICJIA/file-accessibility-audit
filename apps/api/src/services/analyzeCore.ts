@@ -14,7 +14,7 @@ import type { AnalysisResult, PdfjsProgress, SlotCaller } from "@file-audit/anal
 import { analyzeDocument, detectFileType, detectLegacyFormat } from "./analyzer.js";
 import { AUDIT_TIMEOUT_MESSAGE, unsupportedFormatMessage } from "@file-audit/shared";
 import { runVeraPdfChecksOnBuffer } from "./veraPdfBuffer.js";
-import { REMEDIATION } from "#config";
+import { VERAPDF } from "#config";
 import {
   recordAudit,
   recordAuditFailure,
@@ -81,7 +81,7 @@ export async function performAudit(
     analysis,
     detectedType === "pdf"
       ? runVeraPdfChecksOnBuffer(buffer, {
-          wcag: REMEDIATION.VERAPDF_WCAG_ENABLED,
+          wcag: VERAPDF.WCAG_ENABLED,
           onUa: (s) => onStep?.("veraPdfUa", s),
           onWcag: (s) => onStep?.("veraPdfWcag", s),
           signal: veraAbort.signal,
@@ -101,7 +101,7 @@ export async function performAudit(
   }
 
   // Always record the audit — audit_log is the canonical "this content has
-  // been audited" metadata consulted by /api/remediate's audit-gate. The row
+  // been audited" record. The row
   // is about the event only: file name, score, grade, content hash. No
   // identity (v1.68.0).
   recordAudit({
@@ -146,8 +146,7 @@ export interface MapAnalyzeContext {
   failureName?: string;
   /**
    * false = record no audit_log row at all: the caller keeps its own records
-   * (bulk-from-inventory), or the failure is not an audit (the remediation
-   * preflight). Default true.
+   * (bulk-from-inventory). Default true.
    */
   record?: boolean;
 }
@@ -158,8 +157,8 @@ export interface MapAnalyzeContext {
  * rejected-upload rows, exactly as the synchronous route always has.
  *
  * EVERY analysis path maps through here: the upload routes (/analyze,
- * /analyze-job), the URL routes (/analyze-url, /audit-url), each entry of
- * /bulk-from-inventory, and the /remediate preflight. The URL routes used to
+ * /analyze-job), the URL routes (/analyze-url, /audit-url), and each entry of
+ * /bulk-from-inventory. The URL routes used to
  * keep their own copies of this chain, which had no password-protected and
  * no unreadable branch — so the same encrypted PDF answered 422 as an upload
  * and 500 by URL.

@@ -95,12 +95,6 @@ const wcag = useWcag();
 //
 // Big and unmissable on purpose: the small right-aligned view toggle taught us
 // that a control non-technical readers need cannot be a hint.
-// withDefaults, not a bare optional: Vue casts an ABSENT Boolean prop to
-// false, so `includeBestPractices === false` would have been true on every
-// page that does not pass it — the shared report's printout lost its best
-// practices while the remediation page (which passes false) looked fine.
-// Caught by printablePlan.test "renders when best practices are the only
-// thing left to print".
 const props = withDefaults(
   defineProps<{
     result: {
@@ -134,25 +128,12 @@ const props = withDefaults(
        *  steps. Absent on OOXML reports and old stored PDFs. */
       pdfMetadata?: { creator?: string | null } | null;
     } | null;
-    /** Overrides for the remediation page, which is printing a different thing:
-     *  what is STILL wrong after the automatic fixes ran. */
-    heading?: string;
-    intro?: string;
-    /** Print the source URL in the header. Off for remediation: that job page
-     *  expires, and it is not somewhere the reader should return to — the file
-     *  has already been remediated, and the page cannot show the original
-     *  audit either. A dead link on a printout is worse than no link. */
-    showUrl?: boolean;
     /** The shared row's createdAt on /report/[id]; absent for a live analysis. */
     analyzedAt?: string | null;
-    /** The remediation page prints "What still needs fixing" — a best-practice
-     *  row reading "Already done" under that heading would read as an unfixed
-     *  defect, so it opts out. Default true. */
-    includeBestPractices?: boolean;
   }>(),
   // Every optional prop needs an explicit default once withDefaults is in
   // play, or vue/require-default-prop warns on the ones that lack one.
-  { includeBestPractices: true, heading: undefined, intro: undefined, analyzedAt: undefined },
+  { analyzedAt: undefined },
 );
 
 const categories = computed(() => props.result?.categories ?? []);
@@ -183,9 +164,7 @@ const beyond21 = computed(() => beyondWcag21(props.result?.conformance));
 // page-audit row, a null result, or a forged stored report all resolve to
 // an empty list) — see bestPractices/types.ts's own doctrine comment.
 const bestPractices = computed(() =>
-  props.includeBestPractices === false
-    ? []
-    : evaluateBestPractices(props.result, undefined, { analyzedAt: props.analyzedAt }),
+  evaluateBestPractices(props.result, undefined, { analyzedAt: props.analyzedAt }),
 );
 
 // A document whose only remaining items are best practices must still
@@ -212,8 +191,7 @@ function openChecklist(): void {
       manualChecks: checks.value,
       notAssessed: notAssessed.value,
       beyond21: beyond21.value,
-      reportUrl:
-        props.showUrl !== false && typeof window !== "undefined" ? window.location.href : null,
+      reportUrl: typeof window !== "undefined" ? window.location.href : null,
     }),
   );
 }
@@ -277,17 +255,13 @@ function openPlan(): void {
       steps: steps.value,
       emptyPlanText: pubStatus.value.mayClaimPass ? null : emptyPlanSentence(pubStatus.value),
       bestPractices: bestPractices.value,
-      bestPracticeBacklog:
-        props.includeBestPractices === false
-          ? undefined
-          : bestPracticeBacklog(props.result, undefined, { analyzedAt: props.analyzedAt }),
+      bestPracticeBacklog: bestPracticeBacklog(props.result, undefined, {
+        analyzedAt: props.analyzedAt,
+      }),
       manualChecks: checks.value,
       notAssessed: notAssessed.value,
       beyond21: beyond21.value,
-      reportUrl:
-        props.showUrl !== false && typeof window !== "undefined" ? window.location.href : null,
-      heading: props.heading,
-      intro: props.intro,
+      reportUrl: typeof window !== "undefined" ? window.location.href : null,
       // Real links to the W3C rules: clickable in the tab, and the print
       // stylesheet writes each address out in full for typing from paper.
       understandingUrl: wcag.understandingUrl,

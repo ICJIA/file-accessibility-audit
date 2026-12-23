@@ -23,7 +23,7 @@ import { ANALYSIS } from "#config";
 
 // The child-process entry point, resolved once. Spawned as
 // `node --import tsx ooxmlWorker.ts` — the same launch the API itself uses
-// (see routes/remediate.ts's WORKER_PATH), so tsx's `.js`→`.ts` resolution
+// (as pdfRunner.ts does), so tsx's `.js`→`.ts` resolution
 // and the `#config` alias work in the child (they do NOT in a worker_thread —
 // see ooxmlWorker.ts's header for why this is a child_process, not a Worker).
 const WORKER_PATH = fileURLToPath(new URL("./ooxmlWorker.ts", import.meta.url));
@@ -80,7 +80,7 @@ export interface OoxmlRunResult<T extends OoxmlType = OoxmlType> {
  * Run analyzeDocx/Pptx/Xlsx + the matching scorer inside a dedicated,
  * per-request child process, enforcing `timeoutMs` by SIGKILLing the child —
  * not merely abandoning it — when it fires first. OOXML analysis spawns no
- * further subprocesses (unlike remediation's JVM), so a plain
+ * further subprocesses (unlike the PDF worker's qpdf), so a plain
  * `child.kill('SIGKILL')` on the pid is sufficient; no process-group kill is
  * needed.
  *
@@ -136,7 +136,7 @@ export function runOoxmlInWorker<T extends OoxmlType>(
         // fd3 IPC channel with advanced (structured-clone) serialization so
         // the Buffer moves efficiently and arrives as a Buffer (no base64).
         // stdin ignored; stdout/stderr inherited so any child diagnostics
-        // surface in the parent's logs, matching the remediation worker.
+        // surface in the parent's logs, matching the PDF worker.
         stdio: ["ignore", "inherit", "inherit", "ipc"],
         serialization: "advanced",
         // Denylisted copy of the parent's env (see childSpawnEnv.ts): this

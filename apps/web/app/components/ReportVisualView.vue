@@ -199,12 +199,6 @@
       </div>
     </div>
 
-    <!-- The host's next-step panel (on the results page, the optional
-         automatic repair). Full width: it holds a form. -->
-    <div v-if="hasCategories && $slots.cta" class="mb-12 @5xl:mb-20">
-      <slot name="cta" />
-    </div>
-
     <!-- 4 · What a person still has to do: one section, set apart in amber.
          The manual checks beside the explanation of why they exist. -->
     <div

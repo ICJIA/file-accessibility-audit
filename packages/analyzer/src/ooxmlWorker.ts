@@ -22,8 +22,7 @@
  * limitation (nodejs/node#47747, privatenumber/tsx#354). A child process
  * launched the same way the API itself is (`node --import tsx <file>`) is a
  * fresh "main thread" from tsx's perspective, so the whole module graph
- * resolves normally. This mirrors the existing remediation worker
- * (routes/remediate.ts spawns `node --import tsx jobs/remediate.ts`).
+ * resolves normally.
  *
  * Transport contract with ooxmlRunner.ts (the parent side): the parent
  * spawns this file with `serialization:'advanced'` IPC (structured clone,

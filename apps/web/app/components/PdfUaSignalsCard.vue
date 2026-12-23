@@ -159,8 +159,8 @@ const props = defineProps<{
   signals: PdfUaSignals;
   /**
    * Scoring categories, used only to warn that PDF/UA-1 signals are not a WCAG
-   * pass while Critical issues remain. Optional: the remediation page reuses
-   * this card with no categories, and the caveat simply doesn't render there.
+   * pass while Critical issues remain. Optional: without them the caveat
+   * simply doesn't render.
    */
   categories?: Array<{ severity?: string | null }>;
 }>();

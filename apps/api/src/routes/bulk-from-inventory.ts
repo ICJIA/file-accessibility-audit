@@ -583,8 +583,7 @@ router.post(
               engineVersion(),
             );
 
-          // Canonical audit-log write so each bulk-audited entry
-          // counts for the remediation gate (v1.20.1+). Metadata only.
+          // Canonical audit-log write, one row per entry. Metadata only.
           recordAudit({
             eventType: "bulk-from-inventory",
             privileged,

@@ -3,7 +3,6 @@ import {
   ANALYTICS,
   BRANDING,
   DEPLOY,
-  REMEDIATION,
   WCAG,
   ANNOUNCEMENTS,
   BATCH,
@@ -188,9 +187,8 @@ export default defineNuxtConfig({
       // in script-src + connect-src (server/utils/csp.ts) — both read the
       // same constant, so the snippet and the policy cannot drift apart.
       // script.MANUAL.js: pageviews are sent by plugins/plausible.client.ts
-      // with normalized, path-only URLs — /remediate/<jobId> and
-      // /report/<id> report as their base routes, and query strings (the
-      // remediation download token) never leave the page.
+      // with normalized, path-only URLs — /report/<id> reports as its base
+      // route, and query strings never leave the page.
       script: ANALYTICS.PLAUSIBLE_HOST
         ? [
             {
@@ -218,7 +216,6 @@ export default defineNuxtConfig({
       faqsUrl: BRANDING.FAQS_URL,
       githubUrl: BRANDING.GITHUB_URL,
       appVersion: version,
-      remediationEnabled: REMEDIATION.ENABLED,
       docxEnabled: DOCX.ENABLED,
       pptxEnabled: PPTX.ENABLED,
       xlsxEnabled: XLSX.ENABLED,
@@ -247,13 +244,11 @@ export default defineNuxtConfig({
     "/publist": {
       headers: { "X-Robots-Tag": "noindex, nofollow" },
     },
-    // These three addresses are keys: the repair page's carries the job's
-    // token (?t=) and a report is reachable only by its unlisted link. The
+    // These two addresses are keys: a report is reachable only by its unlisted link. The
     // browser is told to send no referrer at all from them, so a link
     // followed from the page (or opened in a new tab) never passes the
     // address on (review 2026-12). Set here, not only for production, so
     // it can be checked on a development server.
-    "/remediate/**": { headers: { "Referrer-Policy": "no-referrer" } },
     "/report/**": { headers: { "Referrer-Policy": "no-referrer" } },
     "/page-report/**": { headers: { "Referrer-Policy": "no-referrer" } },
   },
@@ -278,15 +273,11 @@ export default defineNuxtConfig({
           "Permissions-Policy": "geolocation=(), microphone=(), camera=(), payment=(), usb=()",
         },
       },
-      // The repair page's address carries the job's one-time key (?t=), and a
-      // report page is reachable only by its unlisted link: neither may be
+      // A report page is reachable only by its unlisted link: it may not be
       // kept by a browser cache or any cache placed in front of the site
       // (red/blue review 2026-11-30).
       // Referrer-Policy is repeated here so the site-wide value on "/**"
-      // above can never be the one that reaches these three.
-      "/remediate/**": {
-        headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
-      },
+      // above can never be the one that reaches these two.
       "/report/**": {
         headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
       },

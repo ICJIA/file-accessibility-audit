@@ -86,9 +86,7 @@
         <tbody class="text-[var(--text-secondary)] text-xs">
           <tr class="border-b border-[var(--border)]/40">
             <td class="py-2.5 pr-4 font-mono">audit_log</td>
-            <td class="py-2.5 pr-4">
-              Usage metadata (audits + refused uploads); gates remediation
-            </td>
+            <td class="py-2.5 pr-4">Usage metadata (audits + refused uploads)</td>
             <td class="py-2.5">
               filename (sanitized, 512-char clamp), content hash, request tier (trusted-tool vs
               public — a property of the shared service token, not an identity), and on a failed
@@ -115,14 +113,18 @@
           </tr>
           <tr class="border-b border-[var(--border)]/40">
             <td class="py-2.5 pr-4 font-mono">remediation_jobs</td>
-            <td class="py-2.5 pr-4">Remediation job lifecycle (metadata only, 30-day rows)</td>
+            <td class="py-2.5 pr-4">
+              Earlier PDF repairs (metadata only, 30-day rows; none are added since 2026-12-23)
+            </td>
             <td class="py-2.5">
               filenames, content hash, before/after report JSON (same nuance below)
             </td>
           </tr>
           <tr class="border-b border-[var(--border)]/40">
             <td class="py-2.5 pr-4 font-mono">remediation_events</td>
-            <td class="py-2.5 pr-4">Append-only auditor receipt per job (§ 6)</td>
+            <td class="py-2.5 pr-4">
+              The steps of each earlier repair (§ 6; none are added since 2026-12-23)
+            </td>
             <td class="py-2.5">sanitized filename + byte size on the "received" event</td>
           </tr>
         </tbody>
@@ -176,32 +178,27 @@ export const uploadMiddleware = multer({
   limits: uploadLimits,   // fileSize: ANALYSIS.MAX_FILE_SIZE_MB MB, files: 1</pre>
     <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-2">
       An exhaustive search for filesystem writes across the whole API (re-run 2026-11-30) finds
-      <strong>every site accounted for</strong>: the database directory itself; the remediation
-      pipeline's working files (§ 3 — deleted mid-job with deletion verified; since tool v1.174.0
-      they include the title and language the person typed for the repaired PDF, and the qpdf
-      instructions that write them, both deleted within the job); the short-lived analysis temp
-      copies below; the cleanup sweep's own deletions; and three files added since the first audit,
-      none of which holds document content — the daily activity file and the application error log
-      (both tool v1.88.0, described with their retention in § 7), and, since tool v1.168.0, a
-      one-time file holding the random secret key that seals shared reports (mode 0600, no user
-      data). The 2026-11-30 re-run added one that earlier inventories had missed, because the
-      browser writes it and not the application's own code: the temporary profile folder of the
-      headless browser that checks a web page (§ 2) — now kept in the same owner-only folder as the
-      temp copies below, and deleted when the check ends. It also confirmed that the
-      automatic-repair worker's error output is appended to the application error log, as § 8 says.
-      Tool v1.185.1 adds one more: a file of the times at which feedback emails were sent in the
-      last 24 hours (numbers only, mode 0600, no address and no text; § 7). Tool v1.187.0 adds one
-      more: a file holding the highest all-time count of documents checked this service has shown
-      (one number, mode 0600; § 7). There is no
+      <strong>every site accounted for</strong>: the database directory itself; the short-lived
+      analysis temp copies below; the cleanup sweep's own deletions; and three files added since the
+      first audit, none of which holds document content — the daily activity file and the
+      application error log (both tool v1.88.0, described with their retention in § 7), and, since
+      tool v1.168.0, a one-time file holding the random secret key that seals shared reports (mode
+      0600, no user data). The 2026-11-30 re-run added one that earlier inventories had missed,
+      because the browser writes it and not the application's own code: the temporary profile folder
+      of the headless browser that checks a web page (§ 2) — now kept in the same owner-only folder
+      as the temp copies below, and deleted when the check ends. Tool v1.185.1 adds one more: a file
+      of the times at which feedback emails were sent in the last 24 hours (numbers only, mode 0600,
+      no address and no text; § 7). Tool v1.187.0 adds one more: a file holding the highest all-time
+      count of documents checked this service has shown (one number, mode 0600; § 7). There is no
       <code class="text-xs font-mono">createWriteStream</code> anywhere in the server code (the
       backup script, which is not part of the server, uses one to write a snapshot — tool v1.192.0),
       no cache of any document, and no other write by the service's own code. One writer is not the
-      service's own code: veraPDF and the repair converter are Java programs that write scratch
-      files while they read a PDF. Since tool v1.192.0 each run is given a folder of its own inside
-      the owner-only folder described next, deleted when the run ends and swept like the other temp
-      copies; before that those files went to the server's shared temporary directory and were not
-      in this inventory at all (§ 2). The two analysis tools that need a file path get a temp copy
-      under a <em>random name</em> (the user's filename never appears on disk), deleted in a
+      service's own code: veraPDF is a Java program that writes scratch files while it reads a PDF.
+      Since tool v1.192.0 each run is given a folder of its own inside the owner-only folder
+      described next, deleted when the run ends and swept like the other temp copies; before that
+      those files went to the server's shared temporary directory and were not in this inventory at
+      all (§ 2). The two analysis tools that need a file path get a temp copy under a
+      <em>random name</em> (the user's filename never appears on disk), deleted in a
       <code class="text-xs font-mono">finally</code> block so failure cannot leak it. Since
       2026-11-24 those copies live in one owner-only folder of their own, emptied of leftovers when
       the service starts and swept of anything older than 15 minutes, so a copy orphaned by a
@@ -238,39 +235,41 @@ try {
       <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-3">
         A plain audit — upload, read the results, close the tab — stores only the metadata row shown
         above: filename, score, grade, hash. But when a report is
-        <em>saved</em> (you click share, or a report is created by the URL/fleet audit paths, or a
-        remediation job stores its before/after reports), the stored report includes the findings
-        text — and <strong>findings can quote text copied from inside the document</strong>, because
-        naming the problem requires showing it. Most of it is short and each kind has a limit, given
-        below. Two limits are long: an item of the document's own metadata, an image's description
-        or a link's wording is quoted at up to 4,000 characters, and up to 20 image descriptions are
-        quoted for one document. Earlier versions of this page called all of it &ldquo;short
-        strings&rdquo;; a review on 2026-12-04 stored a test report holding 78,000 characters of
-        image descriptions. A link's destination is quoted as written in the document, including
-        anything after a <code class="text-xs font-mono">?</code>. Specifically: the document's own
-        metadata (title, author, subject, keywords, creator/producer), image alt-text values, link
-        text and link destinations with their page numbers, the words of a table's header cells that
-        need fixing (up to 60 characters each, at most 25 cells) and that table's caption (up to 80
-        characters), heading text (an outline of up to 40 headings, each cut at 80 characters),
-        slide titles, worksheet and table names, bookmark titles, form-field <em>names</em>, font
-        names, up to five short lines (80 characters or fewer) that are styled to look like headings
-        but are not marked as headings — so the report can name them — and — since v1.83.0 — an
-        excerpt of up to 80 characters from each box of text the document tags as an image, so the
-        report can point at the right box instead of telling an author to describe it. Since policy
-        v1.28 a stored report also says <em>where</em> a finding is, as numbers only: the page; for
-        an image that needs a description, its place among the pictures on that page and its
-        position on the page (as fractions of the page&rsquo;s width and height); for a table, its
-        number among the document&rsquo;s tables, its size, and which of its rows span a different
-        number of columns. These describe the layout of the document, never its words. For a Word,
-        PowerPoint or Excel file (since policy v1.29) the place is what the program shows: the
-        slide, or the sheet and cell; the heading the item sits under (heading text, already quoted
-        above); and the name of each picture or shape that needs fixing as it appears in the
-        program&rsquo;s Selection Pane, up to 60 characters &mdash; usually &ldquo;Picture 3&rdquo;,
-        but an author can rename an object, so it is listed here. For text in an Excel file that is
-        too faint to read (since policy v1.32) it is the sheet, the addresses of up to eight of the
-        cells, how many such cells the sheet has, and the two colors: addresses and colors, never
-        what a cell says. For example, the alt-text check quotes each image's alt text so a reader
-        can judge it (<code class="text-xs font-mono">packages/analyzer/src/scoring/pdf.ts</code>):
+        <em>saved</em> (you click share, or a report is created by the URL/fleet audit paths), the
+        stored report includes the findings text — and
+        <strong>findings can quote text copied from inside the document</strong>, because naming the
+        problem requires showing it. Most of it is short and each kind has a limit, given below. Two
+        limits are long: an item of the document's own metadata, an image's description or a link's
+        wording is quoted at up to 4,000 characters, and up to 20 image descriptions are quoted for
+        one document. Earlier versions of this page called all of it &ldquo;short strings&rdquo;; a
+        review on 2026-12-04 stored a test report holding 78,000 characters of image descriptions. A
+        link's destination is quoted as written in the document, including anything after a
+        <code class="text-xs font-mono">?</code>. Specifically: the document's own metadata (title,
+        author, subject, keywords, creator/producer), image alt-text values, link text and link
+        destinations with their page numbers, the words of a table's header cells that need fixing
+        (up to 60 characters each, at most 25 cells) and that table's caption (up to 80 characters),
+        heading text (an outline of up to 40 headings, each cut at 80 characters), slide titles,
+        worksheet and table names, bookmark titles, form-field <em>names</em>, font names, up to
+        five short lines (80 characters or fewer) that are styled to look like headings but are not
+        marked as headings — so the report can name them — and — since v1.83.0 — an excerpt of up to
+        80 characters from each box of text the document tags as an image, so the report can point
+        at the right box instead of telling an author to describe it. Since policy v1.28 a stored
+        report also says <em>where</em> a finding is, as numbers only: the page; for an image that
+        needs a description, its place among the pictures on that page and its position on the page
+        (as fractions of the page&rsquo;s width and height); for a table, its number among the
+        document&rsquo;s tables, its size, and which of its rows span a different number of columns.
+        These describe the layout of the document, never its words. For a Word, PowerPoint or Excel
+        file (since policy v1.29) the place is what the program shows: the slide, or the sheet and
+        cell; the heading the item sits under (heading text, already quoted above); and the name of
+        each picture or shape that needs fixing as it appears in the program&rsquo;s Selection Pane,
+        up to 60 characters &mdash; usually &ldquo;Picture 3&rdquo;, but an author can rename an
+        object, so it is listed here. For text in an Excel file that is too faint to read (since
+        policy v1.32) it is the sheet, the addresses of up to eight of the cells, how many such
+        cells the sheet has, and the two colors: addresses and colors, never what a cell says. For
+        example, the alt-text check quotes each image's alt text so a reader can judge it (<code
+          class="text-xs font-mono"
+          >packages/analyzer/src/scoring/pdf.ts</code
+        >):
       </p>
       <pre
         class="rounded-lg bg-[var(--surface-deep)] border border-[var(--border)] px-4 py-3 text-xs font-mono text-[var(--text-secondary)] overflow-x-auto mb-3"
@@ -291,9 +290,9 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
       <p class="text-sm text-[var(--text-secondary)] leading-relaxed">
         A shared report is retrievable by its unguessable 128-bit random ID, its link stops working
         365 days after creation, the stored row itself is deleted by the cleanup sweep roughly 30
-        days after that (§ 7, tool v1.51.0+), and remediation job rows carrying the same report JSON
-        are purged after 30 days. If a document is sensitive enough that its alt text, link URLs,
-        table header cells or bookmark titles are themselves confidential,
+        days after that (§ 7, tool v1.51.0+), and the rows of earlier PDF repairs, which carry the
+        same report JSON, are deleted after 30 days. If a document is sensitive enough that its alt
+        text, link URLs, table header cells or bookmark titles are themselves confidential,
         <strong>audit it without sharing the report</strong> — the plain audit path stores none of
         this.
       </p>
@@ -339,13 +338,12 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
         that overstated what is kept.
       </li>
       <li>
-        <strong>The web server does not write uploads or repaired files to disk.</strong> It can
-        hold a <em>report</em> in a temporary file of its own for the moment it takes to send it, if
-        the report is larger than its memory buffers; since 2026-12-04 it is set not to. A web
-        server normally holds a large upload or download in a temporary file of its own while it
-        passes it along. Since 2026-11-24 this one is set to pass an upload straight to the
-        application, and since tool v1.176.2 the application tells it to pass a repaired PDF
-        straight to the browser, so neither is written anywhere by the web server.
+        <strong>The web server does not write uploads to disk.</strong> It can hold a
+        <em>report</em> in a temporary file of its own for the moment it takes to send it, if the
+        report is larger than its memory buffers; since 2026-12-04 it is set not to. A web server
+        normally holds a large upload or download in a temporary file of its own while it passes it
+        along. Since 2026-11-24 this one is set to pass an upload straight to the application, so
+        none is written anywhere by the web server.
       </li>
     </ul>
 
@@ -379,11 +377,11 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
             </td>
           </tr>
           <tr class="border-b border-[var(--border)]/40">
-            <td class="py-2.5 pr-4">Remediation files deleted (download or 30-min limit)</td>
+            <td class="py-2.5 pr-4">No file left from an earlier PDF repair</td>
             <td class="py-2.5 pr-4 text-emerald-300 font-semibold">Verified</td>
             <td class="py-2.5">
-              input deleted mid-job, before completion; every deletion re-checked and the check
-              recorded (§ 6)
+              the limit was 30 minutes and each deletion was recorded (§ 6); the feature is removed
+              (§ 3), and the cleanup sweep deletes any job folder it still finds
             </td>
           </tr>
           <tr class="border-b border-[var(--border)]/40">
@@ -409,12 +407,12 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
               true for AI services and for everything read from an uploaded document — the server
               makes no such outbound call (§ 4). Since 2026-08-14 the web <em>pages</em> count
               visits with ICJIA's self-hosted, cookie-free Plausible (§ 7): the visitor's browser
-              reports the page address (generalized since 2026-08-15 — per-file repair,
-              shared-report, and web-page-audit report pages count only as their base routes, and
-              query strings are never sent), and since tool v1.196.1 that the guided tour of a
-              report was started (a shared report counts only as /report), directly to ICJIA's own
-              analytics server — never audit data, never document content — and no commercial
-              provider receives anything
+              reports the page address (generalized since 2026-08-15 — shared-report and
+              web-page-audit report pages count only as their base routes, and query strings are
+              never sent), and since tool v1.196.1 that the guided tour of a report was started (a
+              shared report counts only as /report), directly to ICJIA's own analytics server —
+              never audit data, never document content — and no commercial provider receives
+              anything
             </td>
           </tr>
           <tr class="border-b border-[var(--border)]/40">
@@ -433,7 +431,7 @@ findings.push(`  "${link.text.trim()}" → ${link.url}`);</pre>
             <td class="py-2.5 pr-4 text-emerald-300 font-semibold">Verified</td>
             <td class="py-2.5">
               sanitizer lives inside the writer (cannot be bypassed by a new caller) + 512-char
-              clamp; remediation rows additionally keep the original name, length-limited.
+              clamp; the rows of earlier repairs also hold the original name, length-limited.
               Re-checked 2026-11-30: this held for refused and failed uploads, but the writer for a
               completed audit only cut the name to length and relied on its caller — and the
               link-audit callers passed the last part of the address through uncleaned. The cleaning

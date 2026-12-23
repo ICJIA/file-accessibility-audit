@@ -18,15 +18,14 @@ const tmpDir = mkdtempSync(join(tmpdir(), "sweep-privacy-"));
 const dbFile = join(tmpDir, "test.db");
 process.env.DB_PATH = dbFile;
 process.env.ACTIVITY_LOG_DIR = join(tmpDir, "logs");
-process.env.REMEDIATION_ENABLED = "false";
 
-let cleanup: typeof import("../services/remediationCleanup.js");
+let cleanup: typeof import("../services/retentionSweep.js");
 let db: (typeof import("../db/sqlite.js"))["default"];
-let REMEDIATION: (typeof import("#config"))["REMEDIATION"];
+let RETENTION: (typeof import("#config"))["RETENTION"];
 
 beforeAll(async () => {
-  ({ REMEDIATION } = await import("#config"));
-  cleanup = await import("../services/remediationCleanup.js");
+  ({ RETENTION } = await import("#config"));
+  cleanup = await import("../services/retentionSweep.js");
   db = (await import("../db/sqlite.js")).default;
 });
 afterAll(() => {
@@ -61,7 +60,7 @@ const received = (id: string): Record<string, unknown> =>
 
 describe("the retention sweep", () => {
   it("takes the file name out of a purged job's event and keeps the rest of the event", async () => {
-    insertJob("old-job", REMEDIATION.JOB_ROW_RETENTION_DAYS + 5, NAME);
+    insertJob("old-job", RETENTION.OLD_REPAIR_JOB_DAYS + 5, NAME);
     insertJob("recent-job", 1, "recent-" + NAME);
 
     const result = await cleanup.runCleanup();
@@ -87,7 +86,7 @@ describe("the retention sweep", () => {
     const result = await cleanup.runCleanup(); // nothing left to purge: no checkpoint needed
     expect(result.walCheckpointed).toBe(false);
 
-    insertJob("second-old", REMEDIATION.JOB_ROW_RETENTION_DAYS + 5, "SECOND-" + NAME);
+    insertJob("second-old", RETENTION.OLD_REPAIR_JOB_DAYS + 5, "SECOND-" + NAME);
     const swept = await cleanup.runCleanup();
     expect(swept.walCheckpointed).toBe(true);
 
@@ -116,7 +115,7 @@ describe("the retention sweep", () => {
     const wait = db.pragma("busy_timeout", { simple: true });
     db.pragma("busy_timeout = 50");
     try {
-      insertJob("held-up", REMEDIATION.JOB_ROW_RETENTION_DAYS + 5, "held-up-" + NAME);
+      insertJob("held-up", RETENTION.OLD_REPAIR_JOB_DAYS + 5, "held-up-" + NAME);
       reader.exec("BEGIN");
       reader.prepare("SELECT COUNT(*) FROM remediation_jobs").get();
       const blocked = await cleanup.runCleanup();

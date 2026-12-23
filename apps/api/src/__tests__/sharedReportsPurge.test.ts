@@ -13,17 +13,14 @@
 //      are deleted (after which the same URL answers 404, as for any unknown
 //      id).
 //
-//   2. Retention must not depend on the remediation feature flag.
-//      REMEDIATION_ENABLED is "false" for this whole file, and the interval
-//      test asserts the sweep still runs on schedule — the old
-//      startCleanupInterval early-returned when the flag was off, which
-//      silently stopped the audit_log purge too (assessment finding #3).
+//   2. The interval really runs the sweep (it once returned early behind a
+//      feature flag, which silently stopped all retention).
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// DB_PATH and the flag must be set before the dynamic imports — db and the
+// DB_PATH must be set before the dynamic imports — db and the
 // prepared statements bind at import time; vitest gives each test file its
 // own module graph. ACTIVITY_LOG_DIR is set too: runCleanup()'s step 8
 // (v1.88.0) writes the daily activity export, and a first run materialises a
@@ -33,16 +30,15 @@ import { join } from "node:path";
 const tmpDir = mkdtempSync(join(tmpdir(), "shared-reports-purge-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 process.env.ACTIVITY_LOG_DIR = join(tmpDir, "logs");
-process.env.REMEDIATION_ENABLED = "false";
 
-let cleanup: typeof import("../services/remediationCleanup.js");
+let cleanup: typeof import("../services/retentionSweep.js");
 let db: (typeof import("../db/sqlite.js"))["default"];
 let SHARED_REPORTS: (typeof import("#config"))["SHARED_REPORTS"];
-let REMEDIATION: (typeof import("#config"))["REMEDIATION"];
+let RETENTION: (typeof import("#config"))["RETENTION"];
 
 beforeAll(async () => {
-  ({ SHARED_REPORTS, REMEDIATION } = await import("#config"));
-  cleanup = await import("../services/remediationCleanup.js");
+  ({ SHARED_REPORTS, RETENTION } = await import("#config"));
+  cleanup = await import("../services/retentionSweep.js");
   db = (await import("../db/sqlite.js")).default;
 });
 
@@ -114,7 +110,7 @@ describe("shared_reports purge (sweep step 8)", () => {
     vi.useFakeTimers();
     try {
       cleanup.startCleanupInterval();
-      await vi.advanceTimersByTimeAsync(REMEDIATION.CLEANUP_INTERVAL_MS + 50);
+      await vi.advanceTimersByTimeAsync(RETENTION.SWEEP_INTERVAL_MS + 50);
     } finally {
       vi.useRealTimers();
       cleanup.stopCleanupInterval();

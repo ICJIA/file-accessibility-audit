@@ -82,25 +82,7 @@ describe("execFileKillingGroup", () => {
     expect(await waitFor(() => !alive(pid))).toBe(true);
   });
 
-  // The remediation worker is killed as ONE process group; a command it
-  // starts must stay in that group, or the worker's kill would miss it.
-  it("ownGroup:false keeps the command in the caller's group, and still kills the launcher's child on timeout", async () => {
-    const pgidOf = (pid: number): string =>
-      execFileSyncReal("ps", ["-o", "pgid=", "-p", String(pid)], { encoding: "utf8" }).trim();
-    const p = execFileKillingGroup(launcher, [], {
-      timeoutMs: 700,
-      maxBuffer: 1024,
-      env: process.env,
-      ownGroup: false,
-    });
-    await waitFor(() => fs.existsSync(pidFile) && fs.readFileSync(pidFile, "utf8").trim() !== "");
-    const pid = Number(fs.readFileSync(pidFile, "utf8"));
-    expect(pgidOf(pid)).toBe(pgidOf(process.pid));
-    await expect(p).rejects.toBeTruthy();
-    expect(await waitFor(() => !alive(pid))).toBe(true);
-  });
-
-  it("the default puts the command in a group of its own", async () => {
+  it("the command is put in a group of its own", async () => {
     const p = execFileKillingGroup(launcher, [], {
       timeoutMs: 700,
       maxBuffer: 1024,
@@ -116,13 +98,6 @@ describe("execFileKillingGroup", () => {
     }).trim();
     expect(pgid).not.toBe(mine);
     await expect(p).rejects.toBeTruthy();
-  });
-
-  it("the remediation worker turns the own-group behaviour off for veraPDF", () => {
-    const worker = fs.readFileSync(path.resolve(__dirname, "../jobs/remediate.ts"), "utf8");
-    expect(worker).toMatch(/keepVeraPdfInCallersGroup\(\);/);
-    const vera = fs.readFileSync(path.resolve(__dirname, "../services/veraPdf.ts"), "utf8");
-    expect(vera).toMatch(/ownGroup: veraPdfOwnGroup/);
   });
 
   it("an ordinary command's output and exit status come through unchanged", async () => {

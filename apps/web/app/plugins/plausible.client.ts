@@ -5,17 +5,15 @@
  * own; this plugin reports one pageview per route change, built from the
  * route path through analyticsPagePath(). Two things that must stay true:
  *
- * - Per-id routes (/remediate/<jobId>, /report/<id>, /page-report/<id>)
+ * - Per-id routes (/report/<id>, /page-report/<id>)
  *   report as their base route, so the dashboard counts the feature, not
  *   the file.
  * - The reported URL is origin + path, never the raw location — query
- *   strings (including the remediation download token that the stock
- *   script.js used to ship in its payload) never reach the analytics
- *   server.
+ *   strings never reach the analytics server.
  *
  * - The script also sends `document.referrer`, which this plugin cannot pass
- *   in. A same-site referrer (a second tab opened from a repair page or a
- *   shared report) would carry that page's token or report id, so it is
+ *   in. A same-site referrer (a second tab opened from a shared
+ *   report) would carry that report's id, so it is
  *   replaced with its route before the script can read it.
  *
  * Localhost is still excluded by Plausible's own script, exactly as with

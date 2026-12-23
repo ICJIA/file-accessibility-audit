@@ -128,7 +128,6 @@ describe("1.4.10 reflow: long unbroken text does not widen the page", () => {
     expect(read("components/ReportContent.vue")).toMatch(
       /<template>\s*(<!--[\s\S]*?-->\s*)?<div class="report-wrap">/,
     );
-    expect(read("pages/remediate/[jobId].vue")).toMatch(/<div class="report-wrap /);
   });
 
   it("the technical signal lines (font-mono) may break", () => {
@@ -184,7 +183,6 @@ describe("2.1.1 keyboard: a box that scrolls can take focus and has a name", () 
     "components/BatchSummaryTable.vue",
     "components/ReportComparison.vue",
     "pages/wcag-2-2.vue",
-    "pages/remediate/[jobId].vue",
   ];
 
   it("every scrolling element in these files is focusable; a <div> or <ul> is also named", () => {
@@ -263,11 +261,9 @@ describe("headings that were styled paragraphs", () => {
   });
 });
 
-// Found on the repair page and the web-page report while scanning for the
+// Found on the web-page report (and the since-removed repair page) while scanning for the
 // items above (neither was in the review's list).
-describe("the repair page and the web-page report, same scan", () => {
-  const repair = read("pages/remediate/[jobId].vue");
-
+describe("the web-page report, same scan", () => {
   it("the palest emerald has a light-theme colour (it was 1.07:1 on the green cards)", () => {
     expect(css).toMatch(
       /html\.light \.text-emerald-100,\s*html\.light \.hover\\:text-emerald-100:hover \{\s*color: #065f46;/,
@@ -289,26 +285,11 @@ describe("the repair page and the web-page report, same scan", () => {
     for (const p of pipes) expect(p).toContain('aria-hidden="true"');
   });
 
-  it("the PDF/UA badge link is named by its visible words (WCAG 2.5.3)", () => {
-    const link = repair.slice(repair.indexOf('href="#verapdf-detail"'));
-    const tag = link.slice(0, link.indexOf(">"));
-    expect(tag).not.toMatch(/aria-label/);
-    expect(link.slice(0, 1800)).toMatch(
-      /<span class="sr-only">\{\{ veraBadge\.aria \}\}\.<\/span>/,
-    );
-    // "details" is no longer faded to 70%: 3.9:1 at 10px on the light theme.
-    expect(link.slice(0, 2200)).not.toMatch(/opacity-70/);
-  });
-
-  it("each automation-limit band has its own id, and the page shows the band once", () => {
+  it("each automation-limit band has its own id", () => {
     const band = read("components/AutomationLimitBand.vue");
     expect(band).not.toMatch(/id="automation-limit-h"/);
     expect(band).toMatch(/:id="headId"/);
     expect(band).toMatch(/:aria-labelledby="headId"/);
     expect(band).toMatch(/const headId = `automation-limit-h-\$\{useId\(\)\}`/);
-    expect(repair).toMatch(
-      /<ScoreCard :result="receipt\.inputAudit" :heading-level="4" :limit-band="false" \/>/,
-    );
-    expect(read("components/ScoreCard.vue")).toMatch(/<AutomationLimitBand\s+v-if="limitBand"/);
   });
 });

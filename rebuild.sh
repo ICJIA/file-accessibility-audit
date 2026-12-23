@@ -223,10 +223,9 @@ _print_skew_notice() {
   else
     echo "    - the source tree was re-installed/re-built in place. The API runs"
   fi
-  echo "      from source: every Word/PowerPoint/Excel audit and every"
-  echo "      remediation job starts a NEW worker that loads the code on disk"
-  echo "      now, and any PM2 auto-restart (crash, memory limit, reboot) boots"
-  echo "      it entirely."
+  echo "      from source: every audit starts a NEW worker that loads the code"
+  echo "      on disk now, and any PM2 auto-restart (crash, memory limit,"
+  echo "      reboot) boots it entirely."
   case "$_stage" in
     pnpm-install)
       echo "    - node_modules may be HALF-INSTALLED (the install is what failed)."
@@ -485,17 +484,12 @@ else
   fi
 fi
 
-# Confirm qpdf supports --object-streams (used by remediation preprocessing).
-# qpdf 12.x reorganized help output, so version-based check is reliable.
-# --object-streams=disable shipped in qpdf 10.x.
+# qpdf 10 is the oldest version whose JSON output the audit reads.
 if command -v qpdf &> /dev/null; then
   QPDF_VERSION_LINE=$(qpdf --version 2>/dev/null | head -1)
   QPDF_MAJOR=$(echo "$QPDF_VERSION_LINE" | grep -oE '[0-9]+' | head -1)
   if [ -z "$QPDF_MAJOR" ] || [ "$QPDF_MAJOR" -lt 10 ]; then
-    echo "WARNING: qpdf < 10.x detected — --object-streams=disable may not be supported."
-    echo "  PDF remediation will skip the preprocessing step on tagged-input"
-    echo "  PDFs, which may cause output corruption on InDesign/Word inputs."
-    echo "  Upgrade qpdf to 10.x or newer."
+    echo "WARNING: qpdf < 10.x detected. PDF audits need 10.x or newer."
     echo ""
   fi
 fi
@@ -640,9 +634,8 @@ fi
 # directory, for as long as the install and the build take (minutes):
 #
 #   - `git pull` replaces the source the API runs from. The API parent
-#     process keeps its already-loaded code, but every Office audit and
-#     every remediation job spawns a FRESH worker (`node --import tsx …`)
-#     that loads whatever is on disk at that moment — new worker code under
+#     process keeps its already-loaded code, but every audit spawns a
+#     FRESH worker (`node --import tsx …`) that loads whatever is on disk at that moment — new worker code under
 #     an old parent.
 #   - `pnpm install` relinks node_modules under both running processes.
 #   - `nuxt build` rewrites apps/web/.output under the running web process,

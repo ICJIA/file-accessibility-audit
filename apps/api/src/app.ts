@@ -20,7 +20,6 @@ import bulkInventoryRoutes from "./routes/bulk-from-inventory.js";
 import analyzeUrlRoutes from "./routes/analyze-url.js";
 import auditUrlRoutes from "./routes/audit-url.js";
 import auditUrlPageRoutes from "./routes/audit-url-page.js";
-import remediateRoutes from "./routes/remediate.js";
 import feedbackRoutes from "./routes/feedback.js";
 import openApiRoutes from "./routes/openapi.js";
 import statusRoutes, { service as statusService } from "./routes/status.js";
@@ -110,7 +109,6 @@ export function createApp(opts: CreateAppOptions = {}): Express {
   app.use("/api", analyzeUrlRoutes);
   app.use("/api", auditUrlRoutes);
   app.use("/api", auditUrlPageRoutes);
-  app.use("/api", remediateRoutes);
   app.use("/api", feedbackRoutes);
   // The machine-readable description of all of the above (GET /api/openapi.json).
   app.use("/api", openApiRoutes);

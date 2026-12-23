@@ -17,32 +17,21 @@
       days; § 7 lists that beside the other systems that sit outside this application.
     </p>
     <p class="text-sm text-[var(--text-secondary)] mb-3 leading-relaxed">
-      Two distinct processing pipelines exist within the tool:
+      The tool does one thing with a document: it checks it. The
+      <strong>audit pipeline</strong> analyzes an uploaded document (PDF, Word, PowerPoint, or
+      Excel) for WCAG 2.1 AA / ADA Title II / Illinois IITAA 2.1 accessibility conformance signals
+      and returns a score and findings.
     </p>
-    <ul class="text-sm text-[var(--text-secondary)] list-disc list-inside ml-2 space-y-1.5">
-      <li>
-        The <strong>audit pipeline</strong> (always available) — analyzes an uploaded document (PDF,
-        Word, PowerPoint, or Excel) for WCAG 2.1 AA / ADA Title II / Illinois IITAA 2.1
-        accessibility conformance signals and returns a score and findings.
-      </li>
-      <li>
-        The <strong>remediation pipeline</strong> (optional;
-        {{ remediationEnabled ? "switched on" : "switched off" }} on this server) — produces a
-        tagged, more-accessible version of the uploaded PDF.
-      </li>
-    </ul>
     <p class="text-sm text-[var(--text-secondary)] mt-3 leading-relaxed">
-      Both pipelines are described separately below because their data lifecycle differs. The audit
-      pipeline holds an upload in the server's memory; for a PDF it also writes short-lived working
-      copies to a private folder, deleted in the same request (§ 2). The remediation pipeline keeps
-      files on disk for longer, up to 30 minutes, which is described in detail with corresponding
-      deletion verification.
+      The audit pipeline holds an upload in the server's memory; for a PDF it also writes
+      short-lived working copies to a private folder, deleted in the same request (§ 2). An earlier
+      version could also repair a PDF. That was removed on 2026-12-23; § 3 says what is still kept
+      from it.
     </p>
   </section>
 </template>
 
 <script setup lang="ts">
-const remediationEnabled = Boolean(useRuntimeConfig().public.remediationEnabled);
 // Static content extracted verbatim from pages/data-retention.vue
 // (Phase F, task F2: section split) -- 1. Scope & applicable systems. No reactive state;
 // the page's own script setup (TOOL_VERSION etc.) is untouched and

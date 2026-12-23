@@ -115,8 +115,7 @@ const props = withDefaults(
      *  where the verdict then counts FIXES, the unit the rest of that page
      *  uses (owner, 2026-12-17). Absent elsewhere: the verdict counts criteria. */
     requiredFixes?: { total: number; likely: number } | null;
-    /** Level of the verdict heading. 2 on the report pages (under the h1);
-     *  the remediation page nests the strip inside its own sections. */
+    /** Level of the verdict heading. 2 on the report pages (under the h1). */
     headingLevel?: 2 | 3 | 4;
     conformance?: ConformanceVerdict | null;
     wcagVersion: string;

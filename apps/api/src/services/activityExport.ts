@@ -85,7 +85,7 @@ export function runActivityExport(opts: ActivityExportOptions): ActivityExportRe
 
     // A crashed run — this process's own earlier attempt, or another
     // process's (the API's sweep and an operator's hand-run
-    // `pnpm tsx src/services/remediationCleanup.ts` can overlap) — can
+    // `pnpm tsx src/services/retentionSweep.ts` can overlap) — can
     // leave a per-pid .tmp file for this day behind. Clean those up before
     // writing a fresh one so they never accumulate.
     const staleTmpPrefix = `${activityFileName(day)}.`;

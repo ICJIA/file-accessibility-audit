@@ -1,7 +1,7 @@
 /**
  * The ONE answer to "can this document be published?" — shared by every
- * surface that says so (banner, hero, action plan, printable plan, the
- * remediation result, and every export).
+ * surface that says so (banner, hero, action plan, printable plan
+ * and every export).
  *
  * WHY THIS EXISTS (review 2026-11-12). Each surface used to decide from
  * category SEVERITY alone. Severity measures extent: a Word file with 19 of

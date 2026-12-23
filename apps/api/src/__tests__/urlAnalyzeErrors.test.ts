@@ -228,7 +228,7 @@ describe("mapAnalyzeError — what differs between callers, and what does not", 
   });
 });
 
-describe("bulk-from-inventory entries and the remediation preflight use the same mapping", () => {
+describe("bulk-from-inventory entries use the same mapping", () => {
   it("a bulk entry's errorCode is the mapping's code; its sentence is unchanged", async () => {
     const { entryErrorCode, mapEntryError } = await import("../routes/bulk-from-inventory.js");
     expect(entryErrorCode(new Error("encrypted"))).toBe("FILE_ENCRYPTED");
@@ -241,18 +241,5 @@ describe("bulk-from-inventory entries and the remediation preflight use the same
     expect(entryErrorCode({ status: 503 })).toBe("SERVER_BUSY");
     // …and asking for a code records nothing (the route keeps its own rows).
     expect(failureRows()).toEqual([]);
-  });
-
-  it("WIRING: /remediate maps a failed preflight instead of answering 500", () => {
-    const src = readFileSync(new URL("../routes/remediate.ts", import.meta.url), "utf8");
-    const preflight = src.slice(
-      src.indexOf(
-        "preflight = await analyzePDF(file.buffer, filename, { caller: slotCaller(req) });",
-      ),
-      src.indexOf("if (preflight.pageCount && preflight.pageCount"),
-    );
-    expect(preflight).toContain("mapAnalyzeError(");
-    expect(preflight).toContain("record: false");
-    expect(preflight).toContain("setBusyRetryAfter(res)");
   });
 });

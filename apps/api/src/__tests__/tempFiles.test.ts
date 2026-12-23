@@ -36,18 +36,17 @@ const tempBase = join(root, "audit-tmp");
 const tempDir = join(tempBase, "file-audit-tmp");
 process.env.DB_PATH = join(root, "test.db");
 process.env.ACTIVITY_LOG_DIR = join(root, "logs");
-process.env.REMEDIATION_ENABLED = "false";
 process.env.TMP_DIR = tempBase;
 
 let helper: typeof import("@file-audit/analyzer/tempDir");
-let cleanup: typeof import("../services/remediationCleanup.js");
+let cleanup: typeof import("../services/retentionSweep.js");
 let db: (typeof import("../db/sqlite.js"))["default"];
 let cfg: typeof import("#config");
 
 beforeAll(async () => {
   cfg = await import("#config");
   helper = await import("@file-audit/analyzer/tempDir");
-  cleanup = await import("../services/remediationCleanup.js");
+  cleanup = await import("../services/retentionSweep.js");
   db = (await import("../db/sqlite.js")).default;
 });
 
@@ -196,11 +195,7 @@ describe("the API purges at startup and in the sweep", () => {
   it("a sweep that only deleted temp files still prints its summary line", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const idle = {
-      expiredOutputs: 0,
-      stuckJobs: 0,
-      queueExpiredJobs: 0,
-      jobDirsPurged: 0,
-      orphanDirs: 0,
+      oldRepairDirs: 0,
       purgedJobs: 0,
       purgedEvents: 0,
       purgedAuditLog: 0,
@@ -222,7 +217,7 @@ describe("the API purges at startup and in the sweep", () => {
   it("the default age is 15 minutes, above every tool's own time limit", () => {
     expect(cfg.TEMP_FILES.MAX_AGE_MS).toBe(15 * 60_000);
     expect(cfg.TEMP_FILES.MAX_AGE_MS).toBeGreaterThan(
-      cfg.REMEDIATION.VERAPDF_QUEUE_TIMEOUT_MS + cfg.REMEDIATION.VERAPDF_AUDIT_TIMEOUT_MS,
+      cfg.VERAPDF.QUEUE_TIMEOUT_MS + cfg.VERAPDF.AUDIT_TIMEOUT_MS,
     );
     expect(cfg.TEMP_FILES.MAX_AGE_MS).toBeGreaterThan(cfg.ANALYSIS.QPDF_TIMEOUT_MS);
   });

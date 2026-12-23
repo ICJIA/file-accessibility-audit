@@ -154,12 +154,3 @@ describe("what was left in the shared temp directory by earlier versions", () =>
     expect(tempDir.purgeLegacyJavaTempFiles(join(box, "no-such-directory"))).toBe(0);
   });
 });
-
-describe("the repair worker", () => {
-  it("gives OpenDataLoader's JVM a folder of its own and removes it on every way out", () => {
-    const src = readFileSync(join(__dirname, "../jobs/remediate.ts"), "utf8");
-    expect(src).toContain("const javaTmp = setupJavaTempDir();");
-    // input missing, the master kill timer, and the finally block
-    expect(src.match(/removeJavaTempDir\(javaTmp\)/g)).toHaveLength(3);
-  });
-});

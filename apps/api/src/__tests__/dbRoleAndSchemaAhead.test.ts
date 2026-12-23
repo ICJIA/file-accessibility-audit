@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
@@ -93,11 +93,6 @@ describe("only the API migrates the database", () => {
     expect(res.stdout).toContain("opened");
     expect(versionOf(file)).toBe(LATEST_SCHEMA_VERSION);
   }, 30_000);
-
-  it("the repair worker is started with that role", () => {
-    const src = readFileSync(join(apiRoot, "src/services/remediationQueue.ts"), "utf8");
-    expect(src).toContain('env: { ...buildChildSpawnEnv(), FILE_AUDIT_DB_ROLE: "worker" }');
-  });
 });
 
 describe("a database newer than the code", () => {
@@ -126,7 +121,6 @@ describe("a database newer than the code", () => {
         } as never,
         version: "0.0.0",
         startedAtMs: Date.now(),
-        remediationEnabled: false,
         backupStatusFile: join(tmpdir(), "no-such-backup-status.json"),
         diskPath: tmpdir(),
         schemaAhead: () => ahead,

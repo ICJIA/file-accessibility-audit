@@ -119,7 +119,6 @@ function mountIndex(resetSignal = ref(0)) {
         UButton: false,
         ProcessingOverlay: true,
         AnnouncementBanner: true,
-        RemediateButton: true,
         LazyTechnicalExplainer: true,
       },
     },

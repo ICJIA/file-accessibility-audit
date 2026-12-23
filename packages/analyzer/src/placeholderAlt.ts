@@ -10,7 +10,7 @@
  *     "GA details.png" and the like; python-pptx 1.0.2, verified);
  *   - openpyxl writes "Picture" on every image (its own source, 3.1.5);
  *   - real PDFs in the test set carry /Alt (image 1) … (image 4).
- *   - OpenDataLoader — the remediation pipeline's auto-tagger — labels
+ *   - OpenDataLoader — an auto-tagger — labels
  *     figures it cannot describe "Table (page 30)" or "Illustration
  *     (page 1)" (user decision 2026-10-06, the same "count it as missing"):
  *     real remediated reports jumped a whole grade on alt text made only of

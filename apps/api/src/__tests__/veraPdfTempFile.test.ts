@@ -31,7 +31,7 @@ vi.mock("#config", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, any>;
   return {
     ...actual,
-    REMEDIATION: { ...actual.REMEDIATION, VERAPDF_PATH: process.execPath },
+    VERAPDF: { ...actual.VERAPDF, PATH: process.execPath },
   };
 });
 

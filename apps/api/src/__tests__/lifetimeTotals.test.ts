@@ -86,7 +86,7 @@ describe("the all-time figures do not move when rows are deleted", () => {
   });
 
   it("the real 365-day sweep statement", () => {
-    const src = fs.readFileSync(path.join(__dirname, "../services/remediationCleanup.ts"), "utf8");
+    const src = fs.readFileSync(path.join(__dirname, "../services/retentionSweep.ts"), "utf8");
     const sql = /`(DELETE FROM audit_log WHERE [^`]+)`/.exec(src)![1]!;
     const db = make();
     seed(db, 200, 400);
@@ -325,7 +325,6 @@ describe("a count that would be wrong is reported", () => {
       },
       version: "1.0.0",
       startedAtMs: 0,
-      remediationEnabled: false,
       backupStatusFile: "/nonexistent",
       diskPath: ".",
       ...over,

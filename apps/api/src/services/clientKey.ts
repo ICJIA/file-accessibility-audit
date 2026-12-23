@@ -1,13 +1,12 @@
 /**
  * The ONE per-caller bucket key used by every per-IP limiter
- * (middleware/rateLimiter.ts) and the in-memory remediation cap
- * (services/remediationCap.ts).
+ * (middleware/rateLimiter.ts).
  *
  * WHY NOT THE BARE ADDRESS (review 2026-11-12): an IPv6 customer is handed a
  * whole /64 — 2^64 addresses — as a matter of course, and express-rate-limit
  * 7.x keys on the full address with no subnet masking. One caller could
  * therefore rotate source addresses inside their own /64 and never meet any
- * limit, including the daily remediation cap. So:
+ * limit. So:
  *
  *   IPv4                      → the address, unchanged
  *   IPv4-mapped IPv6          → the embedded IPv4 address (::ffff:1.2.3.4 and

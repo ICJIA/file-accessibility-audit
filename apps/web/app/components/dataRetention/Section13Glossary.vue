@@ -18,10 +18,8 @@
         <dt class="font-semibold text-[var(--text-heading)]">ENOENT (Error: No such ENTity)</dt>
         <dd class="ml-4 text-xs leading-relaxed">
           The error code returned by the operating system when a program asks for the status of a
-          file that doesn't exist. The remediation worker uses an
-          <code class="text-xs font-mono">fs.stat()</code> call expecting ENOENT after a delete —
-          receiving any other response indicates the file is still present, which is treated as a
-          compliance anomaly.
+          file that doesn't exist. The records of earlier PDF repairs (§ 6) use it to show that a
+          file was really gone after it was deleted.
         </dd>
       </div>
       <div>
@@ -84,8 +82,7 @@
         <dt class="font-semibold text-[var(--text-heading)]">UUIDv4</dt>
         <dd class="ml-4 text-xs leading-relaxed">
           A version 4 universally unique identifier — a 36-character random string with 122 bits of
-          entropy. We use UUIDv4s as job IDs so that no two remediation jobs ever share an
-          identifier, and so that an attacker cannot guess a valid job ID by enumeration.
+          entropy. We use them where an identifier must not be guessable.
         </dd>
       </div>
     </dl>

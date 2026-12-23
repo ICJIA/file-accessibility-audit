@@ -11,7 +11,6 @@ import ManualReviewCard from "../components/ManualReviewCard.vue";
 import { buildPrintablePlan } from "../utils/printablePlan";
 import { emptyPlanSentence } from "../utils/publicationStatus";
 import { buildActionPlan, publicationVerdict } from "../utils/actionPlan";
-import { publishVerdictFor, isPublishReady } from "../utils/publishReadiness";
 import {
   publicationStatus,
   publicationBanner,
@@ -155,7 +154,6 @@ function surfaces(r: ReportResult) {
     scoreCard: scoreCard.text(),
     plan: plan.text(),
     printable: publicationVerdict(r.categories, r.conformance).text,
-    remediationPage: publishVerdictFor(r).text,
     html: buildHtml(r, branding),
     text: buildText(r, branding),
     markdown: buildMarkdown(r, branding),
@@ -185,7 +183,6 @@ describe("publication verdict — every surface agrees", () => {
     const blocked = "Not ready to publish — 1 WCAG 2.1 requirement not met";
     expect(s.hero).toBe(blocked);
     expect(s.printable).toBe(blocked);
-    expect(s.remediationPage).toBe(blocked);
     expect(s.html).toContain(blocked);
     expect(s.text).toContain(`Verdict:       ${blocked}`);
     expect(s.markdown).toContain(`**Verdict:** ${blocked}`);
@@ -197,7 +194,9 @@ describe("publication verdict — every surface agrees", () => {
     });
     expect(s.scoreCard).toContain("1 WCAG 2.1 requirement is not met — fix before publishing");
     expect(s.ai).toContain("Verdict: Not accessible");
-    expect(isPublishReady(minorWithFailure())).toBe(false);
+    expect(
+      publicationStatus(minorWithFailure().categories, minorWithFailure().conformance).mayClaimPass,
+    ).toBe(false);
   });
 
   it("the same document WITHOUT the failure keeps its pass on every surface", () => {
@@ -207,7 +206,6 @@ describe("publication verdict — every surface agrees", () => {
     expect(s.banner).toContain("a person still needs to check this document");
     expect(s.hero).toBe(passed);
     expect(s.printable).toBe(passed);
-    expect(s.remediationPage).toBe(passed);
     expect(s.html).toContain(passed);
     expect(s.text).toContain(`Verdict:       ${passed}`);
     expect(s.markdown).toContain(`**Verdict:** ${passed}`);

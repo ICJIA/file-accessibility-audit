@@ -96,10 +96,10 @@ describe("the document matches the routes that are mounted", () => {
   it("the enumeration finds the routes it should (the walk works)", () => {
     const routes = mountedRoutes(app);
     expect(routes).toContain("POST /api/analyze");
-    expect(routes).toContain("GET /api/remediate/{jobId}/download");
+    expect(routes).toContain("GET /api/analyze-job/{id}");
     expect(routes).toContain("GET /api/health");
     expect(routes).toContain("GET /");
-    expect(routes.length).toBeGreaterThanOrEqual(18);
+    expect(routes.length).toBeGreaterThanOrEqual(14);
   });
 
   it("every mounted route is described, and nothing is described that is not mounted", () => {

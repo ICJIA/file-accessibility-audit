@@ -527,7 +527,7 @@ describe("busy (503) handling", () => {
       expect(src, f).toContain("sendMappedAnalyzeError(");
       expect(src, f).not.toMatch(/status\(503\)/);
     }
-    for (const f of ["analyze.ts", "audit-url-page.ts", "remediate.ts"]) {
+    for (const f of ["analyze.ts", "audit-url-page.ts"]) {
       const src = read(f);
       // No 503 is sent from a busy branch without the header being set first.
       const busyBranches = [...src.matchAll(/status === 503\) \{?\s*([\s\S]{0,80})/g)];

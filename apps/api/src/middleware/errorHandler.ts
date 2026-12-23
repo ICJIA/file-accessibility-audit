@@ -68,7 +68,7 @@ export function logHandledError(err: unknown, req: { method: string; path: strin
 /** The stable machine code for an error that reached the global handler. */
 export function codeOf(err: unknown): ApiErrorCode | undefined {
   const e = shape(err);
-  // The upload filter's refusal (uploadMiddleware.ts / routes/remediate.ts).
+  // The upload filter's refusal (uploadMiddleware.ts).
   if (e.name === "UnsupportedFileTypeError") return "UNSUPPORTED_TYPE";
   return undefined; // the status's default (services/apiError.ts)
 }

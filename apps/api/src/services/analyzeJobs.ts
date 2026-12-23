@@ -10,7 +10,7 @@
  * finishes, exactly as on the synchronous path. A restart forgets everything
  * (the page then falls back to a plain re-upload).
  *
- * ADDRESSING — the remediation precedent: jobs carry no owner identity, so
+ * ADDRESSING — jobs carry no owner identity, so
  * an unguessable id plus a bearer token is the only key. The raw token is
  * returned once at creation and stored only as its SHA-256; lookups compare
  * hashes with timingSafeEqual, and a wrong id or wrong token both answer

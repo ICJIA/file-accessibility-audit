@@ -315,31 +315,9 @@ const cases: Case[] = [
     error: "Share limit reached. Please try again later.",
   },
   {
-    name: "remediation while the feature is off — POST",
-    send: () =>
-      fetch(`${baseUrl}/api/remediate`, {
-        method: "POST",
-        body: fileForm("a.pdf", "application/pdf"),
-      }),
-    status: 404,
-    code: "NOT_FOUND",
-    error: "Not Found",
-  },
-  {
-    name: "remediation while the feature is off — status",
+    // Removed in v1.208.0: an old bookmark or script gets a plain 404.
+    name: "the removed PDF repair",
     send: () => fetch(`${baseUrl}/api/remediate/x/status?token=y`),
-    status: 404,
-    code: "NOT_FOUND",
-  },
-  {
-    name: "remediation while the feature is off — download",
-    send: () => fetch(`${baseUrl}/api/remediate/x/download?token=y`),
-    status: 404,
-    code: "NOT_FOUND",
-  },
-  {
-    name: "remediation while the feature is off — receipt",
-    send: () => fetch(`${baseUrl}/api/remediate/x/receipt?token=y`),
     status: 404,
     code: "NOT_FOUND",
   },
@@ -379,7 +357,6 @@ describe("every error body has `error` and `code`", () => {
       "audit-url-page.ts": /\/api\/audit-url-page/,
       "bulk-from-inventory.ts": /\/api\/bulk-from-inventory/,
       "reports.ts": /\/api\/reports/,
-      "remediate.ts": /remediation/,
       "feedback.ts": /\/api\/feedback/,
       // No error body of its own: 503 here is the status document itself.
       "status.ts": /./,

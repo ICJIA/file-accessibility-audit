@@ -6,8 +6,7 @@ import {
   runScheduledSweep,
   startCleanupInterval,
   stopCleanupInterval,
-} from "./services/remediationCleanup.js";
-import { reconcileWorkers } from "./services/remediationQueue.js";
+} from "./services/retentionSweep.js";
 import { closeBrowser } from "./services/pageAuditor.js";
 import { createShutdown, inFlight } from "./services/shutdown.js";
 
@@ -33,7 +32,7 @@ const PORT = Number(process.env.PORT) || 5103;
 const isProduction = process.env.NODE_ENV === "production";
 
 // Temp copies of documents left by a process that was killed mid-audit: gone
-// before this one accepts a request (services/remediationCleanup.ts).
+// before this one accepts a request (services/retentionSweep.ts).
 const staleTempFiles = purgeTempFilesAtBoot();
 if (staleTempFiles > 0) {
   console.log(`[API] Deleted ${staleTempFiles} temp file(s) left by a previous process`);
@@ -82,21 +81,11 @@ const onListen = () => {
   console.log(`[API] Running on http://${HOST}:${PORT}`);
   console.log(`[API] Environment: ${process.env.NODE_ENV || "development"}`);
 
-  // Remediation cleanup: one-shot on startup to reconcile from any crash,
-  // then a periodic sweep. Gated internally on REMEDIATION.ENABLED so it's
-  // a no-op until the feature is turned on. Run after listen on purpose —
+  // The retention sweep: once now, then on a timer. After listen on purpose —
   // the first sweep after a deploy can materialise a year of activity
   // files and must not hold up readiness.
   // Always logs one "[sweep] …" summary line (v1.88.1), so `pm2 logs` answers
   // "did the sweep run, and what did it write?" after every restart.
-  //
-  // First, synchronously: reconcile remediation job rows with the worker
-  // processes that actually exist. A restart that tree-killed the workers
-  // would otherwise leave their rows holding every slot for 10–15 minutes.
-  const reconciled = reconcileWorkers();
-  if (reconciled > 0) {
-    console.log(`[API] Ended ${reconciled} remediation job(s) whose worker was no longer running`);
-  }
   void runScheduledSweep({ always: true });
   startCleanupInterval();
 

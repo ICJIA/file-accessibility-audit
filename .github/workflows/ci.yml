@@ -100,8 +100,7 @@ jobs:
 
       # integration.test.ts runs the real qpdf → pdfjs → scorer pipeline on
       # fixture PDFs (its header documents the qpdf prerequisite). Java is
-      # NOT needed — the remediation worker is mocked. ubuntu-latest's qpdf
-      # is 11.x (JSON v2), which the parser explicitly supports alongside v1.
+      # NOT needed. ubuntu-latest's qpdf is 11.x (JSON v2), which the parser explicitly supports alongside v1.
       - &qpdf
         name: Install qpdf
         run: sudo apt-get update -q && sudo apt-get install -y -q qpdf && qpdf --version

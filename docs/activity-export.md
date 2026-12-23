@@ -36,7 +36,7 @@ mean, and `ACTIVITY_CSV_COLUMNS` in `apps/api/src/services/activityCsv.ts` is th
 | `id` | the `audit_log` row id — a stable reference two people can point at |
 | `timestamp_utc` | `2026-08-19T14:03:22Z` |
 | `timestamp_chicago` | `2026-08-19 09:03:22 CDT` — sortable, 24-hour |
-| `event` | `analyze`, `analyze-url`, `audit-url`, `audit-url-cached`, `audit-url-page`, `bulk-from-inventory`, `rejected-upload`, or any of those with `-failed`. `audit-url-cached` (v1.168.0) is `/api/audit-url` answered from a stored report made by the current engine version: it carries score, grade and content hash, satisfies the remediation audit gate, and is not counted in documents audited. |
+| `event` | `analyze`, `analyze-url`, `audit-url`, `audit-url-cached`, `audit-url-page`, `bulk-from-inventory`, `rejected-upload`, or any of those with `-failed`. `audit-url-cached` (v1.168.0) is `/api/audit-url` answered from a stored report made by the current engine version: it carries score, grade and content hash, and is not counted in documents audited. |
 | `filename` | the file's name, or the URL for URL / page audits |
 | `score`, `grade` | empty for refusals and failures |
 | `content_hash` | SHA-256 of the file; empty for refusals and failures |
@@ -48,7 +48,7 @@ on the 19th is in the 19th's file even though its UTC date is the 20th.
 
 ## When it is written
 
-Step 8 of the retention sweep (`runCleanup` in `apps/api/src/services/remediationCleanup.ts`),
+Step 4 of the retention sweep (`runCleanup` in `apps/api/src/services/retentionSweep.ts`),
 which runs at API startup and every 5 minutes. Each run writes every *complete* day inside the
 retention window that has no file yet (a day is complete 5 minutes after local midnight —
 `ACTIVITY_EXPORT.GRACE_MINUTES`). So:
@@ -62,7 +62,7 @@ Check the sweep's own report: since v1.88.1 every startup sweep logs one line �
 and an interval sweep logs one whenever it did anything, so `pm2 logs file-audit-api --lines 50`
 after a restart shows it. Any step that failed is also logged on stderr (`[sweep] step … failed: …`),
 which lands in `logs/errors-*.log`. For the full JSON result, run
-`cd apps/api && pnpm tsx src/services/remediationCleanup.ts`.
+`cd apps/api && pnpm tsx src/services/retentionSweep.ts`.
 
 ## The quick way: `./logs.sh`
 
@@ -154,7 +154,7 @@ row's one-word `reason` is the classification, the error log has the detail.
 ## What is deliberately not here
 
 - No download endpoint. The files stay on the server.
-- No remediation or share events — those live in tables with their own retention.
+- No share events — those live in tables with their own retention.
 - No compression — a year is tens of MB at most.
 - Pruning touches only names of the exact `activity-YYYY-MM-DD.csv` shape. Anything else placed
   in the directory (including a stale `.tmp` from a crash) is left alone.

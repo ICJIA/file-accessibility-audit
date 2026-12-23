@@ -21,25 +21,25 @@
       <li>
         <strong>ADA Title II</strong> (U.S. federal law; compliance due April 26, 2027 for public
         entities serving 50,000 or more, and April 26, 2028 for smaller entities and special
-        districts) — informs the tool's diagnostic and remediation framing.
+        districts) — informs what the tool checks and how it reports it.
       </li>
       <li>
-        <strong>Illinois IITAA</strong> (Information Technology Accessibility Act) — the tool's
-        compliance disclaimers on the remediation result page link to the Illinois DOIT
-        accessibility standards.
+        <strong>Illinois IITAA</strong> (Information Technology Accessibility Act) — the standard
+        the tool's checks and wording are written for.
       </li>
       <li>
         <strong>PDF/UA (ISO 14289)</strong> — every PDF audit runs veraPDF against PDF/UA-1 (ISO
         14289-1), or PDF/UA-2 (ISO 14289-2) when the document declares it — plus, since v1.97.0, a
-        second pass against veraPDF's machine-testable WCAG 2.2 profile —, and the remediation
-        pipeline validates its output against PDF/UA-1. veraPDF's verdict is surfaced honestly on
-        the result page; manual review is acknowledged as still required for full accessibility.
+        second pass against veraPDF's machine-testable WCAG 2.2 profile. veraPDF's verdict is
+        surfaced honestly on the result page; manual review is acknowledged as still required for
+        full accessibility.
       </li>
       <li>
         <strong>State of Illinois records-retention policy</strong> — the default 7-year retention
-        period for the <code class="text-xs font-mono">remediation_events</code> audit trail matches
-        typical state-agency records-retention schedules. Adjust via configuration if your agency's
-        schedule differs.
+        period for the records of earlier PDF repairs (<code class="text-xs font-mono"
+          >remediation_events</code
+        >) matches typical state-agency records-retention schedules. Adjust via configuration if
+        your agency's schedule differs.
       </li>
     </ul>
   </section>

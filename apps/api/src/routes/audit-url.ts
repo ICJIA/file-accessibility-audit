@@ -176,12 +176,8 @@ router.post("/audit-url", analyzeLimiter, async (req: Request, res: Response) =>
         // hourly budget (see markServedFromStore in rateLimiter.ts).
         markServedFromStore(req, res);
 
-        // A cache hit counts for the remediation audit-gate exactly as a
-        // fresh audit does (review 2026-11-12): these exact bytes were just
-        // fetched and hashed, and a current-engine audit of them is on
-        // record. Without a row here, remediating right after a cached
-        // audit-url answered 403 "Audit required" while that very message
-        // says audit-url counts. Recorded under its OWN event type so it is
+        // A cache hit leaves a row too: these exact bytes were just fetched
+        // and hashed. Recorded under its OWN event type so it is
         // outside every counting allow-list in services/status.ts — a cache
         // hit must not inflate documents_audited or the grade distribution.
         const cachedScore = extractProfileScore(cached);
@@ -270,12 +266,8 @@ router.post("/audit-url", analyzeLimiter, async (req: Request, res: Response) =>
            VALUES (?, ?, ?, ?, ?, ?)`,
     ).run(id, filename, JSON.stringify(reportToStore), contentHash, reportExpiresAt, version);
 
-    // Canonical audit-log write so audit-url-audited content also
-    // counts for the remediation gate (v1.20.1+). The fleet flow
-    // typically uses this endpoint; without this write, remediating
-    // a fleet-audited file would fail the gate. shared_reports above
-    // is the durable / shareable record; audit_log is the gate
-    // metadata. Both intentionally exist.
+    // Canonical audit-log write. shared_reports above is the shareable
+    // record; audit_log is what the usage counts read.
     recordAudit({
       // Tier recorded so /status can report privileged (fleet) volume.
       privileged,

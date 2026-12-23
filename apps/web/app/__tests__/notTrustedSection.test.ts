@@ -35,8 +35,6 @@ describe("What This Service Does Not Trust", () => {
 
   it("the other checks it names are still in the code", () => {
     expect(read("apps/api/src/routes/reports.ts")).toContain("!verifyReportSeal(report");
-    expect(read("apps/api/src/jobs/remediate.ts")).toContain("remediationRegressions(");
     expect(read("apps/api/src/db/sqlite.ts")).toContain("chmodSync(dbPath, 0o600)");
-    expect(read("apps/api/src/services/remediationJobs.ts")).toContain("downloadTokenHash");
   });
 });

@@ -72,7 +72,6 @@ function build(probes: EngineProbes = OK_ENGINES, db: DB = seededDb()) {
     probes,
     version: "1.38.2",
     startedAtMs: T0 - 86_400_000,
-    remediationEnabled: true,
     // Nonexistent on purpose: the privacy suite must hold with the backup
     // section in its "unavailable" shape, and the path itself (a server
     // path) must never appear in the payload.
@@ -100,7 +99,6 @@ describe("/status never discloses identifying data", () => {
     // would pass trivially against an empty result set.
     expect(payload.documents_audited.total).toBe(2);
     expect(payload.documents_audited.by_format_total.pdf).toBe(2);
-    expect(payload.remediation.jobs_24h.complete).toBe(1);
     // The distinct-document and progress stats consume the filename (as the
     // SQL partition key) and both hashes (in a DISTINCT count) — and emit
     // numbers only.
@@ -284,7 +282,6 @@ describe("/status never discloses identifying data", () => {
         // hits since restart. Numbers and one timestamp; the bucket key is a
         // constant, never an IP. Deliberate addition (2026-11-04).
         "privileged_window",
-        "remediation",
         "status",
         "uptime",
         "uptime_seconds",

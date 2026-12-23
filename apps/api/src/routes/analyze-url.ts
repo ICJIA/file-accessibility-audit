@@ -71,8 +71,7 @@ router.post("/analyze-url", analyzeLimiter, async (req: Request, res: Response) 
       return;
     }
 
-    // Canonical audit-log write so this URL-audited content counts
-    // for the remediation gate (v1.20.1+). Doing it after analyzePDF
+    // Canonical audit-log write of this URL audit. Doing it after analyzePDF
     // ensures we only record successful audits — a 503 or parse
     // failure leaves no audit_log row. Metadata only (v1.68.0).
     recordAudit({

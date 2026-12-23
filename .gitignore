@@ -62,7 +62,7 @@ spike-out-smolvlm/
 .venv-odl/
 .venv/
 
-# Remediation runtime artifacts (output PDFs, worker scratch dirs)
+# Files of the PDF repair removed in v1.208.0 (an old checkout may have some)
 apps/api/data/remediation/
 .tmp-shots/
 .tmp-audit/

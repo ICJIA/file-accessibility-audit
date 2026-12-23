@@ -13,7 +13,7 @@
  * open (`additionalProperties`) — it grows with every release, and its full
  * type lives in packages/shared.
  */
-import { ANALYSIS, BULK_INVENTORY, DEPLOY, REMEDIATION, SHARED_REPORTS } from "#config";
+import { ANALYSIS, BULK_INVENTORY, DEPLOY, SHARED_REPORTS } from "#config";
 import { API_ERROR_CODES } from "./apiError.js";
 import { REQUEST_ID_HEADER } from "./requestContext.js";
 import { readApiVersion } from "./status.js";
@@ -92,22 +92,6 @@ const FORCE_QUERY: Json = {
   description: "Same as the body field `force`: service token only.",
 };
 
-const JOB_ID_PARAM: Json = {
-  name: "jobId",
-  in: "path",
-  required: true,
-  schema: { type: "string", format: "uuid" },
-};
-
-const JOB_TOKEN_QUERY: Json = {
-  name: "token",
-  in: "query",
-  required: true,
-  schema: { type: "string" },
-  description:
-    "The `downloadToken` returned by POST /api/remediate. An unknown job, a missing token and a wrong token all answer 404.",
-};
-
 /** The failures every document analysis can answer with. */
 const ANALYSIS_ERRORS: Json = {
   "400": errorResponse(
@@ -161,10 +145,6 @@ export function buildOpenApiDocument(): Json {
       { name: "Audit a document" },
       { name: "Audit a web page" },
       { name: "Shared reports" },
-      {
-        name: "Remediation",
-        description: "PDF auto-remediation. Every path answers 404 while the feature is off.",
-      },
       { name: "Service" },
     ],
     paths: {
@@ -488,112 +468,6 @@ export function buildOpenApiDocument(): Json {
           },
         },
       },
-      "/api/remediate": {
-        post: {
-          tags: ["Remediation"],
-          operationId: "startRemediation",
-          summary: "Start auto-remediation of a PDF that was audited recently.",
-          description: `The same bytes must have been audited within the last ${Math.round(REMEDIATION.AUDIT_REQUIRED_WINDOW_MS / 60_000)} minutes. Jobs are queued: the limits on jobs per caller and across the service are checked before the upload is read.`,
-          requestBody: {
-            required: true,
-            content: {
-              "multipart/form-data": {
-                schema: {
-                  type: "object",
-                  required: ["file"],
-                  properties: {
-                    file: {
-                      type: "string",
-                      format: "binary",
-                      description: `The PDF. Up to ${REMEDIATION.MAX_FILE_SIZE_MB} MB.`,
-                    },
-                    title: { type: "string", description: "Title to write into the PDF." },
-                    language: {
-                      type: "string",
-                      description: "Language tag to write into the PDF (for example en-US).",
-                    },
-                  },
-                },
-              },
-            },
-          },
-          responses: {
-            "202": ok("The job was accepted.", ref("RemediationCreated")),
-            "400": errorResponse(
-              "No file, not a PDF (`UNSUPPORTED_TYPE`), or a malformed title / language.",
-            ),
-            "403": errorResponse("These bytes have not been audited recently (`AUDIT_REQUIRED`)."),
-            "404": errorResponse("Remediation is switched off on this server."),
-            "413": errorResponse("The PDF is too large or has too many pages (`FILE_TOO_LARGE`)."),
-            "422": errorResponse(
-              "The PDF could not be read: password-protected (`FILE_ENCRYPTED`) or corrupt (`FILE_UNREADABLE`).",
-            ),
-            "429": RATE_LIMITED,
-            "500": INTERNAL,
-            "503": BUSY,
-            "504": errorResponse("The preflight audit did not finish in time (`TIMEOUT`)."),
-          },
-        },
-      },
-      "/api/remediate/{jobId}/status": {
-        get: {
-          tags: ["Remediation"],
-          operationId: "getRemediationStatus",
-          summary: "Progress of a remediation job.",
-          parameters: [JOB_ID_PARAM, JOB_TOKEN_QUERY],
-          responses: {
-            "200": ok("The job's state.", ref("RemediationStatus")),
-            "404": errorResponse("No such job for this token, or remediation is off."),
-            "429": RATE_LIMITED,
-          },
-        },
-      },
-      "/api/remediate/{jobId}/download": {
-        get: {
-          tags: ["Remediation"],
-          operationId: "downloadRemediatedPdf",
-          summary: "Download the remediated PDF. Single use.",
-          description:
-            "The download is used up when the whole file has been sent; after that the job is expired (410) and its files are deleted. A transfer that is cut off can be tried again until the job's `expiresAt`. A HEAD request returns the headers only and uses nothing up.",
-          parameters: [
-            JOB_ID_PARAM,
-            JOB_TOKEN_QUERY,
-            {
-              name: "name",
-              in: "query",
-              required: false,
-              schema: { type: "string", maxLength: 250 },
-              description: "File name to offer instead of the uploaded one.",
-            },
-          ],
-          responses: {
-            "200": {
-              description: "The PDF.",
-              content: { "application/pdf": { schema: { type: "string", format: "binary" } } },
-            },
-            "404": errorResponse("No such job for this token, or remediation is off."),
-            "409": errorResponse(
-              "The job has not finished (`NOT_READY`), or a download of it is already being sent (`DOWNLOAD_IN_PROGRESS`).",
-            ),
-            "410": errorResponse("The file was already downloaded or has expired (`GONE`)."),
-            "429": RATE_LIMITED,
-            "500": INTERNAL,
-          },
-        },
-      },
-      "/api/remediate/{jobId}/receipt": {
-        get: {
-          tags: ["Remediation"],
-          operationId: "getRemediationReceipt",
-          summary: "The job's record: scores, both audits, and every lifecycle event.",
-          parameters: [JOB_ID_PARAM, JOB_TOKEN_QUERY],
-          responses: {
-            "200": ok("The receipt.", { type: "object", additionalProperties: true }),
-            "404": errorResponse("No such job for this token, or remediation is off."),
-            "429": RATE_LIMITED,
-          },
-        },
-      },
     },
     components: {
       securitySchemes: {
@@ -811,44 +685,6 @@ export function buildOpenApiDocument(): Json {
                 },
               },
             },
-          },
-        },
-        RemediationCreated: {
-          type: "object",
-          required: ["jobId", "downloadToken", "queued"],
-          properties: {
-            jobId: { type: "string", format: "uuid" },
-            downloadToken: {
-              type: "string",
-              description: "The key to this job's status, receipt and download. Shown once.",
-            },
-            inputScore: { type: "number" },
-            inputGrade: { type: "string" },
-            queued: { type: "boolean", description: "True while the job waits for a worker." },
-          },
-        },
-        RemediationStatus: {
-          type: "object",
-          required: ["jobId", "status", "queued"],
-          properties: {
-            jobId: { type: "string", format: "uuid" },
-            status: {
-              type: "string",
-              enum: ["pending", "running", "complete", "failed", "expired"],
-            },
-            queued: { type: "boolean" },
-            queuePosition: { type: "integer", minimum: 1 },
-            step: { type: ["string", "null"] },
-            progressPct: { type: ["number", "null"] },
-            inputScore: { type: ["number", "null"] },
-            outputScore: { type: ["number", "null"] },
-            outputValid: {},
-            failureReason: { type: ["string", "null"] },
-            createdAt: {},
-            completedAt: {},
-            expiresAt: {},
-            inputFilename: { type: "string" },
-            originalFilename: { type: ["string", "null"] },
           },
         },
       },

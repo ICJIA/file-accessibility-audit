@@ -38,7 +38,7 @@ import { setBusyRetryAfter } from "../services/busy.js";
 import { holdDocument } from "../services/heldDocuments.js";
 import { takeJobShare } from "../services/jobShare.js";
 import { inFlight } from "../services/shutdown.js";
-import { ANALYSIS, ANALYZE_JOB, REMEDIATION } from "#config";
+import { ANALYSIS, ANALYZE_JOB, VERAPDF } from "#config";
 
 const router: IRouter = Router();
 
@@ -140,7 +140,7 @@ router.post(
 
     // The WCAG pass may be disabled — the row must then never render at all
     // (the absent-key rule the report panel already follows).
-    if (detectedType === "pdf" && !REMEDIATION.VERAPDF_WCAG_ENABLED) {
+    if (detectedType === "pdf" && !VERAPDF.WCAG_ENABLED) {
       markStepSkipped(id, "veraPdfWcag");
     }
 

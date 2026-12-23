@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ANALYSIS, REMEDIATION, DEPLOY } from "#config";
+import { ANALYSIS, DEPLOY, VERAPDF } from "#config";
 
 // ---------------------------------------------------------------------------
 // The upload caps must fit inside the proxy limit.
@@ -11,10 +11,8 @@ import { ANALYSIS, REMEDIATION, DEPLOY } from "#config";
 //
 // It happened on 2026-08-13. The `location /api/` block was narrowed to 35 MB
 // on the reasoning that the 25 MB audit cap plus headroom was all that was
-// required. But REMEDIATION.MAX_FILE_SIZE_MB is 50 — deliberately double the
-// audit cap, because remediation handles annual reports and multi-section
-// dossiers. Every remediation upload between 35 and 50 MB began failing with a
-// 413 from the proxy: a live feature broken in production, with a green test
+// required. But the PDF repair feature (since removed) took files up to 50 MB,
+// and every one between 35 and 50 MB began failing with a 413 from the proxy: a live feature broken in production, with a green test
 // suite and nothing in the application logs.
 //
 // These tests cannot read nginx. What they CAN do is fail the build the moment
@@ -23,37 +21,9 @@ import { ANALYSIS, REMEDIATION, DEPLOY } from "#config";
 // ---------------------------------------------------------------------------
 
 describe("upload caps fit inside the nginx proxy limit", () => {
-  const largestUpload = Math.max(ANALYSIS.MAX_FILE_SIZE_MB, REMEDIATION.MAX_FILE_SIZE_MB);
-
   it("the largest accepted upload plus headroom fits within client_max_body_size", () => {
-    expect(largestUpload + DEPLOY.UPLOAD_HEADROOM_MB).toBeLessThanOrEqual(
-      DEPLOY.NGINX_CLIENT_MAX_BODY_SIZE_MB,
-    );
-  });
-
-  // Named separately from the check above so a failure says WHICH cap broke it.
-  it("the remediation cap — the binding constraint — fits, with headroom", () => {
-    expect(REMEDIATION.MAX_FILE_SIZE_MB + DEPLOY.UPLOAD_HEADROOM_MB).toBeLessThanOrEqual(
-      DEPLOY.NGINX_CLIENT_MAX_BODY_SIZE_MB,
-    );
-  });
-
-  it("the analysis cap fits, with headroom", () => {
     expect(ANALYSIS.MAX_FILE_SIZE_MB + DEPLOY.UPLOAD_HEADROOM_MB).toBeLessThanOrEqual(
       DEPLOY.NGINX_CLIENT_MAX_BODY_SIZE_MB,
-    );
-  });
-
-  // The trap that actually sprang: sizing the proxy to the audit cap alone.
-  // If these two ever become equal the comment above is wrong and the reasoning
-  // "the proxy only needs to cover uploads" becomes accidentally true, which is
-  // exactly how the mistake was justified the first time.
-  it("remediation accepts LARGER files than the audit — sizing the proxy to the audit cap breaks it", () => {
-    expect(REMEDIATION.MAX_FILE_SIZE_MB).toBeGreaterThan(ANALYSIS.MAX_FILE_SIZE_MB);
-    // The 35 MB value that broke production: enough for the audit cap, not for
-    // remediation. Asserting the gap exists keeps the hazard legible.
-    expect(ANALYSIS.MAX_FILE_SIZE_MB + DEPLOY.UPLOAD_HEADROOM_MB).toBeLessThan(
-      REMEDIATION.MAX_FILE_SIZE_MB + DEPLOY.UPLOAD_HEADROOM_MB,
     );
   });
 
@@ -67,8 +37,7 @@ describe("upload caps fit inside the nginx proxy limit", () => {
     expect(DEPLOY.NGINX_CLIENT_MAX_BODY_SIZE_MB).toBeGreaterThan(0);
   });
 
-  // A ceiling on the ceiling: REMEDIATION's own comment warns that going past
-  // 100 MB risks JVM OOM on the 4 GB droplet. If the proxy is ever opened wider
+  // A ceiling on the ceiling: uploads are held in memory on a 4 GB droplet. If the proxy is ever opened wider
   // than that, the proxy stops being a meaningful guard.
   it("the proxy limit stays within what the droplet can survive", () => {
     expect(DEPLOY.NGINX_CLIENT_MAX_BODY_SIZE_MB).toBeLessThanOrEqual(100);
@@ -101,8 +70,7 @@ describe("the synchronous audit budget fits inside the nginx proxy timeout", () 
   // The two veraPDF passes are serialized, and the second may wait for the slot
   // the first holds. They run alongside the analysis, so the audit costs the
   // longer of the two arms, not their sum.
-  const worstCaseVeraMs =
-    REMEDIATION.VERAPDF_QUEUE_TIMEOUT_MS + REMEDIATION.VERAPDF_AUDIT_TIMEOUT_MS;
+  const worstCaseVeraMs = VERAPDF.QUEUE_TIMEOUT_MS + VERAPDF.AUDIT_TIMEOUT_MS;
   const worstCaseAuditMs = Math.max(worstCaseAnalysisMs, worstCaseVeraMs);
 
   it("a request the app is still legitimately working on is not cut off by the proxy", () => {

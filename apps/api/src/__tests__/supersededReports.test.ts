@@ -15,15 +15,14 @@ import { join } from "node:path";
 const tmpDir = mkdtempSync(join(tmpdir(), "superseded-reports-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 process.env.ACTIVITY_LOG_DIR = join(tmpDir, "logs");
-process.env.REMEDIATION_ENABLED = "false";
 
-let cleanup: typeof import("../services/remediationCleanup.js");
+let cleanup: typeof import("../services/retentionSweep.js");
 let db: (typeof import("../db/sqlite.js"))["default"];
 let SHARED_REPORTS: (typeof import("#config"))["SHARED_REPORTS"];
 
 beforeAll(async () => {
   ({ SHARED_REPORTS } = await import("#config"));
-  cleanup = await import("../services/remediationCleanup.js");
+  cleanup = await import("../services/retentionSweep.js");
   db = (await import("../db/sqlite.js")).default;
 });
 afterAll(() => {

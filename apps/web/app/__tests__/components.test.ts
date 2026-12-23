@@ -673,7 +673,7 @@ describe("ScoreCard — PDF/UA signals placement", () => {
     },
   };
 
-  it("still renders the signals card by default (remediation before/after cards)", () => {
+  it("still renders the signals card by default", () => {
     const w = mount(ScoreCard, { props: { result: withSignals } });
     expect(w.findComponent({ name: "PdfUaSignalsCard" }).exists()).toBe(true);
   });
