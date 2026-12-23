@@ -21,9 +21,8 @@ import {
   descendants,
   textOf,
   rawText,
-  languageSample,
+  LanguageSampler,
   addLanguagePrimary,
-  LANGUAGE_SAMPLE_CHARS,
   predominantLanguage,
   rootElement,
   parseRelationships,
@@ -1164,7 +1163,7 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
   };
   collectLangs(presRoot);
   collectLangs(masterRoot);
-  let textSample = "";
+  const languageSampler = new LanguageSampler();
 
   // Per-level body bullet defaults from the master's bodyStyle: lvlNpPr with
   // buChar/buAutoNum = bulleted level; buNone = explicitly unbulleted.
@@ -1401,14 +1400,7 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     // vouch for a language.
     if (shown) {
       collectLangs(slideRoot);
-      if (textSample.length < LANGUAGE_SAMPLE_CHARS) {
-        const more = languageSample(descendants(slideRoot, "p"));
-        if (more)
-          textSample = (textSample ? `${textSample} ${more}` : more).slice(
-            0,
-            LANGUAGE_SAMPLE_CHARS,
-          );
-      }
+      languageSampler.add(descendants(slideRoot, "p"));
     }
 
     // A HIDDEN SLIDE IS NOT CHECKED (2026-11-12). It is not presented to any
@@ -1471,7 +1463,7 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
       analysis.languageFromText = true;
     }
   }
-  analysis.textSample = textSample;
+  analysis.textSample = languageSampler.text(analysis.metadata.language);
   analysis.declaredLanguages = [...declaredLanguageSet].sort();
   // Slide text only — runs and fields. Layout and master text (footers,
   // placeholders' prompts) is page furniture, as headers and footers are in

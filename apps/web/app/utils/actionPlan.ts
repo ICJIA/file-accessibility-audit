@@ -524,6 +524,28 @@ const TEXT_EXTRACTABILITY_VARIANTS: Array<{
     },
   },
   {
+    // 2026-12-23: the words carry their marks, but the tags are gone. Before
+    // the untagged-text variant: making the tags again fixes both.
+    matches: (f) => f.has(FINDING.planTextOutsideTree),
+    entry: {
+      title: "Give the text its missing tags back",
+      why: "Part of this document's text has lost its accessibility tags, the hidden labels a screen reader follows. The words look normal on the page, but a screen reader never reaches them.",
+      source: {
+        pdf: [
+          'Open the original file and export the PDF again with accessibility tags turned on (in Word: File → Save As → PDF → Options → check "Document structure tags for accessibility")',
+        ],
+      },
+      sourceInDesign: [
+        'Open the original InDesign file and export again: File → Export → Adobe PDF (Print) → General tab → check "Create Tagged PDF"',
+      ],
+      acrobat: [
+        "All tools → Prepare for accessibility → Automatically tag PDF (classic UI: Tools → Accessibility → Autotag Document)",
+        "If Acrobat says the document already has tags, delete the top tag in the Accessibility tags panel, then run the command again",
+        "Open the Accessibility tags panel (☰ Menu on Windows or View menu on Mac → Show/Hide → Side panels → Accessibility tags) and check that the text on the pages named in the finding is there, in the right order",
+      ],
+    },
+  },
+  {
     // v1.94.0 (RB-review F5): visible text painted OUTSIDE the tag
     // structure — a tagged document, so the "picture of text → OCR" default
     // is the wrong story. Keyed on the SCORED-branch sentences only; the

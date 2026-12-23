@@ -284,6 +284,11 @@ export const FINDING = {
     ["pdf.text_extractability.text_marked_as_artifact"],
     text('are marked as decoration (an "artifact")'),
   ),
+  // Text whose tags are missing from the tree (2026-12-23); no stored report has it.
+  planTextOutsideTree: rule(
+    ["pdf.text_extractability.text_outside_tree"],
+    text("missing from the document's tag list"),
+  ),
   planUnmappedTextEffect: rule(
     ["pdf.text_extractability.unmapped_chars_significant"],
     text("cannot be read aloud or searched"),

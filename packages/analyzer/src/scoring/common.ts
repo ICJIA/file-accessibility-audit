@@ -238,6 +238,67 @@ export function textMarkedAsArtifact(
   return share > ARTIFACT_TEXT_MAJORITY ? { artifactChars, totalChars, share } : null;
 }
 
+/** From this share of a document's visible text, words that no tag leads to
+ *  fail 1.3.1.
+ *
+ *  Measured on 680 tagged PDFs from past agency audits (2026-12-23): one has
+ *  text its tags do not lead to at all (a tag root with nothing in it, 100%),
+ *  the next two are at 13% and 9%, and every other is at 3% or less. */
+export const TEXT_OUTSIDE_TREE_MIN_SHARE = 0.2;
+/** …and at least this many characters, as in the rules beside it. */
+export const TEXT_OUTSIDE_TREE_MIN_CHARS = 200;
+
+/**
+ * Text that is marked on the page as tagged, but that no tag refers to.
+ *
+ * Tagging has two halves: a numbered mark around the words on the page, and a
+ * tag in the tree that names the number. A screen reader starts from the tree,
+ * so when tags are deleted, or the tree is empty, the words are never reached,
+ * though every one of them still carries its mark. The count of tagged text
+ * looked at the marks alone, and a report with four fifths of its tags deleted
+ * scored 100 (2026-12-23).
+ *
+ * `share` is of all text that is not decoration, and counts text with no mark
+ * at all too, since neither can be reached. Null when the rule does not apply
+ * or the evidence is not there: no tags, a tree that could not be walked to the
+ * end, a stored result from before.
+ */
+export function textOutsideTagTree(
+  qpdf: { hasStructTree: boolean; allTreeMcidsByPage?: Record<number, number[]> | null },
+  pdfjs: {
+    taggedCharsByMcid?: Record<number, Record<string, number>>;
+    untaggedVisibleChars?: number;
+  },
+): {
+  lostChars: number;
+  unreachedChars: number;
+  totalChars: number;
+  share: number;
+  pages: number[];
+} | null {
+  if (!qpdf.hasStructTree || !qpdf.allTreeMcidsByPage || !pdfjs.taggedCharsByMcid) return null;
+  let lostChars = 0;
+  let reached = 0;
+  const pages: number[] = [];
+  for (const [page, runs] of Object.entries(pdfjs.taggedCharsByMcid)) {
+    const inTree = new Set((qpdf.allTreeMcidsByPage[Number(page)] ?? []).map(String));
+    let lostHere = 0;
+    for (const [ids, chars] of Object.entries(runs)) {
+      // "?" is a mark whose number could not be read: no claim about it.
+      if (ids.split(",").some((id) => id === "?" || inTree.has(id))) reached += chars;
+      else lostHere += chars;
+    }
+    lostChars += lostHere;
+    if (lostHere > 0 && pages.length < 12) pages.push(Number(page));
+  }
+  const unreachedChars = lostChars + (pdfjs.untaggedVisibleChars ?? 0);
+  const totalChars = unreachedChars + reached;
+  const share = unreachedChars / Math.max(1, totalChars);
+  return lostChars >= TEXT_OUTSIDE_TREE_MIN_CHARS && share >= TEXT_OUTSIDE_TREE_MIN_SHARE
+    ? { lostChars, unreachedChars, totalChars, share, pages }
+    : null;
+}
+
 /**
  * A tagged PDF with no text and no stored picture: whatever is on its pages
  * is DRAWN — lines, shapes, fills (a blank file never gets here: it is

@@ -44,6 +44,7 @@ import {
   imagesInTextElements,
   structTreeIsContentFree,
   textMarkedAsArtifact,
+  textOutsideTagTree,
   documentIsPicturesOfPages,
   hasHeaderStructure,
   drawingsOnlyDocument,
@@ -818,6 +819,21 @@ export function evaluateConformance(
         "A",
         "text_extractability",
         `${hidden.artifactChars.toLocaleString()} of ${hidden.totalChars.toLocaleString()} visible character(s) — ${Math.round(hidden.share * 100)}% of the text — are marked as decoration (artifacts), which a screen reader skips, so most of the document's text is hidden from assistive technology.`,
+      );
+    }
+  }
+
+  // 7d-3. Text whose tags are missing from the tag tree (2026-12-23). Mirrors
+  //     scoreTextExtractability exactly — the one predicate decides both.
+  {
+    const lost = structTreeIsContentFree(qpdf, pdfjs) ? null : textOutsideTagTree(qpdf, pdfjs);
+    if (lost) {
+      add(
+        "1.3.1",
+        "Info and Relationships",
+        "A",
+        "text_extractability",
+        `No tag leads to ${lost.lostChars.toLocaleString()} of ${lost.totalChars.toLocaleString()} visible character(s): the text is marked on the page, but its tags are missing from the tag tree, so a screen reader following the tags never reads it.`,
       );
     }
   }

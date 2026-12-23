@@ -1,6 +1,6 @@
 {
-  "count": 168,
-  "generated": "2026-12-22",
+  "count": 174,
+  "generated": "2026-12-23",
   "items": [
     {
       "file": "synthetic-101-docx-bold-fake-headings.docx",
@@ -842,6 +842,36 @@
     {
       "file": "synthetic-354-docx-form-lined-up-with-tabs.docx",
       "label": "Word: a form lined up with tabs — not a table",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-355-docx-polish-section-marked-as-polish.docx",
+      "label": "Word: a Polish section marked as Polish — was read as Portuguese",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-356-docx-spanish-marked-as-english.docx",
+      "label": "Word: Spanish text marked as English — still caught",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-357-pptx-polish-slide-marked-as-polish.pptx",
+      "label": "PowerPoint: a Polish slide marked as Polish",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-358-xlsx-pale-words-inside-a-cell.xlsx",
+      "label": "Excel: four pale words inside a cell of black text",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-359-xlsx-dark-words-inside-a-cell-twin.xlsx",
+      "label": "Excel: the same four words in dark red",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-360-xlsx-pale-words-on-a-dark-cell.xlsx",
+      "label": "Excel: pale words on a blue cell, judged against the blue",
       "chip": "held"
     }
   ]

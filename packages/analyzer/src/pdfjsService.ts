@@ -222,6 +222,11 @@ export interface PdfjsResult {
    *  content run that carries an MCID — i.e. text the structure tree can
    *  reference. */
   taggedVisibleChars?: number;
+  /** The same characters by page and by the marked-content numbers around them
+   *  ("4", or "4,7" for a run inside a run), so they can be looked up in the
+   *  tag tree: a number on the page is no use if no tag refers to it
+   *  (2026-12-23). Absent on stored payloads. */
+  taggedCharsByMcid?: Record<number, Record<string, number>>;
   /** Visible non-artifact characters OUTSIDE every MCID-carrying run — text
    *  painted on the page that no structure element can reference
    *  (Matterhorn 01-005/006: real content neither tagged nor artifacted). */
@@ -325,6 +330,7 @@ export async function analyzeWithPdfjs(
     taggedVisibleChars: 0,
     untaggedVisibleChars: 0,
     untaggedTextPages: [],
+    taggedCharsByMcid: {},
     artifactVisibleChars: 0,
     artifactTextPages: [],
     metadata: {
@@ -523,6 +529,7 @@ export async function analyzeWithPdfjs(
       result.unmappedTextCharCount! += census.unmappedChars;
       result.taggedVisibleChars! += census.taggedVisibleChars;
       result.untaggedVisibleChars! += census.untaggedVisibleChars;
+      if (census.taggedVisibleChars > 0) result.taggedCharsByMcid![i] = census.charsByMcid;
       if (census.untaggedVisibleChars > 0 && result.untaggedTextPages!.length < 12) {
         result.untaggedTextPages!.push(i);
       }
@@ -1237,6 +1244,8 @@ export interface TextCensus {
   untaggedVisibleChars: number;
   /** Visible chars inside an /Artifact run, whatever else encloses them. */
   artifactVisibleChars: number;
+  /** taggedVisibleChars by the marked-content numbers around them. */
+  charsByMcid: Record<string, number>;
 }
 
 /** A page is named as "mostly marked as decoration" only when its artifact
@@ -1256,14 +1265,15 @@ export function censusTextItems(items: unknown[]): TextCensus {
     taggedVisibleChars: 0,
     untaggedVisibleChars: 0,
     artifactVisibleChars: 0,
+    charsByMcid: {},
   };
-  const stack: Array<{ hasId: boolean; artifact: boolean }> = [];
+  const stack: Array<{ id: string | null; artifact: boolean }> = [];
   for (const raw of items) {
     const item = raw as any;
     if (item?.type === "beginMarkedContent" || item?.type === "beginMarkedContentProps") {
       const tag = typeof item.tag === "string" ? item.tag : "";
       stack.push({
-        hasId: typeof item.id === "string" && item.id.length > 0,
+        id: typeof item.id === "string" && item.id.length > 0 ? item.id : null,
         artifact: tag === "Artifact" || tag === "/Artifact",
       });
       continue;
@@ -1277,14 +1287,21 @@ export function censusTextItems(items: unknown[]): TextCensus {
       for (const ch of item.str) if (ch.trim() !== "") census.artifactVisibleChars++;
       continue;
     }
-    const tagged = stack.some((f) => f.hasId);
+    const ids = stack.flatMap((f) => (f.id ? [f.id] : []));
+    const tagged = ids.length > 0;
+    let visible = 0;
     for (const ch of item.str) {
       const code = ch.codePointAt(0)!;
       if (isUnmappedChar(code)) census.unmappedChars++;
       if (ch.trim() === "") continue; // whitespace paints nothing
-      if (tagged) census.taggedVisibleChars++;
-      else census.untaggedVisibleChars++;
+      visible++;
     }
+    if (tagged) {
+      census.taggedVisibleChars += visible;
+      // pdf.js names a run "p{page object}_mc{number}".
+      const key = ids.map((id) => /_mc(\d+)$/.exec(id)?.[1] ?? "?").join(",");
+      if (visible > 0) census.charsByMcid[key] = (census.charsByMcid[key] ?? 0) + visible;
+    } else census.untaggedVisibleChars += visible;
   }
   return census;
 }

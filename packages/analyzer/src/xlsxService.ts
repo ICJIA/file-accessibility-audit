@@ -496,11 +496,9 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
   // attribute — the visible link text IS the cell's string). Size is bounded
   // by the per-part uncompressed read cap.
   const sstRoot = rootElement(parseXml(await read("xl/sharedStrings.xml")), "sst");
-  const sharedStrings: string[] = sstRoot
-    ? childrenOf(sstRoot)
-        .filter((n) => tagOf(n) === "si")
-        .map((si) => textOf(si))
-    : [];
+  const sharedItems = sstRoot ? childrenOf(sstRoot).filter((n) => tagOf(n) === "si") : [];
+  const sharedStrings: string[] = sharedItems.map((si) => textOf(si));
+  const sharedInks = sharedItems.map((si) => coloredRunFonts(si));
 
   let totalCells = 0;
   const appliedStyleIndices = new Set<number>();
@@ -516,6 +514,8 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
     inStyledTable: new Set(),
     onGrid: new Set(),
     cells: new Map(),
+    inks: new Map(),
+    sharedInks,
   };
   // Cross-sheet accumulators for the defined-table, drawing-REL, drawing-
   // object, and hyperlink caps (FIX C, + D1 pre-merge re-audit). Kept local
@@ -770,10 +770,19 @@ async function collectSheetContent(
       if (!cellHasValue(cell) || notShown.has(cell)) continue;
       const st = attrOf(cell, "s");
       const styleIndex = st !== undefined ? Number(st) : 0;
+      const inks = inksOfCell(cell, tablePlacement.sharedInks);
       if (none) {
+        noteInks(
+          tablePlacement,
+          styleIndex,
+          inks,
+          sheetName,
+          refs.get(cell) ?? attrOf(cell, "r"),
+          false,
+        );
         tablePlacement.onGrid.add(styleIndex);
         notePlace(
-          tablePlacement,
+          tablePlacement.cells,
           styleIndex,
           sheetName,
           refs.get(cell) ?? attrOf(cell, "r"),
@@ -789,7 +798,9 @@ async function collectSheetContent(
           (r) => at.col1 >= r.col1 && at.col1 <= r.col2 && at.row1 >= r.row1 && at.row1 <= r.row2,
         );
       (inside ? tablePlacement.inStyledTable : tablePlacement.onGrid).add(styleIndex);
-      notePlace(tablePlacement, styleIndex, sheetName, refs.get(cell) ?? attrOf(cell, "r"), inside);
+      const ref = refs.get(cell) ?? attrOf(cell, "r");
+      noteInks(tablePlacement, styleIndex, inks, sheetName, ref, inside);
+      notePlace(tablePlacement.cells, styleIndex, sheetName, ref, inside);
     }
   }
 
@@ -1036,16 +1047,16 @@ interface StyleCells {
 }
 
 /** Record that a cell with a value uses a style. Addresses only. */
-function notePlace(
-  placement: TablePlacement,
-  styleIndex: number,
+function notePlace<K>(
+  cells: Map<K, StyleCells[]>,
+  key: K,
   sheet: string,
   ref: string | undefined,
   inside: boolean,
 ): void {
   const address = ref && /^[A-Z]{1,3}\d{1,7}$/.test(ref) ? ref : undefined;
-  let sheets = placement.cells.get(styleIndex);
-  if (!sheets) placement.cells.set(styleIndex, (sheets = []));
+  let sheets = cells.get(key);
+  if (!sheets) cells.set(key, (sheets = []));
   let entry = sheets.find((e) => e.sheet === sheet);
   if (!entry) {
     if (sheets.length >= MAX_STYLE_SHEETS) return;
@@ -1068,6 +1079,76 @@ interface TablePlacement {
   cells: Map<number, StyleCells[]>;
   inStyledTable: Set<number>;
   onGrid: Set<number>;
+  /** Words colored by themselves inside a cell (2026-12-23), by cell style and
+   *  then by the run's font, with the cells they are in. */
+  inks: Map<number, Map<string, { font: PONode; cells: Map<string, StyleCells[]> }>>;
+  /** The colored run fonts of each shared string, by its index. */
+  sharedInks: PONode[][];
+}
+
+/** Different run fonts kept for one cell style. */
+const MAX_INKS_PER_STYLE = 64;
+
+/** The fonts of the runs in a rich-text string that set a color of their own
+ *  and hold visible text. `<si>` and `<is>` have the same content; the runs of
+ *  a phonetic guide (`rPh`) are not `r` and are left out. */
+function coloredRunFonts(item: PONode): PONode[] {
+  const fonts: PONode[] = [];
+  for (const run of childrenOf(item)) {
+    if (tagOf(run) !== "r") continue;
+    const font = firstChild(run, "rPr");
+    if (font && firstChild(font, "color") && textOf(run).trim() !== "") fonts.push(font);
+  }
+  return fonts;
+}
+
+function inksOfCell(cell: PONode, sharedInks: PONode[][]): PONode[] {
+  const type = attrOf(cell, "t");
+  if (type === "inlineStr") {
+    const is = firstChild(cell, "is");
+    return is ? coloredRunFonts(is) : [];
+  }
+  if (type !== "s") return [];
+  const v = firstChild(cell, "v");
+  return (v && sharedInks[Number(rawText(v))]) || [];
+}
+
+/** What decides a run's contrast: its color, size and weight. */
+function inkKey(font: PONode): string {
+  return ["color", "sz", "b"]
+    .map((tag) => {
+      const el = firstChild(font, tag);
+      if (!el) return "";
+      return ["rgb", "theme", "tint", "indexed", "auto", "val"]
+        .map((name) => attrOf(el, name) ?? "")
+        .join(",");
+    })
+    .join("|");
+}
+
+function noteInks(
+  placement: TablePlacement,
+  styleIndex: number,
+  fonts: PONode[],
+  sheet: string,
+  ref: string | undefined,
+  inside: boolean,
+): void {
+  if (fonts.length === 0) return;
+  let byKey = placement.inks.get(styleIndex);
+  if (!byKey) placement.inks.set(styleIndex, (byKey = new Map()));
+  const seen = new Set<string>();
+  for (const font of fonts) {
+    const key = inkKey(font);
+    if (seen.has(key)) continue; // one cell, one place, however many runs
+    seen.add(key);
+    let ink = byKey.get(key);
+    if (!ink) {
+      if (byKey.size >= MAX_INKS_PER_STYLE) continue;
+      byKey.set(key, (ink = { font, cells: new Map() }));
+    }
+    notePlace(ink.cells, "", sheet, ref, inside);
+  }
 }
 
 /** A cell or range ref as 1-based bounds: "B2:D9" → cols 2–4, rows 2–9;
@@ -1184,9 +1265,6 @@ async function collectStylesContrast(
     const font = fonts[Number(attrOf(xf, "fontId"))];
     const fill = fills[Number(attrOf(xf, "fillId"))];
     if (!font || !fill) return;
-    const colorEl = firstChild(font, "color");
-    if (!colorEl) return; // default ink — nothing explicit to check
-    const fg = resolveColorEl(colorEl);
     const pattern = firstChild(fill, "patternFill");
     const patternType = pattern ? attrOf(pattern, "patternType") : undefined;
     const fgColorEl = pattern ? firstChild(pattern, "fgColor") : undefined;
@@ -1216,6 +1294,82 @@ async function collectStylesContrast(
         : noFill && !pictureSheetStyleIndices.has(idx) && !onlyInStyledTable
           ? "FFFFFF"
           : null;
+    const fontSize = (f: PONode): number => {
+      const el = firstChild(f, "sz");
+      return el ? Number(attrOf(el, "val")) : NaN;
+    };
+    const isLarge = (f: PONode, fallbackSize = NaN): boolean => {
+      const own = fontSize(f);
+      const sz = Number.isFinite(own) ? own : fallbackSize;
+      // By value: <b val="0"/> is bold switched OFF (2026-10-06).
+      const bNode = firstChild(f, "b");
+      const bold = !!bNode && onOffEnabled(bNode);
+      return (Number.isFinite(sz) && sz >= 18) || (bold && Number.isFinite(sz) && sz >= 14);
+    };
+    // Where failing text is. A no-fill style was judged against the white
+    // grid, so only its cells on the grid are named; a style with its own
+    // fill is the same wherever it sits.
+    const placesOf = (cells: StyleCells[] | undefined) =>
+      (cells ?? [])
+        .map((e) => ({
+          sheet: e.sheet,
+          cells: noFill ? e.grid : [...e.grid, ...e.inside].slice(0, MAX_STYLE_CELLS_PER_SHEET),
+          count: noFill ? e.gridCount : e.gridCount + e.insideCount,
+        }))
+        .filter((e) => e.count > 0);
+    const check = (
+      text: string,
+      ink: string,
+      behind: string,
+      large: boolean,
+      places: ReturnType<typeof placesOf>,
+    ): void => {
+      analysis.contrast.checkedRuns++;
+      const ratio = contrastRatio(ink, behind);
+      if (ratio >= (large ? CONTRAST_MIN_LARGE : CONTRAST_MIN_NORMAL)) return;
+      analysis.contrast.failing.push({
+        text,
+        ratio: Math.round(ratio * 100) / 100,
+        foreground: `#${ink}`,
+        background: `#${behind}`,
+        large,
+        ...(places.length > 0 ? { places } : {}),
+      });
+    };
+
+    const colorEl = firstChild(font, "color");
+    const fg = resolveColorEl(colorEl);
+
+    // WORDS COLORED BY THEMSELVES INSIDE A CELL (2026-12-23). Select part of a
+    // cell's text, give it a color, and Excel stores that color with the text,
+    // not with the cell's style, so pale red words in a cell of black text were
+    // never looked at. Each is judged against the fill of the cell it is in; a
+    // fill that cannot be read is not guessed at. A run in the cell's own color
+    // is the style's text, judged below.
+    if (bg) {
+      const own = fg ? `${fg}|${isLarge(font)}` : "";
+      const byLook = new Map<
+        string,
+        { color: string; large: boolean; places: ReturnType<typeof placesOf> }
+      >();
+      for (const ink of tablePlacement.inks.get(idx)?.values() ?? []) {
+        const places = placesOf(ink.cells.get(""));
+        if (places.length === 0) continue; // only inside a styled table
+        const color = resolveColorEl(firstChild(ink.font, "color"));
+        if (!color) continue;
+        const large = isLarge(ink.font, fontSize(font));
+        const look = `${color}|${large}`;
+        if (look === own) continue;
+        const same = byLook.get(look);
+        if (same) same.places.push(...places);
+        else byLook.set(look, { color, large, places });
+      }
+      for (const { color, large, places } of byLook.values()) {
+        check(`colored words in cell style #${idx}`, color, bg, large, places);
+      }
+    }
+
+    if (!colorEl) return; // default ink — nothing explicit to check
     if (!fg || !bg) {
       // Auto colors, non-solid patterns, gradients and picture-backed sheets
       // stay unresolved; rgb=, theme= (+tint) and indexed= all resolve since
@@ -1224,34 +1378,6 @@ async function collectStylesContrast(
       return;
     }
     if (noFill && inStyledTable) analysis.contrast.unresolvedRuns++; // its cells in the table
-    analysis.contrast.checkedRuns++;
-    const szEl = firstChild(font, "sz");
-    const sz = szEl ? Number(attrOf(szEl, "val")) : NaN;
-    // By value: <b val="0"/> is bold switched OFF (2026-10-06).
-    const bNode = firstChild(font, "b");
-    const bold = !!bNode && onOffEnabled(bNode);
-    const large = (Number.isFinite(sz) && sz >= 18) || (bold && Number.isFinite(sz) && sz >= 14);
-    const ratio = contrastRatio(fg, bg);
-    const min = large ? CONTRAST_MIN_LARGE : CONTRAST_MIN_NORMAL;
-    if (ratio < min) {
-      // Where the style is used. A no-fill style was judged against the white
-      // grid, so only its cells on the grid are named; a style with its own
-      // fill is the same wherever it sits.
-      const places = (tablePlacement.cells.get(idx) ?? [])
-        .map((e) => ({
-          sheet: e.sheet,
-          cells: noFill ? e.grid : [...e.grid, ...e.inside].slice(0, MAX_STYLE_CELLS_PER_SHEET),
-          count: noFill ? e.gridCount : e.gridCount + e.insideCount,
-        }))
-        .filter((e) => e.count > 0);
-      analysis.contrast.failing.push({
-        text: `cell style #${idx}`,
-        ratio: Math.round(ratio * 100) / 100,
-        foreground: `#${fg}`,
-        background: `#${bg}`,
-        large,
-        ...(places.length > 0 ? { places } : {}),
-      });
-    }
+    check(`cell style #${idx}`, fg, bg, isLarge(font), placesOf(tablePlacement.cells.get(idx)));
   });
 }

@@ -43,6 +43,7 @@ import {
   withFindingDetails,
   textMarkedAsArtifact,
   unreachableTextCeiling,
+  textOutsideTagTree,
   documentIsPicturesOfPages,
   hasHeaderStructure,
   drawingsOnlyDocument,
@@ -656,6 +657,29 @@ function scoreTextExtractability(qpdf: QpdfResult, pdfjs: PdfjsResult): Category
         ),
       );
     }
+  }
+
+  // Text whose tags are gone (2026-12-23): marked on the page, but no tag
+  // refers to it. See textOutsideTagTree.
+  const lost = structTreeIsContentFree(qpdf, pdfjs) ? null : textOutsideTagTree(qpdf, pdfjs);
+  if (lost && qpdf.accessibilityAllowed !== false) {
+    const pct = Math.round((lost.lostChars / lost.totalChars) * 100);
+    score = Math.min(score, unreachableTextCeiling(lost.share));
+    findings.push(
+      fd("pdf.text_extractability.text_outside_tree_heading")`--- Text No Tag Leads To ---`,
+    );
+    findings.push(
+      fd("pdf.text_extractability.text_outside_tree", {
+        count: lost.lostChars,
+        total: lost.totalChars,
+        pages: lost.pages,
+      })`No tag leads to ${lost.lostChars.toLocaleString()} of this document's ${lost.totalChars.toLocaleString()} visible characters, ${pct}% of its text (page${lost.pages.length === 1 ? "" : "s"} ${lost.pages.join(", ")}${lost.pages.length >= 12 ? ", …" : ""}). The words are marked on the page as tagged, but the tags themselves are missing from the document's tag list. A screen reader follows that list, so it never reads this text (WCAG 1.3.1).`,
+    );
+    findings.push(
+      fd("pdf.text_extractability.text_outside_tree_fix")(
+        "How to fix: export the PDF again from the original file with accessibility tags turned on; that writes a complete set of tags. Without the original, let Adobe Acrobat make them again: All tools → Prepare for accessibility → Automatically tag PDF. If Acrobat says the document already has tags, delete the top tag in the Accessibility tags panel first. Then check the pages named above in that panel.",
+      ),
+    );
   }
 
   // The body marked as decoration (2026-12-04). Text inside an /Artifact run

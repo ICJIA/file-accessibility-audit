@@ -716,6 +716,52 @@ function artifactBodyDoc(opts: { bodyIsArtifact: boolean }): Buffer {
   );
 }
 
+/** A one-page report in twenty tagged paragraphs. `tags`: how many of the
+ *  paragraphs the tag tree still refers to; "none" empties the tree. The page
+ *  itself is the same in every case, each paragraph with its mark. */
+function deletedTagsDoc(tags: number | "none"): Buffer {
+  const COUNT = 20;
+  const content =
+    `/H1 << /MCID 0 >> BDC\nBT /F1 18 Tf 72 740 Td (Beehives by the River) Tj ET\nEMC\n` +
+    Array.from(
+      { length: COUNT },
+      (_, i) =>
+        `/P << /MCID ${i + 1} >> BDC\nBT /F1 10 Tf 72 ${710 - i * 32} Td (Hive ${i + 1} stands by the river path and gave more honey this summer than the last one.) Tj ET\nEMC\n`,
+    ).join("");
+  const kept = tags === "none" ? 0 : tags;
+  const first = 8; // the first paragraph's object number
+  const refs = Array.from({ length: kept }, (_, i) => `${first + i} 0 R`).join(" ");
+  return buildPdf(
+    [
+      "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R /MarkInfo << /Marked true >> /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${first + kept} 0 R >> >> /Contents 4 0 R /StructParents 0 /Tabs /S >>`,
+      stream(content),
+      tags === "none" ? "<< /Type /StructTreeRoot >>" : "<< /Type /StructTreeRoot /K 6 0 R >>",
+      `<< /Type /StructElem /S /Document /P 5 0 R /K [7 0 R ${refs}] >>`,
+      "<< /Type /StructElem /S /H1 /P 6 0 R /Pg 3 0 R /K 0 >>",
+      ...Array.from(
+        { length: kept },
+        (_, i) => `<< /Type /StructElem /S /P /P 6 0 R /Pg 3 0 R /K ${i + 1} >>`,
+      ),
+      FONT,
+    ],
+    "<< /Title (Beehives by the River) >>",
+  );
+}
+const lostTags =
+  (severity: "Critical" | "Moderate"): Sample["check"] =>
+  (r) => {
+    const t = cat("text_extractability")(r);
+    if (!hasCode(r, "text_extractability", "pdf.text_extractability.text_outside_tree"))
+      return "text that no tag leads to was not reported";
+    if (t?.severity !== severity)
+      return `text_extractability ${t?.score}/${t?.severity}, not ${severity}`;
+    const step = planOf(r).some((s) => s.title === "Give the text its missing tags back");
+    if (!step) return "the to-do list does not say to give the text its tags back";
+    return namesCriterion(r, "1.3.1", "text_extractability") ? null : "1.3.1 was not named";
+  };
+
 /** One picture on a `pictureDoc` page: which stored image it paints (or an
  *  inline image written straight into the page), where and how large it is
  *  drawn, and how it is marked — inside a <Figure> (with or without a
@@ -6078,6 +6124,42 @@ const SAMPLES: Sample[] = [
       return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
     },
   },
+  // ---- 2026-12-23 (assessment): tags deleted, marks left behind ----
+  {
+    file: "synthetic-361-most-tags-deleted.pdf",
+    truth:
+      "A page of twenty paragraphs whose tags were deleted for sixteen of them. The words still carry their marks on the page, so a count of marked text called all of it tagged and the file scored 100/A. A screen reader starts from the tags and hears a fifth of the page: text extractability is Critical, 1.3.1 is named, and the to-do list says to make the tags again.",
+    build: () => deletedTagsDoc(4),
+    check: lostTags("Critical"),
+  },
+  {
+    file: "synthetic-362-tag-list-with-nothing-in-it.pdf",
+    truth:
+      "The page of synthetic-361 with an empty tag list: the document says it is tagged, every paragraph is marked, and there is not one tag to follow. A screen reader gets nothing. Text extractability is Critical and 1.3.1 is named.",
+    build: () => deletedTagsDoc("none"),
+    check: lostTags("Critical"),
+  },
+  {
+    file: "synthetic-363-every-tag-in-place-twin.pdf",
+    truth:
+      "The page of synthetic-361 with a tag for every paragraph. Nothing is out of reach and nothing may be reported: 100/A.",
+    build: () => deletedTagsDoc(20),
+    check: (r) => {
+      if (hasCode(r, "text_extractability", "pdf.text_extractability.text_outside_tree"))
+        return "tagged text was reported as out of reach";
+      return r.overallScore === 100 ? null : `graded ${r.overallScore}, not 100`;
+    },
+  },
+  {
+    file: "synthetic-364-two-tags-deleted-of-twenty.pdf",
+    truth:
+      "The page of synthetic-361 with two of its twenty paragraphs untagged by the same mistake, a tenth of the text. Real files lose up to 13% this way in repeated headers and stray lines, so the check fails a document only from a fifth. The report must not accuse this one of losing its text.",
+    build: () => deletedTagsDoc(18),
+    check: (r) =>
+      hasCode(r, "text_extractability", "pdf.text_extractability.text_outside_tree")
+        ? "a tenth of the text was treated as a fifth"
+        : null,
+  },
   // ---- 2026-12-04 (accuracy review): pictures the image count missed ----
   {
     file: "synthetic-264-same-image-reused-outside-the-tags.pdf",
@@ -6816,6 +6898,22 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-361-most-tags-deleted.pdf": {
+    label: "Sixteen of twenty paragraphs lost their tags; the marks on the page remain",
+    chip: "bug",
+  },
+  "synthetic-362-tag-list-with-nothing-in-it.pdf": {
+    label: "Says it is tagged, and its tag list is empty",
+    chip: "caught",
+  },
+  "synthetic-363-every-tag-in-place-twin.pdf": {
+    label: "The same page with every tag in place",
+    chip: "held",
+  },
+  "synthetic-364-two-tags-deleted-of-twenty.pdf": {
+    label: "Two of twenty paragraphs lost their tags — below the line, not accused",
+    chip: "held",
+  },
   "synthetic-326-one-table-of-ten-with-headers.pdf": {
     label: "One table of ten has header cells — the nine without them are not hidden by it",
     chip: "bug",
@@ -7553,6 +7651,11 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
 // no single-file test can see. Checked after the per-file pass, same gate.
 // ---------------------------------------------------------------------------
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-361-most-tags-deleted.pdf",
+    good: "synthetic-363-every-tag-in-place-twin.pdf",
+    category: "text_extractability",
+  },
   {
     bad: "synthetic-326-one-table-of-ten-with-headers.pdf",
     good: "synthetic-327-nine-tables-of-ten-with-headers-twin.pdf",

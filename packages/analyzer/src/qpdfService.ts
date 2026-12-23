@@ -188,6 +188,13 @@ export interface QpdfResult {
   // pdfjs's content-stream MCID sequence to verify logical reading order.
   // Empty when the document has no struct tree or no MCIDs.
   structTreeMcidsByPage: Record<number, number[]>;
+  /** EVERY marked-content number the tag tree holds, by page (2026-12-23), for
+   *  the question "can this text be reached through the tags at all?". The
+   *  ordered walk above stops at a depth limit and skips shapes it does not
+   *  need; a claim that text is NOT in the tree needs a walk that skips
+   *  nothing. Null when the tree has content whose page cannot be told, and
+   *  absent on stored results: then nothing is claimed. */
+  allTreeMcidsByPage?: Record<number, number[]> | null;
   /** The reachable marked content that no Figure, Formula, Link or Artifact
    *  encloses and that no enclosing element gives a text alternative (/Alt or
    *  /ActualText) — text-element content, a paragraph's or a cell's. A
@@ -1643,6 +1650,7 @@ function parseQpdfJson(json: any): QpdfResult {
       const pageRefToNum = buildPageRefToNum(json, objects);
       const collected = collectStructTreeMcidsByPage(objects, pageRefToNum, roleMap);
       result.structTreeMcidsByPage = collected.byPage;
+      result.allTreeMcidsByPage = collectAllTreeMcids(objects, pageRefToNum);
       result.plainContentMcidsByPage = collected.plainByPage;
       result.streamOnlyMcidsByPage = collected.streamOnlyByPage;
       result.figureMcidsByPage = collected.figureByPage;
@@ -1973,6 +1981,46 @@ function buildPageRefToNum(json: any, objects: Record<string, any>): Map<string,
   walk(rootPages);
 
   return map;
+}
+
+/**
+ * Every marked-content number in the tag tree, by page: any depth, arrays held
+ * in objects of their own, arrays inside arrays. Null when a number's page
+ * cannot be told (see QpdfResult.allTreeMcidsByPage). A number that belongs to
+ * another content stream (/Stm) is listed too: listing too much can only hide
+ * a finding, never invent one. Exported for tests.
+ */
+export function collectAllTreeMcids(
+  objects: Record<string, any>,
+  pageRefToNum: Map<string, number>,
+): Record<number, number[]> | null {
+  const root = findStructTreeRoot(objects);
+  if (!root) return null;
+  const byPage = new Map<number, Set<number>>();
+  const seen = new Set<object>();
+  const stack: Array<{ kid: any; page: unknown }> = [{ kid: root["/K"], page: undefined }];
+  while (stack.length > 0) {
+    let { kid, page } = stack.pop()!;
+    if (typeof kid === "string") kid = resolveRef(kid, objects);
+    if (typeof kid === "number") {
+      const num = typeof page === "string" ? pageRefToNum.get(page) : undefined;
+      if (num === undefined) return null;
+      let set = byPage.get(num);
+      if (!set) byPage.set(num, (set = new Set()));
+      set.add(kid);
+      continue;
+    }
+    if (!kid || typeof kid !== "object" || seen.has(kid)) continue;
+    seen.add(kid);
+    if (Array.isArray(kid)) {
+      for (const k of kid) stack.push({ kid: k, page });
+      continue;
+    }
+    if (kid["/Pg"] !== undefined) page = kid["/Pg"];
+    if (kid["/MCID"] !== undefined) stack.push({ kid: kid["/MCID"], page });
+    else if (kid["/K"] !== undefined) stack.push({ kid: kid["/K"], page });
+  }
+  return Object.fromEntries([...byPage].map(([page, ids]) => [page, [...ids]]));
 }
 
 // Walk the structure tree in document order and emit MCIDs grouped by page.

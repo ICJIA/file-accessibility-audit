@@ -1095,11 +1095,12 @@
             palette. Word's and Excel's tints and shades are computed. A color set by a Word text
             style is followed to the text that uses it (since v1.200.0); Word's automatic color, a
             color a Word table style may set, and Excel's inherited and automatic colors stay
-            unresolved. PowerPoint text that sets no color of its own is followed through its
-            slide's layout and master text styles (since v1.166.0), while a PowerPoint color shaded
-            lighter or darker, or made see-through, is left unassessed rather than guessed at. PDF's
-            Color Contrast category, by contrast, remains N/A pending rendered-page analysis — see
-            "Color contrast" under Limitations below.
+            unresolved. Words given a color of their own inside an Excel cell are judged against
+            that cell's fill (since v1.204.0). PowerPoint text that sets no color of its own is
+            followed through its slide's layout and master text styles (since v1.166.0), while a
+            PowerPoint color shaded lighter or darker, or made see-through, is left unassessed
+            rather than guessed at. PDF's Color Contrast category, by contrast, remains N/A pending
+            rendered-page analysis — see "Color contrast" under Limitations below.
           </p>
         </div>
 
@@ -1172,7 +1173,9 @@
               <em>contradicts the text's actual language</em> (a stopword-based check with four
               guards against false accusations). Word and PowerPoint declarations get the same two
               checks since 2026-10-05, with one more guard: a language the file itself marks on some
-              passage is never called a mismatch, because a screen reader switches to it there. And
+              passage is never called a mismatch, because a screen reader switches to it there. Text
+              marked with another language is also left out of the count of common words (since
+              v1.204.0), so a Polish passage marked as Polish is not mistaken for Portuguese. And
               when a Word or PowerPoint file sets no document-wide language, the language marked on
               more than half of its text is its language (since 2026-10-06) — what selecting the
               text and setting its proofing language produces. The
@@ -1433,6 +1436,14 @@
               visible text, and at least 200 characters, sits inside artifact runs, it is scored as
               content hidden from screen readers, on the same falling scale. A running header, a
               footer and page numbers never come near half.
+            </li>
+            <li>
+              <strong>Text no tag leads to (PDF, 1.3.1):</strong> text can be marked on the page as
+              tagged while the tag itself is gone from the document's tag tree. A screen reader
+              starts from the tree, so it never reads that text. When at least 20 % of the visible
+              text, and at least 200 characters, cannot be reached from the tree, it is scored on
+              the same falling scale (since v1.204.0). When the tree cannot be followed to the end,
+              nothing is claimed.
             </li>
             <li>
               <strong>Unmappable characters (PDF, 1.1.1):</strong> glyphs that extract as

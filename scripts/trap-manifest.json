@@ -1,6 +1,6 @@
 {
-  "count": 186,
-  "generated": "2026-12-22",
+  "count": 190,
+  "generated": "2026-12-23",
   "items": [
     {
       "file": "synthetic-01-well-built.pdf",
@@ -752,6 +752,26 @@
     {
       "file": "synthetic-263-running-header-and-page-number-twin.pdf",
       "label": "A running header and a page number marked as decoration — what the mark is for",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-361-most-tags-deleted.pdf",
+      "label": "Sixteen of twenty paragraphs lost their tags; the marks on the page remain",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-362-tag-list-with-nothing-in-it.pdf",
+      "label": "Says it is tagged, and its tag list is empty",
+      "chip": "caught"
+    },
+    {
+      "file": "synthetic-363-every-tag-in-place-twin.pdf",
+      "label": "The same page with every tag in place",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-364-two-tags-deleted-of-twenty.pdf",
+      "label": "Two of twenty paragraphs lost their tags — below the line, not accused",
       "chip": "held"
     },
     {

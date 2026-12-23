@@ -336,16 +336,71 @@ export function textOf(node: PONode): string {
 /** Characters of text sampled — the same size PDF takes. */
 export const LANGUAGE_SAMPLE_CHARS = 4000;
 
-/** The first LANGUAGE_SAMPLE_CHARS characters of the paragraphs' text, in
- *  order, one space between paragraphs. */
-export function languageSample(paragraphs: PONode[]): string {
-  let out = "";
-  for (const p of paragraphs) {
-    if (out.length >= LANGUAGE_SAMPLE_CHARS) break;
-    const t = textOf(p).trim();
-    if (t) out += (out ? " " : "") + t;
+/** The language a run is marked with by itself: `w:lang w:val` in Word,
+ *  `a:rPr lang` in PowerPoint. */
+function runLanguage(run: PONode): string | undefined {
+  const rPr = firstChild(run, "rPr");
+  if (!rPr) return undefined;
+  const wordLang = firstChild(rPr, "lang");
+  return wordLang ? attrOf(wordLang, "val") : attrOf(rPr, "lang");
+}
+
+const primaryOf = (tag: string | null | undefined): string =>
+  (tag ?? "").trim().toLowerCase().split(/[-_]/)[0] ?? "";
+
+/**
+ * Gathers the text the declared language is checked against: the first
+ * LANGUAGE_SAMPLE_CHARS characters, in order, one space between paragraphs.
+ *
+ * A run marked with a language of its own is left out (2026-12-23): a screen
+ * reader switches voice there, so its words say nothing about whether the
+ * DOCUMENT's language is right. An English letter with a page of Polish, every
+ * word of it correctly marked as Polish, was told it "reads as Portuguese".
+ * A run marked with the document's own language stays in: Word stamps that mark
+ * on ordinary text, and it is what a wrong declaration looks like.
+ *
+ * The document's language may be known only at the end (a deck with no default
+ * takes the language most of its text is marked with), so the pieces are kept
+ * apart until `text()`. Each language keeps no more than one sample's worth.
+ */
+export class LanguageSampler {
+  private pieces: Array<{ language: string; text: string }> = [];
+  private kept = new Map<string, number>();
+
+  add(paragraphs: PONode[]): void {
+    for (const p of paragraphs) {
+      const before = this.pieces.length;
+      this.visit(p, "");
+      if (this.pieces.length > before) this.pieces.push({ language: "", text: " " });
+    }
   }
-  return out.slice(0, LANGUAGE_SAMPLE_CHARS);
+
+  private visit(node: PONode, language: string): void {
+    for (const c of childrenOf(node)) {
+      const tag = tagOf(c);
+      if (tag === "t") {
+        const kept = this.kept.get(language);
+        if (kept === undefined ? this.kept.size >= 32 : kept >= LANGUAGE_SAMPLE_CHARS) continue;
+        const text = rawText(c);
+        if (!text) continue;
+        this.pieces.push({ language, text });
+        this.kept.set(language, (kept ?? 0) + text.length);
+      } else if (tag === "r" || tag === "fld") {
+        const own = primaryOf(runLanguage(c));
+        this.visit(c, /^[a-z]{2,3}$/.test(own) ? own : "");
+      } else this.visit(c, language);
+    }
+  }
+
+  text(documentLanguage: string | null | undefined): string {
+    const doc = primaryOf(documentLanguage);
+    let out = "";
+    for (const { language, text } of this.pieces) {
+      if (out.length >= LANGUAGE_SAMPLE_CHARS) break;
+      out += doc && language && language !== doc ? " " : text;
+    }
+    return out.trim().slice(0, LANGUAGE_SAMPLE_CHARS);
+  }
 }
 
 /** Adds a declared language's primary subtag ("es" from "es-ES") to `into`.

@@ -23,7 +23,7 @@ import {
   descendants,
   rawText,
   textOf,
-  languageSample,
+  LanguageSampler,
   addLanguagePrimary,
   predominantLanguage,
   rootElement,
@@ -2379,6 +2379,8 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   }
 
   // Declared-language plausibility inputs (2026-10-05) — see ooxml.ts.
+  const languageSampler = new LanguageSampler();
+  languageSampler.add(paragraphs);
   const declaredLanguageSet = new Set<string>();
   for (const root of [body, stylesRoot]) {
     if (!root) continue;
@@ -2455,7 +2457,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     paragraphCount: paragraphs.length,
     runLanguages: [...runLangSet].sort(),
     ...(textLanguage ? { languageFromText: true } : {}),
-    textSample: languageSample(paragraphs),
+    textSample: languageSampler.text(language),
     declaredLanguages: [...declaredLanguageSet].sort(),
     floatingObjectCount,
     contentControlCount,

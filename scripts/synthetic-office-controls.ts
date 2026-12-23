@@ -626,7 +626,7 @@ ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const rows = s.rows
       .map(
         (r, ri) =>
-          `<row${refs ? ` r="${ri + 1}"` : ""}>${r.map((v, ci) => `<c${refs ? ` r="${String.fromCharCode(65 + ci)}${ri + 1}"` : ""}${styleAttr(`${String.fromCharCode(65 + ci)}${ri + 1}`)} t="inlineStr"><is><t>${v}</t></is></c>`).join("")}</row>`,
+          `<row${refs ? ` r="${ri + 1}"` : ""}>${r.map((v, ci) => `<c${refs ? ` r="${String.fromCharCode(65 + ci)}${ri + 1}"` : ""}${styleAttr(`${String.fromCharCode(65 + ci)}${ri + 1}`)} t="inlineStr"><is>${v.startsWith("<r>") ? v : `<t>${v}</t>`}</is></c>`).join("")}</row>`,
       )
       .join("");
     const links = s.links ?? [];
@@ -1192,6 +1192,44 @@ const linedUpText =
       return noted ? "the lined-up text was not mentioned" : "lined-up text was reported here";
     return cleared()(r);
   };
+// Text marked with its own language, and words colored inside a cell (2026-12-23) --
+/** A clinic notice in Polish. Its little words (do, na, da, no, o) are also
+ *  Portuguese ones, and Polish is not a language the check can recognize. */
+const POLISH_NOTICE = [
+  "Przychodnia jest otwarta od poniedziałku do piątku. Zapraszamy do rejestracji na wizyty do lekarza i na badania.",
+  "Pacjenci mogą przyjść do przychodni bez umówienia albo zadzwonić do rejestracji. Prosimy zabrać do gabinetu dokument i listę leków.",
+  "Dojazd do przychodni jest możliwy autobusem do przystanku na rynku. Od przystanku do wejścia jest blisko, a do drzwi prowadzi podjazd.",
+  "Wyniki badań wysyłamy do domu albo na adres podany do kontaktu. Pytania do lekarza można zostawić do końca tygodnia na kartce na recepcji.",
+  "Do zobaczenia na wizycie. Do przychodni można przyjść do godziny szóstej, a na szczepienia do godziny piątej.",
+];
+const failsCriterion = (r: AnalysisResult, sc: string, category: string): boolean =>
+  (r.conformance?.failures ?? []).some((f) => f.sc === sc && f.category === category);
+const languageHolds =
+  (format: "docx" | "pptx"): Sample["check"] =>
+  (r) =>
+    hasCode(r, "title_language", `${format}.title_language.language_mismatch`)
+      ? "text marked with its own language was held against the document's language"
+      : cleared()(r);
+/** Rows of the orchard log; the last cell has a few words in a color of their
+ *  own, the way Excel writes them. */
+const INKED_ROWS = (argb: string) => [
+  ["Plot", "Trees", "Notes"],
+  ["North", "14", "All pruned"],
+  [
+    "South",
+    "9",
+    `<r><t xml:space="preserve">Pruned, but </t></r><r><rPr><sz val="11"/><color rgb="${argb}"/><name val="Calibri"/></rPr><t>two trees are sick</t></r>`,
+  ],
+];
+/** Cell format 0: black text, no fill. Format 1: white text on a solid fill. */
+const CELL_FORMATS = (fill: string) =>
+  `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="${fill}"/></patternFill></fill></fills><borders count="1"><border/></borders><cellXfs count="2"><xf fontId="0" fillId="0" borderId="0"/><xf fontId="1" fillId="2" borderId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>`;
+const inkedXlsx = (argb: string, fill?: string) =>
+  xlsx([{ name: "Orchard Log", rows: INKED_ROWS(argb) }], {
+    title: "Orchard Log",
+    stylesXml: CELL_FORMATS(fill ?? "FFFFFFFF"),
+    styleOf: (ref) => (fill && ref === "C3" ? 1 : 0),
+  });
 /** A garden log of 120 small tables; `missing` of them have no header row. */
 const manyTablesDocx = (missing: number) =>
   docx(
@@ -5042,10 +5080,89 @@ const SAMPLES: Sample[] = [
       ),
     check: linedUpText(false),
   },
+  {
+    file: "synthetic-355-docx-polish-section-marked-as-polish.docx",
+    truth:
+      'An English document with a section in Polish, every word of it marked as Polish, so a screen reader changes voice there: exactly what WCAG 3.1.2 asks for. Several short Polish words are spelled like Portuguese ones, and the report said the document "reads as Portuguese" and took points. Text marked with its own language says nothing about the document\'s language: 100/A.',
+    build: () =>
+      docx(
+        [
+          HEADING(1, "Clinic Notice"),
+          P(BODY_TEXT),
+          ...POLISH_NOTICE.map((t) => P_LANG(t, "pl-PL")),
+        ].join(""),
+        { title: "Clinic Notice", styles: true },
+      ),
+    check: languageHolds("docx"),
+  },
+  {
+    file: "synthetic-356-docx-spanish-marked-as-english.docx",
+    truth:
+      "A Spanish notice in a document set to English, with every word marked as English too, which is what Word writes when nobody sets the language. That mark is the mistake itself, not a language of its own, so the text still counts: the report must say the text reads as Spanish, name 3.1.1 and take the points.",
+    build: () =>
+      docx(
+        [
+          HEADING_LANG(1, "Reunión pública", "en-US"),
+          ...SPANISH_NOTICE.map((t) => P_LANG(t, "en-US")),
+        ].join(""),
+        { title: "Reunión pública", styles: true },
+      ),
+    check: (r) => {
+      if (!hasCode(r, "title_language", "docx.title_language.language_mismatch"))
+        return "Spanish text marked as English was not reported";
+      return failsCriterion(r, "3.1.1", "title_language") ? null : "3.1.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-357-pptx-polish-slide-marked-as-polish.pptx",
+    truth:
+      "The PowerPoint counterpart of synthetic-355: an English deck with one slide in Polish, its text marked as Polish. Nothing is wrong with it: 100/A.",
+    build: () =>
+      pptx([
+        SLIDE_TITLE("Clinic Notice") + SLIDE_BODY(BODY_TEXT),
+        SLIDE_TITLE("Notice in Polish") +
+          SLIDE_BODY(POLISH_NOTICE.join(" ")).replace(
+            /<a:r>(<a:rPr[^>]*\/>)?/,
+            '<a:r><a:rPr lang="pl-PL"/>',
+          ),
+      ]),
+    check: languageHolds("pptx"),
+  },
+  {
+    file: "synthetic-358-xlsx-pale-words-inside-a-cell.xlsx",
+    truth:
+      "A cell of black text in which four words, and only those, were selected and colored pale yellow. Excel keeps that color with the words, not with the cell, and the report read the cell alone and passed the workbook. The words are 1.07:1 on white: color contrast loses points, 1.4.3 is named, and the report says which cell.",
+    build: () => inkedXlsx("FFFFFF66"),
+    check: (r) => {
+      const c = cat("color_contrast")(r);
+      if (c?.score !== 50) return `color_contrast ${c?.score}, not 50`;
+      if (!/Orchard Log.*C3/.test(c.findings.join(" "))) return "cell C3 was not named";
+      return failsCriterion(r, "1.4.3", "color_contrast") ? null : "1.4.3 was not named";
+    },
+  },
+  {
+    file: "synthetic-359-xlsx-dark-words-inside-a-cell-twin.xlsx",
+    truth:
+      "The workbook of synthetic-358 with the four words in a dark red that is easy to read on white. Color inside a cell is not a fault by itself: 100/A.",
+    build: () => inkedXlsx("FFA00000"),
+    check: cleared(),
+  },
+  {
+    file: "synthetic-360-xlsx-pale-words-on-a-dark-cell.xlsx",
+    truth:
+      "The pale yellow words of synthetic-358 in a dark blue cell whose other words are white, a common way to stress a few words in a heading row. Words are judged against the cell they are in, not against white: 100/A.",
+    build: () => inkedXlsx("FFFFFF66", "FF1F3864"),
+    check: cleared(),
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
 const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
+  {
+    bad: "synthetic-358-xlsx-pale-words-inside-a-cell.xlsx",
+    good: "synthetic-359-xlsx-dark-words-inside-a-cell-twin.xlsx",
+    category: "color_contrast",
+  },
   {
     bad: "synthetic-347-docx-scanned-pages-with-one-typed-line.docx",
     good: "synthetic-348-docx-the-letter-typed-out-twin.docx",
@@ -5384,6 +5501,30 @@ const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: 
   },
   "synthetic-354-docx-form-lined-up-with-tabs.docx": {
     label: "Word: a form lined up with tabs — not a table",
+    chip: "held",
+  },
+  "synthetic-355-docx-polish-section-marked-as-polish.docx": {
+    label: "Word: a Polish section marked as Polish — was read as Portuguese",
+    chip: "bug",
+  },
+  "synthetic-356-docx-spanish-marked-as-english.docx": {
+    label: "Word: Spanish text marked as English — still caught",
+    chip: "caught",
+  },
+  "synthetic-357-pptx-polish-slide-marked-as-polish.pptx": {
+    label: "PowerPoint: a Polish slide marked as Polish",
+    chip: "held",
+  },
+  "synthetic-358-xlsx-pale-words-inside-a-cell.xlsx": {
+    label: "Excel: four pale words inside a cell of black text",
+    chip: "bug",
+  },
+  "synthetic-359-xlsx-dark-words-inside-a-cell-twin.xlsx": {
+    label: "Excel: the same four words in dark red",
+    chip: "held",
+  },
+  "synthetic-360-xlsx-pale-words-on-a-dark-cell.xlsx": {
+    label: "Excel: pale words on a blue cell, judged against the blue",
     chip: "held",
   },
   "synthetic-316-docx-one-lookalike-line-after-the-first-heading.docx": {

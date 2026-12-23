@@ -176,6 +176,16 @@ export const PDF_FINDING_CODES = defineFindingCodes({
     "howto",
     "How to turn pictures of pages into real, tagged text (OCR, or export again from the source).",
   ],
+  "pdf.text_extractability.text_outside_tree_heading": [
+    "divider",
+    "Heading of the text-no-tag-leads-to section.",
+  ],
+  "pdf.text_extractability.text_outside_tree": [
+    "failure",
+    "Text is marked on the page as tagged, but no tag in the tag tree refers to it.",
+    ["1.3.1"],
+  ],
+  "pdf.text_extractability.text_outside_tree_fix": ["howto", "How to give the text its tags back."],
   "pdf.text_extractability.text_marked_as_artifact_heading": [
     "divider",
     "Heading of the text-marked-as-decoration section.",
