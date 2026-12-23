@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "download-beside-grade-2026-12-23",
+    badge: "New",
+    summary:
+      "The download is now right beside your grade, so it is easy to keep the report with your file. Text or HTML is suggested, and every format works.",
+    text: "The download is now right beside your grade, so it is easy to keep the report with your file. Text or HTML is suggested, and every format works. You may be asked for both, the file and its report, when you submit a file to be published on the web. Three checks also changed. In Word and PowerPoint, a passage correctly marked as being in another language no longer counts against the document. In Excel, words given a hard-to-read color inside a cell are now found, even when the rest of the cell is easy to read. In PDF files, text that has lost its tags is no longer counted as tagged, because a screen reader may skip it. If a document you checked before gets a different grade now, the document has not changed: the check has.",
+    linkText: "How scoring works",
+    linkTo: "/technical-details",
+    linkExternal: false,
+    date: "December 23, 2026",
+  },
+  {
     id: "scoring-only-2026-12-23",
     badge: "Changed",
     summary:
