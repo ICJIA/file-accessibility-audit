@@ -11,7 +11,15 @@
  */
 import { describe, it, expect, afterAll } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
@@ -136,15 +144,22 @@ describe("backup-db.mjs streams the database", () => {
   }, 120_000);
 
   it("--verify leaves no plain copy of the database behind", () => {
-    const before = readdirSync(tmpdir()).filter((f) => f.startsWith("audit-verify-"));
+    // A temp folder of its own: in the shared one, another test file's
+    // --verify running at the same moment made this fail (2026-12-23).
+    const tmp = join(box, "verify-tmp");
+    mkdirSync(tmp);
     const dir = join(box, "stream");
     const snap = join(
       dir,
       "backups",
       readdirSync(join(dir, "backups")).find((f) => f.endsWith(".db.gz"))!,
     );
-    spawnSync(process.execPath, [BACKUP, "--verify", snap], { encoding: "utf8" });
-    expect(readdirSync(tmpdir()).filter((f) => f.startsWith("audit-verify-"))).toEqual(before);
+    const res = spawnSync(process.execPath, [BACKUP, "--verify", snap], {
+      encoding: "utf8",
+      env: { ...process.env, TMPDIR: tmp },
+    });
+    expect(res.status, res.stderr).toBe(0);
+    expect(readdirSync(tmp)).toEqual([]);
     expect(existsSync(snap)).toBe(true);
   }, 60_000);
 });
