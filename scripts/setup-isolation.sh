@@ -33,10 +33,17 @@ works() {
   runuser -u nobody -- /usr/bin/bwrap --ro-bind / / --unshare-user --unshare-pid --unshare-net true 2> /dev/null
 }
 
+# Another site's repository that cannot be refreshed (a changed label, an
+# expired key) makes `apt-get update` fail. Only Ubuntu's own is needed here,
+# and what follows stops by itself if the package cannot be had.
+refresh() {
+  apt-get update -qq || echo "Some package lists were not refreshed (see above); going on with the rest."
+}
+
 export DEBIAN_FRONTEND=noninteractive
 if [ ! -x /usr/bin/bwrap ]; then
   echo "Installing bubblewrap ..."
-  apt-get update -qq
+  refresh
   apt-get install -y -qq bubblewrap > /dev/null
 fi
 
@@ -51,7 +58,7 @@ if ! works; then
     echo "Fetching Ubuntu's AppArmor profile for bubblewrap ..."
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
-    apt-get update -qq
+    refresh
     # `apt-get download` checks the package's signature like an install does.
     (cd "$work" && apt-get download -qq apparmor-profiles 2> /dev/null && dpkg-deb -x apparmor-profiles_*.deb x)
     install -o root -g root -m 644 \
