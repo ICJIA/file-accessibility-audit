@@ -42,6 +42,7 @@ import { createRequire } from "node:module";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const API_DIR = path.join(ROOT, "apps", "api");
@@ -81,7 +82,10 @@ const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 // puppeteer + axe live in apps/api's dependencies; resolve them from there.
 const apiRequire = createRequire(path.join(API_DIR, "package.json"));
 
-const puppeteer: any = apiRequire("puppeteer");
+// import(), not apiRequire(): a module loaded with require() is rewritten by
+// tsx, which adds a helper that does not exist inside the page, and puppeteer
+// 26's click() then fails with "__name is not defined" (2026-12-23).
+const puppeteer: any = (await import(pathToFileURL(apiRequire.resolve("puppeteer")).href)).default;
 
 const { AxePuppeteer }: any = apiRequire("@axe-core/puppeteer");
 
