@@ -432,53 +432,6 @@ if [ "$_check_only" -eq 0 ] && [ -d "$_prev_output_dir" ]; then
   _output_restored=0
 fi
 
-# ---------------------------------------------------------------------
-# Remediation feature flag.
-#
-# Three ways to set this on a deploy, in priority order:
-#
-#   1. Pre-set the env var when invoking — wins outright:
-#        REMEDIATION_ENABLED=true  ./rebuild.sh   # explicit on
-#        REMEDIATION_ENABLED=false ./rebuild.sh   # explicit off
-#
-#   2. Interactive prompt — only when run from a TTY (typing
-#      `./rebuild.sh` at an ssh session). Defaults to YES; hit Enter
-#      to accept, or type `n` to deploy audit-only.
-#
-#   3. Non-interactive default (Forge webhook, CI, anything without a
-#      TTY) — falls through to YES so a stock auto-deploy stands up
-#      the full pipeline without manual intervention.
-#
-# This pairs with the auto-detection of REMEDIATION_VERAPDF_PATH
-# below, so a fresh deploy on a server with veraPDF installed lights
-# up the full pipeline end-to-end with one ./rebuild.sh call.
-# ---------------------------------------------------------------------
-if [ -n "$REMEDIATION_ENABLED" ]; then
-  : # already set by the caller — respect it
-elif [ "$_check_only" -eq 0 ] && [ -t 0 ]; then
-  # Interactive TTY — ask. Default is yes; hit Enter or type y/yes
-  # for on, type n/no for off. Anything else falls through to on.
-  echo ""
-  printf "Enable remediation feature on this deploy? [Y/n] "
-  read -r _ans
-  case "$_ans" in
-    [nN]|[nN][oO]) REMEDIATION_ENABLED=false ;;
-    *)             REMEDIATION_ENABLED=true ;;
-  esac
-  unset _ans
-else
-  # Non-interactive (webhook / CI / piped stdin) — default to on.
-  REMEDIATION_ENABLED=true
-fi
-export REMEDIATION_ENABLED
-
-if [ "$REMEDIATION_ENABLED" = "true" ]; then
-  echo "Remediation feature: ENABLED"
-else
-  echo "Remediation feature: disabled (audit-only deploy)"
-fi
-echo ""
-
 # Check for required system dependencies
 echo "Checking system dependencies..."
 
@@ -515,9 +468,9 @@ if ! command -v pnpm &> /dev/null; then
   exit 1
 fi
 
-# Java runtime for OpenDataLoader (PDF auto-remediation feature)
+# Java runtime for veraPDF (the PDF/UA check on PDF reports)
 if ! command -v java &> /dev/null; then
-  echo "WARNING: java is not installed. PDF auto-remediation will be"
+  echo "WARNING: java is not installed. The PDF/UA check will be"
   echo "  unavailable until you install OpenJDK 17:"
   echo "    sudo apt install -y openjdk-17-jre-headless    (Ubuntu/Debian)"
   echo "    brew install openjdk@17                        (macOS)"
@@ -526,7 +479,7 @@ else
   JAVA_VERSION_LINE=$(java -version 2>&1 | head -1)
   JAVA_MAJOR=$(echo "$JAVA_VERSION_LINE" | grep -oE '"[0-9]+' | tr -d '"' | head -1)
   if [ -z "$JAVA_MAJOR" ] || [ "$JAVA_MAJOR" -lt 11 ]; then
-    echo "WARNING: java ${JAVA_MAJOR:-?} found; PDF remediation needs 11 or"
+    echo "WARNING: java ${JAVA_MAJOR:-?} found; veraPDF needs 11 or"
     echo "  newer. Upgrade with: sudo apt install -y openjdk-17-jre-headless"
     echo ""
   fi
@@ -548,7 +501,7 @@ if command -v qpdf &> /dev/null; then
 fi
 
 # veraPDF for PDF/UA-1 conformance reporting (optional but recommended
-# for IITAA compliance disclosure on the remediation result page).
+# for the PDF/UA check on PDF reports).
 # Auto-detects at common install locations if REMEDIATION_VERAPDF_PATH
 # isn't already set in the environment.
 if [ -z "$REMEDIATION_VERAPDF_PATH" ]; then
@@ -592,7 +545,7 @@ elif [ -n "$REMEDIATION_VERAPDF_PATH" ]; then
   echo ""
 else
   echo "NOTE: veraPDF not installed. PDF/UA-1 conformance reporting on the"
-  echo "  remediation result page will show 'veraPDF check was not run'."
+  echo "  PDF reports will show 'Did not run'."
   echo ""
   echo "  To install on this Ubuntu server (one-time, ~30 MB download,"
   echo "  requires OpenJDK 17+ which the Java check above already verifies):"
@@ -615,7 +568,7 @@ else
   echo ""
   echo "  Then re-run ./rebuild.sh — the preflight above will find veraPDF"
   echo "  and the result-page disclaimer card will start showing the actual"
-  echo "  PDF/UA-1 verdict for every remediation."
+  echo "  PDF/UA-1 verdict on every PDF report."
   echo ""
 fi
 
@@ -640,9 +593,9 @@ if [ "$_check_only" -eq 1 ]; then
     echo "  qpdf      MISSING — PDF structure analysis will be limited"
   fi
   if command -v java &> /dev/null; then
-    echo "  java      ${JAVA_VERSION_LINE:-?}   (remediation needs 11 or newer; 17 advised)"
+    echo "  java      ${JAVA_VERSION_LINE:-?}   (veraPDF needs 11 or newer; 17 advised)"
   else
-    echo "  java      MISSING — PDF remediation and veraPDF will not run"
+    echo "  java      MISSING — veraPDF will not run"
   fi
   if [ -n "${REMEDIATION_VERAPDF_PATH:-}" ] && [ -x "${REMEDIATION_VERAPDF_PATH:-}" ]; then
     echo "  veraPDF   $REMEDIATION_VERAPDF_PATH (${VERAPDF_VERSION:-?})"

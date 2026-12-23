@@ -6,6 +6,14 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.37 · 2026-12-23</strong> — Two changes. Automatic PDF repair is switched off, and
+        §§ 1 and 3 say so. Nothing is kept longer: the records of earlier repairs are deleted at the
+        limits in § 7, as before. And a finished report now stays in the server's memory for one
+        minute after the page has collected it, in case the answer was lost on the way; before, it
+        was removed as it was sent, and a dropped connection could lose a finished check (§ 2).
+        Nothing new is collected. Tool v1.203.0.
+      </li>
+      <li>
         <strong>v1.36 · 2026-12-21</strong> — From a review of the whole tool. The retention table
         (§ 7) gains a row for the deploy logs, the output of the script that installs a new version.
         They were kept by number only; they are now also deleted by age, after 30 days. A deleted

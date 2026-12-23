@@ -206,7 +206,6 @@ async function startStack(): Promise<string> {
     NODE_ENV: "production",
     PORT: String(API_PORT),
     DB_PATH: path.join(tmpDir, "data", "audit.db"),
-    REMEDIATION_ENABLED: "false",
     API_PRIVILEGED_TOKEN: "",
   });
   start("web", WEB_DIR, [".output/server/index.mjs"], {

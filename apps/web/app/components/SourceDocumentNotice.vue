@@ -64,8 +64,8 @@ const isXlsx = computed(() => props.fileType === "xlsx");
           no separate remediation step: fix it in Excel, then re-check.
         </p>
         <p v-else class="text-sm text-[var(--text)] leading-relaxed mb-3">
-          PDF remediation — including this tool and Adobe Acrobat — is a fallback for finished
-          documents. The most reliable accessibility comes from fixing issues in the
+          Fixing a finished PDF, in Adobe Acrobat for example, is a fallback. The most reliable
+          accessibility comes from fixing issues in the
           <strong>source document</strong> (Word, InDesign, Pages, Google Docs, etc.) and
           re-exporting. When the source is structured well and exported with tagging turned on, the
           PDF carries that structure with it, and in most cases no further remediation is needed —

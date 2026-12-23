@@ -51,7 +51,6 @@ newest 30 are kept, and none for longer than 30 days once the next deploy runs).
 | `REBUILD_SKIP_DB_SNAPSHOT=1` | Restart without a pre-deploy database snapshot. |
 | `CORE_RECHECK_SECONDS` | How long to wait before asking a second time when the new version says its database or qpdf is not working (default 65; the answer is remembered for a minute). |
 | `HEALTH_WAIT_SECONDS` | How long each health check may take (default 90). |
-| `REMEDIATION_ENABLED=true\|false` | Skips the interactive question. |
 | `REBUILD_LOG_DIR` | Where logs, patches and the last-healthy marker go (default `~/deploy-logs`). |
 
 ## Automatic rollback

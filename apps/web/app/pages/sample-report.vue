@@ -82,8 +82,8 @@ try {
       <p class="mt-1 text-sm text-[var(--text-secondary)] leading-relaxed">
         This is a real check of a public state report, with the file renamed. It shows what you get
         for your own file: a grade, a list of what to fix in plain language, and what a person still
-        has to check. Repair, sharing and downloads are turned off here because there is no file of
-        yours behind it.
+        has to check. Sharing and downloads are turned off here because there is no file of yours
+        behind it.
       </p>
       <div class="mt-3 flex flex-wrap items-center gap-3">
         <ReportTour v-if="sample" autostart />
@@ -122,8 +122,8 @@ try {
         class="mt-8 rounded-xl border border-[var(--border)] bg-[var(--surface-card)] px-4 py-5 text-center"
       >
         <p class="text-sm text-[var(--text-secondary)]">
-          That was the sample. Your own report has the same parts, plus downloads, a link you can
-          share, and — for PDFs — an optional automatic repair.
+          That was the sample. Your own report has the same parts, plus downloads and a link you can
+          share.
         </p>
         <p class="mt-3">
           <NuxtLink

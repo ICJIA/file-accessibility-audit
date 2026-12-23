@@ -91,14 +91,16 @@ Node.js garbage collector reclaims the buffer
       pipeline (it shows per-step status while you wait, and since tool v1.189.0, for a PDF, the
       number of the page being read — page numbers only); the one retention difference is that the
       finished report — the same result the synchronous path returns, never the file — waits in
-      server process memory until the page collects it, for at most 10 minutes, and delivery removes
-      it immediately (since tool v1.184.0 a timer enforces that limit even when the site has no
-      other visitors; before, an uncollected report was dropped the next time anyone used the
-      service). The uploaded file's own lifetime is unchanged. In every case, the uploaded content
-      is not kept on disk, in a cache, in a log file, or in any other location once the request has
-      ended. One limit to that: a copy of the server's whole disk taken in the seconds a PDF's
-      working copy exists would include it (§ 7). The only thing a browser-upload audit produces is
-      metadata in the
+      server process memory until the page collects it, for at most 10 minutes. After the page has
+      collected it, it stays one more minute, so the page can ask again if the answer was lost on
+      the way, and is then removed (tool v1.203.0; before, it was removed as it was sent). The
+      10-minute limit does not depend on anyone visiting (since tool v1.184.0 a timer enforces that
+      limit even when the site has no other visitors; before, an uncollected report was dropped the
+      next time anyone used the service). The uploaded file's own lifetime is unchanged. In every
+      case, the uploaded content is not kept on disk, in a cache, in a log file, or in any other
+      location once the request has ended. One limit to that: a copy of the server's whole disk
+      taken in the seconds a PDF's working copy exists would include it (§ 7). The only thing a
+      browser-upload audit produces is metadata in the
       <code class="text-xs font-mono">audit_log</code> table — described in § 8 — data about the
       file, never the file, and nothing about the caller (event type, filename, score, grade,
       timestamp, and SHA-256 hash of the file's bytes; the schema has no email, IP-address, or

@@ -6,7 +6,7 @@ import SourceDocumentNotice from "../components/SourceDocumentNotice.vue";
 describe("SourceDocumentNotice", () => {
   it("keeps the PDF fallback framing by default", () => {
     const wrapper = mount(SourceDocumentNotice);
-    expect(wrapper.text()).toContain("PDF remediation");
+    expect(wrapper.text()).toContain("Fixing a finished PDF");
     expect(wrapper.text()).toContain("source document");
     expect(wrapper.text()).toContain("Adobe InDesign");
   });

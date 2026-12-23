@@ -43,6 +43,7 @@ vi.mock("../services/veraPdfBuffer.js", () => ({ runVeraPdfChecksOnBuffer }));
 
 import analyzeJobRouter from "../routes/analyzeJob.js";
 import { _resetAnalyzeJobs, _jobCount, createAnalyzeJob } from "../services/analyzeJobs.js";
+import { ANALYZE_JOB } from "#config";
 import { AUDIT_TIMEOUT_MESSAGE } from "@file-audit/shared";
 
 function makeRes() {
@@ -211,16 +212,36 @@ describe("GET /api/analyze-job/:id — the token gate and single delivery", () =
     expect(JSON.stringify(wrongToken._json)).toBe(JSON.stringify(wrongId._json));
   });
 
-  it("the result is delivered exactly ONCE — the job is gone on the next poll", async () => {
-    detectFileType.mockResolvedValue("docx");
-    analyzeDocument.mockResolvedValue({ filename: "a.docx", overallScore: 95, grade: "A" });
-    const res = makeRes();
-    await post({ file: { buffer: Buffer.from("PK"), originalname: "a.docx" }, get: vi.fn() }, res);
-    const first = pollRes(res._json.jobId, res._json.token);
-    expect(first._json.result).toBeTruthy();
-    const second = pollRes(res._json.jobId, res._json.token);
-    expect(second._status).toBe(404);
-    expect(_jobCount()).toBe(0);
+  it("a result can be asked for again for a minute, then the job is gone", async () => {
+    // The response that carries the result can be lost on the way (Wi-Fi drops,
+    // a proxy reloads). The page asks again; it used to get 404 and tell the
+    // visitor "Job not found" about an audit that had succeeded (2026-12-23).
+    vi.useFakeTimers();
+    try {
+      detectFileType.mockResolvedValue("docx");
+      analyzeDocument.mockResolvedValue({ filename: "a.docx", overallScore: 95, grade: "A" });
+      const res = makeRes();
+      await post(
+        { file: { buffer: Buffer.from("PK"), originalname: "a.docx" }, get: vi.fn() },
+        res,
+      );
+      const first = pollRes(res._json.jobId, res._json.token);
+      expect(first._json.result).toBeTruthy();
+
+      vi.advanceTimersByTime(ANALYZE_JOB.COLLECT_GRACE_MS - 1);
+      const again = pollRes(res._json.jobId, res._json.token);
+      expect(again._json.result).toEqual(first._json.result);
+      // Still only with the job's own key.
+      expect(pollRes(res._json.jobId, "not-the-token")._status).toBe(404);
+
+      // Asking again does not extend it.
+      vi.advanceTimersByTime(1);
+      expect(_jobCount()).toBe(0);
+      expect(pollRes(res._json.jobId, res._json.token)._status).toBe(404);
+      expect(ANALYZE_JOB.COLLECT_GRACE_MS).toBe(60_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a full analysis line does NOT fail a job: it retries until a place frees up", async () => {

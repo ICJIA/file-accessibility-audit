@@ -977,7 +977,7 @@ describe("title_language step titles match what actually failed (v1.138.1)", () 
       ] as never,
       "pdf",
     );
-    expect(steps[0]!.title).toBe("Give the document a title");
+    expect(steps[0]!.title).toBe("Replace the document's title");
   });
 
   it.each([
@@ -987,7 +987,7 @@ describe("title_language step titles match what actually failed (v1.138.1)", () 
     "%s: a tool-generated title with the language set → the title-only step",
     (fmt, t, lang) => {
       const steps = buildActionPlan([cat([t, TOOL_TITLE, lang])] as never, fmt);
-      expect(steps[0]!.title).toBe("Give the document a title");
+      expect(steps[0]!.title).toBe("Replace the document's title");
       expect(steps[0]!.title).not.toMatch(/language/i);
     },
   );
@@ -1016,7 +1016,7 @@ describe("title_language step titles match what actually failed (v1.138.1)", () 
       ] as never,
       "xlsx",
     );
-    expect(steps[0]!.title).toBe("Give the workbook a title");
+    expect(steps[0]!.title).toBe("Replace the workbook's title");
     expect(`${steps[0]!.title} ${steps[0]!.why}`).not.toMatch(/already set/i);
     expect(JSON.stringify(steps[0])).not.toMatch(/Proofing Language/);
   });

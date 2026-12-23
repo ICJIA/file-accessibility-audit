@@ -26,9 +26,9 @@
         accessibility conformance signals and returns a score and findings.
       </li>
       <li>
-        The <strong>remediation pipeline</strong> (optional, gated by the server-side
-        <code class="text-xs font-mono">REMEDIATION_ENABLED</code>
-        environment flag) — produces a tagged, more-accessible version of the uploaded PDF.
+        The <strong>remediation pipeline</strong> (optional;
+        {{ remediationEnabled ? "switched on" : "switched off" }} on this server) — produces a
+        tagged, more-accessible version of the uploaded PDF.
       </li>
     </ul>
     <p class="text-sm text-[var(--text-secondary)] mt-3 leading-relaxed">
@@ -42,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+const remediationEnabled = Boolean(useRuntimeConfig().public.remediationEnabled);
 // Static content extracted verbatim from pages/data-retention.vue
 // (Phase F, task F2: section split) -- 1. Scope & applicable systems. No reactive state;
 // the page's own script setup (TOOL_VERSION etc.) is untouched and

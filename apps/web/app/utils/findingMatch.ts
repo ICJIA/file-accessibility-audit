@@ -341,6 +341,16 @@ export const FINDING = {
     ],
     /No document title found|No (?:document|presentation|workbook) title is set|(?:looks like|is) a filename or tool-generated string/,
   ),
+  /** The half of planTitleProblem where there IS a title, a bad one. */
+  planTitleToolGenerated: rule(
+    [
+      "docx.title_language.title_tool_generated",
+      "pdf.title_language.title_tool_generated",
+      "pptx.title_language.title_tool_generated",
+      "xlsx.title_language.title_tool_generated",
+    ],
+    /(?:looks like|is) a filename or tool-generated string/,
+  ),
   planTitleNotDisplayed: rule(
     ["pdf.title_language.display_doc_title_off"],
     /DisplayDocTitle viewer preference is (?:off|NOT)/i,

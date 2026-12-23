@@ -928,8 +928,7 @@
              second cell of the grid now says what the tool has been through
              and links to /trust. Keep it to what the record supports: the
              count of checks is the live one further down this grid, so no
-             figure is written here to go stale. Repair is still described on
-             /technical-details and offered on a PDF's report. -->
+             figure is written here to go stale. -->
         <div
           class="pk-rule pt-4 row-span-2 grid grid-rows-subgrid gap-y-0"
           data-testid="tile-in-use"
@@ -989,8 +988,7 @@
             </h3>
             <p class="text-base text-[var(--text-muted)] leading-relaxed">
               Your file is not kept. A file being checked is on the server for the seconds the check
-              takes. A repaired PDF is deleted when you download it, or after 30 minutes, and the
-              deletion is then checked, not assumed.
+              takes, and then it is deleted.
             </p>
           </div>
         </div>

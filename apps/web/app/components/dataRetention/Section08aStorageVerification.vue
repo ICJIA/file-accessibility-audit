@@ -268,7 +268,7 @@ try {
         program&rsquo;s Selection Pane, up to 60 characters &mdash; usually &ldquo;Picture 3&rdquo;,
         but an author can rename an object, so it is listed here. For text in an Excel file that is
         too faint to read (since policy v1.32) it is the sheet, the addresses of up to eight of the
-        cells, how many such cells the sheet has, and the two colours: addresses and colours, never
+        cells, how many such cells the sheet has, and the two colors: addresses and colors, never
         what a cell says. For example, the alt-text check quotes each image's alt text so a reader
         can judge it (<code class="text-xs font-mono">packages/analyzer/src/scoring/pdf.ts</code>):
       </p>

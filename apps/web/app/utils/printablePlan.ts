@@ -364,14 +364,13 @@ export function buildPrintablePlan(o: PrintablePlanOptions): string {
         ? `<span class="grade">Grade ${escapeHtml(o.grade)}</span>`
         : "";
 
-  // The version note prints WITH the steps (not in the footer): the printout
-  // is read next to Word/Acrobat, which is exactly where a menu mismatch is
-  // discovered, and the holder of the paper may not be the person who
-  // generated it.
+  // The version note prints right AFTER the steps (2026-12-23; it stood before
+  // them and pushed the first fix down the page): the printout is read next to
+  // Word/Acrobat, which is where a menu mismatch is discovered.
   const steps = o.steps.length
     ? `<h2>What to fix${o.steps.length > 1 ? ` — ${o.steps.length} items, in order` : ""}</h2>` +
-      `<p class="sub">${escapeHtml(FIX_STEPS_VERSION_NOTE)}</p>` +
-      `<ol class="steps">${o.steps.map((s) => renderStep(s, criterionHref)).join("")}</ol>`
+      `<ol class="steps">${o.steps.map((s) => renderStep(s, criterionHref)).join("")}</ol>` +
+      `<p class="sub">${escapeHtml(FIX_STEPS_VERSION_NOTE)}</p>`
     : o.emptyPlanText
       ? `<h2>What to fix</h2><p class="none">${escapeHtml(o.emptyPlanText)}</p>`
       : `<h2>What to fix</h2><p class="none">Nothing — this document passed every automated check.</p>`;
@@ -384,12 +383,21 @@ export function buildPrintablePlan(o: PrintablePlanOptions): string {
   // printout sees the same rows in the same order, not the catalog's raw
   // declaration order scattering the one or two actionable rows among
   // mostly "Does not apply"/"Not checked".
-  const sortedPractices = sortBestPractices(o.bestPractices ?? []);
+  //
+  // Only the rows with something to DO are printed (2026-12-23). This is a work
+  // list: one fix used to print as six pages, most of them cards that said
+  // "Already done". Those are counted in one sentence and are on the report.
+  const allPractices = o.bestPractices ?? [];
+  const sortedPractices = sortBestPractices(allPractices.filter((r) => r.status === "not-met"));
+  const metCount = allPractices.filter((r) => r.status === "met").length;
+  const done = metCount
+    ? `${metCount}${sortedPractices.length ? " more" : ""} ${metCount === 1 ? "is" : "are"} already done; the report lists ${metCount === 1 ? "it" : "them"}.`
+    : null;
   const waiting = o.bestPracticeBacklog
     ? backlogSentence({ notApplicable: 0, ...o.bestPracticeBacklog })
     : null;
   const practices =
-    sortedPractices.length || waiting
+    sortedPractices.length || waiting || done
       ? `<h2>Best practices — not scored</h2>` +
         // "everything here is optional work" was a LEGAL claim, and a stronger
         // one than the catalog supports (2026-08-31 WCAG audit). Two different
@@ -405,6 +413,7 @@ export function buildPrintablePlan(o: PrintablePlanOptions): string {
         `standard behind it — some are industry practice beyond what the law requires, others are ` +
         `things the law asks for that only a person can judge.</p>` +
         (waiting ? `<p class="sub">${escapeHtml(waiting)}</p>` : "") +
+        (done ? `<p class="sub">${escapeHtml(done)}</p>` : "") +
         (sortedPractices.length
           ? `<ul class="bp">${sortedPractices.map((r) => renderBestPractice(r, o.understandingUrl)).join("")}</ul>`
           : "")

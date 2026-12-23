@@ -5,8 +5,8 @@
  * stores nothing, and the progress variant must not change that. A job here
  * holds step states and, once finished, the SAME result JSON the synchronous
  * endpoint would have returned — in process memory only, never on disk,
- * never in the database, and only until the page collects it or a short TTL
- * expires. The uploaded buffer itself is released the moment the pipeline
+ * never in the database, and only until a minute after the page collects it or
+ * a short TTL expires. The uploaded buffer itself is released the moment the pipeline
  * finishes, exactly as on the synchronous path. A restart forgets everything
  * (the page then falls back to a plain re-upload).
  *
@@ -31,9 +31,9 @@ export interface AnalyzeJobStatus {
    *  page twice, its text and then what it paints. Absent until it starts,
    *  and for Office files. */
   pages?: { pass: 1 | 2; page: number; of: number };
-  /** Present exactly once, on the delivering response. */
+  /** Present once the audit is done, until the job is dropped. */
   result?: AnalysisResult;
-  /** Present exactly once when the audit failed — the same body the
+  /** Present once the audit has failed — the same body the
    *  synchronous endpoint would have sent, with its HTTP status. */
   error?: MappedAnalyzeError;
 }
@@ -42,6 +42,8 @@ interface AnalyzeJob {
   id: string;
   tokenHash: Buffer;
   createdAt: number;
+  /** Set when the outcome is first handed over; starts COLLECT_GRACE_MS. */
+  collected?: boolean;
   status: AnalyzeJobStatus;
 }
 
@@ -249,15 +251,20 @@ export function finishJob(
 }
 
 /**
- * Poll a job. Step states are returned as often as asked; the RESULT (or
- * error) is delivered exactly once — the job is deleted on the response
- * that carries it, so nothing lingers once the page has the report.
+ * Poll a job. Step states are returned as often as asked. The first response
+ * that carries the RESULT (or error) starts a one-minute clock
+ * (ANALYZE_JOB.COLLECT_GRACE_MS): the page may ask again if that response was
+ * lost on the way, and then the job is deleted. Asking again does not restart
+ * the clock.
  */
 export function pollAnalyzeJob(id: string, token: string): AnalyzeJobStatus | null {
   const job = authorized(id, token);
   if (!job) return null;
   const status = job.status;
-  if (status.done) jobs.delete(id);
+  if (status.done && !job.collected) {
+    job.collected = true;
+    setTimeout(() => jobs.delete(id), ANALYZE_JOB.COLLECT_GRACE_MS).unref?.();
+  }
   return status;
 }
 

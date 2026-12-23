@@ -191,7 +191,7 @@ restarts with `--update-env`.
 
 | Name | Secret? | Purpose |
 | --- | --- | --- |
-| `REMEDIATION_ENABLED` | No | `true` shows the PDF remediation feature. Read at **build** time by the web app and at run time by the API, so it must be set before `./rebuild.sh` |
+| `REMEDIATION_ENABLED` | No | Not read since v1.203.0; the line can be deleted. PDF repair is switched off in `audit.config.ts` (`REMEDIATION.ENABLED`) |
 | `REMEDIATION_VERAPDF_PATH` | No | Path to the `verapdf` launcher. `rebuild.sh` finds the usual locations for a deploy, but only this line makes it survive a reboot |
 | `API_PRIVILEGED_TOKEN` | **Yes** | The fleet audit's service token: higher rate limits and audits of hosts outside the allowlist. Unset = the feature is off. Not a user account |
 
@@ -586,7 +586,7 @@ pm2 monit
 ### …veraPDF or Java is missing
 
 Signs: PDF reports show "PDF/UA-1 machine checks (veraPDF): Did not run";
-`/status` shows the veraPDF engine as not ok; remediation jobs fail at once;
+`/status` shows the veraPDF engine as not ok;
 `rebuild.sh` ends with a veraPDF warning.
 
 ```bash

@@ -3,7 +3,6 @@
 // Remediation feature flag + tool paths are forwarded from the shell
 // environment (process.env), so the flow is:
 //
-//   export REMEDIATION_ENABLED=true                                # enable feature
 //   export REMEDIATION_JAVA_PATH=/path/to/java                     # only if not on PATH
 //   export REMEDIATION_VERAPDF_PATH=/opt/verapdf/verapdf           # optional PDF/UA check
 //   ./rebuild.sh
@@ -31,7 +30,6 @@
 // (or Forge's "Environment" page) so they survive shell sessions.
 
 const remediationEnv = {
-  REMEDIATION_ENABLED: process.env.REMEDIATION_ENABLED || "false",
   REMEDIATION_JAVA_PATH: process.env.REMEDIATION_JAVA_PATH || "",
   REMEDIATION_VERAPDF_PATH: process.env.REMEDIATION_VERAPDF_PATH || "",
 };

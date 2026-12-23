@@ -127,8 +127,8 @@ const libraries = computed(() =>
       (reading order, form fields) are always reported as Not Assessed and sit outside the weighted
       score; a category that simply doesn't apply to a given document (no tables, no images) counts
       as passing, so a document is never penalized for content it doesn't have. Unlike PDF, color
-      contrast is checked directly here, because Word stores its text colors. The score tracks
-      remediation progress; the WCAG 2.1 verdict above is the compliance answer.
+      contrast is checked directly here, because Word stores its text colors. The score tracks your
+      progress; the WCAG 2.1 verdict above is the compliance answer.
     </p>
     <p v-else-if="isPptx" class="text-xs text-[var(--text-muted)] leading-relaxed text-center">
       Nine categories are weighed against <strong>WCAG {{ wcag.version }} AA</strong> (the standard
@@ -143,8 +143,8 @@ const libraries = computed(() =>
       fields are always reported as Not Assessed, and a category that simply doesn't apply to a
       given deck counts as passing rather than shrinking the score's base. Color contrast is checked
       directly, because PowerPoint stores explicit and theme colors. Machine checks are benchmarked
-      against Microsoft's own Accessibility Checker rules for PowerPoint. The score tracks
-      remediation progress; the WCAG 2.1 verdict above is the compliance answer.
+      against Microsoft's own Accessibility Checker rules for PowerPoint. The score tracks your
+      progress; the WCAG 2.1 verdict above is the compliance answer.
     </p>
     <p v-else-if="isXlsx" class="text-xs text-[var(--text-muted)] leading-relaxed text-center">
       Six categories are weighed against <strong>WCAG {{ wcag.version }} AA</strong> (the standard
@@ -161,8 +161,8 @@ const libraries = computed(() =>
       set, form fields are always reported as Not Assessed, and a category that simply doesn't apply
       to a given workbook counts as passing rather than shrinking the score's base. Color contrast
       is checked directly from explicit font and fill colors. Machine checks are benchmarked against
-      Microsoft's own Accessibility Checker rules for Excel. The score tracks remediation progress;
-      the WCAG 2.1 verdict above is the compliance answer.
+      Microsoft's own Accessibility Checker rules for Excel. The score tracks your progress; the
+      WCAG 2.1 verdict above is the compliance answer.
     </p>
     <p v-else class="text-xs text-[var(--text-muted)] leading-relaxed text-center">
       Nine categories are weighed against
@@ -173,10 +173,9 @@ const libraries = computed(() =>
       penalized for content it doesn't have, and a simple document's one fault is never magnified by
       a shrunken base (the pre-v1.58.3 renormalization did exactly that, and was removed). Only
       checks the tool could not assess — color contrast on PDFs — sit outside the weighted score.
-      The score tracks remediation progress; the WCAG 2.1 verdict above is the compliance answer.
+      The score tracks your progress; the WCAG 2.1 verdict above is the compliance answer.
       <strong>PDF/UA-1 (ISO 14289-1)</strong> — a separate ISO standard for tagged PDFs — is
-      verified with veraPDF on every PDF audit (the PDF/UA verdict on the report) and again by the
-      optional remediation pipeline.
+      verified with veraPDF on every PDF audit (the PDF/UA verdict on the report).
     </p>
   </div>
 </template>

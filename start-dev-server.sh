@@ -1,12 +1,9 @@
 #!/bin/bash
 # start-dev-server.sh — local dev convenience wrapper around `pnpm dev`.
 #
-# Sets the remediation feature flag and any environment paths needed for
-# the PDF auto-remediation pipeline to run end-to-end on a developer's
-# machine. Without this script you'd have to remember to export these
-# variables every time you start the dev server:
+# Finds the Java and veraPDF installs and exports their paths, so the PDF/UA
+# check runs on a developer's machine:
 #
-#   REMEDIATION_ENABLED=true
 #   REMEDIATION_JAVA_PATH=<path to brew openjdk>
 #   REMEDIATION_VERAPDF_PATH=<path to verapdf>  # optional
 #
@@ -37,14 +34,7 @@ print_warn()  { echo "  ${C_YELLOW}!${C_RESET} ${1}"; }
 print_info()  { echo "  ${C_DIM}${1}${C_RESET}"; }
 
 # --------------------------------------------------------------------
-# 1. Feature flag
-# --------------------------------------------------------------------
-print_header "Feature flag"
-export REMEDIATION_ENABLED=true
-print_ok "REMEDIATION_ENABLED=true (auto-remediation feature ON)"
-
-# --------------------------------------------------------------------
-# 2. Java path detection
+# 1. Java path detection
 # --------------------------------------------------------------------
 print_header "Java runtime"
 JAVA_CANDIDATES=(
@@ -66,7 +56,7 @@ done
 
 if [ -z "$JAVA_PATH" ]; then
   print_warn "Could not auto-detect a Java 11+ installation."
-  print_info "Remediation will fail at runtime until Java is installed."
+  print_info "The PDF/UA check (veraPDF) needs it."
   print_info "Install: brew install openjdk@17 (macOS) or"
   print_info "         sudo apt install -y openjdk-17-jre-headless (Ubuntu)"
 else
@@ -90,7 +80,7 @@ else
 fi
 
 # --------------------------------------------------------------------
-# 3. veraPDF detection (optional)
+# 2. veraPDF detection (optional)
 # --------------------------------------------------------------------
 print_header "veraPDF (PDF/UA conformance validator, optional)"
 VERAPDF_CANDIDATES=(
@@ -117,8 +107,7 @@ if [ -n "$VERAPDF_PATH" ]; then
   print_info "REMEDIATION_VERAPDF_PATH exported"
 else
   print_info "veraPDF not detected (optional)."
-  print_info "Remediation will still work; the result page will show"
-  print_info "'veraPDF check was not run' in the compliance disclaimer."
+  print_info "Reports will say that the PDF/UA check did not run."
   print_info "Install: download from https://verapdf.org/"
 fi
 

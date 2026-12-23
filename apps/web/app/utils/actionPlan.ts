@@ -634,12 +634,12 @@ const ALT_TEXT_VARIANTS: Array<{
     matches: (f) => f.has(FINDING.planLetteringNotText),
     entry: {
       title: "Check whether some lettering here is artwork instead of text",
-      why: 'This document contains "images" you may never have added knowingly. Graphics shaped like lines of writing usually mean words have been baked into artwork — most often a letterhead or a banner heading. On screen they look perfect, which is why it goes unnoticed, and no checker inside Word or InDesign can warn you, because the source file looks fine there. But a picture of a word is not a word: a screen reader has nothing to read out, nobody can search for it, and it can blur when zoomed. Check it in ten seconds — try to select those words in the PDF with your mouse. If they highlight, they are real text and you can skip this step.',
+      why: 'This document contains "images" you may never have added knowingly. Graphics shaped like lines of writing usually mean words have been baked into artwork — most often a letterhead or a banner heading. On screen they look perfect, which is why it goes unnoticed, and no checker inside Word or InDesign can warn you, because the source file looks fine there. But a picture of a word is not a word: a screen reader has nothing to read out, nobody can search for it, and it can blur when zoomed. Check it in ten seconds — try to select those words in the PDF with your mouse. If they highlight, they are real text and the lettering is fine. Any pictures listed here still need a description either way.',
       source: {
         pdf: [
           "Find the words that would not highlight in the PDF — usually the letterhead or a banner heading",
-          "If they are part of a logo or letterhead picture, those words were never text and cannot be recovered. Instead make sure the same wording also appears as ordinary text on the page — the organisation's name in the body or the footer — and mark the graphic itself as decorative (right-click → View Alt Text → Mark as decorative)",
-          "If instead they are words you typed that carry an effect — a shadow, outline, glow, reflection, or a colour that fades — select that text → Font → Text Effects → remove the effect, or retype it as plain text in a solid colour. That kind does come through as real text once the effect is gone",
+          "If they are part of a logo or letterhead picture, those words were never text and cannot be recovered. Instead make sure the same wording also appears as ordinary text on the page — the organization's name in the body or the footer — and mark the graphic itself as decorative (right-click → View Alt Text → Mark as decorative)",
+          "If instead they are words you typed that carry an effect — a shadow, outline, glow, reflection, or a color that fades — select that text → Font → Text Effects → remove the effect, or retype it as plain text in a solid color. That kind does come through as real text once the effect is gone",
           "While you are there, give any real photo or chart a short description: right-click → View Alt Text (some Word versions call it Edit Alt Text)",
           "Save as PDF again, then re-upload here — anything that was fixable should now be selectable",
         ],
@@ -978,6 +978,41 @@ const FINDINGS_VARIANTS: Record<
   heading_structure: HEADING_STRUCTURE_VARIANTS,
 };
 
+const QUOTED_TITLE_MAX = 120;
+
+/** The title the report quotes, shortened when it is very long. */
+function quotedTitle(findings: string[]): string | null {
+  for (const f of findings) {
+    if (typeof f !== "string") continue;
+    const t = /^(?:Document|Presentation|Workbook) title: "(.*)"(?: \(|$)/s.exec(f)?.[1]?.trim();
+    if (t) return t.length > QUOTED_TITLE_MAX ? `${t.slice(0, QUOTED_TITLE_MAX)}…` : t;
+  }
+  return null;
+}
+
+/**
+ * A document that HAS a title, and a bad one ("Microsoft Word - Clinton.doc"),
+ * was told to give itself a title (site review 2026-12-23). Its owner looks,
+ * finds one there, and thinks the tool is wrong. Say which title is the
+ * problem. The steps are the same; without a quoted title the copy is too.
+ */
+function nameTheBadTitle(entry: PlanCopyEntry, findings: string[], lines: FindingLines) {
+  if (!lines.has(FINDING.planTitleToolGenerated)) return entry;
+  const current = quotedTitle(findings);
+  if (!current) return entry;
+  const alsoLanguage = entry.title.endsWith("set its language");
+  return {
+    ...entry,
+    title: `Replace the ${entry.title.includes("workbook") ? "workbook" : "document"}'s title${alsoLanguage ? " and set its language" : ""}`,
+    why:
+      `The title is \u201c${current}\u201d. That is a file name, or a name a program filled in, ` +
+      "and it does not tell anyone what the document is about. Replace it with a few words that do." +
+      (alsoLanguage
+        ? " Set the language as well, so a screen reader uses the right pronunciation."
+        : ""),
+  };
+}
+
 /**
  * The copy entry for a step, picked by what the analyzer actually found.
  * text_extractability, alt_text and link_quality have findings-keyed
@@ -996,8 +1031,14 @@ function planCopyFor(
     // does not (utils/findingMatch.ts) — line by line.
     const lines = findingLines(findings, findingDetails);
     for (const variant of variants) {
-      if (variant.matches(lines)) return variant.entry;
+      if (variant.matches(lines)) {
+        return id === "title_language"
+          ? nameTheBadTitle(variant.entry, findings, lines)
+          : variant.entry;
+      }
     }
+    const fallback = PLAN_COPY[id];
+    if (id === "title_language" && fallback) return nameTheBadTitle(fallback, findings, lines);
   }
   return PLAN_COPY[id];
 }

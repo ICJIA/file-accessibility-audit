@@ -95,7 +95,7 @@ export const MANUAL_CHECKS: Record<string, Omit<ManualCheck, "id">> = {
       "Confirm each label says what to type, not just what the field is called, and tab through the form to check the order matches the visual layout.",
   },
   color_contrast: {
-    verified: "Explicitly-set text colours were checked against their backgrounds.",
+    verified: "Explicitly-set text colors were checked against their backgrounds.",
     confirm:
       "Colours inherited from a theme or style cannot be resolved automatically. Check body text against its background with a contrast checker: 4.5:1 for normal text, 3:1 for large or bold text.",
   },

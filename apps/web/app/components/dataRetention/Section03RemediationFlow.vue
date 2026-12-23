@@ -5,9 +5,16 @@
       3. Remediation pipeline (optional, gated)
     </h2>
     <p class="text-sm text-[var(--text-secondary)] mb-3 leading-relaxed">
-      The remediation pipeline is disabled by default. It can be enabled by setting
-      <code class="text-xs font-mono">REMEDIATION_ENABLED=true</code>
-      in the server's environment. When enabled, a new
+      <strong v-if="!remediationEnabled">
+        This feature is switched off on this server: the site offers no repair and accepts no file
+        for one. This section stays because records of earlier repairs are kept until the limits in
+        § 7.
+      </strong>
+      The remediation pipeline is off unless one line of the tool's configuration (<code
+        class="text-xs font-mono"
+        >REMEDIATION.ENABLED</code
+      >
+      in <code class="text-xs font-mono">audit.config.ts</code>) switches it on. When it is on, an
       <em>Attempt remediation</em> action appears on the audit results page. Clicking it triggers
       the following lifecycle:
     </p>
@@ -170,6 +177,7 @@ ALL OUTCOMES → final state: zero PDF artifacts on disk.</pre>
 </template>
 
 <script setup lang="ts">
+const remediationEnabled = Boolean(useRuntimeConfig().public.remediationEnabled);
 // Static content extracted verbatim from pages/data-retention.vue
 // (Phase F, task F2: section split) -- 3. Remediation pipeline. No reactive state;
 // the page's own script setup (TOOL_VERSION etc.) is untouched and

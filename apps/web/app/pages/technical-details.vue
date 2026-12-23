@@ -19,7 +19,7 @@ useHead({
     {
       name: "description",
       content:
-        "How the ICJIA File Accessibility Audit tool analyzes PDF, Word (.docx), PowerPoint (.pptx), and Excel (.xlsx) documents and remediates PDFs — the complete technical reference: pipelines, scoring, tools, limitations, and privacy.",
+        "How the ICJIA File Accessibility Audit tool analyzes PDF, Word (.docx), PowerPoint (.pptx), and Excel (.xlsx) documents — the complete technical reference: pipelines, scoring, tools, limitations, and privacy.",
     },
   ],
   link: [

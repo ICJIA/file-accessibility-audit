@@ -12,13 +12,15 @@ gotchas that tend to bite agents on their first contact.
 
 ## What this project is
 
-ICJIA File Accessibility Audit — a document accessibility scoring +
-auto-remediation tool. Auditors and content managers upload (or link)
+ICJIA File Accessibility Audit — a document accessibility scoring
+tool. Auditors and content managers upload (or link)
 PDF, Word (.docx), PowerPoint (.pptx), and Excel (.xlsx) files; the
 tool scores them on WCAG-aligned categories (9 for PDF and PPTX, 8 for
 DOCX, 6 for XLSX) on the single canonical "strict" profile, produces
-shareable reports, and optionally auto-remediates PDFs through a
-qpdf → OpenDataLoader → veraPDF pipeline. PDF audits also carry a
+and shareable reports. It does not repair files: the auto-remediation
+pipeline (qpdf → OpenDataLoader → veraPDF) is switched off since v1.203.0
+(`REMEDIATION.ENABLED` in `audit.config.ts`; owner's decision 2026-12-23) — do
+not add to it, or mention it in site copy. PDF audits also carry a
 veraPDF PDF/UA-1 verdict (v1.37.0+).
 
 Production: <https://audit.icjia.app>
@@ -72,9 +74,7 @@ Repo: <https://github.com/ICJIA/file-accessibility-audit>
 
 **Always use this script — never `pnpm dev` directly.** The wrapper:
 
-- Sets `REMEDIATION_ENABLED=true` so the auto-remediation UI is
-  reachable in dev (off by default in production).
-- Auto-detects the local Java install for OpenDataLoader (handles
+- Auto-detects the local Java install for veraPDF (handles
   brew openjdk on macOS, apt openjdk on Ubuntu, paths that differ
   by architecture).
 - Optionally locates a veraPDF install and exports the path so PDF/UA
@@ -82,9 +82,8 @@ Repo: <https://github.com/ICJIA/file-accessibility-audit>
 - Checks that qpdf is on `PATH` and reports version (must be ≥ 10.x
   for the `--object-streams=disable` preprocessing step).
 
-Plain `pnpm dev` works but produces a feature-incomplete app —
-remediation will appear hidden and Java/veraPDF integration silently
-no-ops.
+Plain `pnpm dev` works but produces a feature-incomplete app — the
+veraPDF integration silently no-ops.
 
 ---
 
@@ -332,14 +331,14 @@ generous rate tier and the URL-allowlist bypass):
 |---|---|---|
 | `/api/analyze` | POST | Upload + audit a PDF, Word (.docx), PowerPoint (.pptx), or Excel (.xlsx) file. A document with nothing in it (no pages, blank pages, no slides, an empty workbook or body) is refused 422 `FILE_EMPTY`, not graded (v1.192.0) |
 | `/api/analyze-job` | POST | The same audit as a job with observable steps (v1.100.0) — returns 202 `{ jobId, token }`. What the web page uses; it falls back to `/api/analyze` |
-| `/api/analyze-job/:id` | GET | Poll a job (`?t=<token>`): step states, then the result (or the error body `/api/analyze` would send) exactly once. Exempt from the global limiter; has its own |
+| `/api/analyze-job/:id` | GET | Poll a job (`?t=<token>`): step states, then the result (or the error body `/api/analyze` would send), which can be asked for again for one minute (`COLLECT_GRACE_MS`). Exempt from the global limiter; has its own |
 | `/api/analyze-url` | POST | Audit a document (PDF/DOCX/PPTX/XLSX) by URL — returns the full AnalysisResult, not persisted |
 | `/api/audit-url` | POST | Audit by URL **and** persist a shareable report — returns trimmed CSV-friendly shape with reportUrl. Hash-dedups by content (hash alone since v1.68.0). For fleet inventory automation. |
 | `/api/audit-url-page` | POST | Audit a web PAGE (not a document) by URL: renders it in headless Chromium, runs axe-core, persists a shareable page report. API-only — for the fleet audit; the site has no form for it. **Service token only** (403 without it, since 2026-12-23): it runs live pages in a browser without Chromium's sandbox. A page is looked up by its address without the `#` part and with its query in a fixed order |
 | `/api/bulk-from-inventory` | POST | Batch variant taking a filecap NDJSON inventory |
 | `/api/reports` | POST | Save a shareable report (UUID id). Accepts only a result carrying a valid server `seal` (HMAC over the whole result, v1.168.0) — post it back exactly as received. The same result posted again returns the link that already exists (v1.192.0) |
 | `/api/reports/:id` | GET | Retrieve a saved report |
-| `/api/remediate` | POST | Start a remediation job (gated on `REMEDIATION_ENABLED`; audit-gate binds to content hash; daily cap is in-memory per IP, resets on restart; jobs are QUEUED since v1.168.0 — 2 running, 10 waiting, 2 active per caller, 503/429 beyond) |
+| `/api/remediate` | POST | Start a remediation job (404 while `REMEDIATION.ENABLED` is off, which it is; audit-gate binds to content hash; daily cap is in-memory per IP, resets on restart; jobs are QUEUED since v1.168.0 — 2 running, 10 waiting, 2 active per caller, 503/429 beyond) |
 | `/api/remediate/:id/status` | GET | Job status polling (authorized by the job's download token) |
 | `/api/remediate/:id/download` | GET | Download remediated PDF (single-use token) |
 | `/api/remediate/:id/receipt` | GET | Lifecycle audit trail JSON (authorized by the job's download token) |
@@ -501,9 +500,8 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
   is a copy of the live proxy configuration, taken 2026-11-24.
 - Production URL: `https://audit.icjia.app`
 
-`REMEDIATION_ENABLED=true` is persisted in `/etc/environment` so
-PM2 inherits it across reboots. To turn the feature off without a
-deploy, edit that file + `pm2 restart ecosystem.config.cjs`.
+A `REMEDIATION_ENABLED` line in the server's `/etc/environment` is a
+leftover: nothing reads it since v1.203.0.
 
 ---
 

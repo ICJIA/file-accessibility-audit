@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "scoring-only-2026-12-23",
+    badge: "Changed",
+    summary:
+      "This tool now does one thing: it checks a file and tells you what to fix. The automatic PDF repair is gone, and several fix steps are clearer.",
+    text: "This tool now does one thing: it checks a file and tells you what to fix. The automatic PDF repair is gone, and several fix steps are clearer. The repair often made no difference, and the best place to fix a document is the file it was made from. Scores do not change. If your document has a title that is really a file name, the report now shows you that title and asks you to replace it. The step about words that are really pictures no longer says you can skip it. The printed action plan starts with the fixes and leaves out what is already done. And if your connection drops just as a check finishes, the page can now ask for the result again.",
+    linkText: "See a sample report",
+    linkTo: "/sample-report",
+    linkExternal: false,
+    date: "December 23, 2026",
+  },
+  {
     id: "pictures-of-pages-2026-12-22",
     badge: "Changed",
     summary:
@@ -3909,11 +3920,23 @@ export const ANALYZE_JOB = {
    *
    * SAFE TO CHANGE: Yes, within reason. It bounds how long a visitor may
    * wander off and still find their audit waiting. Raising it holds finished
-   * results in server memory longer (they are deleted the moment a page
-   * collects them); lowering it below the hard timeout would sweep jobs that
+   * results in server memory longer (they are deleted COLLECT_GRACE_MS after a
+   * page collects them); lowering it below the hard timeout would sweep jobs that
    * are still legitimately running.
    */
   TTL_MS: 10 * 60 * 1000,
+
+  /**
+   * How long a result stays in memory after it was first handed over, so the
+   * page can ask again when that response was lost on the way (2026-12-23).
+   * It used to be deleted as it was sent: one dropped response, and the page
+   * said "Job not found" about an audit that had succeeded. Asking again does
+   * not extend it, and it never outlives TTL_MS.
+   *
+   * SAFE TO CHANGE: With care — the data-retention policy (§ 2) states one
+   * minute. The page retries for about that long, so shorter helps nobody.
+   */
+  COLLECT_GRACE_MS: 60 * 1000,
 
   /**
    * How long a job may RUN before it is abandoned as stuck.
@@ -3966,19 +3989,20 @@ export const ANALYZE_JOB = {
 
 export const REMEDIATION = {
   /**
-   * Feature flag. When false, the API endpoints return 404 and the
-   * frontend hides the Remediate button. Lets us merge plumbing without
-   * exposing the feature until it's ready.
+   * Feature flag: automatic repair of PDFs. OFF (owner's decision,
+   * 2026-12-23): this tool scores files, it does not repair them. When false,
+   * the API's repair routes answer 404 and the site neither offers nor
+   * describes a repair. The PDF/UA check (veraPDF) does not depend on it.
    *
-   * Reads from env: set REMEDIATION_ENABLED=true to enable. Default is
-   * disabled. Both API and web pick up the same value at startup; the
-   * web app exposes it via runtimeConfig.public.remediationEnabled.
+   * This line is the only switch. It used to read REMEDIATION_ENABLED from the
+   * server's environment, where a line nobody remembered kept the feature on.
+   * That variable is no longer read.
    *
-   * SAFE TO CHANGE: Yes — flip via env var in your shell or in PM2's
-   * ecosystem.config.cjs env block. Don't hardcode `true` here unless
-   * you want it always-on in every environment.
+   * SAFE TO CHANGE: It is a decision — remediationOff.test.ts pins it. Needs a
+   * rebuild, because the web app reads it at build time
+   * (runtimeConfig.public.remediationEnabled).
    */
-  ENABLED: process.env.REMEDIATION_ENABLED === "true",
+  ENABLED: false as boolean,
 
   /**
    * Maximum file size for PDFs submitted to remediation, in megabytes.
