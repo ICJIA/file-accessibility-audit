@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.203.0",
+    meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: switching off the automatic repair, the wording of the fix steps, and how a finished check is handed over.",
+    body: [
+      {
+        kind: "p",
+        html: "No new security findings. The automatic PDF repair is switched off, so the service now accepts files only to check them. A finished report stays in the server's memory for one more minute after your browser has collected it, in case the answer was lost on the way; it can be read only with that check's own key. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.202.1",
     meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: the web-page audit used by ICJIA's own tools, and the browser it runs.",
     body: [

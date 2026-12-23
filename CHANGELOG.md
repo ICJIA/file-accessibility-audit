@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.203.0] - 2026-12-23
+
+### Changed
+
+- **The tool only scores files: automatic repair is switched off, and the fixes are clearer.** **Repair is off.** The automatic PDF repair is no longer offered or described; its routes answer 404. The switch is one line, `REMEDIATION.ENABLED` in `audit.config.ts`, and the server variable `REMEDIATION_ENABLED` is no longer read. The PDF/UA check on every PDF report is unchanged. **Clearer fixes.** A title that is really a file name is quoted, and the step says to replace it; it used to say "Give the document a title". The step about lettering that is artwork no longer says it can be skipped. The printed plan starts with the fixes, prints only the best practices there is something to do about, and counts the rest. **A finished check is not lost.** The result of an audit job can be asked for again for one minute after it was first sent; it used to be deleted as it was sent, and a dropped connection showed "Job not found" after a successful check. Data policy v1.37. No score moves.
+
+### Notes
+
+- Tests 6,924 across 400 files (API 3,878 · Web 2,842 · CLI 204).
+
 ## [1.202.1] - 2026-12-23
 
 ### Security
