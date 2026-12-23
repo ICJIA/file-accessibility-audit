@@ -193,6 +193,19 @@ describe("/status", () => {
 });
 
 describe("WIRING", () => {
+  it("no instruction installs the package that would also change php-fpm", () => {
+    // `apparmor-profiles` brings profiles for php-fpm, dnsmasq and Samba; the
+    // server hosts other sites. The setup script takes one file out of it.
+    for (const f of ["rebuild.sh", "README.md", "scripts/setup-isolation.sh", "docs/runbook.md"]) {
+      expect(readFileSync(path.join(REPO, f), "utf8"), f).not.toMatch(
+        /apt(-get)? install[^\n]*apparmor-profiles/,
+      );
+    }
+    expect(readFileSync(path.join(REPO, "rebuild.sh"), "utf8")).toContain(
+      "sudo bash scripts/setup-isolation.sh",
+    );
+  });
+
   it("every program started on a document goes through it", () => {
     for (const f of [
       "packages/analyzer/src/pdfRunner.ts",

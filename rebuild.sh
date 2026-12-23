@@ -511,9 +511,7 @@ if [ "$(uname -s)" = "Linux" ]; then
     *)
       echo "NOTE: the programs that open documents are not isolated: $ISOLATION_LINE."
       echo "  One-time setup, no restart needed (docs/runbook.md § 2.3):"
-      echo "    sudo apt-get install -y bubblewrap apparmor-profiles"
-      echo "    sudo install -m 644 /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/"
-      echo "    sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict"
+      echo "    sudo bash scripts/setup-isolation.sh"
       echo ""
       ;;
   esac
