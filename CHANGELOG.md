@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.208.0] - 2026-12-23
+
+### Changed
+
+- **The switched-off repair code is removed, and Chrome is checked every week.** The tool scores files and does nothing else to them. **The PDF repair is gone:** it was switched off in v1.203.0, and this release deletes its routes, background worker, queue, page, diagrams and tests, and the OpenDataLoader library it used. `/api/remediate` now answers 404 because there is no such route. No score changes. Records of repairs made earlier are still deleted on the published schedule: job records after 30 days, event records after 7 years. In `audit.config.ts`, `REMEDIATION` is replaced by `VERAPDF` and `RETENTION`; the server variable `REMEDIATION_VERAPDF_PATH` keeps its name, so no server setting changes. **A weekly Chrome check** (`pnpm chrome-pin`, Mondays on GitHub) fails, and so sends an email, when a newer stable Chrome has been out for more than 14 days; the web-page audit opens live pages in that browser, and `pnpm audit` does not cover it. The data-retention policy is v1.41.
+
+### Notes
+
+- Tests 6,739 across 379 files (API 3,780 · Web 2,755 · CLI 204).
+
 ## [1.207.0] - 2026-12-23
 
 ### Fixed

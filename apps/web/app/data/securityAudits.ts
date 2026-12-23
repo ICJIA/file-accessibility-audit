@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.208.0",
+    meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: removing the switched-off PDF repair, and a weekly check of the browser version.",
+    body: [
+      {
+        kind: "p",
+        html: "No security problems were found. The automatic PDF repair was already switched off; now its program code is deleted too, so there is less that could go wrong. The few records left from earlier repairs are still deleted on the dates the policy gives. A new weekly check also warns the maintainers when the web browser this service uses is no longer a current version. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.207.0",
     meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: three scoring checks: the language of the text, whole PDF pages marked as decoration, and Excel colors set by a rule.",
     body: [
