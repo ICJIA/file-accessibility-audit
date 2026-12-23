@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.202.1] - 2026-12-23
+
+### Security
+
+- **Web-page audits need the service token and run a current Chrome.** `POST /api/audit-url-page`, which opens a web page in headless Chrome and is used by the fleet audit, now answers 403 `FORBIDDEN` without the service token, before it reads the address. It was open to anyone, for pages on the approved list. The Chrome it runs is pinned in one file, `.puppeteerrc.cjs`, to the stable release 159.0.8154.112; the version before it was two months old and lacked later security fixes. Puppeteer goes from 25.16 to 26.1, and `rebuild.sh` downloads the pinned Chrome when the server does not have it. Nothing changes for people who upload documents, and no score moves. The browser smoke test loads Puppeteer with `import()`.
+
+### Notes
+
+- Tests 6,910 across 398 files (API 3,878 · Web 2,828 · CLI 204).
+
 ## [1.202.0] - 2026-12-22
 
 ### Changed

@@ -38,7 +38,8 @@ Repo: <https://github.com/ICJIA/file-accessibility-audit>
   `PRAGMA user_version`; `sqlite.ts` just calls `runMigrations(db)`.
 - **Auth: none — removed in v1.68.0.** No accounts, no sign-in, no
   OTP, no JWT sessions, no personal access tokens, no admin role.
-  Every endpoint is public and rate-limited per IP. The database
+  Every endpoint but `/api/audit-url-page` (service token) is public and
+  rate-limited per IP. The database
   schema stores no identifiers (migration 11 dropped the email /
   ip_address / user_agent columns and the otp_codes / revoked_jtis /
   access_tokens tables); an `audit_log` row is metadata about the
@@ -323,7 +324,7 @@ releases (write a short "no new findings; release covered X" entry).
 
 ## API surface (current as of v1.192.0)
 
-Every endpoint under `/api` is public — no auth of any kind, rate-limited
+Every endpoint under `/api` except `/audit-url-page` is public — no auth of any kind, rate-limited
 per IP (the optional `API_PRIVILEGED_TOKEN` bearer token selects the
 generous rate tier and the URL-allowlist bypass):
 

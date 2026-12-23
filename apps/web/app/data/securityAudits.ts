@@ -54,6 +54,26 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.202.1",
+    meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: the web-page audit used by ICJIA's own tools, and the browser it runs.",
+    body: [
+      {
+        kind: "p",
+        html: "One finding, fixed in this release. It concerns a feature that only ICJIA's own tools use, to check web pages. Checking a document you upload is not affected, no grade changes, and nothing about what the service keeps has changed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+      {
+        kind: "findings",
+        items: [
+          {
+            badge: "P1",
+            html: "<strong>The web-page check was open to anyone and used an old browser</strong> — the service opens a web page in its own copy of Chrome to check it. Anyone could ask for that, for pages on the approved list, and that copy was two months old and lacked later security fixes.",
+            note: "<strong>Fixed:</strong> the check now needs a key that only ICJIA's own tools hold, and Chrome is the current version. Each update of the server installs the version named in the code.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: "v1.202.0",
     meta: "Reviewed <strong>2026-12-22</strong> &middot; scope: the scoring of page-sized pictures in Word and PowerPoint, and a new unscored note about text lined up with tabs.",
     body: [
