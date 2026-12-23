@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.205.0] - 2026-12-23
+
+### Added
+
+- **Every report shows the fingerprint of the file it is about.** **File fingerprint.** A report now names the exact file it is about: the first 16 characters of the file's SHA-256 under the file name, and the whole value under "About this document", in all four exports and on shared reports. People are asked for a file together with its downloaded report, and until now nothing showed whether the two still belonged together after an edit. The API result carries it as `contentHash`, the JSON export as `file.sha256`. **Comparison.** Before and after now says when both reports are for the same file, and no longer says "nothing changed" if one file has two different results. The note beside the download says to check the file again after changing it. Data policy v1.38. No score moves.
+
+### Notes
+
+- Tests 6,959 across 404 files (API 3,899 · Web 2,856 · CLI 204).
+
 ## [1.204.0] - 2026-12-23
 
 ### Changed

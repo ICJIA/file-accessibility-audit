@@ -1,11 +1,11 @@
 {
   "//": "Hand-maintained numbers for build-brief.mjs. Update tests/traps at each release — both are printed in the CHANGELOG entry you just wrote. `cache` holds the last successful /status fetch so an offline build never blocks a commit.",
-  "tests": 6948,
+  "tests": 6959,
   "traps": 364,
   "cache": {
-    "audits_total": 13262,
-    "audits_30d": 371,
-    "reaudited": 15,
+    "audits_total": 13269,
+    "audits_30d": 376,
+    "reaudited": 14,
     "reached_a": 8
   }
 }

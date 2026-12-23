@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.205.0",
+    meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: the file fingerprint in reports, exports and shared links, and the before-and-after comparison.",
+    body: [
+      {
+        kind: "p",
+        html: "No new security findings. Reports now show a fingerprint of the file, a code that the usage log has always kept. It cannot be turned back into the file. It shows which file a report is about; it does not prove that a downloaded report was not edited afterwards. To be sure, check the file again. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.204.0",
     meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: the report download beside the grade, and three scoring checks for Word, PowerPoint, Excel and PDF files.",
     body: [
