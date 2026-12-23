@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.209.0",
+    meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: isolation of the programs that open documents and web pages.",
+    body: [
+      {
+        kind: "p",
+        html: "No security problems were found. This release adds a layer of protection. A document comes from outside, so a file could be built to misuse the program that opens it. Those programs can now be closed off from the rest of the server: they see the one document and nothing else, and the ones that read uploaded files have no network connection. The protection is switched on by the maintainers with one command. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.208.0",
     meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: removing the switched-off PDF repair, and a weekly check of the browser version.",
     body: [

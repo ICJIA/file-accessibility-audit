@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.209.0] - 2026-12-23
+
+### Security
+
+- **The programs that open documents are isolated from the rest of the server.** Every program that opens a document, or a web page, can now run in a closed-off view of the server. **What it sees:** the one document, its own program files, and a private temporary folder in memory that is gone when the check ends. The database, saved reports, backups, settings and other websites on the same server do not exist in there. **Network:** none, except for the browser of the web-page audit. It uses bubblewrap, on Linux. **It needs one command on the server, once:** `sudo bash scripts/setup-isolation.sh`; until then documents are checked as before, and every deploy says so. If it is set up and stops working, `/status` reads `degraded`. No score changes: the whole score ledger was run on Ubuntu with isolation on, and a file takes about 0.05 to 0.07 seconds longer on the test machine. `ISOLATION=off` switches it off in an emergency.
+
+### Notes
+
+- Tests 6,754 across 380 files (API 3,794 · Web 2,756 · CLI 204).
+
 ## [1.208.0] - 2026-12-23
 
 ### Changed
