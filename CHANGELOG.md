@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.204.0] - 2026-12-23
+
+### Changed
+
+- **The report download sits beside the grade, and three scoring gaps are closed.** **Download beside the grade.** "Download your report" is right under the verdict, in both views and on shared reports. It offers Text and HTML, with the other formats one link away, because people may be asked for the report together with the file they want published. **Three scoring gaps** (`docs/three-scoring-gaps-2026-12-23.md`). Word and PowerPoint: text marked with a language other than the document's is left out of the language check, so a correctly marked Polish passage no longer "reads as Portuguese". Excel: words colored inside a cell are checked against that cell's fill. PDF: text that no tag leads to is no longer counted as tagged (from 20% of the text and 200 characters, WCAG 1.3.1), and a PDF with an empty tag list is scored like an untagged one. No score moved in the 474 documents already in the ledger; ten trap documents (355-364) were added.
+
+### Notes
+
+- Tests 6,948 across 402 files (API 3,896 · Web 2,848 · CLI 204).
+
 ## [1.203.0] - 2026-12-23
 
 ### Changed

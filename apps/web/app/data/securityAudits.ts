@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.204.0",
+    meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: the report download beside the grade, and three scoring checks for Word, PowerPoint, Excel and PDF files.",
+    body: [
+      {
+        kind: "p",
+        html: "No new security findings. The new checks run in the same limited, separate processes as before. Downloading a report still happens entirely in your browser: nothing is sent or saved to make the file. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.203.0",
     meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: switching off the automatic repair, the wording of the fix steps, and how a finished check is handed over.",
     body: [
