@@ -325,7 +325,6 @@ describe("batchSession", () => {
       {
         id: "a",
         filename: "a.pdf",
-        fileSize: 10,
         status: "done",
         result: { filename: "a.pdf", grade: "A", overallScore: 95, categories: [] },
         error: null,
@@ -333,7 +332,6 @@ describe("batchSession", () => {
       {
         id: "b",
         filename: "b.pdf",
-        fileSize: 20,
         status: "error",
         result: null,
         error: { error: "Could not be read." },
@@ -355,7 +353,6 @@ describe("batchSession", () => {
     const back = readBatchSession(opts, st);
     expect(back?.items.map((i) => i.filename)).toEqual(["a.pdf", "b.pdf"]);
     expect(back?.activeIndex).toBe(1);
-    expect(back?.items[0]!.fileSize).toBe(10);
   });
 
   it("refuses a batch too large to store, and leaves nothing stale behind", () => {

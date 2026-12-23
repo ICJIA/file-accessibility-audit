@@ -17,10 +17,11 @@ tool. Auditors and content managers upload (or link)
 PDF, Word (.docx), PowerPoint (.pptx), and Excel (.xlsx) files; the
 tool scores them on WCAG-aligned categories (9 for PDF and PPTX, 8 for
 DOCX, 6 for XLSX) on the single canonical "strict" profile, produces
-and shareable reports. It does not repair files: the auto-remediation
-pipeline (qpdf → OpenDataLoader → veraPDF) is switched off since v1.203.0
-(`REMEDIATION.ENABLED` in `audit.config.ts`; owner's decision 2026-12-23) — do
-not add to it, or mention it in site copy. PDF audits also carry a
+and shareable reports. It does not repair files: the PDF repair
+was switched off in v1.203.0 and its code removed in v1.208.0 (owner's decision
+2026-12-23) — do not bring it back, or mention it in site copy. Its two
+database tables stay until their rows reach the published limits
+(`RETENTION.OLD_REPAIR_*`, `services/retentionSweep.ts`). PDF audits also carry a
 veraPDF PDF/UA-1 verdict (v1.37.0+).
 
 Production: <https://audit.icjia.app>
@@ -59,9 +60,8 @@ Repo: <https://github.com/ICJIA/file-accessibility-audit>
   public: never commit a recipient. Programs the API starts to open documents, or to
   print a version, never receive `RESEND_*` or `REPORT_*` (the analyzer's env
   DENY-list), and `ecosystem.config.cjs` blanks them for the web app.
-- **Java tools:** OpenDataLoader (PDF auto-tagging) and veraPDF
-  (PDF/UA-1 conformance) are shelled-out as Java JARs. JDK 17+
-  required for the remediation feature; not needed for audit-only.
+- **Java:** only for veraPDF (PDF/UA-1 conformance), started as a separate
+  program. JDK 17+ advised; without it reports say "Did not run".
 - **Node:** ≥ 22.
 
 ---
@@ -263,6 +263,7 @@ releases (write a short "no new findings; release covered X" entry).
 │   ├── restore-db.sh         verify-first restore for those snapshots
 │   ├── check-nginx-config.sh hourly `nginx -t` with an email when it fails
 │   │                         (Forge Scheduler, root — docs/runbook.md § 6.2)
+│   ├── check-chrome-pin.ts   `pnpm chrome-pin` — weekly on GitHub: is the pinned Chrome current?
 │   ├── release.ts            `pnpm release` — see § Versioning, docs/releasing.md
 │   └── e2e-smoke.ts          `pnpm e2e` — browser upload + axe on the app's own pages
 ├── ops/nginx/                copy of the live reverse-proxy config (nothing reads it)
@@ -274,15 +275,13 @@ releases (write a short "no new findings; release covered X" entry).
 │   ├── api/
 │   │   └── src/
 │   │       ├── routes/       Express route handlers
-│   │       ├── services/     api-only business logic (remediation incl.
-│   │       │                 the in-memory remediationCap, safeFetch/
-│   │       │                 urlPolicy, status) plus
+│   │       ├── services/     api-only business logic (safeFetch/
+│   │       │                 urlPolicy, status, retentionSweep) plus
 │   │       │                 thin re-export shims to @file-audit/analyzer
 │   │       │                 for pdfAnalyzer/scorer/ooxml/etc.
 │   │       ├── db/sqlite.ts  schema + numbered migrations (db/migrations.ts,
 │   │       │                 PRAGMA user_version — see below)
 │   │       ├── middleware/   rate limiting, upload
-│   │       ├── jobs/         remediation worker (detached child process)
 │   │       └── __tests__/    vitest (run `pnpm test` for current counts)
 │   │
 │   ├── web/                  Nuxt 4 frontend
@@ -307,7 +306,6 @@ releases (write a short "no new findings; release covered X" entry).
 │
 ├── docs/
 │   ├── archive/00-master-design.md                single source of truth
-│   ├── archive/pdf-remediation-integration-plan.md
 │   ├── archive/fleet-inventory-reporting.md       fleet-tool integration brief
 │   ├── archive/06-smtp2go-integration.md          historical (mailer removed v1.68.0)
 │   ├── archive/07-mailgun-integration.md          historical (mailer removed v1.68.0)
@@ -321,7 +319,7 @@ releases (write a short "no new findings; release covered X" entry).
 
 ---
 
-## API surface (current as of v1.192.0)
+## API surface (current as of v1.208.0)
 
 Every endpoint under `/api` except `/audit-url-page` is public — no auth of any kind, rate-limited
 per IP (the optional `API_PRIVILEGED_TOKEN` bearer token selects the
@@ -338,10 +336,6 @@ generous rate tier and the URL-allowlist bypass):
 | `/api/bulk-from-inventory` | POST | Batch variant taking a filecap NDJSON inventory |
 | `/api/reports` | POST | Save a shareable report (UUID id). Accepts only a result carrying a valid server `seal` (HMAC over the whole result, v1.168.0) — post it back exactly as received. The same result posted again returns the link that already exists (v1.192.0) |
 | `/api/reports/:id` | GET | Retrieve a saved report |
-| `/api/remediate` | POST | Start a remediation job (404 while `REMEDIATION.ENABLED` is off, which it is; audit-gate binds to content hash; daily cap is in-memory per IP, resets on restart; jobs are QUEUED since v1.168.0 — 2 running, 10 waiting, 2 active per caller, 503/429 beyond) |
-| `/api/remediate/:id/status` | GET | Job status polling (authorized by the job's download token) |
-| `/api/remediate/:id/download` | GET | Download remediated PDF (single-use token) |
-| `/api/remediate/:id/receipt` | GET | Lifecycle audit trail JSON (authorized by the job's download token) |
 | `/api/feedback` | GET, POST | Email an issue or feature request to the maintainers (meant for this site's own pages; `{ ready }` on GET) |
 | `/api/status` | GET | Service status JSON — engines, DB, usage aggregates (public, v1.39.0+) |
 | `/api/health` | GET | Always HTTP 200 while the process is up. The body carries the SAME verdict `/status` computes, read from already-cached state: `{ status: "ok" \| "degraded", uptime, version, degraded?: [...], systems: [...] }` — it runs no probe of its own. Also served at `/` and `/api`. `rebuild.sh`'s health gate reads only the status code |
@@ -400,10 +394,8 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
   `"hostname":{}`).
 - **There is no `req.user` and no auth middleware** (both removed in
   v1.68.0) — don't reintroduce an identity object or key anything on a
-  caller identity. Endpoints are public and per-IP rate-limited; the
-  remediation job endpoints authorize by the job's download token, and
-  the daily remediation cap lives in process memory keyed by IP
-  (`services/remediationCap.ts` — transient, written nowhere).
+  caller identity. Endpoints are public and per-IP rate-limited; an
+  audit job is read with the random token its caller was given.
 - **Diagrams are pre-rendered; there is no Mermaid at runtime.** The
   flowcharts on the site are static SVG files in
   `apps/web/app/assets/diagrams/`, shown by
@@ -422,16 +414,15 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
   for tests: a `vi.mock` of `qpdfService`/`pdfjsService` does not cross the
   process boundary, so mock-driven tests call `analyzePdfInProcess` (from
   `@file-audit/analyzer/pdfWorker`), not `analyzePDF`; and a test that
-  replaces `child_process.spawn` must pass the `pdfWorker.ts` spawn through
-  (see `remediateDownload.test.ts`).
+  replaces `child_process.spawn` must pass the `pdfWorker.ts` spawn through.
 - **The analysis line knows the caller (v1.192.0).** `acquireSemaphore` /
   `analyzeDocument` / `analyzePDF` take a `caller` (`slotCaller(req)` in
   `middleware/rateLimiter.ts`): one running analysis and six waiting per
   caller, and the next free slot goes to whoever has used the least analysis
   time lately. A new route that starts an analysis MUST pass its caller, or
   one address can again hold both slots (`analysisLineFairness.test.ts` lists
-  the routes). The service token is `uncapped`; a call with no caller (CLI,
-  repair worker) is not limited. Uploads held in memory are also counted in
+  the routes). The service token is `uncapped`; a call with no caller (the CLI)
+  is not limited. Uploads held in memory are also counted in
   bytes per caller (`services/heldDocuments.ts`): a new upload route must
   `holdDocument()` and release it in a `finally`. The URL routes hold the maximum size
   before they fetch and the real size after (`urlAuditPipeline.ts`, 2026-12-21).
@@ -440,16 +431,14 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
   2026-12-21): the share is taken before the upload is read and given back when
   the audit ends. One address could take all sixteen and keep everyone else out.
   The count lives in memory beside the jobs, never on them: a job has no owner.
-- **A Java tool must be told where its temp directory is.** veraPDF and
-  OpenDataLoader write pieces of the PDF they read to `java.io.tmpdir`. Every
-  spawn of one goes through `makeJavaTempDir()` / `javaOptionsWithTmpdir()` /
+- **A Java tool must be told where its temp directory is.** veraPDF
+  writes pieces of the PDF it reads to `java.io.tmpdir`. Every spawn of it goes through `makeJavaTempDir()` / `javaOptionsWithTmpdir()` /
   `removeJavaTempDir()` (`@file-audit/analyzer/tempDir`), so those files land
   in a private folder that is deleted afterwards. Left alone they go to the
   shared `/tmp`, mode 0644, and a killed run leaves them there (found
   2026-12-04; `javaTempDir.test.ts`).
 - **Only the API migrates the database.** A process started with
-  `FILE_AUDIT_DB_ROLE=worker` (the repair worker; `remediationQueue.ts` sets
-  it) opens the database without running migrations and refuses any version
+  `FILE_AUDIT_DB_ROLE=worker` opens the database without running migrations and refuses any version
   but the one its code expects. Any NEW process that imports `db/sqlite.ts`
   and can be started from the checkout during a deploy needs the same
   variable. `rebuild.sh` takes its database snapshot BEFORE `git pull` for the
@@ -486,7 +475,7 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
   `scripts/check-nginx-config.sh` now tests the configuration every hour and
   emails when it stops loading (§ 6.2).
 - Deploy via `./rebuild.sh` on the droplet — preflight checks for
-  node, pnpm, pm2, qpdf, Java (if remediation enabled), veraPDF
+  node, pnpm, pm2, qpdf, Java, veraPDF
   (optional). `./rebuild.sh --check` runs the preflight alone and
   changes nothing. If the new version fails its health gate the script
   puts the previous commit and web build back automatically and exits
@@ -500,8 +489,9 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
   is a copy of the live proxy configuration, taken 2026-11-24.
 - Production URL: `https://audit.icjia.app`
 
-A `REMEDIATION_ENABLED` line in the server's `/etc/environment` is a
-leftover: nothing reads it since v1.203.0.
+`REMEDIATION_ENABLED` and `REMEDIATION_JAVA_PATH` in the server's
+`/etc/environment` are leftovers: nothing reads them. `REMEDIATION_VERAPDF_PATH`
+IS read, for veraPDF; it kept its name so no server needs a change.
 
 ---
 

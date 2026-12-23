@@ -34,8 +34,8 @@ function fillStore(st: SessionStore) {
   saveBatchSession(
     {
       items: [
-        { id: "1", filename: "a.pdf", fileSize: 1, status: "done", result: R, error: null },
-        { id: "2", filename: "b.pdf", fileSize: 1, status: "done", result: R, error: null },
+        { id: "1", filename: "a.pdf", status: "done", result: R, error: null },
+        { id: "2", filename: "b.pdf", status: "done", result: R, error: null },
       ],
       activeIndex: 0,
       savedAt: T0,
