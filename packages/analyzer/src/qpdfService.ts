@@ -540,14 +540,26 @@ export async function analyzeWithQpdfAsync(buffer: Buffer): Promise<QpdfResult> 
     fs.writeFileSync(tmpPath, buffer, { mode: 0o600 });
 
     const stdout = await execQpdfAsync(tmpPath);
+    // Success and not one byte: that is no property of the document. Something
+    // on this machine kept qpdf's answer from us (an AppArmor profile did,
+    // 2026-12-23), and grading what is left gave an empty report 100/A.
+    if (stdout.length === 0) throw new QpdfSilentError();
     const json = JSON.parse(stdout);
     return parseQpdfJson(json);
   } catch (err: any) {
+    if (err instanceof QpdfSilentError) throw err;
     return handleQpdfError(err);
   } finally {
     try {
       fs.unlinkSync(tmpPath);
     } catch {}
+  }
+}
+
+/** qpdf reported success and said nothing: a fault here, not in the file. */
+class QpdfSilentError extends Error {
+  constructor() {
+    super("qpdf finished without any output");
   }
 }
 

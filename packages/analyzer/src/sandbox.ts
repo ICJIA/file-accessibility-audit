@@ -77,6 +77,32 @@ const NETWORK_ETC_PATHS = [
   "/etc/ca-certificates",
 ];
 
+/**
+ * Where an isolated worker finds qpdf (it is told through QPDF_PATH).
+ *
+ * Not at its usual place, because Ubuntu 26.04 has an AppArmor profile for
+ * /usr/bin/qpdf that does not let it write to a program started by bubblewrap:
+ * qpdf ran, exited with success and its output was empty. Under another name
+ * that profile does not apply, and the isolation, which is stricter, does.
+ */
+const INSIDE_QPDF = "/programs/qpdf";
+
+/** The qpdf the analyzer would use (qpdfService.ts QPDF_BIN), as a real file. */
+function hostQpdf(): string | null {
+  const named = process.env.QPDF_PATH;
+  const dirs = [...(process.env.PATH ?? "").split(":"), "/usr/bin", "/usr/local/bin"];
+  for (const p of named ? [named] : dirs.filter(Boolean).map((d) => path.join(d, "qpdf"))) {
+    try {
+      const real = fs.realpathSync(p);
+      fs.accessSync(real, fs.constants.X_OK);
+      return real;
+    } catch {
+      // not there
+    }
+  }
+  return null;
+}
+
 export interface SandboxView {
   /** Paths the program may read. A path that does not exist is left out. */
   readOnly?: readonly string[];
@@ -154,6 +180,8 @@ export function bwrapArgs(view: SandboxView): string[] {
     args.push("--ro-bind-try", p, p);
   }
   for (const p of view.readWrite ?? []) args.push("--bind", p, p);
+  const qpdf = view.engine ? hostQpdf() : null;
+  if (qpdf) args.push("--ro-bind", qpdf, INSIDE_QPDF, "--setenv", "QPDF_PATH", INSIDE_QPDF);
   if (view.engine) {
     // tsx reads the `#config` alias from a tsconfig it looks for in the
     // working directory, or in the one a script named by a relative path.
@@ -194,15 +222,24 @@ export function bwrapArgs(view: SandboxView): string[] {
 export type SandboxState = "on" | "absent" | "broken";
 
 /**
- * What the self-test runs inside: it must be ISOLATED, not merely started.
- * Fails when it can see the application's folder or a network interface other
- * than the loopback one.
+ * What the self-test runs inside: it must be ISOLATED, not merely started,
+ * and still able to do its work. Fails when it can see the application's
+ * folder or a network interface other than the loopback one, or when qpdf
+ * cannot be heard from.
  */
 const SELF_TEST = `
 const fs = require("node:fs"), os = require("node:os");
 const seen = process.argv.slice(1).filter((p) => fs.existsSync(p));
 const nets = Object.values(os.networkInterfaces()).flat().filter((n) => !n.internal);
-process.stdout.write(seen.length || nets.length ? "NOT ISOLATED" : "isolated");
+let qpdf = "qpdf version";
+if (process.env.QPDF_PATH === "${INSIDE_QPDF}") {
+  try {
+    qpdf = require("node:child_process").execFileSync(process.env.QPDF_PATH, ["--version"], { stdio: ["ignore", "pipe", "pipe"] }).toString();
+  } catch (e) { qpdf = ""; }
+}
+process.stdout.write(
+  seen.length || nets.length ? "NOT ISOLATED" : /qpdf version/.test(qpdf) ? "isolated" : "qpdf does not work inside it",
+);
 `;
 const SELF_TEST_TIMEOUT_MS = 10_000;
 

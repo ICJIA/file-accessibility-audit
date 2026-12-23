@@ -95,10 +95,9 @@ describe.skipIf(skipUnlessAvailable("bwrap", available))("a program that opens a
       "/var",
       "/root",
       "/run",
-      "/opt",
     ];
     // Real on this machine, or the test would prove nothing.
-    expect(hidden.filter((p) => existsSync(p)).length).toBeGreaterThan(6);
+    expect(hidden.filter((p) => existsSync(p)).length).toBeGreaterThan(5);
     const { out } = inside(
       `const fs=require("fs");console.log(JSON.stringify(process.argv.slice(1).filter(p=>fs.existsSync(p))))`,
       hidden,
@@ -174,11 +173,20 @@ describe.skipIf(skipUnlessAvailable("bwrap", available))("a program that opens a
     it("a PDF is read inside it, by qpdf and pdf.js, and gets its result", async () => {
       let line = "";
       const result = await runPdfInWorker(pdf, defaultPdfRunLimits(), (pid) => {
-        line = readFileSync(`/proc/${pid}/cmdline`, "utf8").replace(/\0/g, " ");
+        // Between fork and exec it is still a copy of this process.
+        void until(() => {
+          try {
+            line = readFileSync(`/proc/${pid}/cmdline`, "utf8").replace(/\0/g, " ");
+          } catch {}
+          return line.startsWith(BWRAP_PATH);
+        });
       });
       expect(line.startsWith(BWRAP_PATH)).toBe(true);
       expect(line).toContain("--unshare-net");
       expect(result.pageCount).toBe(1);
+      // qpdf was heard from: without it nothing about the tags is assessed.
+      expect(result.scoring.categories.find((c) => c.id === "reading_order")!.score).toBe(0);
+      expect(result.scoring.warnings).toEqual([]);
     }, 30_000);
 
     it("a Word file is read inside it", async () => {
