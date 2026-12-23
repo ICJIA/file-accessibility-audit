@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.207.0",
+    meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: three scoring checks: the language of the text, whole PDF pages marked as decoration, and Excel colors set by a rule.",
+    body: [
+      {
+        kind: "p",
+        html: "No security problems were found. The new checks run in the same closed-off process as the old ones, with the same limits on time and memory. For a few PDF files, the ones about to be told that their language is wrong, the tool makes a second temporary copy to look more closely. It is private and is deleted as soon as the check is done, like the first. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.206.0",
     meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: the page that matches a report to its file, the batch download, the offer to compare a renamed file, and updated build tools.",
     body: [

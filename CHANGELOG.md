@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.207.0] - 2026-12-23
+
+### Fixed
+
+- **Other alphabets, hidden pages, and Excel colors set by a rule.** Three scoring checks are more accurate. **Another alphabet:** a PDF, Word or PowerPoint file whose text is in Chinese, Russian or another non-Latin alphabet while it declares English (or another language written in the Latin alphabet) now fails 3.1.1; it used to score 100. Text the file marks with its own language is never accused, wherever Word, PowerPoint or a PDF records it. **Hidden pages:** a PDF page whose text is all marked as decoration, so a screen reader skips it, now fails 1.3.1 even when the rest of the document is readable, and the report names the pages. **Excel:** text whose color or fill a conditional formatting rule could change is no longer called unreadable; it is reported as not checked. A rule that cannot help is no excuse. Compared on 1,418 documents from past audits and the test set, four PDFs changed, all for hidden pages: two scores fell by three points, two did not move, and no letter grade changed. Eleven new traps (365 to 375). Write-up: docs/three-more-scoring-gaps-2026-12-23.md.
+
+### Notes
+
+- Tests 7,038 across 406 files (API 3,931 · Web 2,903 · CLI 204).
+
 ## [1.206.0] - 2026-12-23
 
 ### Added
