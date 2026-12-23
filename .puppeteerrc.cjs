@@ -5,8 +5,9 @@
  * WHY IT IS NAMED HERE (2026-12-23). Puppeteer pins a build of its own, and
  * between its releases that build falls behind Chrome's security fixes. The
  * page audit opens live web pages, without Chromium's sandbox, so it must run
- * the current STABLE build. Nothing else watches this: `pnpm audit` covers
- * packages, not the browser one of them downloads.
+ * the current STABLE build. `pnpm audit` covers packages, not the browser one
+ * of them downloads, so `pnpm chrome-pin` watches this line: every Monday on
+ * GitHub, failing once a newer stable build has been out for 14 days.
  *
  * TO UPDATE: take "Stable" from
  *   https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json

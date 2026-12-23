@@ -1,0 +1,45 @@
+name: Chrome version
+
+# Is the Chrome named in .puppeteerrc.cjs still a current stable build? The
+# web-page audit opens live pages in it, and `pnpm audit` does not cover it.
+# Fails, and so sends an email, once a newer build has been out for 14 days
+# (scripts/check-chrome-pin.ts says how to update).
+on:
+  schedule:
+    # Mondays 13:45 UTC, after the dependency audit.
+    - cron: "45 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chrome-pin
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Chrome is a current stable build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Same pinned actions and versions as ci.yml — change them together.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+
+      - name: Compare with Chrome's stable channel
+        run: pnpm chrome-pin

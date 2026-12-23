@@ -118,9 +118,7 @@ WCAG checks, no PDF/UA verdict changed, and one WCAG verdict did.
 `ILHEALSFallWinter2022FINAL-remediated.pdf` now fails 7.1 test 12, and **the new
 version is right**: its root `Document` element is written inside the structure
 tree root and has no `/P` (parent) entry, which ISO 32000-1 requires (14.7.2).
-1.30.1 missed it. Adding only that entry makes 7.1-12 pass. A file repaired
-today is not affected: four files put through OpenDataLoader 2.4.3 all had the
-entry. Grades do not move: the veraPDF result is reported beside the grade.
+1.30.1 missed it. Adding only that entry makes 7.1-12 pass. Grades do not move: the veraPDF result is reported beside the grade.
 
 ### 2.1a The web font (build time only)
 
@@ -146,7 +144,10 @@ cache. It does not.)
 The build is named in `.puppeteerrc.cjs`, with how to update it. `pnpm install`
 downloads it into `/home/forge/.cache/puppeteer/` when puppeteer changed, and
 `./rebuild.sh` checks for it on every deploy. **Keep it on Chrome's current
-stable build:** `pnpm audit` does not watch it. To fetch it by hand:
+stable build.** `pnpm audit` does not watch it; `pnpm chrome-pin` does. GitHub
+runs it every Monday (`.github/workflows/chrome-pin.yml`), and the run fails,
+which sends an email, once a newer build has been out for 14 days. The output
+says what to change. To fetch the browser by hand:
 
 ```bash
 cd ~/audit.icjia.app/file-accessibility-audit
