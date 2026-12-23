@@ -380,6 +380,8 @@ describe("every rule's wording still fits what the engine writes under its codes
     }
   });
 
+  // It parses the engine's whole source: 0.4 s on a laptop, 3 s on a CI runner,
+  // and once 5.4 s on a busy one, past the 5 s default (2026-12-23).
   it("matches every shape of every string the engine tags with a listed code", () => {
     const texts = engineFindingTexts();
     // The reader must actually be reading: a refactor of the tagging helper
@@ -440,7 +442,7 @@ describe("every rule's wording still fits what the engine writes under its codes
     // for only the few strings a helper builds.
     expect(bySource).toBeGreaterThan(pairs.length * 0.9);
     expect(bySource + byFixture + Object.keys(EXCEPTIONS).length).toBe(pairs.length);
-  });
+  }, 30_000);
 
   it("has no exception left over for a pair that no longer exists", () => {
     const live = new Set(pairs.map((p) => `${p.name} ${p.code}`));
