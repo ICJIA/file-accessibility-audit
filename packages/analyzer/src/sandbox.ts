@@ -208,6 +208,10 @@ export function bwrapArgs(view: SandboxView): string[] {
     "--setenv",
     "TMP_DIR",
     "/tmp",
+    // Chrome stops at once when the settings folder named here is not there.
+    ...["CONFIG", "CACHE", "DATA", "STATE"].flatMap((n) => ["--unsetenv", `XDG_${n}_HOME`]),
+    "--unsetenv",
+    "XDG_RUNTIME_DIR",
     "--",
   );
   return args;

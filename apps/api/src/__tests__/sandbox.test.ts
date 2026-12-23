@@ -31,6 +31,7 @@ const { box } = vi.hoisted(() => {
 import { buildChildSpawnEnv } from "@file-audit/analyzer/childSpawnEnv";
 import { runPdfInWorker, defaultPdfRunLimits } from "@file-audit/analyzer/pdfRunner";
 import { runOoxmlInWorker } from "@file-audit/analyzer/ooxmlRunner";
+import { WATCHDOG_SOURCE } from "@file-audit/analyzer/pdfWorker";
 import { BWRAP_PATH, sandboxState, sandboxed, probeSandbox } from "@file-audit/analyzer/sandbox";
 import { launchCommand } from "../services/pageAuditor.js";
 import { runVeraPdf } from "../services/veraPdf.js";
@@ -276,6 +277,9 @@ describe.skipIf(skipUnlessAvailable("bwrap", available))("a program that opens a
       executablePath,
       args,
       ignoreDefaultArgs,
+      // Set on GitHub's machines and by some login shells, naming a folder
+      // that does not exist inside: Chrome crashed on it.
+      env: { ...buildChildSpawnEnv(), XDG_CONFIG_HOME: path.join(box, "config") },
     });
     try {
       const page = await browser.newPage();
@@ -301,11 +305,33 @@ describe.skipIf(skipUnlessAvailable("bwrap", available))("a program that opens a
       ],
       { stdio: "ignore" },
     );
-    const running = () =>
-      commandLines().filter((l) => l.includes(mark) && !l.includes("child_process")).length;
-    expect(await until(() => running() >= 2)).toBe(true);
+    const lines = () =>
+      commandLines().filter((l) => l.includes(mark) && !l.includes("child_process"));
+    // Wait for the program itself, not only for bubblewrap: a parent killed
+    // while bubblewrap is still setting up leaves it running (its two
+    // processes ask to die with their parent one after the other, 2026-12-23).
+    // The next test is what ends such a program.
+    expect(await until(() => lines().some((l) => l.startsWith(process.execPath)), 10_000)).toBe(
+      true,
+    );
+    await new Promise((r) => setTimeout(r, 250));
     parent.kill("SIGKILL");
-    expect(await until(() => running() === 0)).toBe(true);
+    expect(await until(() => lines().length === 0, 10_000)).toBe(true);
+  }, 30_000);
+
+  it("a worker left behind is ended by its own watchdog", async () => {
+    // Inside, the parent is always process 1, so the watchdog cannot see that
+    // the API is gone. Its deadline is what bounds a worker left behind.
+    const data = { parentPid: 1, maxRssBytes: 2 ** 40, hardDeadlineMs: 1000 };
+    const program = `
+      const { Worker } = require("node:worker_threads");
+      if (process.ppid !== 1) process.exit(7);
+      new Worker(${JSON.stringify(WATCHDOG_SOURCE)}, { eval: true, workerData: ${JSON.stringify(data)} });
+      setInterval(() => {}, 1000);`;
+    const cmd = sandboxed(process.execPath, ["-e", program], { engine: true });
+    const child = spawn(cmd.file, cmd.args, { stdio: "ignore", detached: true });
+    const code = await new Promise((r) => child.once("exit", (c, sig) => r(c ?? sig)));
+    expect(code).toBe(137);
   }, 20_000);
 
   it("the deploy check's own test agrees", () => {
