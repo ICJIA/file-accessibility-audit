@@ -216,6 +216,7 @@
             :page-count="result.pageCount"
             :is-scanned="result.isScanned"
             :file-type="result.fileType"
+            :content-hash="result.contentHash"
             class="mb-6"
           />
 
@@ -252,6 +253,7 @@
                 :page-count="result.pageCount"
                 :is-scanned="result.isScanned"
                 :file-type="result.fileType"
+                :content-hash="result.contentHash"
                 class="mb-6"
               />
             </template>

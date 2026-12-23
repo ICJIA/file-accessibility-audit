@@ -5,6 +5,12 @@
  * snapshot path — snapshotReport() — stays in the composable since it reads
  * `document`).
  */
+import {
+  FINGERPRINT_LABEL,
+  FINGERPRINT_NOTE,
+  fileHash,
+  shortFingerprint,
+} from "~/utils/fileFingerprint";
 import type { CellsToFix } from "~/utils/tableCells";
 import type { ImagesToFix } from "~/utils/imagePlaces";
 import type { TablesToFix } from "~/utils/tablePlaces";
@@ -130,6 +136,7 @@ function whereImagesList(where: ImagesToFix | undefined): string {
 }
 
 export function buildHtml(result: ReportResult, branding: BrandingInfo): string {
+  const hash = fileHash(result);
   const scoreProfiles = getScoreProfiles(result, branding.wcagVersion);
   // Shared grade/severity palette — same source the live pages use.
   const gc = (grade: string) => gradeColor(grade);
@@ -364,6 +371,7 @@ export function buildHtml(result: ReportResult, branding: BrandingInfo): string 
       <p class="eyebrow">${BANNER_EYEBROW}</p>
       <h1 class="fname">${escapeHtml(result.filename)}</h1>
       <p class="meta">${escapeHtml(bannerMetaLine(result.pageCount, result.fileType))}${result.isScanned ? " · Scanned" : ""}</p>
+      ${hash ? `<p class="meta">${FINGERPRINT_LABEL}: ${shortFingerprint(result)}<br>SHA-256: ${hash}<br>${FINGERPRINT_NOTE}</p>` : ""}
     </div>
   </div>
 

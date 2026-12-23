@@ -8,6 +8,12 @@
  * Same content, zero dependencies.
  */
 import { bannerMetaLine } from "~/utils/reportBanner";
+import {
+  FINGERPRINT_LABEL,
+  FINGERPRINT_NOTE,
+  fileHash,
+  shortFingerprint,
+} from "~/utils/fileFingerprint";
 import { naReasonFor } from "~/utils/modeDivergence";
 import { BEYOND_WCAG_21_LABEL, BEYOND_WCAG_21_NOTE, beyondWcag21 } from "~/utils/beyondWcag21";
 import { safeHttpUrl } from "@file-audit/shared";
@@ -41,6 +47,13 @@ export function buildText(result: ReportResult, branding: BrandingInfo): string 
   out.push(`Grade:         ${result.grade}`);
   out.push(`Verdict:       ${plan.verdictLabel}`);
   if (result.isScanned) out.push("Status:        Scanned document detected");
+  const hash = fileHash(result);
+  if (hash) {
+    out.push("");
+    out.push(`${FINGERPRINT_LABEL}: ${shortFingerprint(result)}`);
+    out.push(`SHA-256: ${hash}`);
+    out.push(FINGERPRINT_NOTE);
+  }
   out.push("");
 
   out.push(AUTOMATION_LIMIT_HEADING.toUpperCase());

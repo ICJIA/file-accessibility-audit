@@ -7,6 +7,7 @@
  * return the shared AnalysisResult, so routes, the CLI, and the frontend
  * treat the formats uniformly.
  */
+import { createHash } from "node:crypto";
 import JSZip from "jszip";
 import {
   analyzePDF,
@@ -206,7 +207,19 @@ export class FileTypeError extends Error {
  * / PPTX_ENABLED=false / XLSX_ENABLED=false). analyzeDocx may throw
  * DocxParseError for a corrupt package.
  */
+/**
+ * Audit one document of any supported format. The result names the exact file
+ * it is about (`contentHash`, 2026-12-23): set here, once, because every route
+ * and the CLI come through here, and before the API seals the result.
+ */
 export async function analyzeDocument(
+  ...args: Parameters<typeof analyzeByType>
+): Promise<AnalysisResult> {
+  const result = await analyzeByType(...args);
+  return { ...result, contentHash: createHash("sha256").update(args[0]).digest("hex") };
+}
+
+async function analyzeByType(
   buffer: Buffer,
   filename: string,
   /** A PDF's page-by-page progress (2026-12-03); Office files report none. */

@@ -237,6 +237,9 @@ export interface AnalysisResult extends ScoringResult {
   filename: string;
   pageCount: number;
   fileType: "pdf" | "docx" | "pptx" | "xlsx";
+  /** SHA-256 of the file's bytes, in hex (v1.205.0): which exact file this
+   *  result is about. Set by analyzeDocument for every format. */
+  contentHash?: string;
   /** PDF metadata — present only for PDF results. */
   pdfMetadata?: PdfMetadata;
   /** Word metadata — present only for DOCX results. */

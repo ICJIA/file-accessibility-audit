@@ -58,6 +58,8 @@
       information blank.
     </p>
 
+    <FileFingerprint :result="result" />
+
     <p
       class="px-4 sm:px-5 py-2.5 text-xs leading-relaxed text-[var(--text-muted)] border-t border-[var(--border-subtle)] m-0"
       role="note"
@@ -74,6 +76,7 @@
 // expander. Same field inventory as the Detailed view's metadata panel,
 // built by the same util.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import FileFingerprint from "~/components/FileFingerprint.vue";
 import { metadataItemsFor, sourceTieInLine } from "~/utils/documentMetadata";
 
 const props = defineProps<{

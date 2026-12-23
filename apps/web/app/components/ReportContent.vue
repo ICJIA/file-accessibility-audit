@@ -170,6 +170,7 @@
           </span>
         </div>
       </div>
+      <FileFingerprint :result="result" />
       <p
         class="px-3 sm:px-5 py-2.5 text-xs leading-relaxed text-[var(--text-muted)] border-t border-[var(--border)] m-0"
         role="note"
@@ -649,6 +650,7 @@ import {
 } from "@file-audit/shared";
 import { categoriesForScoringMode } from "~/utils/scoringProfiles";
 import { useTokenColors } from "~/composables/useTokenColors";
+import FileFingerprint from "~/components/FileFingerprint.vue";
 import { metadataItemsFor, sourceTieInLine } from "~/utils/documentMetadata";
 import {
   partitionCardFindings,

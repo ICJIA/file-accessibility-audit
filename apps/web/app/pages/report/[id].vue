@@ -42,6 +42,7 @@
             :page-count="data.report.pageCount"
             :is-scanned="data.report.isScanned"
             :file-type="data.report.fileType"
+            :content-hash="data.report.contentHash"
             class="mb-6"
           />
           <!-- Header -->
@@ -144,6 +145,7 @@
                 :page-count="data.report.pageCount"
                 :is-scanned="data.report.isScanned"
                 :file-type="data.report.fileType"
+                :content-hash="data.report.contentHash"
                 class="mb-6"
               />
             </template>

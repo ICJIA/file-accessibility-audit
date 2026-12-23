@@ -56,7 +56,12 @@
             and the highest such count this service has shown. Numbers only: no file name, hash or
             date, and nothing that describes a document or a person. Kept; not deleted at 365 days
           </li>
-          <li>SHA-256 hash of file bytes (a 64-character hex digest)</li>
+          <li>
+            SHA-256 hash of file bytes (a 64-character hex digest). Since tool v1.205.0 the report
+            shows it as the <em>file fingerprint</em>, so anyone who opens a saved or shared report
+            sees it too. It cannot be turned back into the file; someone who already has the file
+            can use it to confirm that the report is about that file
+          </li>
           <li>Page count (integer)</li>
           <li>Pre-flight audit score and grade (numbers + letter)</li>
           <li>Post-remediation audit score and grade</li>

@@ -6,6 +6,14 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.38 · 2026-12-23</strong> — Reports now show the file&rsquo;s fingerprint, the
+        SHA-256 hash the usage log has always kept (§ 8). It lets a person who receives a file and
+        its report see that the two belong together. It is part of the report, so it is also in a
+        downloaded report and in one that somebody chose to save or share, for as long as that
+        report is kept (§ 7). The hash cannot be turned back into the file. Nothing new is
+        collected. Tool v1.205.0.
+      </li>
+      <li>
         <strong>v1.37 · 2026-12-23</strong> — Two changes. Automatic PDF repair is switched off, and
         §§ 1 and 3 say so. Nothing is kept longer: the records of earlier repairs are deleted at the
         limits in § 7, as before. And a finished report now stays in the server's memory for one

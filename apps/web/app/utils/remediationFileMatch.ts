@@ -9,8 +9,8 @@
  * file again — and used to accept whatever was picked. In a batch that meant
  * document A's title and language could be written into document B.
  *
- * WHAT IS COMPARED. The audit result carries no content hash, so the check
- * uses what the browser knows about the file that was audited: its name, and
+ * WHAT IS COMPARED. The check predates the result's `contentHash`
+ * (v1.205.0) and uses what the browser knows about the file that was audited: its name, and
  * its size in bytes when the page recorded one (it does for every upload in
  * this tab; a report restored from an earlier page load has only the name).
  * Same name and same size is not proof of identical bytes, and the message a

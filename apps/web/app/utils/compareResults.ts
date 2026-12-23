@@ -27,11 +27,12 @@
  * neutral measurement, not a technical signal, and only in a check that is
  * not passing outright.
  *
- * SAME FILE? An audit result carries no content hash today, so two reports
- * cannot be proved to be of the same bytes; `sameContent` is null (unknown)
- * unless both sides carry a `contentHash`. "Nothing changed" is decided from
+ * SAME FILE? Since v1.205.0 a result carries its file's SHA-256
+ * (`contentHash`), so two reports can be known to be of the same bytes;
+ * `sameContent` is null (unknown) when either side is older than that. "Nothing changed" is decided from
  * what the reports say, and is said plainly.
  */
+import { fileHash } from "./fileFingerprint";
 import {
   isGuidanceFinding,
   isNeutralFinding,
@@ -279,7 +280,7 @@ export function compareResults(beforeRaw: unknown, afterRaw: unknown): Compariso
     categories.every((c) => c.change === "unchanged" || (c.before === null && c.after === null));
 
   let summary: string;
-  if (sameContent === true) {
+  if (sameContent === true && nothingChanged) {
     summary = "These two reports are for the same file. Nothing changed.";
   } else if (nothingChanged) {
     summary = "Nothing changed: the score, the grade and every issue are the same in both reports.";
@@ -296,7 +297,14 @@ export function compareResults(beforeRaw: unknown, afterRaw: unknown): Compariso
           : `the grade is still ${after.grade}`,
       );
     }
+    // One file, two answers: the checker was updated, or a check that ran
+    // for one report did not run for the other. Never "nothing changed".
+    const lead =
+      sameContent === true
+        ? "These two reports are for the same file, so any difference comes from the check and not from the file. "
+        : "";
     summary =
+      lead +
       `${parts.join(" and ")}. ` +
       `${plural(resolved.length, "issue was", "issues were")} fixed, ` +
       `${plural(added.length, "new issue", "new issues")} appeared, and ` +
@@ -440,6 +448,7 @@ export function parseExportedReport(text: string): ParsedEarlier {
     ok: true,
     report: {
       filename: file.name,
+      contentHash: fileHash({ contentHash: file.sha256 }) ?? undefined,
       overallScore: score.overall,
       grade: score.grade,
       categories,

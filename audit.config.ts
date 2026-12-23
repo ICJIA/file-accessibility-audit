@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "file-fingerprint-2026-12-23",
+    badge: "New",
+    summary:
+      "Every report now shows a file fingerprint: a short code for the exact file that was checked. It shows whether a file and its report belong together.",
+    text: "Every report now shows a file fingerprint: a short code for the exact file that was checked. It shows whether a file and its report belong together. The fingerprint is under the file name, and it is in every download. If someone sends you a file and its report, check the file here and compare the two codes. If they are the same, the report was made for that file. Renaming or emailing a file does not change its fingerprint, but saving it again does, so check the final version of your file and download the report after that. Scores do not change. The fingerprint cannot be turned back into the file.",
+    linkText: "What we keep, and for how long",
+    linkTo: "/data-retention",
+    linkExternal: false,
+    date: "December 23, 2026",
+  },
+  {
     id: "download-beside-grade-2026-12-23",
     badge: "New",
     summary:

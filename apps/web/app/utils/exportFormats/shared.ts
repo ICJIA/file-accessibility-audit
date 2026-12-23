@@ -124,6 +124,9 @@ export interface ReportResult {
    *  than implying the check passed. */
   pdfUaVerdict?: PdfUaVerdict;
   fileType?: "pdf" | "docx" | "pptx" | "xlsx";
+  /** SHA-256 of the file. Read it with utils/fileFingerprint.ts, never
+   *  directly. Absent on reports from before v1.205.0. */
+  contentHash?: string;
   /** The API's proof that it computed this result (an HMAC over the score,
    *  grade, findings and conformance verdict). Opaque here: carried through
    *  untouched and posted back when the report is shared. Absent on results

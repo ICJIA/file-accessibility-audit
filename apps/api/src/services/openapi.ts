@@ -675,6 +675,10 @@ export function buildOpenApiDocument(): Json {
             overallScore: { type: "number", minimum: 0, maximum: 100 },
             grade: { type: "string", enum: ["A", "B", "C", "D", "F"] },
             pageCount: { type: ["integer", "null"] },
+            contentHash: {
+              type: "string",
+              description: "SHA-256 of the file, in hex: which exact file this audit is about.",
+            },
             categories: { type: "array", items: { type: "object", additionalProperties: true } },
             seal: {
               type: "string",

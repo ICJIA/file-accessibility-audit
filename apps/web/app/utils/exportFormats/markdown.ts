@@ -3,6 +3,12 @@
  * (Task F5). Pure function: no DOM, no Vue, no side effects.
  */
 import { bannerMetaLine } from "~/utils/reportBanner";
+import {
+  FINGERPRINT_LABEL,
+  FINGERPRINT_NOTE,
+  fileHash,
+  shortFingerprint,
+} from "~/utils/fileFingerprint";
 import { naReasonFor } from "~/utils/modeDivergence";
 import { BEYOND_WCAG_21_LABEL, BEYOND_WCAG_21_NOTE, beyondWcag21 } from "~/utils/beyondWcag21";
 import { safeHttpUrl } from "@file-audit/shared";
@@ -104,6 +110,15 @@ export function buildMarkdown(result: ReportResult, branding: BrandingInfo): str
   lines.push(`**Grade:** ${md(result.grade)}`);
   lines.push(`**Verdict:** ${md(plan.verdictLabel)}`);
   if (result.isScanned) lines.push(`**Status:** ⚠️ Scanned document detected`);
+  const hash = fileHash(result);
+  if (hash) {
+    lines.push("");
+    lines.push(`**${FINGERPRINT_LABEL}:** ${shortFingerprint(result)}`);
+    lines.push("");
+    lines.push(`SHA-256: \`${hash}\``);
+    lines.push("");
+    lines.push(FINGERPRINT_NOTE);
+  }
   lines.push("");
   lines.push(`> **⚠ ${AUTOMATION_LIMIT_HEADING}**`);
   lines.push(">");

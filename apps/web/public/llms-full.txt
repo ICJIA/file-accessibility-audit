@@ -163,7 +163,8 @@ This is the schema of the downloadable **JSON export** (the "Export as JSON" act
   "file": {
     "name": "filename.pdf",
     "pages": 12,
-    "isScanned": false
+    "isScanned": false,
+    "sha256": "SHA-256 of the file, 64 hex characters: which exact file this report is about (null on reports from before v1.205.0)"
   },
   "score": {
     "overall": 85,
@@ -261,7 +262,7 @@ Upload a document for accessibility analysis.
 - Content-Type: multipart/form-data
 - Field: `file` — PDF, Word (.docx), PowerPoint (.pptx), or Excel (.xlsx), max 25 MB. The format is detected from file content, not the filename or declared MIME type.
 - Auth: none — public, rate-limited per IP
-- Returns the raw analysis result — a flatter object than the JSON Export Schema above: `{ filename, pageCount, fileType, pdfMetadata|docxMetadata|pptxMetadata|xlsxMetadata, overallScore, grade, isScanned, executiveSummary, categories, warnings, scoringMode, scoreProfiles, conformance, pdfUa?, adobeParity? }`. `pdfUa` and `adobeParity` are present only for PDF. `scoreProfiles` here is the same single-entry (`strict`) object described above.
+- Returns the raw analysis result — a flatter object than the JSON Export Schema above: `{ filename, contentHash, pageCount, fileType, pdfMetadata|docxMetadata|pptxMetadata|xlsxMetadata, overallScore, grade, isScanned, executiveSummary, categories, warnings, scoringMode, scoreProfiles, conformance, pdfUa?, adobeParity? }`. `pdfUa` and `adobeParity` are present only for PDF. `scoreProfiles` here is the same single-entry (`strict`) object described above.
 - Errors: 400 no file / unsupported file type; 415 format disabled on this server; 422 corrupt or unparseable file, or password-protected PDF; 503 server busy (concurrency limit reached); 504 analysis timed out. Every error body, on every endpoint, is `{ "error", "details"?, "code" }` where `code` is a stable machine-readable value (for example `FILE_ENCRYPTED`, `FILE_TOO_LARGE`, `UNSUPPORTED_TYPE`, `RATE_LIMITED`, `SERVER_BUSY`, `URL_NOT_ALLOWED`); the full list and every endpoint's shape are in `GET /api/openapi.json`. Each category in the result also carries `findingDetails`, a list aligned one-to-one with `findings` giving each finding a stable `code`, a `kind`, and counts where known; the result itself carries `schemaVersion` and `engineVersion`.
 
 ### POST /api/analyze-job (v1.100.0)

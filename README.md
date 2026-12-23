@@ -1022,7 +1022,7 @@ A person fixes a document and uploads it again; the report says what changed (`R
 
 What is compared: the overall score and grade, each check's score (a check present on only one side is reported as such, never as a change from or to zero), and the issues each check reported — fixed, new, and still there. Issues are matched by their stable finding code when both reports carry structured findings, and by exact text otherwise; the comparison says when text matching applied, because a finding whose numbers changed ("5 images…" becoming "3 images…") then reads as one fixed and one new. Different filenames or formats are noted, not refused.
 
-Nothing new is stored on the server: both reports are already in the browser, and the comparison is made there. A report carries no content hash today, so two reports cannot be proved to be of the same bytes; "nothing changed" is decided from what the reports say, and is said plainly. In a batch the automatic comparison is off; the manual control remains.
+Nothing new is stored on the server: both reports are already in the browser, and the comparison is made there. Since v1.205.0 a report carries its file's fingerprint, so the comparison says when both reports are for the same file, the usual sign that the fixed version was not the one uploaded; if the scores differ all the same, it says that the difference comes from the check. With an older report on either side, "nothing changed" is decided from what the reports say. In a batch the automatic comparison is off; the manual control remains.
 
 ## Sample Report
 
@@ -1037,6 +1037,16 @@ A report has a link only when somebody asks for one. "Copy link to this report",
 ## Report Exports
 
 **Where it is.** "Download your report" is right under the verdict, beside the grade, in both views and on shared reports (since v1.204.0, `ReportDownloadTop.vue`). It offers **Text** and **HTML**, and "Other formats" goes to the Download Report section at the foot of the page, which has all of them. It is there because people may be asked for two things when they submit a file for publishing: the file, and its accessibility report. Any format is fine for that. The [sample report](https://audit.icjia.app/sample-report) has no download.
+
+**File fingerprint** (since v1.205.0, `utils/fileFingerprint.ts`, `contentHash` in the API result). Every report shows which exact file it is about: the first 16 characters of the file's SHA-256 under the file name, and the whole value under "About this document", in every export and on shared reports. To see whether a report belongs to a file, check the file here again and compare the two fingerprints, or compute the file's own SHA-256:
+
+```bash
+shasum -a 256 report.pdf        # macOS, Linux
+certutil -hashfile report.pdf SHA256   # Windows
+```
+
+- **Renaming or emailing** a file does not change its fingerprint. **Saving it again does**, even with no edits, because Word, Excel and Acrobat rewrite the file. Download the report after the last save.
+- **It does not prove that a report is unedited.** A downloaded report is an ordinary file that anyone can change. The checks that do not depend on trust are to check the file again, or to ask for the report's share link, which is served from this site and accepts only results the server itself computed.
 
 Reports can be downloaded in four formats, all with links back to [audit.icjia.app](https://audit.icjia.app):
 
@@ -1148,7 +1158,7 @@ The JSON export is designed for machine consumption. Beyond the basic report dat
 | `llmContext.standards`    | Array of applicable standards (WCAG 2.1 AA, ADA Title II, Section 508, PDF/UA)                  |
 | `llmContext.scoringScale` | Score range definitions for pass/minor/moderate/fail                                            |
 
-The export is its own wrapped shape (`reportMeta.schemaVersion` is `"2.2"`) and is not the raw API result. Three machine-readable fields exist on the **API result** only (`POST /api/analyze` and the other audit endpoints, and the CLI's `analysis` object) and are not copied into the JSON export:
+The export is its own wrapped shape (`reportMeta.schemaVersion` is `"2.2"`) and is not the raw API result. The export's `file.sha256` is the API result's `contentHash`. Three machine-readable fields exist on the **API result** only (`POST /api/analyze` and the other audit endpoints, and the CLI's `analysis` object) and are not copied into the JSON export:
 
 | Field | What it provides |
 | --- | --- |
@@ -1156,7 +1166,7 @@ The export is its own wrapped shape (`reportMeta.schemaVersion` is `"2.2"`) and 
 | `schemaVersion` | Version of the result's shape (integer; `1` is the release that added `findingDetails`). |
 | `engineVersion` | Version of the audit engine that computed the result. |
 
-The codes are registered in `packages/shared/src/findingCodes.ts` — 614 in all: 408 for PDF, 81 for Word, 68 for PowerPoint, 57 for Excel. A code never changes meaning once shipped; a frozen list in the API tests fails the suite if one disappears. Adding the codes changed no score and no finding's wording. Reports stored before these fields existed do not carry them.
+The codes are registered in `packages/shared/src/findingCodes.ts` — 617 in all: 411 for PDF, 81 for Word, 68 for PowerPoint, 57 for Excel. A code never changes meaning once shipped; a frozen list in the API tests fails the suite if one disappears. Adding the codes changed no score and no finding's wording. Reports stored before these fields existed do not carry them.
 
 The report itself acts on the codes. Fix-time estimates, action-plan steps and best-practice rows decide by code (`apps/web/app/utils/findingMatch.ts`: 128 rules, each pairing its codes with the older wording test), so rewording a finding in the engine no longer changes what the report does with it. The wording test is used only for a report with no codes, which is how one saved before v1.176.0 still renders exactly as it did. `findingCodeParity.test.ts` holds the two paths to the same answer and fails when the engine's wording for a code stops matching the table.
 
@@ -1552,6 +1562,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 | `largeBodyIdle.test.ts` | 4 | Large JSON bodies that stop or trickle are cut off and free their place; a slow honest one is read; report and bulk limits count IPv6 by its /56. |
 | `detectLegacyFormat.test.ts` | 15 | Content-based recognition of the file types the tool can name but not audit, so a **renamed** file (a `.doc` saved as `.docx` sails past the extension filter) is not told to check whether it is a `.zip`. Covers each OLE2 directory stream — `WordDocument`, `Workbook` (BIFF8), `Book` (BIFF5), `PowerPoint Document` — the `ole-unknown` fallback for the rest of the family (`.msg`, `.vsd`), and RTF, which is text rather than an OLE2 binary. Also the bounds that keep it cheap and safe: the scan stops after 8 KB (a name past the bound degrades to `ole-unknown`, the intended trade) while one just inside is still found, the signature must sit at offset 0 so a PDF embedding those bytes stays a PDF, and empty/truncated buffers return null rather than throwing. Fixtures are synthesized in-test — the detector reads only the 8-byte signature and a UTF-16LE name, so committing real Office binaries would assert nothing extra |
 | `remediateAuthz.test.ts` | 8 | Remediation job status/receipt authorization — since v1.68.0 the job's own download token is the **only** authorization there is (no owner identity exists): a request without the token gets a 404 (not a leak-revealing 401/403), the correct token gets 200, the wrong token gets the same 404 shape as missing, and an unknown job id 404s regardless of token |
+| `contentHash.test.ts` | 3 | Every audit names the exact file it is about: the SHA-256 of a real PDF and a real Word file through the shared entry point, one changed byte gives another value, and the server's seal covers it. |
 | `analyzer.test.ts` | 12 | The top-level `detectFileType`/`analyzeDocument` dispatcher: content-based format detection (PDF header, real Word/PowerPoint/Excel ZIP parts — never confused with each other or rejected as null for a non-document buffer) and routing to the correct pipeline, including that a `.docx` result omits PDF-only signals, an unsupported type is rejected cleanly, and a zip exceeding the aggregate `OOXML.MAX_ZIP_ENTRIES` cap is treated as unsupported/undetectable rather than crashing the dispatcher |
 | `docxConformance.test.ts` | 14 | The Word WCAG 2.2 conformance gate: a clean document passes; confirmed failures fire for 1.1.1 (non-decorative image missing alt text, not decorative ones), 2.4.2 (no title), 3.1.1 (no declared language), 1.3.1 (a data table with no header row, but not a single-row layout-like table), and 1.4.3 (confirmed low-contrast text); 1.3.2 is always not-assessed and 1.4.3 is not-assessed only when no runs were checkable |
 | `pageAuditor.test.ts` | 14 | `slimIssue`, the axe-core finding slimmer for page audits: maps id/impact/description/helpUrl/tags, caps returned nodes at 25 while `nodeCount` still reflects the true uncapped count, and tolerates missing/empty nodes, tags, or targets without throwing |
@@ -1773,6 +1784,7 @@ Beyond the unit suites, eleven corpus-level gates verify the **auditing itself**
 | `ReportFileBanner.test.ts` | 9 | The ReportFileBanner component — the prominent filename banner (eyebrow label, bold filename, page/type line, scanned chip, long-name wrapping) with slide counts for PowerPoint and sheet counts for Excel |
 | `scoring-profiles.test.ts` | 10 | The `scoringProfiles` utility - scoring-profile selection and per-category resolution |
 | `reportBanner.test.ts` | 9 | The `reportBanner` helper: the shared eyebrow label and singular/plural `N pages · PDF` line, extended to label Word/PowerPoint/Excel results by their own noun (pages/slides/sheets) and fall back to the PDF wording for an unknown stored `fileType` |
+| `fileFingerprint.test.ts` | 8 | The file fingerprint (2026-12-23): its short form, and nothing shown for a missing or malformed value; the full value in the text, Markdown, HTML and JSON exports, on both report pages and in both views; the comparison says "same file" from it, and never "nothing changed" when one file has two different results. |
 | `ReportDownloadTop.test.ts` | 3 | The download beside the grade (2026-12-23): one press gives the Text or the HTML report, "Other formats" goes to the full list, the block is left out of the downloaded report, and it sits right after the verdict in both views of both report pages. |
 | `ReportDownloadBar.test.ts` | 8 | The ReportDownloadBar component in both its cards (index.vue) and compact (report/[id].vue) variants: renders the original 5 buttons in their original order and labels with a descriptive `aria-label` added to each, clicking each one calls the matching `useReportExport` function with the result prop, and each variant keeps its own original PDF print-dialog title text and classes |
 | `announcementSummary.test.ts` | 20 | The `announcementSummary` utility that shortens a landing-page announcement to its opening sentences for the banner. Sentence splitting has to survive real announcement copy, so it is tested against it: version numbers (`WCAG 2.2`, `PDF/UA-1 (ISO 14289-1)`) are never boundaries, closing curly quotes and parentheses stay with the sentence they end, and a period followed by a lowercase word is an abbreviation rather than a break. Also covers the boundary case where the text has exactly the maximum sentences (nothing cut, no link), the documented consequence that one very long sentence is shown whole because there is nowhere earlier to stop, and that a zero or negative limit still yields one sentence rather than an empty banner. Finally it runs every shipped `ANNOUNCEMENTS` entry through the summarizer and asserts each summary is a non-empty prefix of its own text |

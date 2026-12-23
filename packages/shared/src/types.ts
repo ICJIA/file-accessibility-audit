@@ -348,6 +348,9 @@ export interface AnalysisResult {
   categories: CategoryResult[];
   warnings?: string[];
   fileType?: FileType;
+  /** SHA-256 of the file's bytes, in hex: which exact file this result is
+   *  about (v1.205.0). Absent on older reports and on web-page audits. */
+  contentHash?: string;
   scoringMode?: ScoringMode;
   scoreProfiles?: Partial<Record<ScoringMode, ScoreProfileResult>>;
   conformance?: ConformanceVerdict;

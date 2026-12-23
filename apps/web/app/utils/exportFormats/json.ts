@@ -29,6 +29,7 @@ function failingCriteriaStrings(
   }
   return out.length ? out : null;
 }
+import { fileHash } from "~/utils/fileFingerprint";
 import { fileTypeLabel, pageCountPhrase } from "~/utils/reportBanner";
 import { SEVERITY_THRESHOLDS } from "@file-audit/shared";
 import { exportCategoryStatus, failingCategoryIds, gradeLabelFor } from "~/utils/publicationStatus";
@@ -86,6 +87,8 @@ export function buildJSON(result: ReportResult, branding: BrandingInfo): string 
       name: result.filename,
       pages: result.pageCount,
       isScanned: result.isScanned,
+      // Which exact file this is; null on a report from before v1.205.0.
+      sha256: fileHash(result),
     },
     score: {
       overall: result.overallScore,

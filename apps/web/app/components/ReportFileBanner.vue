@@ -40,23 +40,32 @@
           >Scanned</span
         >
       </p>
+      <!-- Which exact file: compared by eye with a fresh check of the file. -->
+      <p v-if="fingerprint" class="mt-0.5 text-sm text-[var(--text-muted)]">
+        {{ FINGERPRINT_LABEL }}: <span class="font-mono">{{ fingerprint }}</span>
+      </p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
+import { FINGERPRINT_LABEL, shortFingerprint } from "~/utils/fileFingerprint";
 import { BANNER_EYEBROW, bannerMetaLine } from "~/utils/reportBanner";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     filename: string;
     /** Missing or 0 on most Word reports: the count is then left out. */
     pageCount?: number | null;
     isScanned?: boolean;
     fileType?: "pdf" | "docx" | "pptx" | "xlsx";
+    /** SHA-256 of the file; absent on older reports. */
+    contentHash?: string;
     /** Label-sized, for the report hero. */
     compact?: boolean;
   }>(),
   { fileType: "pdf", pageCount: null },
 );
+const fingerprint = computed(() => shortFingerprint(props));
 </script>
