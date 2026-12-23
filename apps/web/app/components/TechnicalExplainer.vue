@@ -1137,6 +1137,8 @@
               an advisory. Text <strong>marked as decoration</strong> is judged the same way (since
               v1.192.0): when more than half of a document's visible text sits inside artifact runs,
               a screen reader skips it, and it is scored as content hidden from screen readers.
+              Whole <strong>pages</strong> marked that way count too, even when the rest of the
+              document is readable (since v1.207.0).
               <strong>Non-embedded fonts are reported but never scored</strong> — no WCAG criterion
               requires embedding (a substituted font still renders and reads aloud); PDF/UA does, so
               they appear as a PDF/UA-only item. This category carries the highest weight because if
@@ -1175,10 +1177,15 @@
               checks since 2026-10-05, with one more guard: a language the file itself marks on some
               passage is never called a mismatch, because a screen reader switches to it there. Text
               marked with another language is also left out of the count of common words (since
-              v1.204.0), so a Polish passage marked as Polish is not mistaken for Portuguese. And
-              when a Word or PowerPoint file sets no document-wide language, the language marked on
-              more than half of its text is its language (since 2026-10-06) — what selecting the
-              text and setting its proofing language produces. The
+              v1.204.0), so a Polish passage marked as Polish is not mistaken for Portuguese. A text
+              in <strong>another alphabet</strong> than its declared language fails the same way in
+              PDF, Word and PowerPoint (since v1.207.0): Chinese or Russian text declared as
+              English, for example. The letters of the whole document are counted, the other
+              alphabet must outnumber the Latin letters three to one, and nothing is claimed when
+              the file marks such a language anywhere, or when the characters look like a broken
+              font. And when a Word or PowerPoint file sets no document-wide language, the language
+              marked on more than half of its text is its language (since 2026-10-06) — what
+              selecting the text and setting its proofing language produces. The
               <code>DisplayDocTitle</code> viewer flag counts too (since 2026-09-01): a title that
               is set but not displayed earns half the title credit and is a confirmed 2.4.2 failure
               — W3C's own PDF technique for 2.4.2 (PDF18) sets the flag, and with it off every
@@ -1436,6 +1443,15 @@
               visible text, and at least 200 characters, sits inside artifact runs, it is scored as
               content hidden from screen readers, on the same falling scale. A running header, a
               footer and page numbers never come near half.
+            </li>
+            <li>
+              <strong>Whole pages marked as decoration (PDF, 1.3.1):</strong> in a document whose
+              other pages are readable, a page fails when at least 90 % of its text, and at least
+              200 characters, is marked as decoration (since v1.207.0). Text that is also decoration
+              on another page is not counted, because repeating is what a header or a footer does,
+              and a page with a described picture is left alone, because the labels in a chart are
+              rightly decoration. The score is capped at 85, or on the falling scale above when
+              those pages hold a tenth of the document's text or more.
             </li>
             <li>
               <strong>Text no tag leads to (PDF, 1.3.1):</strong> text can be marked on the page as

@@ -518,6 +518,7 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
     sharedInks,
     ruled: new Map(),
     ruledGroups: 0,
+    ruleComparisons: 0,
     nextRuleId: 0,
   };
   // Cross-sheet accumulators for the defined-table, drawing-REL, drawing-
@@ -777,6 +778,10 @@ async function collectSheetContent(
       if (ruledRanges === "everywhere" || ruledRanges.length === 0) return ruledRanges;
       const at = rangeOfRef(refs.get(cell) ?? attrOf(cell, "r"));
       if (!at) return "everywhere";
+      const work = tablePlacement.ruleComparisons;
+      if (work > MAX_RULE_COMPARISONS) return "everywhere";
+      tablePlacement.ruleComparisons +=
+        1 + (at.row1 !== ruledRow ? ruledRanges.length : 0) + onRow.length;
       if (at.row1 !== ruledRow) {
         ruledRow = at.row1;
         onRow = ruledRanges.filter((r) => at.row1 >= r.range.row1 && at.row1 <= r.range.row2);
@@ -1132,6 +1137,11 @@ interface RuledCells {
 
 /** Ranges with rules read on one sheet; more, and any cell may be under one. */
 const MAX_RULED_RANGES = 1000;
+/** Rules read for one range, and for one cell; more, and its look is unknown. */
+const MAX_RULES_TOGETHER = 64;
+/** Range-against-cell comparisons for one workbook. A file can pair a thousand
+ *  ranges with a million cells; past this, any cell may be under a rule. */
+const MAX_RULE_COMPARISONS = 40_000_000;
 /** Different (style, rule set) pairs kept for one workbook. */
 const MAX_RULED_GROUPS = 5000;
 
@@ -1161,6 +1171,7 @@ function ruledRangesOf(sheetRoot: PONode, placement: TablePlacement): RuledRange
       if (inline) rules.push({ dxf: inline });
       else if (id !== undefined && /^\d+$/.test(id)) rules.push({ dxf: Number(id) });
     }
+    if (rules.length > MAX_RULES_TOGETHER) any = true;
     if (!any && rules.length === 0) continue;
     // The range is an attribute, or an element in the 2010 extension.
     const own = attrOf(block, "sqref");
@@ -1207,10 +1218,11 @@ function ruledCellsFor(
   }
   if (!group) {
     placement.ruledGroups++;
-    const rules: RuleSet =
-      key === ANY_LOOK || over === "everywhere"
-        ? ANY_LOOK
-        : over.flatMap((r) => (r.rules === ANY_LOOK ? [] : r.rules));
+    let rules: RuleSet = ANY_LOOK;
+    if (key !== ANY_LOOK && over !== "everywhere") {
+      rules = over.flatMap((r) => (r.rules === ANY_LOOK ? [] : r.rules));
+      if (rules.length > MAX_RULES_TOGETHER) rules = ANY_LOOK;
+    }
     groups.set(key, (group = { rules, cells: new Map(), inks: new Map() }));
   }
   return group;
@@ -1257,6 +1269,7 @@ interface TablePlacement {
    *  them. */
   ruled: Map<number, Map<string, RuledCells>>;
   ruledGroups: number;
+  ruleComparisons: number;
   nextRuleId: number;
 }
 
@@ -1502,16 +1515,35 @@ async function collectStylesContrast(
     }
     return { inks: [...inks], fills: [...fills] };
   };
+  // The lightest and the darkest color of each list decide what is possible, so
+  // a set of rules is boiled down to those once. `null`: some color is unknown.
+  const extremes = new Map<CellRule[], { inks: string[]; fills: string[] } | null>();
+  const ends = (colors: string[]): string[] => {
+    const byLight = colors
+      .map((c) => ({ c, light: contrastRatio(c, "000000") }))
+      .sort((a, b) => a.light - b.light);
+    return byLight.length > 2
+      ? [byLight[0]!.c, byLight[byLight.length - 1]!.c]
+      : byLight.map((e) => e.c);
+  };
   /** Could these rules make failing text readable? */
   const couldRescue = (rules: RuleSet, ink: string, behind: string, large: boolean): boolean => {
     if (rules === ANY_LOOK) return true;
-    const looks = looksOf(rules);
+    let known = extremes.get(rules);
+    if (known === undefined) {
+      const { inks, fills } = looksOf(rules);
+      known =
+        inks.includes(null) || fills.includes(null)
+          ? null
+          : { inks: ends(inks as string[]), fills: ends(fills as string[]) };
+      extremes.set(rules, known);
+    }
+    if (known === null) return true;
     const min = large ? CONTRAST_MIN_LARGE : CONTRAST_MIN_NORMAL;
     // Two rules can apply to one cell, one giving the text its color and the
     // other the fill, so every pair is possible.
-    return [ink, ...looks.inks].some((i) =>
-      [behind, ...looks.fills].some((b) => i === null || b === null || contrastRatio(i, b) >= min),
-    );
+    const { inks, fills } = known;
+    return [ink, ...inks].some((i) => [behind, ...fills].some((b) => contrastRatio(i, b) >= min));
   };
 
   xfs.forEach((xf, idx) => {

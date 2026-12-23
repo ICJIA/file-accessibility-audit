@@ -133,6 +133,17 @@
       "gradesChanged": 0,
       "gradeMoves": [],
       "ledgerSha256": "3039ce6db76271de9cbe1196e42682267de71b859bf228d2382d923db40b7045"
+    },
+    {
+      "date": "2026-12-23",
+      "reason": "Three scoring fixes for v1.207.0. (1) Whole PDF pages marked as decoration fail 1.3.1: two real reports in the set move (Juvenile Justice 2007: 59/F to 56/F, eleven pages of body text and tables hidden; the 2025 deaths-in-custody copy: text_extractability 100 to 85, grade unchanged, pages 3 and 8 hidden). Every page named was rendered and holds body text or a data table. (2) Text in another alphabet than the declared language fails 3.1.1. (3) Excel text whose colors a conditional formatting rule can change is unresolved, not failing. Eleven new traps, 365 to 375.",
+      "rows": 495,
+      "rowsAdded": 11,
+      "rowsRemoved": 0,
+      "rowsChanged": 2,
+      "gradesChanged": 0,
+      "gradeMoves": [],
+      "ledgerSha256": "8ed4debdb6ed7df836032b1cf2bd1e56dec3dae209757fa0db77121b735a38d1"
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "count": 190,
+  "count": 195,
   "generated": "2026-12-23",
   "items": [
     {
@@ -772,6 +772,31 @@
     {
       "file": "synthetic-364-two-tags-deleted-of-twenty.pdf",
       "label": "Two of twenty paragraphs lost their tags — below the line, not accused",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-365-one-page-of-three-marked-as-decoration.pdf",
+      "label": "One whole page of three marked as decoration",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-366-the-same-notice-on-every-page-twin.pdf",
+      "label": "The page tagged; a notice repeated on every page stays decoration",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-367-russian-text-declared-english.pdf",
+      "label": "A notice in Russian that declares its language as English",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-368-russian-text-marked-inside-the-page-twin.pdf",
+      "label": "The same notice, marked as Russian inside the page",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-369-english-with-a-broken-letter-map.pdf",
+      "label": "English whose font names its letters wrongly — not Chinese",
       "chip": "held"
     },
     {

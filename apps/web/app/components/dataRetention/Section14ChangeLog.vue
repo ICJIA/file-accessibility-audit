@@ -6,6 +6,12 @@
     </h2>
     <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
       <li>
+        <strong>v1.40 · 2026-12-23</strong> — For a few PDFs, those whose text is in another
+        alphabet than the language they declare, the check makes two more short-lived temp copies (§
+        2). They are private and are deleted within the same request, like the first. Nothing is
+        kept longer and nothing new is collected. Tool v1.207.0.
+      </li>
+      <li>
         <strong>v1.39 · 2026-12-23</strong> — A short summary now opens this page. It repeats what
         the sections say and changes none of them. The new page that matches a report to its file
         reads both in the visitor&rsquo;s browser and sends neither to the server. Nothing new is

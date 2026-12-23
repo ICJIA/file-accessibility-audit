@@ -45,7 +45,7 @@ useHead({
 });
 
 const remediationEnabled = Boolean(useRuntimeConfig().public.remediationEnabled);
-const POLICY_VERSION = "1.39";
+const POLICY_VERSION = "1.40";
 const POLICY_EFFECTIVE = "2026-08-09";
 // Must equal the date on § 14's newest entry — dataRetentionVersion.test.ts
 // holds both this and POLICY_VERSION to that entry.

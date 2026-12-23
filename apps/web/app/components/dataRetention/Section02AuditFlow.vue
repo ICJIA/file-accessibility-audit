@@ -65,19 +65,22 @@ Node.js garbage collector reclaims the buffer
       Once the HTTP response has been sent, the in-memory buffer is unreferenced and
       garbage-collected by the Node.js runtime in the next collection cycle. For a PDF, the qpdf
       analyzer (a command-line tool that needs a file path) works from a short-lived, randomly named
-      temp copy that is deleted within the same request, even when analysis fails. When veraPDF (the
-      PDF/UA validator) is configured, a PDF audit also writes its own short-lived, randomly named
-      temp copy — separate from qpdf's, but following the same pattern and lifecycle — so veraPDF
-      can produce the PDF/UA machine-check verdict (PDF/UA-1, or PDF/UA-2 when the document declares
-      it), and that copy is likewise deleted within the same request, even when the check fails.
-      Both copies are written to one folder that only the service's own account can open. veraPDF is
-      a Java program, and while it reads a PDF it also writes pieces of that PDF to scratch files of
-      its own. Since tool v1.192.0 those go into a folder made for that one check, inside the same
-      private folder, and the folder is deleted when the check ends, however it ends. Before
-      v1.192.0 nothing told the program where to put them, so they went to the server's shared
-      temporary directory, where other accounts on the server could read them and where a check that
-      was stopped part-way left them until the server was restarted. A review found this on
-      2026-12-04 by putting marker text in test PDFs and searching the server for it; the live
+      temp copy that is deleted within the same request, even when analysis fails. For a PDF whose
+      text is in another alphabet than its declared language, qpdf runs once more: it reads one more
+      temp copy and writes an unpacked one beside it, which is searched for the languages the file
+      declares. Both are deleted at once, in the same way (tool v1.207.0). When veraPDF (the PDF/UA
+      validator) is configured, a PDF audit also writes its own short-lived, randomly named temp
+      copy — separate from qpdf's, but following the same pattern and lifecycle — so veraPDF can
+      produce the PDF/UA machine-check verdict (PDF/UA-1, or PDF/UA-2 when the document declares
+      it), and that copy is likewise deleted within the same request, even when the check fails. All
+      of these copies are written to one folder that only the service's own account can open.
+      veraPDF is a Java program, and while it reads a PDF it also writes pieces of that PDF to
+      scratch files of its own. Since tool v1.192.0 those go into a folder made for that one check,
+      inside the same private folder, and the folder is deleted when the check ends, however it
+      ends. Before v1.192.0 nothing told the program where to put them, so they went to the server's
+      shared temporary directory, where other accounts on the server could read them and where a
+      check that was stopped part-way left them until the server was restarted. A review found this
+      on 2026-12-04 by putting marker text in test PDFs and searching the server for it; the live
       server held eight small leftover files. The service now deletes any such leftover when it
       starts. If the service is stopped in the middle of an audit — a restart during a deploy, for
       example — or an analysis is stopped because it ran past its time or memory limit, the copy

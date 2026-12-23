@@ -1,5 +1,5 @@
 {
-  "count": 174,
+  "count": 180,
   "generated": "2026-12-23",
   "items": [
     {
@@ -873,6 +873,36 @@
       "file": "synthetic-360-xlsx-pale-words-on-a-dark-cell.xlsx",
       "label": "Excel: pale words on a blue cell, judged against the blue",
       "chip": "held"
+    },
+    {
+      "file": "synthetic-370-docx-chinese-declared-english.docx",
+      "label": "Word: a notice in Chinese that declares English",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-371-docx-chinese-marked-as-word-marks-it-twin.docx",
+      "label": "Word: the same notice, marked as Chinese the way Word marks it",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-372-docx-notice-in-english-and-russian.docx",
+      "label": "Word: one notice in English and in Russian",
+      "chip": "held"
+    },
+    {
+      "file": "synthetic-373-pptx-russian-declared-english.pptx",
+      "label": "PowerPoint: a deck in Russian marked as English",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-374-xlsx-white-headings-on-a-fill-from-a-rule.xlsx",
+      "label": "Excel: white headings on a dark row painted by a rule",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-375-xlsx-white-headings-a-rule-cannot-help.xlsx",
+      "label": "Excel: white headings and a rule that cannot help",
+      "chip": "caught"
     }
   ]
 }

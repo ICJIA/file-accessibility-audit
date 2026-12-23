@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "hidden-pages-2026-12-23",
+    badge: "Scoring",
+    summary:
+      "Three checks are more accurate, so a few files will score differently. The report now finds whole PDF pages that a screen reader skips without a word.",
+    text: "Three checks are more accurate, so a few files will score differently. The report now finds whole PDF pages that a screen reader skips without a word. In a PDF, page numbers and footers are marked as decoration, and sometimes a whole page of text is marked that way by mistake; the report now names those pages. It also notices when a document is written in another alphabet than the language it declares, such as Chinese or Russian text declared as English. And in Excel, white headings are no longer called unreadable when a conditional formatting rule puts a dark color behind them. We compared about 1,400 real documents before and after: four scored differently or had a new problem named, all for hidden pages.",
+    linkText: "How each check works",
+    linkTo: "/technical-details",
+    linkExternal: false,
+    date: "December 23, 2026",
+  },
+  {
     id: "match-report-2026-12-23",
     badge: "New",
     summary:

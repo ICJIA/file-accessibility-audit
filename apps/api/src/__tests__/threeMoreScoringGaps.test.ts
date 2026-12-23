@@ -256,6 +256,39 @@ describe("Excel colors set by a rule", () => {
     expect(cells(await book("", DARK, words))).toContain("A1");
     expect(cells(await book(cf("A1", RULE), DARK, words))).not.toContain("A1");
   });
+  it("a thousand rules over a wide sheet cost seconds, not minutes", async () => {
+    const zip = new JSZip();
+    const row = (r: number) =>
+      `<row r="${r}">${Array.from({ length: 250 }, (_, i) => {
+        const n = i + 1;
+        const col =
+          (n > 26 ? String.fromCharCode(64 + Math.floor((n - 1) / 26)) : "") +
+          String.fromCharCode(65 + ((n - 1) % 26));
+        return `<c r="${col}${r}" s="1"><v>1</v></c>`;
+      }).join("")}</row>`;
+    zip.file(
+      "xl/workbook.xml",
+      '<workbook><sheets><sheet name="S" r:id="r1"/></sheets></workbook>',
+    );
+    zip.file(
+      "xl/_rels/workbook.xml.rels",
+      '<Relationships><Relationship Id="r1" Type="http://x/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+    );
+    zip.file(
+      "xl/styles.xml",
+      `<styleSheet><fonts><font><sz val="11"/></font><font><color rgb="FFFFFFFF"/></font></fonts><fills><fill><patternFill patternType="none"/></fill></fills><cellXfs><xf fontId="0" fillId="0"/><xf fontId="1" fillId="0"/></cellXfs><dxfs><dxf>${PALE}</dxf></dxfs></styleSheet>`,
+    );
+    const ranges = Array.from({ length: 999 }, (_, i) => cf(`A1:Z${100000 + i}`, RULE)).join("");
+    zip.file(
+      "xl/worksheets/sheet1.xml",
+      `<worksheet><sheetData>${Array.from({ length: 400 }, (_, i) => row(i + 1)).join("")}</sheetData>${ranges}</worksheet>`,
+    );
+    const buf = await zip.generateAsync({ type: "nodebuffer" });
+    const start = Date.now();
+    const c = (await analyzeXlsx(buf)).contrast;
+    expect(c.unresolvedRuns + c.failing.length).toBeGreaterThan(0);
+    expect(Date.now() - start).toBeLessThan(15_000);
+  }, 30_000);
   it("a rule it cannot place, or too many of them, silences the sheet, not the check", async () => {
     expect((await book(cf("#REF!", RULE))).failing).toHaveLength(0);
     const many = Array.from({ length: 1001 }, (_, i) => `Z${i + 1}`).join(" ");
