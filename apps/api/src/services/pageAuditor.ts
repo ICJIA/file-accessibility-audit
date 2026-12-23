@@ -19,13 +19,14 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
-import puppeteer, { type Browser, type HTTPRequest } from "puppeteer";
+import puppeteer, { type LaunchOptions, type Browser, type HTTPRequest } from "puppeteer";
 import { auditTempDir } from "@file-audit/analyzer/tempDir";
 import { AxePuppeteer } from "@axe-core/puppeteer";
 import { resolvePublicIp, safeFetch, SafeFetchError } from "./safeFetch.js";
 import { isAllowedPort } from "./urlPolicy.js";
 import { shouldAllowPageRequest } from "./pageAuditGuard.js";
 import { buildChildSpawnEnv } from "./childSpawnEnv.js";
+import { programPaths, sandboxed, sandboxState } from "@file-audit/analyzer/sandbox";
 
 const BASE_ARGS = ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"];
 
@@ -38,10 +39,12 @@ const BASE_ARGS = ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-sh
  * Chromium re-resolved on its own and a rebinding or multi-record name could
  * steer the navigation elsewhere (2026-09-02).
  *
- * --no-sandbox remains: the production host runs Chromium under PM2 as a
- * non-root user without unprivileged user namespaces. The SSRF control for
- * this endpoint is the pin plus the per-request interceptor below, not the
- * sandbox; the sandbox question is an ops item (see docs).
+ * --no-sandbox remains: Chromium's own sandbox needs user namespaces, which
+ * Ubuntu 24.04 refuses to programs without an AppArmor profile for them. The
+ * browser as a whole is isolated instead, where the server is set up for it
+ * (launchCommand below; sandbox.ts): no database, no other site's files. It
+ * keeps the network, so the SSRF control for this endpoint is still the pin
+ * plus the per-request interceptor below.
  *
  * Only the DOCUMENT host can be pinned: the rule is a launch flag, and the
  * hosts a page will load sub-resources from are not known until it runs.
@@ -92,6 +95,26 @@ async function closeAndClean(browser: Browser): Promise<void> {
   removeProfileDir(browser);
 }
 
+/**
+ * How puppeteer is told to start Chromium: as usual, or, where programs are
+ * isolated, through the sandbox. There puppeteer's own arguments are written
+ * out here, because the sandbox's must come before the browser's name.
+ */
+export async function launchCommand(
+  args: string[],
+  userDataDir: string,
+): Promise<Pick<LaunchOptions, "args" | "executablePath" | "ignoreDefaultArgs">> {
+  if (sandboxState() !== "on") return { args };
+  const chrome = await puppeteer.executablePath();
+  const chromeArgs = await puppeteer.defaultArgs({ headless: true, args, userDataDir });
+  const command = sandboxed(chrome, chromeArgs, {
+    readOnly: programPaths(chrome),
+    readWrite: [userDataDir],
+    network: true,
+  });
+  return { executablePath: command.file, args: command.args, ignoreDefaultArgs: true };
+}
+
 async function launchPinnedBrowser(pin?: { host: string; ip: string }): Promise<Browser> {
   // env: the one child that loads hostile web content (and runs without
   // Chromium's sandbox) must not inherit the API's secrets — the privileged
@@ -110,7 +133,7 @@ async function launchPinnedBrowser(pin?: { host: string; ip: string }): Promise<
       // until the server was restarted: nothing reconciled browsers the way
       // repair workers are reconciled.
       pipe: true,
-      args: chromiumLaunchArgs(pin),
+      ...(await launchCommand(chromiumLaunchArgs(pin), userDataDir)),
       env: buildChildSpawnEnv(),
       userDataDir,
     });

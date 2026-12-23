@@ -31,6 +31,7 @@ import { fileURLToPath } from "node:url";
 import { DEPLOY, STATUS, VERAPDF } from "#config";
 import { GRADE_THRESHOLDS, formatBytes } from "@file-audit/shared";
 import { QPDF_BIN } from "./qpdfService.js";
+import { probeSandbox } from "@file-audit/analyzer/sandbox";
 import { defaultDataDir } from "./dataDir.js";
 import { sqliteUtcToIso } from "./sqliteTime.js";
 
@@ -207,6 +208,9 @@ export interface StatusPayload {
     qpdf: EngineResult;
     verapdf: EngineResult;
     chromium: EngineResult;
+    /** Whether the programs that open documents are isolated (sandbox.ts).
+     *  Left out where there is nothing to isolate them with. */
+    isolation?: EngineResult;
   };
   documents_audited: DocumentCounts;
   /** Distinct uploaded contents per window (see DistinctDocumentCounts):
@@ -363,6 +367,8 @@ export interface EngineProbes {
   qpdf(): Promise<EngineResult>;
   verapdf(): Promise<EngineResult>;
   chromium(): Promise<EngineResult>;
+  /** null: nothing to report (not Linux, or bubblewrap is not installed). */
+  isolation?(): Promise<EngineResult | null>;
 }
 
 export interface StatusDeps {
@@ -1029,6 +1035,15 @@ export const defaultProbes: EngineProbes = {
     await access(bin, constants.X_OK);
     return { ok: true };
   },
+
+  async isolation() {
+    // Not installed is a deployment choice, said to the operator at every
+    // deploy (rebuild.sh) and in the start-up log, not on a public page.
+    // Installed and not working is a fault, and somebody must hear of it.
+    const state = await probeSandbox();
+    if (state === "absent") return null;
+    return state === "on" ? { ok: true } : { ok: false, reason: "error" };
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -1040,6 +1055,7 @@ export interface EngineSnapshot {
   qpdf: EngineResult;
   verapdf: EngineResult;
   chromium: EngineResult;
+  isolation?: EngineResult;
 }
 
 /** Failure reasons that can clear WITHOUT a deploy: a probe starved by a busy
@@ -1060,8 +1076,10 @@ const TRANSIENT_PROBE_FAILURES: ReadonlySet<ProbeFailureReason> = new Set(["time
  * Exported for tests.
  */
 export function cacheTtlFor(snapshot: EngineSnapshot): number {
-  const transientlyFailing = [...CORE_ENGINES, ...OPTIONAL_ENGINES].some((name) => {
-    const engine = snapshot[name];
+  const transientlyFailing = [
+    ...[...CORE_ENGINES, ...OPTIONAL_ENGINES].map((name) => snapshot[name]),
+    ...(snapshot.isolation ? [snapshot.isolation] : []),
+  ].some((engine) => {
     return !engine.ok && engine.reason !== undefined && TRANSIENT_PROBE_FAILURES.has(engine.reason);
   });
   return transientlyFailing ? STATUS.ENGINE_PROBE_FAILURE_TTL_MS : STATUS.ENGINE_PROBE_TTL_MS;
@@ -1098,12 +1116,24 @@ const ENGINE_LABELS: Record<(typeof CORE_ENGINES | typeof OPTIONAL_ENGINES)[numb
 export async function collectEngines(probes: EngineProbes, nowMs: number): Promise<EngineSnapshot> {
   // Concurrent, and each independently guarded: one broken or hung engine
   // must not delay or fail the report on the others.
-  const [qpdf, verapdf, chromium] = await Promise.all([
+  let nothingToIsolateWith = !probes.isolation;
+  const [qpdf, verapdf, chromium, isolation] = await Promise.all([
     safeProbe("qpdf", () => probes.qpdf()),
     safeProbe("verapdf", () => probes.verapdf()),
     safeProbe("chromium", () => probes.chromium()),
+    safeProbe("isolation", async () => {
+      const result = (await probes.isolation?.()) ?? null;
+      if (result === null) nothingToIsolateWith = true;
+      return result ?? { ok: true };
+    }),
   ]);
-  return { checked_at: isoSeconds(nowMs), qpdf, verapdf, chromium };
+  return {
+    checked_at: isoSeconds(nowMs),
+    qpdf,
+    verapdf,
+    chromium,
+    ...(nothingToIsolateWith ? {} : { isolation }),
+  };
 }
 
 /**
@@ -1162,6 +1192,8 @@ export function degradedList(
   for (const name of [...CORE_ENGINES, ...OPTIONAL_ENGINES]) {
     if (!engines[name].ok) out.push(name);
   }
+  // Never a core failure: documents are still checked.
+  if (engines.isolation && !engines.isolation.ok) out.push("isolation");
   if (backupStatus === "stale") out.push("backup");
   // Like a stale backup: joins `degraded` (so the existing keyword alert
   // fires) but is never part of isCoreFailure, because the service can still
@@ -1382,6 +1414,16 @@ export function createStatusService(deps: StatusDeps) {
           state: engine ? (engine.ok ? "up" : "down") : "not yet checked",
         };
       }),
+      ...(cachedEngines?.isolation
+        ? [
+            {
+              id: "isolation",
+              label: "Isolation of document programs",
+              ok: cachedEngines.isolation.ok,
+              state: cachedEngines.isolation.ok ? "up" : "down",
+            },
+          ]
+        : []),
       {
         id: "backup",
         label: "Nightly backup",

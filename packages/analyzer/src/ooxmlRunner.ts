@@ -14,6 +14,7 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { buildChildSpawnEnv } from "./childSpawnEnv.js";
+import { sandboxed } from "./sandbox.js";
 import type { DocxMetadata } from "./docxService.js";
 import type { PptxMetadata } from "./pptxService.js";
 import type { XlsxMetadata } from "./xlsxService.js";
@@ -122,7 +123,9 @@ export function runOoxmlInWorker<T extends OoxmlType>(
   maxRssMb?: number,
 ): Promise<OoxmlRunResult<T>> {
   return new Promise((resolve, reject) => {
-    const child = spawn(
+    // It sees the checker's code and a private /tmp, and has no network
+    // (sandbox.ts). The document itself arrives over the message channel.
+    const command = sandboxed(
       process.execPath,
       [
         // A heap ceiling: a part that inflates to tens of megabytes can cost
@@ -132,21 +135,22 @@ export function runOoxmlInWorker<T extends OoxmlType>(
         TSX_SPECIFIER,
         WORKER_PATH,
       ],
-      {
-        // fd3 IPC channel with advanced (structured-clone) serialization so
-        // the Buffer moves efficiently and arrives as a Buffer (no base64).
-        // stdin ignored; stdout/stderr inherited so any child diagnostics
-        // surface in the parent's logs, matching the PDF worker.
-        stdio: ["ignore", "inherit", "inherit", "ipc"],
-        serialization: "advanced",
-        // Denylisted copy of the parent's env (see childSpawnEnv.ts): this
-        // child parses attacker-controlled document bytes, so it must not
-        // hold the API's secrets (JWT_SECRET, API_PRIVILEGED_TOKEN, SMTP
-        // creds, ...) while still getting everything it needs to boot under
-        // `node --import tsx` (PATH/HOME/NODE_*/TSX_*).
-        env: buildChildSpawnEnv(),
-      },
+      { engine: true },
     );
+    const child = spawn(command.file, command.args, {
+      // fd3 IPC channel with advanced (structured-clone) serialization so
+      // the Buffer moves efficiently and arrives as a Buffer (no base64).
+      // stdin ignored; stdout/stderr inherited so any child diagnostics
+      // surface in the parent's logs, matching the PDF worker.
+      stdio: ["ignore", "inherit", "inherit", "ipc"],
+      serialization: "advanced",
+      // Denylisted copy of the parent's env (see childSpawnEnv.ts): this
+      // child parses attacker-controlled document bytes, so it must not
+      // hold the API's secrets (JWT_SECRET, API_PRIVILEGED_TOKEN, SMTP
+      // creds, ...) while still getting everything it needs to boot under
+      // `node --import tsx` (PATH/HOME/NODE_*/TSX_*).
+      env: buildChildSpawnEnv(),
+    });
 
     let settled = false;
     // Set synchronously the instant the timeout fires — BEFORE the promise
@@ -253,7 +257,8 @@ export function runOoxmlInWorker<T extends OoxmlType>(
       // operating system's out-of-memory killer. All mean the document needed
       // more than the checker allows — the same answer a timeout gets (504),
       // not an internal error.
-      if (signal === "SIGKILL" || signal === "SIGABRT" || code === 134) {
+      // (137 and 134 are those two signals, reported by the sandbox or V8.)
+      if (signal === "SIGKILL" || signal === "SIGABRT" || code === 137 || code === 134) {
         reject(
           Object.assign(
             new Error(

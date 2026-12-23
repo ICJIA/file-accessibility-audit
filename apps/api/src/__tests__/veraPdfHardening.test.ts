@@ -50,6 +50,12 @@ const { writeFileSync, unlinkSync } = vi.hoisted(() => ({
 vi.mock("node:fs", () => ({ default: { writeFileSync, unlinkSync } }));
 // node:fs is replaced above, so the Java scratch folder (2026-12-04,
 // tempDir.ts; its own tests are javaTempDir.test.ts) is stood in for here.
+// Child processes are mocked, so nothing can be isolated here; sandbox.test.ts
+// runs a real program through it.
+vi.mock("@file-audit/analyzer/sandbox", () => ({
+  sandboxed: (file: string, args: string[]) => ({ file, args }),
+  programPaths: (bin: string) => [bin],
+}));
 vi.mock("@file-audit/analyzer/tempDir", () => ({
   auditTempDir: () => "/tmp/file-audit-tmp",
   auditTempDirPath: () => "/tmp/file-audit-tmp",

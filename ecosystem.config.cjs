@@ -31,6 +31,8 @@
 
 const toolEnv = {
   REMEDIATION_VERAPDF_PATH: process.env.REMEDIATION_VERAPDF_PATH || "",
+  // "off" stops isolating the programs that open documents (sandbox.ts).
+  ISOLATION: process.env.ISOLATION || "",
 };
 
 // Restart policy, shared by both apps.

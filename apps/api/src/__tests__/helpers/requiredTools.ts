@@ -15,7 +15,7 @@
  */
 import { describe, it } from "vitest";
 
-export type TestTool = "chromium" | "qpdf";
+export type TestTool = "chromium" | "qpdf" | "bwrap";
 
 /** The tools this environment has promised to have. */
 export function requiredTools(env: NodeJS.ProcessEnv = process.env): Set<string> {

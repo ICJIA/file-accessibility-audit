@@ -52,6 +52,9 @@ beforeAll(async () => {
   );
   chmodSync(fake, 0o755);
   process.env.FAKE_BOX = box;
+  // The stand-in writes its notes outside the document's own view of the
+  // machine, which isolation would refuse (sandbox.test.ts covers that).
+  process.env.ISOLATION = "off";
   process.env.TMP_DIR = join(box, "tmp");
   mkdirSync(process.env.TMP_DIR);
   process.env.REMEDIATION_VERAPDF_PATH = fake;

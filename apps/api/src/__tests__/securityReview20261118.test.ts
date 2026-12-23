@@ -9,6 +9,10 @@
 import { describe, it, expect, vi } from "vitest";
 
 const { launchOpts } = vi.hoisted(() => ({ launchOpts: [] as Array<Record<string, unknown>> }));
+// The browser here is a stub: there is nothing to isolate.
+vi.hoisted(() => {
+  process.env.ISOLATION = "off";
+});
 vi.mock("puppeteer", () => ({
   default: {
     launch: async (opts: Record<string, unknown>) => {

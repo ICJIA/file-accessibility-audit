@@ -804,6 +804,20 @@ const ENGINES_HEALTHY = {
 };
 
 describe("renderEngines — per-engine health card", () => {
+  it("shows isolation only when the API reports it, and as a fault when it does not work", () => {
+    const engines = { qpdf: { ok: true }, verapdf: { ok: true }, chromium: { ok: true } };
+    expect(renderEngines({ engines })).not.toContain("Isolation");
+    expect(renderEngines({ engines: { ...engines, isolation: { ok: true } } })).toContain(
+      "all 4 ok",
+    );
+    const broken = renderEngines({
+      engines: { ...engines, isolation: { ok: false, reason: "error" } },
+    });
+    expect(broken).toContain("Isolation unavailable");
+    // One part beside the service, not an outage.
+    expect(broken).not.toContain("audits cannot run");
+  });
+
   it("renders nothing, and the assembled page carries no card, for a payload that predates engines", () => {
     const { engines: _engines, ...payloadWithoutEngines } = PAYLOAD;
     expect(renderEngines(payloadWithoutEngines)).toBe("");

@@ -494,6 +494,31 @@ if command -v qpdf &> /dev/null; then
   fi
 fi
 
+# Isolation of the programs that open documents (packages/analyzer/src/
+# sandbox.ts). Optional: without it documents are checked as before. Ubuntu
+# 24.04 refuses bubblewrap until its AppArmor profile is loaded.
+ISOLATION_LINE=""
+if [ "$(uname -s)" = "Linux" ]; then
+  if [ ! -x /usr/bin/bwrap ]; then
+    ISOLATION_LINE="not set up (bubblewrap is not installed)"
+  elif /usr/bin/bwrap --ro-bind / / --unshare-user --unshare-pid --unshare-net true 2>/dev/null; then
+    ISOLATION_LINE="working ($(/usr/bin/bwrap --version 2>/dev/null))"
+  else
+    ISOLATION_LINE="NOT WORKING (bubblewrap is installed but the system refuses it)"
+  fi
+  case "$ISOLATION_LINE" in
+    working*) ;;
+    *)
+      echo "NOTE: the programs that open documents are not isolated: $ISOLATION_LINE."
+      echo "  One-time setup, no restart needed (docs/runbook.md § 2.3):"
+      echo "    sudo apt-get install -y bubblewrap apparmor-profiles"
+      echo "    sudo install -m 644 /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/"
+      echo "    sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict"
+      echo ""
+      ;;
+  esac
+fi
+
 # veraPDF for PDF/UA-1 conformance reporting (optional but recommended
 # for the PDF/UA check on PDF reports).
 # Auto-detects at common install locations if REMEDIATION_VERAPDF_PATH
@@ -595,6 +620,9 @@ if [ "$_check_only" -eq 1 ]; then
     echo "  veraPDF   $REMEDIATION_VERAPDF_PATH (${VERAPDF_VERSION:-?})"
   else
     echo "  veraPDF   not found — PDF/UA machine checks will report \"Did not run\""
+  fi
+  if [ -n "$ISOLATION_LINE" ]; then
+    echo "  isolation $ISOLATION_LINE"
   fi
   if command -v curl &> /dev/null; then
     echo "  curl      present"

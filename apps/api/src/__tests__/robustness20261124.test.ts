@@ -24,6 +24,8 @@ const { root, veraScript, pidFile, analysis } = vi.hoisted(() => {
   process.env.DB_PATH = `${root}/test.db`;
   process.env.ACTIVITY_LOG_DIR = `${root}/logs`;
   process.env.TMP_DIR = `${root}/tmp`;
+  // The stand-in for veraPDF writes its pid where isolation would not let it.
+  process.env.ISOLATION = "off";
   return {
     root,
     veraScript: `${root}/fake-verapdf.sh`,

@@ -1,7 +1,7 @@
 /**
  * A tool-gated test block that is skipped where the tool is REQUIRED must
  * turn the run red (helpers/requiredTools.ts). CI sets
- * REQUIRE_TEST_TOOLS=chromium,qpdf on its test step.
+ * REQUIRE_TEST_TOOLS=chromium,qpdf,bwrap on its test step.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -44,18 +44,19 @@ describe("toolVerdict", () => {
 describe("the wiring", () => {
   const root = resolve(__dirname, "../../../..");
 
-  it("CI requires both tools on the step that runs the tests", () => {
+  it("CI requires every tool on the step that runs the tests", () => {
     const ci = readFileSync(resolve(root, ".github/workflows/ci.yml"), "utf8");
     const testStep =
       /- name: Test\n(?:\s+#.*\n)*\s+env:\n\s+REQUIRE_TEST_TOOLS: (\S+)\n\s+run: pnpm test\n/.exec(
         ci,
       );
     expect(testStep, "the Test step sets REQUIRE_TEST_TOOLS and runs pnpm test").not.toBeNull();
-    expect(testStep![1]!.split(",").sort()).toEqual(["chromium", "qpdf"]);
-    // And both are installed before that step runs.
+    expect(testStep![1]!.split(",").sort()).toEqual(["bwrap", "chromium", "qpdf"]);
+    // And all are installed before that step runs.
     const before = ci.slice(0, testStep!.index);
     expect(before).toMatch(/apt-get install -y -q qpdf/);
     expect(before).toMatch(/puppeteer browsers install chrome/);
+    expect(before).toMatch(/run: sudo bash scripts\/setup-isolation\.sh/);
   });
 
   it("every tool-gated block in the API tests goes through skipUnlessAvailable", () => {
@@ -82,7 +83,7 @@ describe("the wiring", () => {
     expect(hits.length).toBeGreaterThan(0);
     for (const line of hits) {
       expect(line, "a skipIf that is not routed through skipUnlessAvailable").toMatch(
-        /skipIf\(skipUnlessAvailable\("(chromium|qpdf)", \w+\)\)/,
+        /skipIf\(skipUnlessAvailable\("(chromium|qpdf|bwrap)", \w+\)\)/,
       );
     }
   });

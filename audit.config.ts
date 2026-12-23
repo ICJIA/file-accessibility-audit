@@ -3985,6 +3985,37 @@ export const ANALYZE_JOB = {
 } as const;
 
 // ---------------------------------------------------------------------------
+// Isolating the programs that open documents
+// ---------------------------------------------------------------------------
+export const ISOLATION = {
+  /**
+   * Start every program that opens a document, or a web page, in a view of
+   * the machine that holds only what it needs: no database, no backups, no
+   * other site's files and, except for the web-page audit, no network
+   * (packages/analyzer/src/sandbox.ts). Needs Linux with bubblewrap set up
+   * (docs/runbook.md § 2.3); elsewhere programs run as they are and /status
+   * says so.
+   *
+   * Reads from env: ISOLATION. `off` switches it off without a release, for
+   * the day it is the thing that breaks audits.
+   *
+   * SAFE TO CHANGE: Yes, but leave it on. Without it, a flaw in a PDF or
+   * Office reader could be used to read everything the service's account can.
+   */
+  ENABLED: process.env.ISOLATION !== "off",
+
+  /**
+   * Size limit of the private, in-memory /tmp of one run, in megabytes. It
+   * holds the copy of the PDF qpdf reads (up to ANALYSIS.MAX_FILE_SIZE_MB)
+   * and, for a few files, an unpacked copy of it (up to 256 MB).
+   *
+   * SAFE TO CHANGE: Yes, not below the sum of those two. It is memory: at
+   * most ANALYSIS.MAX_CONCURRENT_ANALYSES of them exist at once.
+   */
+  TMP_MB: 320,
+} as const;
+
+// ---------------------------------------------------------------------------
 // The PDF/UA check (veraPDF)
 // ---------------------------------------------------------------------------
 export const VERAPDF = {

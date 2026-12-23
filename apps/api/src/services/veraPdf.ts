@@ -19,6 +19,7 @@ import {
   makeJavaTempDir,
   removeJavaTempDir,
 } from "@file-audit/analyzer/tempDir";
+import { programPaths, sandboxed } from "@file-audit/analyzer/sandbox";
 
 export interface VeraPdfRuleFailure {
   ruleId: string;
@@ -98,11 +99,26 @@ export async function runVeraPdf(
       env.JAVA_TOOL_OPTIONS = `${env.JAVA_TOOL_OPTIONS ?? ""} ${heapFlag}`.trim();
     }
     env.JAVA_TOOL_OPTIONS = javaOptionsWithTmpdir(env.JAVA_TOOL_OPTIONS, javaTmp);
-    const result = await execFileKillingGroup(
+    // It sees itself, Java, this one document and its scratch folder, and has
+    // no network (sandbox.ts).
+    const command = sandboxed(
       bin,
       profileFile
         ? ["--profile", profileFile.path, "--format", "json", pdfPath]
         : ["--flavour", flavour, "--format", "json", pdfPath],
+      {
+        readOnly: [
+          ...programPaths(bin),
+          ...(env.JAVA_HOME ? [env.JAVA_HOME] : []),
+          ...(profileFile ? [profileFile.path] : []),
+          pdfPath,
+        ],
+        readWrite: [javaTmp],
+      },
+    );
+    const result = await execFileKillingGroup(
+      command.file,
+      command.args,
       // Bound the veraPDF JVM so a pathological tagged PDF can't hang the
       // audit. A timeout surfaces as a rejection handled by
       // the catch below (treated as "could not validate"), never blocking.

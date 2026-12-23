@@ -15,6 +15,7 @@ import db from "./db/sqlite.js";
 import { compactOnce } from "./db/secureDelete.js";
 import { ACTIVITY_EXPORT, ANALYSIS, DEPLOY, REQUEST_BODY, SHUTDOWN } from "#config";
 import { resolveBindHost } from "./bindHost.js";
+import { sandboxState } from "@file-audit/analyzer/sandbox";
 import { selfTest, service as statusService } from "./routes/status.js";
 import { installErrorLogTee } from "./services/errorLog.js";
 import { activityLogDir } from "./services/dataDir.js";
@@ -41,6 +42,17 @@ const legacyJavaFiles = purgeLegacyJavaLeftoversAtBoot();
 if (legacyJavaFiles > 0) {
   console.log(
     `[API] Deleted ${legacyJavaFiles} file(s) an earlier version's Java tools left in the shared temp directory`,
+  );
+}
+
+// Are the programs that open documents isolated? Asked once here, so the
+// answer is in the log of every start (packages/analyzer/src/sandbox.ts).
+const isolation = sandboxState();
+if (process.platform === "linux") {
+  console.log(
+    isolation === "on"
+      ? "[isolation] On: programs that open documents are isolated"
+      : `[isolation] ${isolation === "absent" ? "Not set up" : "NOT WORKING"}: documents are checked without it (docs/runbook.md § 2.3)`,
   );
 }
 

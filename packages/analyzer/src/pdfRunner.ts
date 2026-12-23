@@ -23,6 +23,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { buildChildSpawnEnv } from "./childSpawnEnv.js";
 import { resolveTsxSpecifier } from "./ooxmlRunner.js";
+import { sandboxed } from "./sandbox.js";
 import type {
   PdfWorkerMessage,
   PdfWorkerRequest,
@@ -80,20 +81,23 @@ export function runPdfInWorker(
   onPage?: PdfjsProgress,
 ): Promise<PdfWorkerSuccess> {
   return new Promise((resolve, reject) => {
-    const child = spawn(
+    // It sees the checker's code and a private /tmp, and has no network
+    // (sandbox.ts). The document itself arrives over the message channel.
+    const command = sandboxed(
       process.execPath,
       [`--max-old-space-size=${limits.maxOldSpaceMb}`, "--import", TSX_SPECIFIER, WORKER_PATH],
-      {
-        stdio: ["ignore", "inherit", "inherit", "ipc"],
-        serialization: "advanced",
-        // Its own process group, so one signal reaches it and its qpdf.
-        detached: true,
-        // Denylisted copy of the parent's env (childSpawnEnv.ts): this child
-        // parses attacker-controlled bytes and must not hold the API's
-        // secrets.
-        env: buildChildSpawnEnv(),
-      },
+      { engine: true },
     );
+    const child = spawn(command.file, command.args, {
+      stdio: ["ignore", "inherit", "inherit", "ipc"],
+      serialization: "advanced",
+      // Its own process group, so one signal reaches it and its qpdf.
+      detached: true,
+      // Denylisted copy of the parent's env (childSpawnEnv.ts): this child
+      // parses attacker-controlled bytes and must not hold the API's
+      // secrets.
+      env: buildChildSpawnEnv(),
+    });
 
     if (typeof child.pid === "number") onSpawn?.(child.pid);
 
@@ -204,7 +208,8 @@ export function runPdfInWorker(
         reject(timeoutError());
         return;
       }
-      if (signal === "SIGKILL") {
+      // 137: the same signal, reported by the sandbox the child ran in.
+      if (signal === "SIGKILL" || code === 137) {
         // Not our kill: the child's watchdog (memory, or its absolute
         // deadline) or the operating system's out-of-memory killer.
         const err = new Error(

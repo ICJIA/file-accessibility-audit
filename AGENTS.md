@@ -188,10 +188,10 @@ via `useRuntimeConfig().public.<name>`.
 - **Category weights and rate tiers are written out twice on purpose**
   (`categoryWeights.test.ts`, `rateTiers.test.ts`). Changing one is a decision:
   update the literal in the test in the same commit.
-- **A test that needs Chromium or qpdf** gates itself with
+- **A test that needs Chromium, qpdf or bubblewrap** gates itself with
   `describe.skipIf(skipUnlessAvailable("chromium", available))` from
   `__tests__/helpers/requiredTools.ts`. CI sets
-  `REQUIRE_TEST_TOOLS=chromium,qpdf`, which turns such a skip into a failure.
+  `REQUIRE_TEST_TOOLS=chromium,qpdf,bwrap`, which turns such a skip into a failure.
 - **Do not test a copy.** A helper that a test needs is exported from the
   product file and imported; a route is exercised over HTTP
   (`urlRoutesReal.test.ts` is the pattern). A test that calls
@@ -415,6 +415,13 @@ pages (link with a plain `<a href>`, never `<NuxtLink>`).
   process boundary, so mock-driven tests call `analyzePdfInProcess` (from
   `@file-audit/analyzer/pdfWorker`), not `analyzePDF`; and a test that
   replaces `child_process.spawn` must pass the `pdfWorker.ts` spawn through.
+- **A program that opens a document is started through `sandboxed()`**
+  (`packages/analyzer/src/sandbox.ts`, v1.209.0): on a Linux machine with
+  bubblewrap it sees only the paths you name, and no network. A new spawn on
+  document bytes must use it too, and must name every file it needs, or it
+  works on a Mac and fails in CI and production. A test whose fake program
+  writes notes to disk sets `ISOLATION=off` before the config loads. Never bind
+  `apps/`, `/etc` or a home folder. Setup: `docs/runbook.md` § 2.3.
 - **The analysis line knows the caller (v1.192.0).** `acquireSemaphore` /
   `analyzeDocument` / `analyzePDF` take a `caller` (`slotCaller(req)` in
   `middleware/rateLimiter.ts`): one running analysis and six waiting per

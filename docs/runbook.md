@@ -179,6 +179,43 @@ To see what is missing: run `ldd` on the downloaded `chrome` binary and look
 for "not found". The service starts Chromium with `--no-sandbox`
 (`apps/api/src/services/pageAuditor.ts` explains why and what replaces it).
 
+### 2.3 Isolation of the programs that open documents
+
+Since v1.209.0 the PDF worker, qpdf, the Office worker, veraPDF and the page
+audit's Chrome each run in a closed-off view of the server: only the document
+and their own program files, a private `/tmp` in memory and, except for Chrome,
+no network. The database, reports, backups, `/etc/environment` and the other
+sites under `/home/forge` do not exist in there. The code is
+`packages/analyzer/src/sandbox.ts`; the tool is bubblewrap (`bwrap`).
+
+One-time setup, from the checkout, safe to run again, no restart needed:
+
+```bash
+sudo bash scripts/setup-isolation.sh
+```
+
+Ubuntu 24.04 refuses bubblewrap until an AppArmor profile is loaded for it. The
+script loads Ubuntu's own, and leaves the restriction on for everything else.
+**Do not install the `apparmor-profiles` package to get it:** that also brings
+profiles for php-fpm, dnsmasq and Samba, which other sites here may use.
+
+| What you see | Meaning |
+| --- | --- |
+| `/status` lists **Isolation** as ok; the API log says `[isolation] On` | It works |
+| No Isolation line on `/status`; `rebuild.sh` prints a NOTE | Not set up. Documents are checked without it, as before v1.209.0 |
+| `/status` is `degraded` and names `isolation` | bubblewrap is there and does not work. Run the script again; its message says why |
+
+A running API that has used isolation keeps using it: if it stops working,
+checks fail instead of running unprotected. To get audits going again while
+the cause is looked for:
+
+```bash
+ISOLATION=off pm2 restart ecosystem.config.cjs --only file-audit-api --update-env
+```
+
+That lasts until the next `rebuild.sh`. The next restart without it switches
+isolation back on.
+
 ## 3. Environment variables
 
 PM2 only sees variables that are in the environment when the processes are
@@ -209,6 +246,7 @@ restarts with `--update-env`.
 | `BACKUP_DIR` | No | Where snapshots go, and where `/status` looks for the last one. Default: `backups/` beside the checkout. If set, set it for **both** the Scheduler job and the API |
 | `ACTIVITY_LOG_DIR` | No | Where the daily activity and error files go. Default: `logs/` in the checkout |
 | `TMP_DIR` | No | Where a PDF's short-lived temporary copy is written. Default: a directory of the app's own under the system temp directory |
+| `ISOLATION` | No | `off` stops isolating the programs that open documents (§ 2.3). For emergencies |
 | `VERAPDF_WCAG_ENABLED` | No | `false` turns off the veraPDF WCAG second opinion |
 | `DOCX_ENABLED`, `PPTX_ENABLED`, `XLSX_ENABLED` | No | `false` turns a format off |
 | `WCAG_VERSION` | No | `2.2` displays WCAG 2.2 instead of 2.1 |

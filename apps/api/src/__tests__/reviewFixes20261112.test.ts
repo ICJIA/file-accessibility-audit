@@ -38,6 +38,10 @@ const { order, fakePage, fakeBrowser, launch } = vi.hoisted(() => {
   };
   return { order, fakePage, fakeBrowser, launch };
 });
+// The browser here is a stub: there is nothing to isolate.
+vi.hoisted(() => {
+  process.env.ISOLATION = "off";
+});
 vi.mock("puppeteer", () => ({ default: { launch } }));
 vi.mock("@axe-core/puppeteer", () => ({
   AxePuppeteer: class {

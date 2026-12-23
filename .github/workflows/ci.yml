@@ -136,10 +136,15 @@ jobs:
       - *node
       - *install
 
-      # Written out, not reused: requiredTools.test.ts checks that both tools
+      # Written out, not reused: requiredTools.test.ts checks that the tools
       # are installed before the Test step.
       - name: Install qpdf
         run: sudo apt-get update -q && sudo apt-get install -y -q qpdf && qpdf --version
+
+      # The same script the server is set up with, so CI proves the script too.
+      # From here on every document the API tests read is read in isolation.
+      - name: Set up isolation (bubblewrap)
+        run: sudo bash scripts/setup-isolation.sh
 
       # The page-audit tests drive a real Chromium (the build puppeteer
       # downloads). `pnpm install` fetches it as a side effect, which a cached
@@ -155,14 +160,14 @@ jobs:
 
       # Runs all three suites (api, web, cli) via scripts/test.ts.
       #
-      # REQUIRE_TEST_TOOLS (2026-12-04): the tests that need Chromium or qpdf
-      # skip themselves on a machine without the tool. Here both are installed
+      # REQUIRE_TEST_TOOLS (2026-12-04): the tests that need Chromium, qpdf
+      # or bubblewrap skip themselves on a machine without it. Here all are installed
       # above, so a skip means this runner lost one — and the variable turns
       # that skip into a failure instead of a green run with fewer tests
       # (apps/api/src/__tests__/helpers/requiredTools.ts).
       - name: Test
         env:
-          REQUIRE_TEST_TOOLS: chromium,qpdf
+          REQUIRE_TEST_TOOLS: chromium,qpdf,bwrap
         run: pnpm test
 
   # The adversarial trap battery: synthetic documents with designed

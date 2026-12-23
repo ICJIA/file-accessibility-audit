@@ -791,10 +791,17 @@ const ENGINE_INFO: Record<
       "The open-source browser engine behind Google Chrome and Microsoft Edge, running here with no visible window. It has one job: when a web page is audited by URL, the page must genuinely load and run its scripts before it can be checked, because a modern page's real content often does not exist until the browser builds it. Chromium loads the page exactly as a visitor's browser would, and the accessibility rules are then checked against what a real user would actually receive rather than against the raw source. It is never involved in auditing an uploaded document — a PDF, Word, PowerPoint or Excel file is read directly and never opened in a browser.",
     impactHtml: "<strong>page (URL) audits are unavailable</strong> — file uploads continue",
   },
+  isolation: {
+    label: "Isolation",
+    role: "Protection — keeps the programs that open documents apart from everything else",
+    whatHtml:
+      "A document comes from outside, so a file could be built to misuse the program that opens it. Each check therefore starts its programs in a closed-off view of the server, made for that one document and gone when the check ends. In there they can see the document and their own program files, and nothing else: no database, no saved reports, no backups, no other website. The programs that read uploaded documents have no network connection either. It uses bubblewrap, the open-source tool that Linux desktops use to contain downloaded applications.",
+    impactHtml: "<strong>needs the maintainers&rsquo; attention</strong>",
+  },
 };
 
 /** Rendering order — core engine first. */
-const ENGINE_ORDER = ["qpdf", "verapdf", "chromium"] as const;
+const ENGINE_ORDER = ["qpdf", "verapdf", "chromium", "isolation"] as const;
 
 /** Names that make a response the OUTAGE case rather than a mere
  *  degradation — mirrors isCoreFailure in apps/api/src/services/status.ts,
