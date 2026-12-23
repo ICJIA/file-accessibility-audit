@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.206.0",
+    meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: the page that matches a report to its file, the batch download, the offer to compare a renamed file, and updated build tools.",
+    body: [
+      {
+        kind: "p",
+        html: "No new security findings. Five known weaknesses in tools used only to build and test this site were closed by updating them. The new matching page reads the document and the report in your own browser and sends neither to us. It shows which file a report is about; it does not prove that the report was not edited afterwards. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.205.0",
     meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: the file fingerprint in reports, exports and shared links, and the before-and-after comparison.",
     body: [

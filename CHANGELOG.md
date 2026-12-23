@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.206.0] - 2026-12-23
+
+### Added
+
+- **Match a report to its file, and download a whole batch.** **Match a report to its file.** A new page, `/match-report`, takes a document and its downloaded Text, HTML, Markdown or JSON report and says "Same file" or "Different file" from the fingerprint in the report. Both are read in the browser; nothing is sent. **All reports of a batch** download as one ZIP file, in HTML or Text, with the summary. **A fixed file saved under a new name** can be compared: the new report offers the one made just before it. **Fix steps** for Word, PowerPoint and Excel now give the Mac way beside the Windows one. **Data policy v1.39** opens with a short summary. The About and Security pages and the two feedback forms no longer tell search engines that they are copies of the home page. No score moves.
+
+### Notes
+
+- Tests 7,002 across 405 files (API 3,899 · Web 2,899 · CLI 204).
+
 ## [1.205.0] - 2026-12-23
 
 ### Added
