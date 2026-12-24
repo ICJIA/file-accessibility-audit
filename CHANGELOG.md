@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.209.2] - 2026-12-24
+
+### Fixed
+
+- **The upload box no longer covers What's New.** **Home page.** After a wrong file was dropped, the upload box covered the top of the What's New box, by 34 to 50 pixels; with several files chosen, by about 300. The box was always as tall as its column, so anything shown above it pushed it down. It now takes the height that is left, and the page grows when there is none. What's New also sits 20 pixels lower. Measured in a browser at four widths. No score changes.
+
+### Notes
+
+- Tests 6,758 across 381 files (API 3,796 · Web 2,758 · CLI 204).
+
 ## [1.209.1] - 2026-12-24
 
 ### Changed

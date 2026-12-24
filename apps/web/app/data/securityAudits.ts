@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.209.2",
+    meta: "Reviewed <strong>2026-12-24</strong> &middot; scope: the layout of the home page's upload box.",
+    body: [
+      {
+        kind: "p",
+        html: "No new attack surface: page layout only. Which files the upload box accepts, and what it does with them, is unchanged. No route, input, storage or scoring changed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.209.1",
     meta: "Reviewed <strong>2026-12-24</strong> &middot; scope: the report's download and link box, and the isolation setup script.",
     body: [
