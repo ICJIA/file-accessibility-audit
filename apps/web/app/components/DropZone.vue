@@ -1,5 +1,8 @@
 <template>
-  <div>
+  <!-- A column: the box takes the height the messages above it leave. With
+       height 100% it was pushed out over the announcement below by exactly
+       the height of an error message or file list (owner, 2026-12-24). -->
+  <div class="flex flex-col">
     <!-- Validation error (shown even without staged files) -->
     <!-- role="alert": the message appears in response to a drop or a file
          choice, with no page change — without it a screen-reader user is
@@ -129,7 +132,7 @@
     <button
       type="button"
       data-testid="dropzone"
-      class="flex flex-col justify-end w-full h-full min-h-[22rem] border-4 border-dashed transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)]"
+      class="flex flex-col justify-end w-full grow shrink-0 min-h-[22rem] border-4 border-dashed transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)]"
       :class="
         dragging
           ? 'border-green-400 bg-green-400/5 scale-[1.01]'

@@ -743,7 +743,7 @@
     <div v-else>
       <!-- Plakat hero: the brand block carries the headline and what the tool
            does; the upload box and the by-link form sit beside it. -->
-      <section class="grid lg:grid-cols-12 gap-y-6 lg:gap-x-8 mb-6">
+      <section class="grid lg:grid-cols-12 gap-y-6 lg:gap-x-8 mb-11">
         <div
           class="pk-block lg:col-span-7 flex flex-col justify-between gap-10 p-6 sm:p-10 lg:min-h-[36rem]"
         >
