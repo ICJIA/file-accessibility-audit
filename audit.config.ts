@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "html-preferred-copy-link-2026-12-24",
+    badge: "Improved",
+    summary:
+      "The box beside your grade can now copy a link to your report in one press. It also names the preferred download: HTML.",
+    text: "The box beside your grade can now copy a link to your report in one press. It also names the preferred download: HTML. Any format still works. The link used to be further down the page, where it was easy to miss. Pressing the button saves the report, and anyone with the link can read it for a year; nothing is saved until you press it. Scores do not change.",
+    linkText: "What we keep, and for how long",
+    linkTo: "/data-retention",
+    linkExternal: false,
+    date: "December 24, 2026",
+  },
+  {
     id: "hidden-pages-2026-12-23",
     badge: "Scoring",
     summary:

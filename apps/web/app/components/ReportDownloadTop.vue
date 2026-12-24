@@ -13,8 +13,8 @@
     <p class="text-lg font-bold text-[var(--text-heading)]">Download your report</p>
     <p class="mt-1 mb-3 text-sm text-[var(--text-secondary)] leading-relaxed">
       Keep it with your file: you may be asked for both when you submit the file to be published on
-      the web. Text or HTML is suggested; any format works. The report is for this exact file: if
-      you change the file, check it again and download a new report.
+      the web. <strong>HTML is the preferred format</strong>; any format works. The report is for
+      this exact file: if you change the file, check it again and download a new report.
     </p>
     <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
       <ReportDownloadBar :result="result" variant="suggested" />
@@ -23,6 +23,10 @@
         class="text-sm font-semibold underline text-[var(--link)] hover:text-[var(--link-hover)]"
         >Other formats</a
       >
+    </div>
+    <!-- The host's one-press link (ReportCopyLink), on pages that can make one. -->
+    <div v-if="$slots.link" class="mt-4 pt-4 border-t border-[var(--border)]">
+      <slot name="link" />
     </div>
   </section>
 </template>

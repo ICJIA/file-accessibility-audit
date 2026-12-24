@@ -32,6 +32,17 @@
         }}</span>
       </template>
     </p>
+    <!-- The link itself, as in the Share block at the foot of the page. -->
+    <input
+      v-if="url"
+      type="text"
+      readonly
+      aria-label="Link to this report"
+      data-testid="copy-link-url"
+      :value="url"
+      class="w-full min-w-0 bg-[var(--surface-body)] border border-[var(--border-input)] px-3 py-2 text-sm text-[var(--text-secondary)] font-mono"
+      @focus="($event.target as HTMLInputElement).select()"
+    />
   </div>
 </template>
 

@@ -226,15 +226,6 @@
                plan could not find the control that shows it. -->
           <div v-if="viewMode !== 'visual'" class="mb-6">
             <ReportViewToggle :model-value="viewMode" @update:model-value="switchView" />
-            <ReportCopyLink
-              class="mt-4"
-              :url="shareStartedAtTop ? shareUrl : null"
-              :sharing="sharing"
-              :copied="shareAutoCopied"
-              :error="shareStartedAtTop ? shareError : null"
-              :expiry-days="shareExpiryDays"
-              @copy="copyLinkAtTop"
-            />
           </div>
 
           <!-- VISUAL VIEW -->
@@ -258,7 +249,20 @@
                 class="mb-6"
               />
             </template>
-            <template #download><ReportDownloadTop :result="result" /></template>
+            <template #download>
+              <ReportDownloadTop :result="result">
+                <template #link>
+                  <ReportCopyLink
+                    :url="shareStartedAtTop ? shareUrl : null"
+                    :sharing="sharing"
+                    :copied="shareAutoCopied"
+                    :error="shareStartedAtTop ? shareError : null"
+                    :expiry-days="shareExpiryDays"
+                    @copy="copyLinkAtTop"
+                  />
+                </template>
+              </ReportDownloadTop>
+            </template>
             <!-- The view switch, in the hero (Start over is above the
                  report). data-export-exclude:
                  controls have no place in a downloaded report. -->
@@ -270,16 +274,6 @@
                   @update:model-value="switchView"
                 />
               </div>
-              <!-- Beside the group, not in it: a full-width row inside it would push
-                   the group off the "See the fixes" line. -->
-              <ReportCopyLink
-                :url="shareStartedAtTop ? shareUrl : null"
-                :sharing="sharing"
-                :copied="shareAutoCopied"
-                :error="shareStartedAtTop ? shareError : null"
-                :expiry-days="shareExpiryDays"
-                @copy="copyLinkAtTop"
-              />
             </template>
             <!-- Before and after, as a block beside the standards block. When
                  this upload re-checks a file the comparison is the news, and
@@ -339,7 +333,18 @@
                 :link-manual-review="true"
               />
             </div>
-            <ReportDownloadTop :result="result" class="mb-8" />
+            <ReportDownloadTop :result="result" class="mb-8">
+              <template #link>
+                <ReportCopyLink
+                  :url="shareStartedAtTop ? shareUrl : null"
+                  :sharing="sharing"
+                  :copied="shareAutoCopied"
+                  :error="shareStartedAtTop ? shareError : null"
+                  :expiry-days="shareExpiryDays"
+                  @copy="copyLinkAtTop"
+                />
+              </template>
+            </ReportDownloadTop>
 
             <!-- BLOCKING information first. The PDF/UA panel below can show a
              green "Pass" on a document that still has Critical WCAG failures

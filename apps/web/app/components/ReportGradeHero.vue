@@ -24,10 +24,15 @@
         <span>Grade</span>
         <span v-if="wcagVersion">WCAG {{ wcagVersion }} A/AA</span>
       </p>
-      <span
-        class="block text-[clamp(12rem,42vw,17rem)] @5xl:text-[22rem] leading-[0.76] font-black tracking-tight -ml-[0.04em]"
-        >{{ grade }}</span
-      >
+      <!-- Centred, and a little above the middle: the free space is shared
+           2 to 3, so it holds however tall the column beside it is. -->
+      <div class="grow grid grid-rows-[2fr_auto_3fr] text-center">
+        <span
+          data-testid="grade-letter"
+          class="row-start-2 block text-[clamp(12rem,42vw,17rem)] @5xl:text-[22rem] leading-[0.76] font-black tracking-normal"
+          >{{ grade }}</span
+        >
+      </div>
       <p class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <span class="text-3xl sm:text-4xl font-black tracking-tight"
           >{{ overallScore }}<span class="text-xl sm:text-2xl font-bold">/100</span></span

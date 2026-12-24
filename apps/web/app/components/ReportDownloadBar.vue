@@ -14,7 +14,8 @@
         v-for="btn in buttons"
         :key="btn.format"
         type="button"
-        class="pk-btn pk-btn-brand"
+        class="pk-btn"
+        :class="btn.format === 'html' ? 'pk-btn-brand' : ''"
         :aria-label="btn.ariaLabel"
         :data-export="btn.format"
         @click="btn.handler"
@@ -239,7 +240,10 @@ const compactButtons = computed<DownloadButtonDef[]>(() => [
 const shown = computed(() => {
   if (props.variant === "compact") return compactButtons.value;
   if (props.variant === "suggested")
-    return cardButtons.value.filter((b) => b.format === "text" || b.format === "html");
+    // HTML first: it is the preferred format (owner, 2026-12-24).
+    return (["html", "text"] as const).flatMap((f) =>
+      cardButtons.value.filter((b) => b.format === f),
+    );
   return cardButtons.value;
 });
 const buttons = computed(() =>

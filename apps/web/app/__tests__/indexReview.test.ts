@@ -8,6 +8,7 @@ import { useReportView } from "../composables/useReportView";
 import IndexPage from "../pages/index.vue";
 import DropZone from "../components/DropZone.vue";
 import ReportCopyLink from "../components/ReportCopyLink.vue";
+import ReportDownloadTop from "../components/ReportDownloadTop.vue";
 import BatchProgress from "../components/BatchProgress.vue";
 import BatchFileSwitcher from "../components/BatchFileSwitcher.vue";
 
@@ -39,11 +40,12 @@ function mountIndex(resetSignal = ref(0)) {
     attachTo: document.body,
     global: {
       provide: { resetSignal },
-      components: { DropZone, UButton, BatchProgress, ReportCopyLink },
+      components: { DropZone, UButton, BatchProgress, ReportCopyLink, ReportDownloadTop },
       stubs: {
         UButton: false,
         BatchProgress: false,
         ReportCopyLink: false,
+        ReportDownloadTop: false,
         ProcessingOverlay: true,
         AnnouncementBanner: true,
         SourceDocumentNotice: true,
@@ -652,6 +654,8 @@ describe("index.vue — the copy-link button near the top", () => {
     await press(wrapper);
     expect(written).toEqual([expect.stringContaining("/report/rid-top")]);
     expect(status(wrapper).text()).toContain("Link copied.");
+    const field = wrapper.get('[data-testid="copy-link-url"]').element as HTMLInputElement;
+    expect(field.value).toBe(written[0]);
     // Focus stays on the button, and only this control announces.
     expect(document.activeElement).toBe(button(wrapper, "Copy link to this report").element);
     expect(wrapper.get('[data-testid="share-copy-status"]').attributes("role")).toBeUndefined();

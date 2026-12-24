@@ -29,11 +29,27 @@ describe("ReportDownloadTop", () => {
 
   it("one press downloads the text or the HTML report", async () => {
     const w = mount(ReportDownloadTop, { props: { result } });
-    expect(w.findAll("button").map((b) => b.text())).toEqual(["Text (.txt)", "HTML (.html)"]);
+    expect(w.findAll("button").map((b) => b.text())).toEqual(["HTML (.html)", "Text (.txt)"]);
     await w.find('[data-export="text"]').trigger("click");
     await w.find('[data-export="html"]').trigger("click");
     expect(exportText).toHaveBeenCalledWith(result);
     expect(exportHtml).toHaveBeenCalledWith(result);
+  });
+
+  it("says HTML is preferred, and only that button is filled", () => {
+    const w = mount(ReportDownloadTop, { props: { result } });
+    expect(w.text()).toContain("HTML is the preferred format");
+    expect(w.find('[data-export="html"]').classes()).toContain("pk-btn-brand");
+    expect(w.find('[data-export="text"]').classes()).not.toContain("pk-btn-brand");
+  });
+
+  it("holds the copy-link control, once per view, on the results page", () => {
+    const blocks = read("pages/index.vue").match(
+      /<ReportDownloadTop [\s\S]*?<\/ReportDownloadTop>/g,
+    );
+    expect(blocks).toHaveLength(2);
+    for (const b of blocks!) expect(b).toContain("<ReportCopyLink");
+    expect(read("pages/index.vue").match(/<ReportCopyLink/g)).toHaveLength(2);
   });
 
   it("points to every other format, and stays out of the downloaded report", () => {
@@ -50,7 +66,7 @@ describe("ReportDownloadTop", () => {
     for (const page of ["pages/index.vue", "pages/report/[id].vue"]) {
       const src = read(page);
       expect(src.match(/<ReportDownloadTop /g), page).toHaveLength(2);
-      expect(src, page).toContain("<template #download><ReportDownloadTop");
+      expect(src, page).toMatch(/<template #download>\s*<ReportDownloadTop/);
       expect(src, page).toContain('id="export-section"');
       const detailed = src.indexOf("<ReportDownloadTop", src.indexOf("<ScoreCard"));
       expect(detailed, page).toBeLessThan(src.indexOf("<ReportActionBanner"));
