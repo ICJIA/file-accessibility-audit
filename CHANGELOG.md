@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.209.1] - 2026-12-24
+
+### Changed
+
+- **Copy a link beside the grade, and HTML is the preferred report.** **The box beside the grade.** "Copy link to this report" is now in the "Download your report" box, in both views; it used to sit below the severity counts and was missed. It still saves the report only when it is pressed, and it now shows the link it copied. HTML is named as the preferred format, comes first and is the filled button; every format still works. The grade letter is centred in its block, a little above the middle. **Isolation setup.** `scripts/setup-isolation.sh` no longer stops when another site's package repository on the same server cannot be refreshed (a changed label, an expired key); it says so and goes on. No score changes.
+
+### Notes
+
+- Tests 6,758 across 381 files (API 3,796 · Web 2,758 · CLI 204).
+
 ## [1.209.0] - 2026-12-23
 
 ### Security

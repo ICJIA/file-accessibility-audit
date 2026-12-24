@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.209.1",
+    meta: "Reviewed <strong>2026-12-24</strong> &middot; scope: the report's download and link box, and the isolation setup script.",
+    body: [
+      {
+        kind: "p",
+        html: "No new attack surface. The copy-link control moved within the page and uses the same save request as before; a report is still stored only on a press, and the note beside the button still says so first. <code>scripts/setup-isolation.sh</code> now goes on when <code>apt-get update</code> reports an error from another repository; package signatures are still checked by apt, and the script still stops if bubblewrap or the AppArmor profile cannot be had. No route, input, storage or scoring changed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.209.0",
     meta: "Reviewed <strong>2026-12-23</strong> &middot; scope: isolation of the programs that open documents and web pages.",
     body: [
