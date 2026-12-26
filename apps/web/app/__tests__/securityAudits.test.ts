@@ -94,6 +94,20 @@ describe("every entry is renderable", () => {
     expect(SECURITY_AUDIT_ENTRIES.length).toBeGreaterThanOrEqual(65);
   });
 
+  it("names each card by its own version heading, so no two cards sound alike", () => {
+    const names = mountAll()
+      .findAll("article")
+      .map((card) => {
+        const id = card.attributes("aria-labelledby");
+        const heading = card.find("h3");
+        expect(id).toBeTruthy();
+        expect(heading.attributes("id")).toBe(id);
+        return { id, name: heading.text() };
+      });
+    expect(new Set(names.map((n) => n.id)).size).toBe(SECURITY_AUDIT_ENTRIES.length);
+    expect(new Set(names.map((n) => n.name)).size).toBe(SECURITY_AUDIT_ENTRIES.length);
+  });
+
   it("renders every version heading", () => {
     for (const e of SECURITY_AUDIT_ENTRIES) expect(html).toContain(`>${e.version}<`);
   });

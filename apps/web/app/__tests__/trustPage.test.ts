@@ -26,6 +26,15 @@ describe("Can I trust this? — the /trust page", () => {
     expect(page).toMatch(/fillLive\(TRUST_BODY, reading\.value\.counts\)[\s\S]*v-html="body"/);
   });
 
+  it("sets the list of found bugs on one plain colour, so its contrast can be measured", () => {
+    // On a gradient no checker can say what is behind a word: the 91 entries
+    // left about 200 contrast questions for a person to answer by hand.
+    const page = readFileSync(resolve(WEB, "pages/trust.vue"), "utf8");
+    const card = page.match(/\.trust-page \.bugcard \{([^}]*)\}/)![1]!;
+    expect(card).toMatch(/background: var\(--tp-panel\);/);
+    expect(card).not.toContain("gradient");
+  });
+
   it("opens the trap or test list named in the hash when arrived at from another page", () => {
     // The homepage "See all 255" link (/trust#all-traps) landed on the top of
     // the page with no list open: the hash was resolved before the body was in

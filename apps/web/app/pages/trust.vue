@@ -542,8 +542,10 @@ html.light .trust-page {
 }
 .trust-page .bugcard {
   margin-top: 24px;
-  background: linear-gradient(90deg, var(--tp-bad-dim), var(--tp-good-dim));
+  background: var(--tp-panel);
   border: 1px solid var(--tp-line);
+  border-left: 4px solid var(--tp-bad);
+  border-right: 4px solid var(--tp-good);
   border-radius: 14px;
   padding: 20px 22px;
 }

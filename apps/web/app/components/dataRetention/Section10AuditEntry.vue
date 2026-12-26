@@ -3,9 +3,16 @@
        (v1.96.0) so the newest-open + earlier-collapsed layout can render the
        same markup in two places without duplicating it. -->
   <!-- eslint-disable vue/no-v-html -- Every v-html below renders a string authored in ~/data/securityAudits.ts by the maintainers and compiled into the bundle. The entry arrives as a prop from Section10SecurityAudits.vue, which itself takes no props, makes no requests, and reads no database, so nothing user-supplied or request-derived can reach these; securityAudits.test.ts asserts the data file contains only <a>/<br>/<code>/<em>/<strong>, no event handler, no style, no src, no data:/javascript: URI, and no interpolation. -->
-  <article class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-5 sm:p-6">
+  <!-- Named by its version: /security draws hundreds of these, and a list of
+       articles that all sound alike cannot be told apart. -->
+  <article
+    :aria-labelledby="headingId"
+    class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-5 sm:p-6"
+  >
     <header class="flex flex-wrap items-baseline gap-x-4 gap-y-1 mb-3">
-      <h3 class="text-lg font-bold text-[var(--text-heading)]">{{ entry.version }}</h3>
+      <h3 :id="headingId" class="text-lg font-bold text-[var(--text-heading)]">
+        {{ entry.version }}
+      </h3>
       <span class="text-xs text-[var(--text-muted)]" v-html="entry.meta" />
     </header>
 
@@ -49,9 +56,11 @@
 </template>
 
 <script setup lang="ts">
+import { useId } from "vue";
 import type { SecurityAuditEntry, AuditBadge } from "~/data/securityAudits";
 
 defineProps<{ entry: SecurityAuditEntry }>();
+const headingId = `audit-entry-${useId()}`;
 
 // Colour is presentation, so it is decided here rather than stored 75 times
 // alongside the labels it is a pure function of.
