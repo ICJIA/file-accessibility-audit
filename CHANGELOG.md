@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.209.3] - 2026-12-26
+
+### Changed
+
+- **Security audit cards have names, and the bug list has a plain background.** **Security page.** Each of the audit cards is now named by its version, so a screen reader's list of them can be told apart; before, none had a name. **Can I trust this?** The list of bugs found and fixed sat on a red-to-green fade, against which no checker can measure contrast. Its background is now one plain colour, with the red and green kept as its left and right edges. Both were found by an accessibility scan of this site. No score changes.
+
+### Notes
+
+- Tests 6,760 across 381 files (API 3,796 · Web 2,760 · CLI 204).
+
 ## [1.209.2] - 2026-12-24
 
 ### Fixed
