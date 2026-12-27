@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.209.4",
+    meta: "Reviewed <strong>2026-12-27</strong> &middot; scope: The icons in the web app's pages and components.",
+    body: [
+      {
+        kind: "p",
+        html: "This release only marks small icons as decorative for screen readers. Nothing about how files or data are handled changed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.209.3",
     meta: "Reviewed <strong>2026-12-26</strong> &middot; scope: the security page's cards and the trust page's bug list.",
     body: [

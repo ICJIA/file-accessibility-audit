@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.209.4] - 2026-12-27
+
+### Fixed
+
+- **Decorative icons are skipped by screen readers.** **Every page and the report.** 25 small icons that stand beside words saying the same thing, such as the arrow on the Back button of the data retention page, were not marked as decorative, so some screen readers could announce an unnamed graphic. They are now marked, and a test fails if an icon is added with neither a name nor that mark. Nothing looks different, and no score changes.
+
+### Notes
+
+- Tests 6,761 across 382 files (API 3,796 · Web 2,761 · CLI 204).
+
 ## [1.209.3] - 2026-12-26
 
 ### Changed
