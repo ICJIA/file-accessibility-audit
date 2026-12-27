@@ -50,6 +50,7 @@
             stroke-width="2"
             stroke-linecap="round"
             stroke-linejoin="round"
+            aria-hidden="true"
           >
             <circle cx="5" cy="6" r="2.2" />
             <circle cx="5" cy="18" r="2.2" />
@@ -64,6 +65,7 @@
             stroke-width="2"
             stroke-linecap="round"
             stroke-linejoin="round"
+            aria-hidden="true"
           >
             <path d="M4 5h16M4 9h16M4 13h16M4 17h10" />
           </svg>

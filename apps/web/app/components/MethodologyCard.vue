@@ -109,6 +109,7 @@ const libraries = computed(() =>
           viewBox="0 0 24 24"
           stroke="currentColor"
           stroke-width="2"
+          aria-hidden="true"
         >
           <path
             stroke-linecap="round"
