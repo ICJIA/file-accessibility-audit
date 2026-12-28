@@ -146,7 +146,6 @@
                 :is-scanned="data.report.isScanned"
                 :file-type="data.report.fileType"
                 :content-hash="data.report.contentHash"
-                class="mb-6"
               />
             </template>
           </ReportVisualView>
@@ -212,7 +211,7 @@
               :conformance="data.report.conformance"
               :file-type="data.report.fileType"
               :wcag-verdict="data.report.wcagVerdict"
-              class="mb-8"
+              class="mb-8 rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-5 sm:p-6"
             />
 
             <!-- Same printable plan the Visual view offers. Someone reading the

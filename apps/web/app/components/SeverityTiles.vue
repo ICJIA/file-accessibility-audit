@@ -9,7 +9,7 @@
       :style="tile.count === 0 ? {} : { borderColor: tile.color }"
     >
       <div
-        class="text-6xl sm:text-7xl font-black leading-none tracking-tight"
+        class="text-5xl sm:text-6xl font-black leading-none tracking-tight"
         :class="tile.count === 0 ? 'text-[var(--text-muted)]' : 'text-[var(--text-heading)]'"
       >
         {{ tile.count }}

@@ -17,9 +17,31 @@
   <!-- report-wrap: long unbroken text quoted from the document wraps here,
        whichever page shows the report (main.css; WCAG 1.4.10). -->
   <div class="@container report-wrap">
-    <!-- 1 · The answer. The data-tour hooks are the stops of the
+    <!-- 0 · Which file this is, on a line of its own across the page, with the
+         tour at its end (2026-12-28). It stood above the verdict, in the
+         column beside the grade, and with the download block there too the
+         grade block grew to twice its width and the counts fell off the
+         first screen. -->
+    <div class="mb-6 flex flex-wrap @4xl:flex-nowrap items-end justify-between gap-x-8 gap-y-4">
+      <!-- The hosting page passes its filename banner here, compact. -->
+      <div class="min-w-0"><slot name="banner" /></div>
+      <!-- The tour runs on THIS report (owner, 2026-12-17): a link to the
+           sample's tour showed people somebody else's results. -->
+      <div
+        v-if="tour && hasCategories"
+        class="print-hide @4xl:shrink-0 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[var(--text-secondary)]"
+        data-testid="report-tour"
+        data-export-exclude
+      >
+        <span>New to this report?</span>
+        <ReportTour>Take a tour of this report</ReportTour>
+      </div>
+    </div>
+
+    <!-- 1 · The answer, and nothing else: the grade, the verdict, the counts
+         and the way to the fixes. The data-tour hooks are the stops of the
          guided tour (utils/reportTour.ts). -->
-    <div data-tour="answer" class="@5xl:grid @5xl:grid-cols-12 @5xl:gap-x-12 mb-10">
+    <div data-tour="answer" class="@4xl:grid @4xl:grid-cols-12 @4xl:gap-x-12 mb-8">
       <ReportGradeHero
         part="block"
         :grade="displayedGrade"
@@ -29,13 +51,10 @@
         :not-assessed-count="notAssessedCount"
         :file-type="result.fileType"
         :wcag-version="wcag.version"
-        class="mb-6 @5xl:mb-0 @5xl:col-span-4"
+        class="mb-8 @4xl:mb-0 @4xl:col-span-5"
       />
-      <div data-tour="verdict" class="@5xl:col-span-8 min-w-0 flex flex-col justify-between gap-8">
+      <div data-tour="verdict" class="@4xl:col-span-7 min-w-0 flex flex-col justify-between gap-8">
         <div>
-          <!-- The file this report is about: the hosting page passes its
-               filename banner here, in its compact form. -->
-          <div class="mb-4"><slot name="banner" /></div>
           <ReportGradeHero
             part="verdict"
             :grade="displayedGrade"
@@ -56,9 +75,7 @@
             {{ planSteps.length }} {{ planSteps.length === 1 ? "fix" : "fixes" }} in the plan below.
           </p>
         </div>
-        <!-- The host's download block, straight after the answer. -->
-        <slot name="download" />
-        <SeverityTiles v-if="hasCategories" :categories="displayedCategories" class="max-w-xl" />
+        <SeverityTiles v-if="hasCategories" :categories="displayedCategories" />
         <div class="flex flex-wrap items-center gap-3">
           <!-- Straight to the work. data-export-exclude: a jump link has no
                place in a downloaded report. -->
@@ -75,19 +92,12 @@
                Export. -->
           <slot name="actions" />
         </div>
-        <!-- The tour runs on THIS report (owner, 2026-12-17): a link to the
-             sample's tour showed people somebody else's results. -->
-        <div
-          v-if="tour && hasCategories"
-          class="print-hide flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[var(--text-secondary)]"
-          data-testid="report-tour"
-          data-export-exclude
-        >
-          <span>New to this report?</span>
-          <ReportTour>Take a tour of this report</ReportTour>
-        </div>
       </div>
     </div>
+
+    <!-- The host's download block, straight after the answer: one row across
+         the page, taking the report on the left, sharing it on the right. -->
+    <div v-if="$slots.download" class="mb-8"><slot name="download" /></div>
 
     <!-- 2 · What the grade counts, and what it cannot check — side by side,
          directly under the answer. The strip is the ONE verdict (which
@@ -95,7 +105,7 @@
          the plan and tiles: a page-audit row (no categories[]) must not get a
          legal-verdict box the axe results could contradict. -->
     <div v-if="hasCategories" class="mb-12 @5xl:mb-20">
-      <div class="grid gap-6 @5xl:gap-8 @5xl:grid-cols-5">
+      <div class="grid gap-6 @5xl:grid-cols-12">
         <TwoStandardsStrip
           :conformance="result.conformance"
           :required-fixes="{ total: requiredFixes, likely: likelyFixes }"
@@ -104,17 +114,17 @@
           :pdf-ua-verdict="result.pdfUaVerdict"
           :analyzed-at="analyzedAt"
           data-tour="counts"
-          class="@5xl:col-span-3"
+          class="@5xl:col-span-8"
         />
         <!-- The limit of automated checking, said beside the verdict so the
            grade is never read without it. The full explanation and the list
            are in section 4. -->
         <div
           data-testid="automation-limit-pointer"
-          class="@5xl:col-span-2 border-l-4 border-amber-500 bg-amber-500/10 p-5 sm:p-6"
+          class="@5xl:col-span-4 border-l-4 border-amber-500 bg-amber-500/10 p-5"
         >
           <p class="pk-label text-[var(--status-warning-yellow)] mb-2">What it cannot check</p>
-          <p class="text-base text-[var(--text-primary)] leading-relaxed">
+          <p class="text-sm text-[var(--text-primary)] leading-relaxed">
             This tool checks a subset — a human has to check the rest.
             <template v-if="notAssessedCount">
               {{ notAssessedCount }} WCAG
@@ -201,10 +211,7 @@
 
     <!-- 4 · What a person still has to do: one section, set apart in amber.
          The manual checks beside the explanation of why they exist. -->
-    <div
-      id="by-hand"
-      class="scroll-mt-6 border-l-4 border-amber-500 bg-amber-500/5 p-4 sm:p-8 mb-12 @5xl:mb-20"
-    >
+    <div id="by-hand" class="scroll-mt-6 border-t-4 border-amber-500 pt-6 sm:pt-8 mb-12 @5xl:mb-20">
       <div class="@5xl:grid @5xl:grid-cols-12 @5xl:gap-x-10 @5xl:items-start">
         <ManualReviewCard
           v-if="hasCategories"

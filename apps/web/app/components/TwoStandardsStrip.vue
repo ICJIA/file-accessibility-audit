@@ -14,7 +14,7 @@
     click and imply they must pick a standard. Both verdicts, side by side,
     always.
   -->
-  <div data-testid="two-standards-strip" class="space-y-2">
+  <div data-testid="two-standards-strip" class="grid gap-6 @3xl:grid-cols-[3fr_2fr]">
     <!-- THE LAW — what the grade measures. -->
     <!-- Deliberately dominant (user request 2026-08-29): a reviewer's first
          question is "just tell me the WCAG/IITAA failures" — everything else

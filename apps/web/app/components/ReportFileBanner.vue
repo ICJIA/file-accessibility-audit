@@ -28,22 +28,29 @@
       <p
         data-report-filename
         class="text-[var(--text-heading)] break-words"
-        :class="compact ? 'text-lg font-bold tracking-tight' : 'pk-display text-3xl sm:text-5xl'"
+        :class="
+          compact
+            ? 'text-xl font-bold tracking-tight leading-snug'
+            : 'pk-display text-3xl sm:text-5xl'
+        "
       >
         {{ filename }}
       </p>
-      <p class="text-sm text-[var(--text-muted)]" :class="compact ? 'mt-0.5' : 'mt-2'">
-        {{ bannerMetaLine(pageCount, fileType) }}
-        <span
-          v-if="isScanned"
-          class="ml-2 inline-flex items-center rounded-full bg-orange-500/15 px-2 py-0.5 align-middle text-xs font-medium text-[var(--status-warning-orange)]"
-          >Scanned</span
-        >
-      </p>
-      <!-- Which exact file: compared by eye with a fresh check of the file. -->
-      <p v-if="fingerprint" class="mt-0.5 text-sm text-[var(--text-muted)]">
-        {{ FINGERPRINT_LABEL }}: <span class="font-mono">{{ fingerprint }}</span>
-      </p>
+      <!-- Compact: one quiet line, wrapping where there is no room. -->
+      <div :class="compact ? 'mt-1 flex flex-wrap gap-x-6 gap-y-0.5' : 'mt-2 space-y-0.5'">
+        <p class="text-sm text-[var(--text-muted)]">
+          {{ bannerMetaLine(pageCount, fileType) }}
+          <span
+            v-if="isScanned"
+            class="ml-2 inline-flex items-center rounded-full bg-orange-500/15 px-2 py-0.5 align-middle text-xs font-medium text-[var(--status-warning-orange)]"
+            >Scanned</span
+          >
+        </p>
+        <!-- Which exact file: compared by eye with a fresh check of the file. -->
+        <p v-if="fingerprint" class="text-sm text-[var(--text-muted)]">
+          {{ FINGERPRINT_LABEL }}: <span class="font-mono">{{ fingerprint }}</span>
+        </p>
+      </div>
     </div>
   </div>
 </template>

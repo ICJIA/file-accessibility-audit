@@ -246,7 +246,6 @@
                 :is-scanned="result.isScanned"
                 :file-type="result.fileType"
                 :content-hash="result.contentHash"
-                class="mb-6"
               />
             </template>
             <template #download>
@@ -381,7 +380,7 @@
               :conformance="result.conformance"
               :file-type="result.fileType"
               :wcag-verdict="result.wcagVerdict"
-              class="mb-8"
+              class="mb-8 rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-5 sm:p-6"
             />
 
             <!-- Same printable plan the Visual view offers. Someone reading the

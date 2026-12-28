@@ -110,7 +110,6 @@ try {
             :page-count="sample.pageCount"
             :is-scanned="sample.isScanned"
             :file-type="sample.fileType"
-            class="mb-6"
           />
         </template>
         <template #notice>

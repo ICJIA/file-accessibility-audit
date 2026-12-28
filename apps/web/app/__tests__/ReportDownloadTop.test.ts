@@ -62,7 +62,11 @@ describe("ReportDownloadTop", () => {
     const view = read("components/ReportVisualView.vue");
     const slot = view.indexOf('<slot name="download" />');
     expect(slot).toBeGreaterThan(view.indexOf('part="verdict"'));
-    expect(slot).toBeLessThan(view.indexOf("<SeverityTiles"));
+    // After the counts, not between them and the verdict (2026-12-28): there it
+    // stretched the grade block to twice its width and pushed the counts off
+    // the first screen. Still before anything else in the report.
+    expect(slot).toBeGreaterThan(view.indexOf("<SeverityTiles"));
+    expect(slot).toBeLessThan(view.indexOf("<TwoStandardsStrip"));
     for (const page of ["pages/index.vue", "pages/report/[id].vue"]) {
       const src = read(page);
       expect(src.match(/<ReportDownloadTop /g), page).toHaveLength(2);

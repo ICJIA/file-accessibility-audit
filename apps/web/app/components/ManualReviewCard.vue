@@ -2,14 +2,14 @@
   <section
     v-if="categories.length"
     data-testid="manual-review"
-    class="rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-5 sm:p-6"
+    class="manual-review @container"
     aria-labelledby="manual-review-h"
   >
     <h2 id="manual-review-h" class="pk-display text-3xl sm:text-4xl text-[var(--text-heading)]">
       Still worth checking by hand
     </h2>
     <p
-      class="text-sm text-[var(--text-heading)] font-medium mt-1.5 leading-relaxed max-w-3xl border-l-2 border-emerald-500/50 pl-3"
+      class="text-sm text-[var(--text-heading)] font-medium mt-4 leading-relaxed max-w-3xl border-l-2 border-emerald-500/50 pl-3"
     >
       No automated audit — this one included — can tell you a document is accessible. It can only
       tell you where it definitely is not. Whatever the score, a person has to look at the document

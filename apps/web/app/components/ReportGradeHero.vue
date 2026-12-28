@@ -17,7 +17,7 @@
     <div
       v-if="!part || part === 'block'"
       data-testid="grade-block"
-      class="pk-block flex flex-col justify-between gap-4 text-left p-5 sm:p-7 min-h-[21rem] @5xl:min-h-[30rem]"
+      class="pk-block flex flex-col justify-between gap-4 text-left p-5 sm:p-7 min-h-[21rem] @4xl:min-h-[22rem] @5xl:min-h-[27rem]"
       :class="part === 'block' ? 'h-full' : ''"
     >
       <p class="pk-label flex justify-between gap-4">
@@ -29,7 +29,7 @@
       <div class="grow grid grid-rows-[2fr_auto_3fr] text-center">
         <span
           data-testid="grade-letter"
-          class="row-start-2 block text-[clamp(12rem,42vw,17rem)] @5xl:text-[22rem] leading-[0.76] font-black tracking-normal"
+          class="row-start-2 block text-[clamp(12rem,42vw,17rem)] @4xl:text-[15rem] @5xl:text-[20rem] leading-[0.76] font-black tracking-normal"
           >{{ grade }}</span
         >
       </div>
