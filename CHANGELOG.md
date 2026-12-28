@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.209.5] - 2026-12-28
+
+### Changed
+
+- **The report opens more clearly.** **The report.** The file's name, pages and fingerprint now stand on a line of their own at the top. Below it, the grade is a square block, and beside it are only the verdict, the counts and the button to the fixes. Downloading and sharing the report moved to one row directly below; before, that box stood between the verdict and the counts, which stretched the grade to more than twice its width and pushed the counts off the first screen. The section on what to check by hand has fewer boxes inside boxes. All the information is still there, on the live report, the shared report and the downloaded one. No score changes. Also updated: node-forge, a library only the local development server uses, to a version without a low-severity advisory (GHSA-4f24-j528-49r3).
+
+### Notes
+
+- Tests 6,761 across 382 files (API 3,796 · Web 2,761 · CLI 204).
+
 ## [1.209.4] - 2026-12-27
 
 ### Fixed

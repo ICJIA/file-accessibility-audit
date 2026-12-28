@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.209.5",
+    meta: "Reviewed <strong>2026-12-28</strong> &middot; scope: The layout of the report page, and one library update.",
+    body: [
+      {
+        kind: "p",
+        html: "This release moves and restyles parts of the report page. Nothing about how files or data are handled changed. One library that only the local development server uses, node-forge, was updated to clear a low-severity advisory. Dependency scan for this release: no known advisories in production dependencies. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.209.4",
     meta: "Reviewed <strong>2026-12-27</strong> &middot; scope: The icons in the web app's pages and components.",
     body: [
