@@ -1117,22 +1117,13 @@ export function evaluateConformance(
   // ADA Title II rule actually require. A Level A failure is, by definition,
   // also a Level AA failure (AA conformance requires every A and AA criterion
   // to pass), so a document with confirmed Level A failures does not meet AA.
-  const aCount = failures.filter((f) => f.level === "A").length;
-  const aaCount = failures.filter((f) => f.level === "AA").length;
-  const failBreakdown =
-    aaCount === 0
-      ? `${aCount} Level A failure${aCount === 1 ? "" : "s"}`
-      : aCount === 0
-        ? `${aaCount} Level AA failure${aaCount === 1 ? "" : "s"}`
-        : `${aCount} Level A and ${aaCount} Level AA failures`;
-
   const headline =
     status === "fail"
       ? // WCAG 2.1 by name, whatever the audit basis: every criterion that can
         // appear in `failures` exists in WCAG 2.1 A/AA (enforced by the
         // wcag21Purity tests), so failing them fails 2.1 — the standard the
         // ADA Title II rule and the Illinois IITAA actually mandate.
-        `This document does not meet WCAG 2.1 Level AA — ${failBreakdown} confirmed by automated checks. WCAG 2.1 Level AA is the standard required by the Illinois IITAA and the ADA Title II rule, and it requires every Level A and Level AA success criterion to pass.`
+        `This document does not meet WCAG 2.1 Level AA — ${failureCount(failures)}. WCAG 2.1 Level AA is the standard required by the Illinois IITAA and the ADA Title II rule, and it requires every Level A and Level AA success criterion to pass.`
       : `No automated WCAG failures were detected. This is not a determination of conformance — WCAG ${WCAG.VERSION} Level AA also requires color contrast (not evaluated here) and the correctness of alt text, headings, reading order, and tags, all of which require manual review.`;
 
   return {
@@ -1142,6 +1133,29 @@ export function evaluateConformance(
     ...(notAssessedBeyond21.length > 0 ? { notAssessedBeyond21 } : {}),
     headline,
   };
+}
+
+/**
+ * How a failing verdict counts its failures: what the checks confirmed, and
+ * apart from that what is only likely (`likely` — judged from how the document
+ * looks, for a person to confirm). One sentence used to call all of them
+ * confirmed while the summary of the same report counted the likely ones
+ * separately (2027-01-01).
+ */
+function failureCount(failures: ConformanceFinding[]): string {
+  const count = (list: ConformanceFinding[], kind: string): string => {
+    const a = list.filter((f) => f.level === "A").length;
+    const aa = list.filter((f) => f.level === "AA").length;
+    const noun = list.length === 1 ? "failure" : "failures";
+    const levels = [a ? `${a}${kind} Level A` : "", aa ? `${aa}${kind} Level AA` : ""];
+    return `${levels.filter(Boolean).join(" and ")} ${noun}`;
+  };
+  const confirmed = failures.filter((f) => !f.likely);
+  const likely = failures.filter((f) => f.likely);
+  const parts: string[] = [];
+  if (confirmed.length) parts.push(`${count(confirmed, "")} confirmed by automated checks`);
+  if (likely.length) parts.push(`${count(likely, " likely")} for a person to confirm`);
+  return parts.join(", and ");
 }
 
 /**
@@ -1179,15 +1193,6 @@ function finalizeVerdict(
   const status: ConformanceVerdict["status"] =
     failures.length > 0 ? "fail" : "no-automated-failures";
 
-  const aCount = failures.filter((f) => f.level === "A").length;
-  const aaCount = failures.filter((f) => f.level === "AA").length;
-  const failBreakdown =
-    aaCount === 0
-      ? `${aCount} Level A failure${aCount === 1 ? "" : "s"}`
-      : aCount === 0
-        ? `${aaCount} Level AA failure${aaCount === 1 ? "" : "s"}`
-        : `${aCount} Level A and ${aaCount} Level AA failures`;
-
   const contrastNote = contrastNotEvaluated ? ", and color contrast was not evaluated" : "";
   const headline =
     status === "fail"
@@ -1195,7 +1200,7 @@ function finalizeVerdict(
         // appear in `failures` exists in WCAG 2.1 A/AA (enforced by the
         // wcag21Purity tests), so failing them fails 2.1 — the standard the
         // ADA Title II rule and the Illinois IITAA actually mandate.
-        `This document does not meet WCAG 2.1 Level AA — ${failBreakdown} confirmed by automated checks. WCAG 2.1 Level AA is the standard required by the Illinois IITAA and the ADA Title II rule, and it requires every Level A and Level AA success criterion to pass.`
+        `This document does not meet WCAG 2.1 Level AA — ${failureCount(failures)}. WCAG 2.1 Level AA is the standard required by the Illinois IITAA and the ADA Title II rule, and it requires every Level A and Level AA success criterion to pass.`
       : `No automated WCAG failures were detected. This is not a determination of conformance — WCAG ${WCAG.VERSION} Level AA still requires manual review of reading order and the correctness of alt text, headings, and table header associations${contrastNote}.`;
 
   return { status, failures, notAssessed, headline };

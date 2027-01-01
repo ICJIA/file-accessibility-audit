@@ -174,7 +174,7 @@ function scorePptxText(a: PptxAnalysis): CategoryResult {
         "PowerPoint slides contain fully extractable, selectable text — unlike a scanned image, the content is always available to assistive technology.",
       ),
     ],
-    "PowerPoint stores real text (never a flat image), so screen readers can always read the words. This foundational check therefore passes automatically for .pptx; the remaining categories assess how well that text is structured.",
+    "PowerPoint normally stores real text, which screen readers can read. This check looks for the exceptions: a presentation with no text at all, or one made of pictures of slides. Neither was found here. The remaining categories assess how well the text is structured.",
     [PPTX_HELP.overview],
   );
 }

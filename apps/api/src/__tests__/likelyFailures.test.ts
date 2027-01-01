@@ -62,6 +62,22 @@ describe("likely failures", () => {
     expect(s).toMatch(/judged from how the text looks/);
   });
 
+  it("the verdict's headline keeps the two apart as well (2027-01-01)", () => {
+    const fakeHeadings = [{ text: "Our Mission" }, { text: "Our Plan" }];
+    const both = evaluateDocxConformance(
+      analysis({
+        metadata: { title: null, creator: "A", language: "en-US", pageCount: 2, wordCount: 500 },
+        fakeHeadings,
+      }),
+    ).headline;
+    expect(both).toContain(
+      "— 1 Level A failure confirmed by automated checks, and 1 likely Level A failure for a person to confirm.",
+    );
+    expect(evaluateDocxConformance(analysis({ fakeHeadings })).headline).not.toMatch(
+      /confirmed by/,
+    );
+  });
+
   it("only likely failures → no 'confirmed' claim at all", () => {
     const v = evaluateDocxConformance(analysis({ fakeHeadings: [{ text: "A" }, { text: "B" }] }));
     const s = generateSummary(69, "D", false, [], v, "Word document");

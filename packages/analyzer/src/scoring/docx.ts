@@ -285,7 +285,7 @@ function scoreDocxText(a: DocxAnalysis): CategoryResult {
     DOCX.SCORING_WEIGHTS.text_extractability,
     100,
     findings,
-    "Word stores real text (never a flat image), so screen readers can always read the words. This foundational check therefore passes automatically for .docx; the remaining categories assess how well that text is structured.",
+    "Word normally stores real text, which screen readers can read. This check looks for the exceptions: a document with no text at all, or one made of pictures of pages. Neither was found here. The remaining categories assess how well the text is structured.",
     [DOCX_HELP.overview, DOCX_HELP.webaim],
   );
 }
