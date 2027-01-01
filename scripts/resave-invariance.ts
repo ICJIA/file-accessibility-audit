@@ -41,6 +41,8 @@ const EXCLUDED: Record<string, string> = {
     "the designed defect IS a dangling bookmark destination — qpdf nulls it, repairing the document",
   "synthetic-290-no-pages.pdf":
     "the designed defect IS having no pages — qpdf cannot write a linearized copy of a file with none",
+  "synthetic-376-page-tree-that-names-itself.pdf":
+    "the designed defect IS a page tree qpdf or pdf.js cannot follow — the file is refused, so there is no grade to compare",
 };
 
 const DETERMINISM_SENTINELS = [

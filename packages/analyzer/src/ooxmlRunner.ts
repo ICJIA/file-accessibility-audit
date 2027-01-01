@@ -211,6 +211,11 @@ export function runOoxmlInWorker<T extends OoxmlType>(
       // The child exits itself right after sending; nothing to kill in the
       // normal path, but call anyway in case exit is delayed. Idempotent.
       killChild();
+      // The child opened a stranger's file: its message is checked, not trusted.
+      if (!result || typeof result !== "object") {
+        reject(new Error("the analysis process sent an unusable reply"));
+        return;
+      }
       if (result.ok) {
         resolve({
           pageCount: result.pageCount,

@@ -119,9 +119,49 @@ const DOCTYPE_RE = /<!DOCTYPE/i;
 export function parseXml(xml: string | null): PONode[] {
   if (!xml || DOCTYPE_RE.test(xml)) return [];
   try {
-    return parser.parse(xml) as PONode[];
+    const nodes = parser.parse(xml) as PONode[];
+    const foreign = foreignPrefixes(xml);
+    if (foreign.size > 0) dropForeignChoices(nodes, foreign);
+    return nodes;
   } catch {
     return [];
+  }
+}
+
+const OFFICE_NAMESPACE_RE =
+  /^(?:https?:\/\/(?:schemas\.microsoft\.com|schemas\.openxmlformats\.org|purl\.oclc\.org)\/|urn:schemas-microsoft-com:)/i;
+
+/** Prefixes a `Requires` names that stand for something no Office program
+ *  knows. Read from the text: the parser drops xmlns declarations. */
+function foreignPrefixes(xml: string): Set<string> {
+  const required = new Set<string>();
+  for (const m of xml.matchAll(/\sRequires\s*=\s*["']([^"']*)["']/g)) {
+    for (const prefix of m[1].trim().split(/\s+/)) if (prefix) required.add(prefix);
+  }
+  const foreign = new Set<string>();
+  if (required.size === 0) return foreign;
+  for (const m of xml.matchAll(/\sxmlns:([\w.-]+)\s*=\s*["']([^"']*)["']/g)) {
+    if (required.has(m[1]) && !OFFICE_NAMESPACE_RE.test(m[2].trim())) foreign.add(m[1]);
+  }
+  return foreign;
+}
+
+/** Office shows an mc:Choice only when it knows everything the Choice requires,
+ *  and the mc:Fallback otherwise (2027-01-01). The first Choice was always the
+ *  one read here, so a file could be graded on words nobody is shown. */
+function dropForeignChoices(nodes: PONode[], foreign: Set<string>): void {
+  for (const node of nodes) {
+    const tag = tagOf(node);
+    const kids = tag && tag !== "#text" ? node[tag] : undefined;
+    if (!tag || !Array.isArray(kids)) continue;
+    if (tag === "AlternateContent") {
+      (node as Record<string, unknown>)[tag] = (kids as PONode[]).filter(
+        (k) =>
+          tagOf(k) !== "Choice" ||
+          !(attrOf(k, "Requires") ?? "").split(/\s+/).some((prefix) => foreign.has(prefix)),
+      );
+    }
+    dropForeignChoices(node[tag] as PONode[], foreign);
   }
 }
 
@@ -920,6 +960,16 @@ export function assertZipWithinLimits(
   makeError: (message: string) => Error,
 ): void {
   const entries = Object.values(zip.files);
+  // JSZip tidies `a/../word/document.xml` into `word/document.xml`, where it
+  // replaces the real part; other readers do not. No Office program writes
+  // such a name (2027-01-01).
+  const climbs = (f: JSZip.JSZipObject): boolean =>
+    ((f as { unsafeOriginalName?: string }).unsafeOriginalName ?? f.name)
+      .split(/[\\/]/)
+      .includes("..");
+  if (entries.some(climbs)) {
+    throw makeError("This package contains an entry with an unsafe name, so it was not graded.");
+  }
   if (entries.length > limits.maxEntries) {
     throw makeError(
       `This package contains too many entries (${entries.length.toLocaleString()}) to analyze.`,
@@ -935,6 +985,68 @@ export function assertZipWithinLimits(
       `This package's total uncompressed content (${Math.round(
         total / (1024 * 1024),
       )} MB) exceeds the ${Math.round(limits.maxTotalUncompressedBytes / (1024 * 1024))} MB limit.`,
+    );
+  }
+}
+
+/**
+ * Find a part by name, the way the package rules compare names: without regard
+ * to letter case, and with percent-encoding undone. Word and Excel open a file
+ * whose relationship says `../Drawings/Drawing1.xml` for `drawing1.xml`; here
+ * the part was "not there" and its pictures were never seen (2027-01-01). An
+ * exact match always wins.
+ */
+export function partFinder(zip: JSZip): (name: string) => JSZip.JSZipObject | null {
+  const plain = (name: string): string => {
+    let out = name;
+    try {
+      out = decodeURIComponent(name);
+    } catch {
+      // not percent-encoding: compared as written
+    }
+    return out.replace(/^\/+/, "").toLowerCase();
+  };
+  let byName: Map<string, JSZip.JSZipObject> | null = null;
+  return (name) => {
+    const exact = zip.file(name);
+    if (exact) return exact;
+    if (!byName) {
+      byName = new Map();
+      for (const f of Object.values(zip.files)) {
+        if (!f.dir && !byName.has(plain(f.name))) byName.set(plain(f.name), f);
+      }
+    }
+    return byName.get(plain(name)) ?? null;
+  };
+}
+
+/** A relationships part that is there and cannot be read in full. What it
+ *  named (pictures, tables, headers) would otherwise just be missing. */
+export function relationshipsUnreadable(relsXml: string | null): boolean {
+  return relsXml !== null && parseMainXml(relsXml, ["Relationships"]).length === 0;
+}
+
+/** A part the document uses could not be read, so there is no grade to give.
+ *  The message is written for the person who uploaded the file: the API shows
+ *  it as it is, unlike a *_PARSE_FAILED one. */
+export class PartlyUnreadableError extends Error {
+  code = "OFFICE_PARTLY_UNREADABLE";
+}
+
+/**
+ * Refuse a package whose main part is not the one this tool reads
+ * (2027-01-01). Office opens the part `_rels/.rels` names; a file that named
+ * another one was graded on a part nobody is shown. A package without that
+ * list, or with one that cannot be read, is judged by the usual path.
+ */
+export function assertMainPart(rootRelsXml: string | null, expected: string): void {
+  const other = parseRelationshipEntries(rootRelsXml)
+    .filter((r) => /\/officeDocument$/.test(r.type))
+    .map((r) => resolveRelTarget("", r.target))
+    .find((target) => target.toLowerCase() !== expected);
+  if (other !== undefined) {
+    throw new PartlyUnreadableError(
+      "This file keeps its main content in an unusual place, so it was not graded. Open it in its own application and save it again.",
     );
   }
 }

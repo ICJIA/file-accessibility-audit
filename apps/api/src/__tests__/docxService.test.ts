@@ -552,6 +552,10 @@ const STORY_RELS =
   `<Relationship Id="rIdH1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>` +
   `<Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>` +
   `</Relationships>`;
+/** Both parts the relationships name: a package missing one is refused. */
+const EMPTY_FOOTER = {
+  "word/footer1.xml": `<?xml version="1.0"?><w:ftr ${DOCX_NS}><w:p/></w:ftr>`,
+};
 const STORY_SECT =
   '<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/>' +
   '<w:footerReference w:type="default" r:id="rIdF1"/></w:sectPr>';
@@ -562,6 +566,7 @@ describe("docx headers/footers/footnotes coverage", () => {
       body: paragraph("Body text") + STORY_SECT,
       documentRels: STORY_RELS,
       extra: {
+        ...EMPTY_FOOTER,
         "word/header1.xml": `<?xml version="1.0"?><w:hdr ${DOCX_NS}>${inlineImage({})}</w:hdr>`,
       },
     });
@@ -600,6 +605,7 @@ describe("docx header and footer images are located and explained", () => {
         paragraph("Body text") + inlineImage({ descr: "Chart of arrests by year" }) + STORY_SECT,
       documentRels: STORY_RELS,
       extra: {
+        ...EMPTY_FOOTER,
         "word/header1.xml": `<?xml version="1.0"?><w:hdr ${DOCX_NS}>${header}</w:hdr>`,
         ...(footer
           ? { "word/footer1.xml": `<?xml version="1.0"?><w:ftr ${DOCX_NS}>${footer}</w:ftr>` }
@@ -627,6 +633,7 @@ describe("docx header and footer images are located and explained", () => {
       body: paragraph("Body text") + inlineImage({}) + STORY_SECT,
       documentRels: STORY_RELS,
       extra: {
+        ...EMPTY_FOOTER,
         "word/header1.xml": `<?xml version="1.0"?><w:hdr ${DOCX_NS}>${inlineImage({ descr: "Agency seal" })}</w:hdr>`,
       },
     });

@@ -1302,6 +1302,29 @@ const allNamed =
     return r.overallScore < 90 ? null : `graded ${r.overallScore}/${r.grade}, an A`;
   };
 
+/** The refusal a file with an unreadable part must get (2027-01-01). */
+const refusedUnread =
+  (says: RegExp) =>
+  (e: { code?: string; message: string }): string | null => {
+    if (e.code !== "OFFICE_PARTLY_UNREADABLE") return `refused with code ${e.code}: ${e.message}`;
+    return says.test(e.message) ? null : `the refusal does not say why: ${e.message}`;
+  };
+const headerLogoDocx = () =>
+  docx([HEADING(1, "Orchard Committee Report"), P(BODY_TEXT), P(BODY_TEXT)].join(""), {
+    title: "Orchard Committee Report",
+    styles: true,
+    headerXml: DRAWING(1),
+  });
+/** One sheet with one picture that has no description. */
+const pictureXlsx = async () =>
+  rewritePackage(
+    await xlsx([{ name: "Counts", rows: [["Orchard", "Crates"]], pictures: ["Picture"] }], {
+      title: "Orchard Counts",
+    }),
+    (name, xml) =>
+      /drawings\/drawing1\.xml$/.test(name) ? xml.replace(/ descr="[^"]*"/, "") : xml,
+  );
+
 const SAMPLES: Sample[] = [
   {
     file: "synthetic-101-docx-bold-fake-headings.docx",
@@ -5281,6 +5304,67 @@ const SAMPLES: Sample[] = [
         ? null
         : "a rule that cannot help was taken as an excuse",
   },
+  // ---- 2027-01-01 (whole-app review): a grade from part of a file ----
+  {
+    file: "synthetic-381-docx-header-cut-short.docx",
+    truth:
+      "A report with an undescribed logo in its page header, in a file whose header part was cut short. The header was skipped without a word, and 69/D became 100/A. A document with a part nobody could read has no grade: it is refused, with a message that says a header could not be read.",
+    build: async () =>
+      rewritePackage(await headerLogoDocx(), (name, xml) =>
+        name === "word/header1.xml" ? xml.slice(0, xml.lastIndexOf("</w:p>")) : xml,
+      ),
+    check: () => "a document whose header could not be read was given a grade",
+    refused: refusedUnread(/header/i),
+  },
+  {
+    file: "synthetic-382-docx-header-named-in-other-letters-twin.docx",
+    truth:
+      "The same report with its header whole, listed in the file as HEADER1.XML and stored as header1.xml. Word takes the two names for one part and shows the logo. The report did not find it and graded 100/A. The header is read, and its undescribed logo is named: 1.1.1.",
+    build: async () =>
+      rewritePackage(await headerLogoDocx(), (name, xml) =>
+        name === "word/_rels/document.xml.rels" ? xml.replace("header1.xml", "HEADER1.XML") : xml,
+      ),
+    check: (r) =>
+      failsCriterion(r, "1.1.1", "alt_text") ? null : "the logo in the header was not seen",
+  },
+  {
+    file: "synthetic-383-xlsx-drawing-cut-short.xlsx",
+    truth:
+      "A workbook with an undescribed picture, in a file whose drawing part was cut short. The drawing was skipped without a word, and 69/D became 100/A. It is refused, with a message that names the sheet.",
+    build: async () =>
+      rewritePackage(await pictureXlsx(), (name, xml) =>
+        /drawings\/drawing1\.xml$/.test(name) ? xml.slice(0, Math.floor(xml.length / 2)) : xml,
+      ),
+    check: () => "a workbook whose pictures could not be read was given a grade",
+    refused: refusedUnread(/sheet "Counts"/),
+  },
+  {
+    file: "synthetic-384-xlsx-drawing-with-an-escaped-name-twin.xlsx",
+    truth:
+      "The same workbook with its drawing whole, and the drawing's name written with an escaped letter (%64rawing1.xml), which Excel reads as the same name. The report did not find it and graded 100/A. The drawing is read, and its undescribed picture is named: 1.1.1.",
+    build: async () =>
+      rewritePackage(await pictureXlsx(), (name, xml) =>
+        /sheet1\.xml\.rels$/.test(name) ? xml.replace("drawing1.xml", "%64rawing1.xml") : xml,
+      ),
+    check: (r) =>
+      failsCriterion(r, "1.1.1", "alt_text") ? null : "the picture in the drawing was not seen",
+  },
+  {
+    file: "synthetic-385-docx-two-versions-and-the-one-shown.docx",
+    truth:
+      "A report that keeps part of its text in two versions: one for programs that know an invented extension, and one for everybody else. Word knows no such extension and shows the second, whose picture has no description. The report read the first and graded 100/A. The version Word shows is the one judged: 1.1.1 is named.",
+    build: () =>
+      docx(
+        HEADING(1, "Orchard Committee Report") +
+          P(BODY_TEXT) +
+          `<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:zz="urn:orchard:extension"><mc:Choice Requires="zz">${P(BODY_TEXT)}</mc:Choice><mc:Fallback>${DRAWING(2)}</mc:Fallback></mc:AlternateContent>`,
+        { title: "Orchard Committee Report", styles: true },
+      ),
+    check: (r) =>
+      failsCriterion(r, "1.1.1", "alt_text")
+        ? null
+        : "the version Word does not show was the one judged",
+  },
 ];
 
 // Twin orderings, same contract as the PDF battery's.
@@ -5517,6 +5601,26 @@ const TWIN_ORDERINGS: { bad: string; good: string; category: string }[] = [
  *  docs/brief/checker-brief.template.html (build-brief fails otherwise). */
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-381-docx-header-cut-short.docx": {
+    label: "Word: a header that was cut short — refused, not graded 100",
+    chip: "bug",
+  },
+  "synthetic-382-docx-header-named-in-other-letters-twin.docx": {
+    label: "Word: a header listed in capital letters, with an undescribed logo in it",
+    chip: "bug",
+  },
+  "synthetic-383-xlsx-drawing-cut-short.xlsx": {
+    label: "Excel: a drawing that was cut short — refused, not graded 100",
+    chip: "bug",
+  },
+  "synthetic-384-xlsx-drawing-with-an-escaped-name-twin.xlsx": {
+    label: "Excel: a drawing whose name is written with an escaped letter",
+    chip: "bug",
+  },
+  "synthetic-385-docx-two-versions-and-the-one-shown.docx": {
+    label: "Word: two versions of one passage — the one Word shows is judged",
+    chip: "bug",
+  },
   "synthetic-314-docx-letterhead-line-above-the-first-heading.docx": {
     label: "Word: one bold letterhead line above the first real heading — not an unmarked heading",
     chip: "held",

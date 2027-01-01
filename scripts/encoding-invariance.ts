@@ -286,6 +286,33 @@ const ENCODINGS: Encoding[] = [
       ),
   },
   {
+    name: "kid-lists-behind-references",
+    why: "/K points at an array (or a content number) kept as its own object — every value in a PDF may be indirect; a walk that expects the list in place sees an empty tree",
+    build: () =>
+      buildPdf(
+        [
+          ...HEAD("<< /Type /StructTreeRoot /K 20 0 R /ParentTree 17 0 R >>").map((o) =>
+            o.replace("/K [9 0 R 10 0 R 11 0 R 12 0 R]", "/K 21 0 R"),
+          ),
+          ...TAIL_COMMON,
+          "<< /Type /StructElem /S /Table /P 6 0 R /K 22 0 R >>",
+          "<< /Type /StructElem /S /TR /P 12 0 R /K 23 0 R >>",
+          "<< /Type /StructElem /S /TR /P 12 0 R /K [18 0 R 19 0 R] >>",
+          "<< /Type /StructElem /S /TH /P 13 0 R /Pg 3 0 R /K 24 0 R /A << /O /Table /Scope /Column >> >>",
+          "<< /Type /StructElem /S /TH /P 13 0 R /Pg 3 0 R /K 4 /A << /O /Table /Scope /Column >> >>",
+          "<< /Nums [0 [9 0 R 10 0 R 11 0 R 15 0 R 16 0 R 18 0 R 19 0 R]] >>",
+          "<< /Type /StructElem /S /TD /P 14 0 R /Pg 3 0 R /K 5 >>",
+          "<< /Type /StructElem /S /TD /P 14 0 R /Pg 3 0 R /K 6 >>",
+          "[6 0 R]", // 20
+          "[9 0 R 10 0 R 11 0 R 12 0 R]", // 21
+          "[13 0 R 14 0 R]", // 22
+          "[15 0 R 16 0 R]", // 23
+          "3", // 24
+        ],
+        INFO,
+      ),
+  },
+  {
     name: "qpdf-object-streams",
     why: "the baseline rewritten by qpdf with every object packed into compressed object streams — how modern exporters actually save PDFs; a parser that only reads uncompressed object tables goes blind here",
     build: () => qpdfTransform(ENCODINGS[0]!.build(), ["--object-streams=generate"]),

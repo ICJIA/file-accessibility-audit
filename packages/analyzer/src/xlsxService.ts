@@ -27,6 +27,10 @@ import {
   type PONode,
   parseXml,
   parseMainXml,
+  assertMainPart,
+  PartlyUnreadableError,
+  partFinder,
+  relationshipsUnreadable,
   tagOf,
   childrenOf,
   attrOf,
@@ -448,12 +452,14 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
     (m) => new XlsxParseError(m),
   );
 
+  const findPart = partFinder(zip);
   const read = (p: string): Promise<string | null> => {
-    const f = zip.file(p);
+    const f = findPart(p);
     return f
       ? readCapped(f, XLSX.MAX_UNCOMPRESSED_BYTES, p, (m) => new XlsxParseError(m))
       : Promise.resolve(null);
   };
+  assertMainPart(await read("_rels/.rels"), "xl/workbook.xml");
 
   const workbookXml = await read("xl/workbook.xml");
   if (workbookXml === null) {
@@ -578,7 +584,9 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
     // Rels path derived from the part's OWN directory (dir/_rels/name.rels),
     // so chartsheets and non-standard worksheet part names resolve too.
     const sheetRelsPath = sheetPath ? sheetPath.replace(/([^/]+)$/, "_rels/$1.rels") : null;
-    const sheetRels = parseRelationshipEntries(sheetRelsPath ? await read(sheetRelsPath) : null);
+    const sheetRelsXml = sheetRelsPath ? await read(sheetRelsPath) : null;
+    if (relationshipsUnreadable(sheetRelsXml)) throw unreadPart(name, "the list of its parts");
+    const sheetRels = parseRelationshipEntries(sheetRelsXml);
 
     // Hidden sheets are not presented to any reader (≈ display:none for AT):
     // their lookup tables, reference images, and styles must not drive
@@ -688,6 +696,13 @@ async function readAuxPart(
   return xml;
 }
 
+/** A part a sheet uses could not be read, so there is no grade to give. */
+function unreadPart(sheetName: string, what: string): PartlyUnreadableError {
+  return new PartlyUnreadableError(
+    `Part of the sheet "${sheetName.slice(0, 60)}" could not be read (${what}), so this workbook was not graded. Open it in Excel and save it again.`,
+  );
+}
+
 async function collectSheetContent(
   analysis: XlsxAnalysis,
   sheetName: string,
@@ -725,8 +740,8 @@ async function collectSheetContent(
   let styledTableAnywhere = false;
   for (const rel of tableRels) {
     const tableXml = await readAuxPart(resolveXlTarget(rel.target, sheetDir), read, counts);
-    const tableRoot = rootElement(parseXml(tableXml), "table");
-    if (!tableRoot) continue;
+    const tableRoot = rootElement(parseMainXml(tableXml, ["table"]), "table");
+    if (!tableRoot) throw unreadPart(sheetName, "a table");
     const columnsEl = firstChild(tableRoot, "tableColumns");
     const headerNames = columnsEl
       ? childrenOf(columnsEl)
@@ -865,10 +880,16 @@ async function collectSheetContent(
       `This workbook has too many drawing parts (${counts.drawingRels.toLocaleString()}+) to analyze.`,
     );
   }
+  // The sheet says it has a drawing and nothing names it.
+  if (sheetRoot && firstChild(sheetRoot, "drawing") && drawingRels.length === 0) {
+    throw unreadPart(sheetName, "its pictures and charts");
+  }
   for (const rel of drawingRels) {
     const drawingXml = await readAuxPart(resolveXlTarget(rel.target, sheetDir), read, counts);
-    const drawingRoot = rootElement(parseXml(drawingXml), "wsDr");
-    if (!drawingRoot) continue;
+    const drawingRoot = rootElement(parseMainXml(drawingXml, ["wsDr"]), "wsDr");
+    // Skipped in silence until 2027-01-01: an undescribed picture whose drawing
+    // part was missing or cut short turned 69/D into 100/A.
+    if (!drawingRoot) throw unreadPart(sheetName, "its pictures and charts");
     // Drawing text boxes hold real narrative content (dataset descriptions,
     // legal notes) invisible to every cell-based check — counted so the
     // text-extractability claim can be honest about what it did not read.

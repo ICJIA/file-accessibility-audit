@@ -121,6 +121,30 @@ export function resolveRef(ref: string, objects: any): any {
 }
 
 /**
+ * Write a list of children that is its own object (`/K 30 0 R`, where object 30
+ * is an array or a content number) back into the element, in place. That form
+ * is legal and means the same, but no walk of the tag tree read it: every tag
+ * below it looked like a leftover (red/blue review, 2027-01-01).
+ *
+ * Each list is given to ONE element. A tag has one parent, so no real file
+ * shares a list, and a made-up one that shared a long list among thousands of
+ * elements would make every walk read it thousands of times.
+ */
+export function inlineIndirectKids(objects: Record<string, any>): void {
+  const given = new Set<string>();
+  for (const o of Object.values(objects)) {
+    const kids = o && typeof o === "object" ? o["/K"] : undefined;
+    if (typeof kids !== "string" || !/^(obj:)?\d+ \d+ R$/.test(kids)) continue;
+    const target = resolveRef(kids, objects);
+    if (typeof target === "number") o["/K"] = target;
+    else if (Array.isArray(target) && !given.has(normRef(kids))) {
+      given.add(normRef(kids));
+      o["/K"] = target;
+    }
+  }
+}
+
+/**
  * Every structure element actually reachable from the structure-tree root, by
  * walking /K transitively.
  *
@@ -139,8 +163,12 @@ export function resolveRef(ref: string, objects: any): any {
  * the root. Iterative and visited-guarded: a malformed tree can contain
  * cycles, and a large report has tens of thousands of nodes.
  */
-export function collectLiveStructRefs(root: any, objects: any): Set<string> {
-  const live = new Set<string>();
+export function collectLiveStructRefs(
+  root: any,
+  objects: any,
+  /** Added to and returned; what is already in it is not walked again. */
+  live: Set<string> = new Set<string>(),
+): Set<string> {
   if (!root || typeof root !== "object") return live;
   const queue: unknown[] = [root["/K"]];
   let visits = 0;

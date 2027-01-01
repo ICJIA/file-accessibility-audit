@@ -547,6 +547,65 @@ const placesOf = (r: AnalysisResult): string[] =>
 const namesCriterion = (r: AnalysisResult, sc: string, category: string): boolean =>
   r.conformance.failures.some((f) => f.sc === sc && f.category === category);
 
+const SHOW_TITLE = "/ViewerPreferences << /DisplayDocTitle true >>";
+const LINES = (lines: string[]): string =>
+  lines.map((l, i) => `BT /F1 12 Tf 72 ${720 - i * 16} Td (${l}) Tj ET\n`).join("");
+/** One tagged page of five titled sections (2027-01-01): the titles tagged as
+ *  headings or as plain paragraphs, with leftovers nothing points to. */
+function sectionedDoc(opts: {
+  headings?: boolean;
+  orphanHeadings?: boolean;
+  /** Catalog entries of the record in use. */
+  settings?: string;
+  /** Entries of a second catalog the trailer does not name. */
+  leftover?: string;
+}): Buffer {
+  const first = 8;
+  const kids: string[] = [];
+  const elems: string[] = [];
+  let cs = "";
+  let y = 740;
+  const line = (tag: string, size: number, text: string): void => {
+    const id = elems.length;
+    cs += `/${tag} << /MCID ${id} >> BDC BT /F1 ${size} Tf 72 ${y} Td (${text}) Tj ET EMC\n`;
+    y -= size + 10;
+    kids.push(`${first + id} 0 R`);
+    elems.push(`<< /Type /StructElem /S /${tag} /P 4 0 R /Pg 5 0 R /K ${id} >>`);
+  };
+  ["Members", "Trees", "Tools", "Harvest", "Next meeting"].forEach((title, i) => {
+    line(opts.headings ? (i ? "H2" : "H1") : "P", 18, title);
+    for (let n = 1; n <= 3; n++)
+      line(
+        "P",
+        10,
+        `Note ${n} about ${title.toLowerCase()}, as the committee agreed in the spring.`,
+      );
+  });
+  const extra: string[] = [];
+  const next = first + elems.length;
+  if (opts.orphanHeadings) {
+    const refs = [1, 2, 3, 4, 5].map((n) => `${next + n} 0 R`).join(" ");
+    extra.push(`<< /Type /StructElem /S /Sect /K [${refs}] >>`);
+    for (let n = 0; n < 5; n++)
+      extra.push(`<< /Type /StructElem /S /H${n ? 2 : 1} /P ${next} 0 R /Pg 5 0 R /K [] >>`);
+  }
+  if (opts.leftover) extra.push(`<< /Type /Catalog /Pages 2 0 R ${opts.leftover} >>`);
+  return buildPdf(
+    [
+      `<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 3 0 R /MarkInfo << /Marked true >> ${opts.settings ?? `/Lang (en-US) ${SHOW_TITLE}`} >>`,
+      "<< /Type /Pages /Kids [5 0 R] /Count 1 >>",
+      `<< /Type /StructTreeRoot /K 4 0 R /ParentTree << /Nums [0 [${kids.join(" ")}]] >> >>`,
+      `<< /Type /StructElem /S /Document /P 3 0 R /K [${kids.join(" ")}] >>`,
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Tabs /S /StructParents 0 /Resources << /Font << /F1 7 0 R >> >> /Contents 6 0 R >>",
+      stream(cs),
+      FONT,
+      ...elems,
+      ...extra,
+    ],
+    "<< /Title (Orchard Committee Report) >>",
+  );
+}
+
 interface Sample {
   file: string;
   truth: string;
@@ -7073,6 +7132,105 @@ const SAMPLES: Sample[] = [
         : `graded ${r.overallScore}/${r.grade}, not 89/B`;
     },
   },
+  // ---- 2027-01-01 (whole-app review): a grade from part of a file ----
+  {
+    file: "synthetic-376-page-tree-that-names-itself.pdf",
+    truth:
+      "An untagged page with an undescribed picture, in a file whose page list names itself. One of the two PDF readers can open it and the other cannot. The checks fed by the failed reader dropped out of the average, and what was left graded 100/A. A file only half read has no grade: it is refused, with a message that says part of it could not be read.",
+    build: () => {
+      const cs = `${LINES(["Orchard Committee Report", "The committee met twice this spring."])}q 120 0 0 80 72 500 cm /Im Do Q\n`;
+      return buildPdf(
+        [
+          "<< /Type /Catalog /Pages 2 0 R >>",
+          "<< /Type /Pages /Kids [3 0 R 2 0 R] /Count 1 >>",
+          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> /XObject << /Im 6 0 R >> >> /Contents 4 0 R >>",
+          stream(cs),
+          FONT,
+          GRAY_IMG(1),
+        ],
+        "<< /Title (Orchard Committee Report) >>",
+      );
+    },
+    check: () => "a file that only one reader could open was given a grade",
+    refused: (e) =>
+      e.code === "PDF_PARTLY_UNREADABLE" ? null : `refused with code ${e.code}: ${e.message}`,
+  },
+  {
+    file: "synthetic-377-leftover-heading-tags-nothing-points-to.pdf",
+    truth:
+      "Five section titles tagged as ordinary paragraphs, and, left in the file by an earlier edit, five heading tags that nothing in the tag tree points to. No screen reader reaches them, and the report counted them: 69/D became 100/A. Headings are counted only when the tag tree leads to them, like tables, lists and figures: heading structure is 0 and 1.3.1 is named.",
+    build: () => sectionedDoc({ orphanHeadings: true }),
+    check: (r) => {
+      const h = cat("heading_structure")(r);
+      if (h?.score !== 0) return `heading_structure ${h?.score}, not 0`;
+      return namesCriterion(r, "1.3.1", "heading_structure") ? null : "1.3.1 was not named";
+    },
+  },
+  {
+    file: "synthetic-378-settings-in-a-leftover-catalog.pdf",
+    truth:
+      "A file whose main record declares no language and does not ask for its title to be shown, with an older main record left behind by an earlier save that does both. Readers use the record the file's trailer names. The report took the settings from the leftover one and named neither failure. Both are named: 3.1.1 and 2.4.2.",
+    build: () =>
+      sectionedDoc({ headings: true, settings: "", leftover: `/Lang (en-US) ${SHOW_TITLE}` }),
+    check: (r) =>
+      ["3.1.1", "2.4.2"].every((sc) => namesCriterion(r, sc, "title_language"))
+        ? null
+        : "a leftover record's settings were credited to the document",
+  },
+  {
+    file: "synthetic-379-leftover-catalog-with-other-settings-twin.pdf",
+    truth:
+      "The corrected twin of synthetic-378: the record in use declares English and shows the title, and the leftover one says neither. A record no reader uses cannot take anything away. Nothing is named, 100/A.",
+    build: () =>
+      sectionedDoc({
+        headings: true,
+        leftover: "/Lang (xx) /ViewerPreferences << /DisplayDocTitle false >>",
+      }),
+    check: (r) =>
+      r.conformance.failures.length === 0 && r.overallScore === 100
+        ? null
+        : `graded ${r.overallScore}, named: ${r.conformance.failures.map((f) => f.sc).join(", ")}`,
+  },
+  {
+    file: "synthetic-380-pictures-that-claim-a-described-parent.pdf",
+    truth:
+      "Five pictures, one of them described. The other four say the described picture is their parent, and the tag tree says they stand beside it. The report believed them and counted all four as covered by its description: 69/D became 100/A. What a figure contains is read from the tree downward: four pictures have no description, and 1.1.1 is named.",
+    build: () => {
+      const kids = [5, 6, 7, 8, 9, 10];
+      const fig = (i: number) =>
+        `<< /Type /StructElem /S /Figure /P ${i ? 6 : 4} 0 R /Pg 11 0 R /K ${i + 1}${i ? "" : " /Alt (Bar chart of crates packed by orchard)"} >>`;
+      const cs =
+        "/H1 << /MCID 0 >> BDC BT /F1 18 Tf 72 740 Td (Orchard Committee Report) Tj ET EMC\n" +
+        [0, 1, 2, 3, 4]
+          .map(
+            (i) =>
+              `/Figure << /MCID ${i + 1} >> BDC q 120 0 0 80 72 ${620 - i * 100} cm /Im Do Q EMC\n`,
+          )
+          .join("");
+      const list = kids.map((k) => `${k} 0 R`).join(" ");
+      return buildPdf(
+        [
+          `<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 3 0 R /MarkInfo << /Marked true >> /Lang (en-US) ${SHOW_TITLE} >>`,
+          "<< /Type /Pages /Kids [11 0 R] /Count 1 >>",
+          `<< /Type /StructTreeRoot /K 4 0 R /ParentTree << /Nums [0 [${list}]] >> >>`,
+          `<< /Type /StructElem /S /Document /P 3 0 R /K [${list}] >>`,
+          "<< /Type /StructElem /S /H1 /P 4 0 R /Pg 11 0 R /K 0 >>",
+          ...[0, 1, 2, 3, 4].map(fig),
+          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Tabs /S /StructParents 0 /Resources << /Font << /F1 13 0 R >> /XObject << /Im 14 0 R >> >> /Contents 12 0 R >>",
+          stream(cs),
+          FONT,
+          GRAY_IMG(1),
+        ],
+        "<< /Title (Orchard Committee Report) >>",
+      );
+    },
+    check: (r) => {
+      const a = cat("alt_text")(r);
+      if (!a || a.score === null || a.score > 40)
+        return `alt_text ${a?.score} with 1 of 5 described`;
+      return namesCriterion(r, "1.1.1", "alt_text") ? null : "1.1.1 was not named";
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -7086,6 +7244,26 @@ const SAMPLES: Sample[] = [
 // ---------------------------------------------------------------------------
 type TrapChip = "caught" | "held" | "bug";
 const TRAP_MANIFEST: Record<string, { label: string; chip: TrapChip; chipText?: string }> = {
+  "synthetic-376-page-tree-that-names-itself.pdf": {
+    label: "A file only one of the two PDF readers can open — refused, not graded 100",
+    chip: "bug",
+  },
+  "synthetic-377-leftover-heading-tags-nothing-points-to.pdf": {
+    label: "Leftover heading tags that nothing in the tag tree points to",
+    chip: "bug",
+  },
+  "synthetic-378-settings-in-a-leftover-catalog.pdf": {
+    label: "A language and title setting found only in a leftover record",
+    chip: "bug",
+  },
+  "synthetic-379-leftover-catalog-with-other-settings-twin.pdf": {
+    label: "The settings in the record that is used; a leftover one changes nothing",
+    chip: "bug",
+  },
+  "synthetic-380-pictures-that-claim-a-described-parent.pdf": {
+    label: "Four undescribed pictures that name a described one as their parent",
+    chip: "bug",
+  },
   "synthetic-365-one-page-of-three-marked-as-decoration.pdf": {
     label: "One whole page of three marked as decoration",
     chip: "bug",

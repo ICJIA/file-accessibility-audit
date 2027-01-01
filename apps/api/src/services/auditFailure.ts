@@ -44,6 +44,8 @@ const PARSE_CODES = new Set([
   // attempted and there was nothing to read (2026-12-04).
   "DOCUMENT_EMPTY",
   "PDF_PARSE_FAILED",
+  "PDF_PARTLY_UNREADABLE",
+  "OFFICE_PARTLY_UNREADABLE",
   "DOCX_PARSE_FAILED",
   "PPTX_PARSE_FAILED",
   "XLSX_PARSE_FAILED",

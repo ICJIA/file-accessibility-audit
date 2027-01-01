@@ -1,5 +1,5 @@
 {
-  "blessed": "2026-12-23",
+  "blessed": "2027-01-01",
   "note": "Golden scores for the control corpus. Regenerate ONLY deliberately, in the same commit as the scoring change that moves them: pnpm score-ledger --bless --reason \"<why the scores moved>\"",
   "entries": {
     "10drug_arrests_1999-2008.pdf": {
@@ -6775,6 +6775,57 @@
         "form_accessibility": "null|none"
       }
     },
+    "synthetic-376-page-tree-that-names-itself.pdf": {
+      "error": "Part of this PDF could not be read, so it was not graded."
+    },
+    "synthetic-377-leftover-heading-tags-nothing-points-to.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "0|Critical",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-378-settings-in-a-leftover-catalog.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "25|Critical",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-379-leftover-catalog-with-other-settings-twin.pdf": {
+      "score": 100,
+      "grade": "A",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "null|none",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "100|No issues found",
+        "form_accessibility": "null|none"
+      }
+    },
     "synthetic-38-actualtext-figure.pdf": {
       "score": 100,
       "grade": "A",
@@ -6786,6 +6837,74 @@
         "bookmarks": "null|none",
         "table_markup": "null|none",
         "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-380-pictures-that-claim-a-described-parent.pdf": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "null|none",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "20|Critical",
+        "bookmarks": "null|none",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-381-docx-header-cut-short.docx": {
+      "error": "Part of this document could not be read (a header, footer or note), so it was not graded. Open it in Word and save it again."
+    },
+    "synthetic-382-docx-header-named-in-other-letters-twin.docx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "0|Critical",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
+        "link_quality": "null|none",
+        "reading_order": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-383-xlsx-drawing-cut-short.xlsx": {
+      "error": "Part of the sheet \"Counts\" could not be read (its pictures and charts), so this workbook was not graded. Open it in Excel and save it again."
+    },
+    "synthetic-384-xlsx-drawing-with-an-escaped-name-twin.xlsx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "sheet_names": "null|none",
+        "table_markup": "null|none",
+        "alt_text": "0|Critical",
+        "color_contrast": "null|none",
+        "link_quality": "null|none",
+        "form_accessibility": "null|none"
+      }
+    },
+    "synthetic-385-docx-two-versions-and-the-one-shown.docx": {
+      "score": 69,
+      "grade": "D",
+      "categories": {
+        "text_extractability": "100|No issues found",
+        "title_language": "100|No issues found",
+        "heading_structure": "100|No issues found",
+        "alt_text": "0|Critical",
+        "table_markup": "null|none",
+        "color_contrast": "null|none",
+        "list_structure": "null|none",
         "link_quality": "null|none",
         "reading_order": "null|none",
         "form_accessibility": "null|none"

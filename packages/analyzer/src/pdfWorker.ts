@@ -177,11 +177,17 @@ export async function analyzePdfInProcess(
     throw err;
   }
 
-  if (qpdfResult.error && pdfjsResult.error) {
-    const error = new Error("PDF parsing failed") as Error & {
-      code?: string;
-    };
-    error.code = "PDF_PARSE_FAILED";
+  // BOTH readers, or no grade (2027-01-01). When one of them failed, the
+  // checks it feeds dropped out of the average and the rest decided the grade:
+  // an untagged file with an undescribed picture went from 60/D to 100/A the
+  // moment qpdf could not follow its page tree. The warning beside that grade
+  // did not travel with it, and /api/audit-url sends only the score and grade.
+  if (qpdfResult.error || pdfjsResult.error) {
+    const both = !!qpdfResult.error && !!pdfjsResult.error;
+    const error = new Error(
+      both ? "PDF parsing failed" : "Part of this PDF could not be read, so it was not graded.",
+    ) as Error & { code?: string };
+    error.code = both ? "PDF_PARSE_FAILED" : "PDF_PARTLY_UNREADABLE";
     throw error;
   }
 

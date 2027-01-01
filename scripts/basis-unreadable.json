@@ -24,6 +24,18 @@
     {
       "file": "synthetic-295-docx-nothing-in-the-body.docx",
       "reason": "Trap 295: a Word document with nothing in its body. The designed truth is that it is refused as empty (DOCUMENT_EMPTY), not graded."
+    },
+    {
+      "file": "synthetic-376-page-tree-that-names-itself.pdf",
+      "reason": "Trap 376: a PDF only one of the two readers can open. The designed truth is that it is refused (PDF_PARTLY_UNREADABLE), not graded."
+    },
+    {
+      "file": "synthetic-381-docx-header-cut-short.docx",
+      "reason": "Trap 381: a Word document whose header part was cut short. The designed truth is that it is refused (OFFICE_PARTLY_UNREADABLE), not graded."
+    },
+    {
+      "file": "synthetic-383-xlsx-drawing-cut-short.xlsx",
+      "reason": "Trap 383: a workbook whose drawing part was cut short. The designed truth is that it is refused (OFFICE_PARTLY_UNREADABLE), not graded."
     }
   ]
 }

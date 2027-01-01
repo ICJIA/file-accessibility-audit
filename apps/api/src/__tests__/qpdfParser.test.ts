@@ -232,7 +232,7 @@ describe("heading detection", () => {
         null,
         {
           "1 0 R": { "/Type": "/Catalog", "/StructTreeRoot": "2 0 R" },
-          "2 0 R": { "/Type": "/StructTreeRoot", "/RoleMap": "3 0 R" },
+          "2 0 R": { "/Type": "/StructTreeRoot", "/RoleMap": "3 0 R", "/K": ["4 0 R"] },
           "3 0 R": { "/CustomHeading": "/H2" },
           "4 0 R": { "/S": "/CustomHeading" },
         },

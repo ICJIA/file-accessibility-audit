@@ -1,6 +1,6 @@
 {
-  "count": 180,
-  "generated": "2026-12-23",
+  "count": 185,
+  "generated": "2027-01-01",
   "items": [
     {
       "file": "synthetic-101-docx-bold-fake-headings.docx",
@@ -903,6 +903,31 @@
       "file": "synthetic-375-xlsx-white-headings-a-rule-cannot-help.xlsx",
       "label": "Excel: white headings and a rule that cannot help",
       "chip": "caught"
+    },
+    {
+      "file": "synthetic-381-docx-header-cut-short.docx",
+      "label": "Word: a header that was cut short — refused, not graded 100",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-382-docx-header-named-in-other-letters-twin.docx",
+      "label": "Word: a header listed in capital letters, with an undescribed logo in it",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-383-xlsx-drawing-cut-short.xlsx",
+      "label": "Excel: a drawing that was cut short — refused, not graded 100",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-384-xlsx-drawing-with-an-escaped-name-twin.xlsx",
+      "label": "Excel: a drawing whose name is written with an escaped letter",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-385-docx-two-versions-and-the-one-shown.docx",
+      "label": "Word: two versions of one passage — the one Word shows is judged",
+      "chip": "bug"
     }
   ]
 }

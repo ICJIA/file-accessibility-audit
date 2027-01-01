@@ -323,6 +323,20 @@ export function mapAnalyzeError(
     };
   }
 
+  // An Office file with a part nobody could read (2027-01-01), in the
+  // analyzer's own words: which part, and what to do. Before the password
+  // check below, because the message can quote the name of a sheet.
+  if (err.code === "OFFICE_PARTLY_UNREADABLE") {
+    return {
+      status: 422,
+      body: {
+        error: "Part of this file could not be read, so it was not graded.",
+        details: err.message ?? "Open the file in its own application and save it again.",
+        code: "FILE_UNREADABLE",
+      },
+    };
+  }
+
   // A document with nothing in it (2026-12-04): no pages, blank pages, no
   // slides, an empty workbook, an empty body. Refused rather than graded —
   // there is no honest score for nothing — in the analyzer's own words,
@@ -350,7 +364,9 @@ export function mapAnalyzeError(
   if (
     err.message?.includes("encrypted") ||
     err.message?.includes("password") ||
-    (err.code === "PDF_PARSE_FAILED" && file !== undefined && declaresEncryption(file.buffer))
+    ((err.code === "PDF_PARSE_FAILED" || err.code === "PDF_PARTLY_UNREADABLE") &&
+      file !== undefined &&
+      declaresEncryption(file.buffer))
   ) {
     return {
       status: 422,
@@ -359,6 +375,20 @@ export function mapAnalyzeError(
         details:
           "Screen readers and accessibility tools also cannot access password-protected content. Please remove the password protection in Adobe Acrobat (Document properties — ☰ Menu on Windows, File menu on Mac → Security tab → Security Method: No Security) and re-upload.",
         code: "FILE_ENCRYPTED",
+      },
+    };
+  }
+
+  // One of the two PDF readers could not read it (pdfWorker.ts): there are
+  // results, and not enough of them for a grade.
+  if (err.code === "PDF_PARTLY_UNREADABLE") {
+    return {
+      status: 422,
+      body: {
+        error: "Part of this PDF could not be read, so it was not graded.",
+        details:
+          "A grade from the part that could be read might be wrong. The file may be damaged, or too large and complex to check in full. To fix this: (1) open it in Adobe Acrobat, save it under a new name, and upload the new file; (2) if that does not help, export the PDF again from the original document; (3) if it is very long, split it into smaller files and check each one.",
+        code: "FILE_UNREADABLE",
       },
     };
   }

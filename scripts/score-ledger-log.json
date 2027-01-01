@@ -144,6 +144,17 @@
       "gradesChanged": 0,
       "gradeMoves": [],
       "ledgerSha256": "8ed4debdb6ed7df836032b1cf2bd1e56dec3dae209757fa0db77121b735a38d1"
+    },
+    {
+      "date": "2027-01-01",
+      "reason": "No existing row moved. Ten new traps (376-385): a file read only in part is refused instead of graded 100/A, and headings, document settings and figure nesting are read from the live tag tree and the catalog the trailer names.",
+      "rows": 505,
+      "rowsAdded": 10,
+      "rowsRemoved": 0,
+      "rowsChanged": 0,
+      "gradesChanged": 0,
+      "gradeMoves": [],
+      "ledgerSha256": "dd8ec978366840bf40808d227315039f146c11091570ea915dc16dd4683494c6"
     }
   ]
 }

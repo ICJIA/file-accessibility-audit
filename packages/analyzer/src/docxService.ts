@@ -29,6 +29,7 @@ import {
   predominantLanguage,
   rootElement,
   parseRelationships,
+  parseRelationshipEntries,
   corePropertyText,
   drawingAltText,
   MANUAL_BULLET_RE,
@@ -45,6 +46,10 @@ import {
   applyWordTintShade,
   onOffEnabled,
   resolveRelTarget,
+  assertMainPart,
+  PartlyUnreadableError,
+  partFinder,
+  relationshipsUnreadable,
   TEXTLESS_SHAPE_NEEDS_ALT,
   hasPictureFill,
   xsdBoolean,
@@ -2034,6 +2039,13 @@ export function readCapped(
   return ooxmlReadCapped(f, cap, partName, makeError);
 }
 
+/** A part the document uses could not be read, so there is no grade to give. */
+function unreadPart(what: string): PartlyUnreadableError {
+  return new PartlyUnreadableError(
+    `Part of this document could not be read (${what}), so it was not graded. Open it in Word and save it again.`,
+  );
+}
+
 export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   let zip: JSZip;
   // Before JSZip allocates an object per entry (review 2026-11-18).
@@ -2058,10 +2070,12 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     (m) => new DocxParseError(m),
   );
 
+  const findPart = partFinder(zip);
   const read = (p: string): Promise<string | null> => {
-    const f = zip.file(p);
+    const f = findPart(p);
     return f ? readCapped(f, DOCX.MAX_UNCOMPRESSED_BYTES, p) : Promise.resolve(null);
   };
+  assertMainPart(await read("_rels/.rels"), "word/document.xml");
 
   const documentXml = await read("word/document.xml");
   if (documentXml === null) {
@@ -2090,6 +2104,10 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
       "word/document.xml could not be read — the document body is damaged, incomplete, or not valid XML.",
     );
   }
+  // Content Word pulls in from another file kept inside this one. It is on the
+  // page and in no part read here.
+  if (descendants(body, "altChunk").length > 0) throw unreadPart("content from another file");
+  if (relationshipsUnreadable(relsXml)) throw unreadPart("the list of its parts");
   const stylesRoot = rootElement(parseXml(stylesXml), "styles");
   const coreRoot = rootElement(parseXml(coreXml), "coreProperties");
   const appRoot = rootElement(parseXml(appXml), "Properties");
@@ -2307,7 +2325,8 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
         if (refTag !== "headerReference" && refTag !== "footerReference") continue;
         const target = relMap.get(attrOf(ref, "id") ?? "");
         const kind = attrOf(ref, "type") ?? "default";
-        if (target) carried.set(`${refTag}:${kind}`, resolveRelTarget("word", target));
+        if (!target) throw unreadPart("a header or footer");
+        carried.set(`${refTag}:${kind}`, resolveRelTarget("word", target));
       }
       const titlePgEl = firstChild(sectPr, "titlePg");
       const titlePg = !!titlePgEl && onOffEnabled(titlePgEl);
@@ -2323,23 +2342,31 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
       }
     }
   }
-  const auxPartNames = Object.keys(zip.files)
-    .filter((p) => inUseParts.has(p) || /^word\/(footnotes|endnotes)\.xml$/.test(p))
-    .sort();
+  for (const notes of ["word/footnotes.xml", "word/endnotes.xml"]) {
+    if (findPart(notes)) inUseParts.add(notes);
+  }
+  // Notes stored under another name are still notes: Word follows the list.
+  for (const rel of parseRelationshipEntries(relsXml)) {
+    if (/\/(footnotes|endnotes)$/.test(rel.type))
+      inUseParts.add(resolveRelTarget("word", rel.target));
+  }
+  const auxPartNames = [...inUseParts].sort();
   for (const partName of auxPartNames) {
     const partXml = await read(partName);
-    const roots = parseXml(partXml);
+    const roots = parseMainXml(partXml, ["hdr", "ftr", "footnotes", "endnotes"]);
     const partRoot =
       rootElement(roots, "hdr") ??
       rootElement(roots, "ftr") ??
       rootElement(roots, "footnotes") ??
       rootElement(roots, "endnotes");
-    if (!partRoot) continue;
+    // Skipped in silence until 2027-01-01: an undescribed logo in a header
+    // that was cut short, or missing, turned 69/D into 100/A.
+    if (!partRoot) throw unreadPart("a header, footer or note");
     dropTrackedDeletions(partRoot);
     if (hidden.found !== "all") dropHiddenContent(partRoot, styleBackgrounds);
-    const partRels = parseRelationships(
-      await read(partName.replace(/^word\/([^/]+)$/, "word/_rels/$1.rels")),
-    );
+    const partRelsXml = await read(partName.replace(/^word\/([^/]+)$/, "word/_rels/$1.rels"));
+    if (relationshipsUnreadable(partRelsXml)) throw unreadPart("a header, footer or note");
+    const partRels = parseRelationships(partRelsXml);
     const location = rootElement(roots, "hdr")
       ? "header"
       : rootElement(roots, "ftr")

@@ -1,6 +1,6 @@
 {
-  "count": 195,
-  "generated": "2026-12-23",
+  "count": 200,
+  "generated": "2027-01-01",
   "items": [
     {
       "file": "synthetic-01-well-built.pdf",
@@ -983,6 +983,31 @@
       "file": "synthetic-327-nine-tables-of-ten-with-headers-twin.pdf",
       "label": "Nine tables of ten have header cells — one still named, and scored above its twin",
       "chip": "caught"
+    },
+    {
+      "file": "synthetic-376-page-tree-that-names-itself.pdf",
+      "label": "A file only one of the two PDF readers can open — refused, not graded 100",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-377-leftover-heading-tags-nothing-points-to.pdf",
+      "label": "Leftover heading tags that nothing in the tag tree points to",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-378-settings-in-a-leftover-catalog.pdf",
+      "label": "A language and title setting found only in a leftover record",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-379-leftover-catalog-with-other-settings-twin.pdf",
+      "label": "The settings in the record that is used; a leftover one changes nothing",
+      "chip": "bug"
+    },
+    {
+      "file": "synthetic-380-pictures-that-claim-a-described-parent.pdf",
+      "label": "Four undescribed pictures that name a described one as their parent",
+      "chip": "bug"
     }
   ]
 }

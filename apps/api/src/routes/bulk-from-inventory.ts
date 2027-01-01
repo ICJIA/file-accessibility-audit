@@ -327,6 +327,10 @@ export function mapEntryError(err: any): string | null {
     return "PowerPoint (.pptx) auditing is currently disabled on this server";
   if (err?.code === "XLSX_DISABLED")
     return "Excel (.xlsx) auditing is currently disabled on this server";
+  if (err?.code === "PDF_PARTLY_UNREADABLE")
+    return "part of the PDF could not be read, so it was not graded (open it in Acrobat and save it under a new name)";
+  if (err?.code === "OFFICE_PARTLY_UNREADABLE")
+    return "part of the file could not be read, so it was not graded (open it in its own application and save it again)";
   if (err?.code === "DOCX_PARSE_FAILED")
     return "the Word (.docx) file could not be read (corrupt or not a valid Word document)";
   if (err?.code === "PPTX_PARSE_FAILED")

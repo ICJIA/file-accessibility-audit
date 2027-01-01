@@ -20,6 +20,7 @@ import {
   mapToStandardTag,
   collectDescendantTableRefs,
   collectLiveStructRefs,
+  inlineIndirectKids,
   collectHeadingsInOrder,
   findStructTreeRoot,
   findCatalog,
@@ -805,6 +806,8 @@ function parseQpdfJson(json: any): QpdfResult {
         typeof raw === "object" ? ((raw as any).value ?? (raw as any).stream?.dict ?? raw) : raw;
     }
 
+    inlineIndirectKids(objects);
+
     // Catalog values are frequently INDIRECT references in Designer/
     // LiveCycle output (/Lang → "252 0 R" → "en-US"; /DisplayDocTitle →
     // "273 0 R" → true). Reading the raw string reported "252 0 R" as the
@@ -964,6 +967,14 @@ function parseQpdfJson(json: any): QpdfResult {
     // so nothing leads to them. A report built that way kept its credit for
     // headings and reading order on the strength of leftovers.
     const rootIsEmpty = catalogKnown && !!structTreeRoot && (structTreeRoot["/K"] ?? null) === null;
+    // Only the catalog the trailer names speaks for the document (2027-01-01).
+    // Every object calling itself a catalog used to be read, so one left by an
+    // earlier save supplied a language and a title setting the file no longer
+    // has, or took away the ones it does have. Without a trailer entry we can
+    // find in the map, any catalog is read, as before.
+    const catalogListed = catalogKnown && Object.values(objects).includes(docCatalog);
+    const isDocCatalog = (o: any): boolean =>
+      catalogListed ? o === docCatalog : o["/Type"] === "/Catalog";
     const tagsBelongToNoDocument = rootIsEmpty || (!docHasStructTree && catalogKnown);
     for (const obj of Object.values(objects)) {
       const o = obj as any;
@@ -1012,7 +1023,7 @@ function parseQpdfJson(json: any): QpdfResult {
     /** Is this element inside a <Figure> that carries a real text
      *  alternative — /Alt or /ActualText that is not empty and not a
      *  placeholder? Follows /P upward; bounded, and cycle-guarded. */
-    const insideDescribedFigure = (elem: any): boolean => {
+    const climbsToDescribedFigure = (elem: any): boolean => {
       const seen = new Set<any>([elem]);
       let cursor: any = elem;
       for (let hop = 0; hop < 60; hop++) {
@@ -1037,13 +1048,31 @@ function parseQpdfJson(json: any): QpdfResult {
       return false;
     };
 
+    // What a described figure really contains, walked DOWN from it (2027-01-01).
+    // /P is only an element's own claim about its parent: four undescribed
+    // pictures that named the one described picture as theirs were all counted
+    // as covered by it. `covered` is shared, so nested figures cost one walk.
+    const covered = new Set<string>();
+    for (const ref of liveStructRefs) {
+      const figure = resolveRef(ref, objects);
+      if (!figure || mapToStandardTag(figure["/S"], roleMap) !== "/Figure") continue;
+      const described = ["/Alt", "/ActualText"].some((key) => {
+        const raw = figure[key];
+        const text = typeof raw === "string" ? decodeQpdfString(raw) : "";
+        return text.trim() !== "" && !placeholderAltOf(text);
+      });
+      if (described) collectLiveStructRefs(figure, objects, covered);
+    }
+    const insideDescribedFigure = (ref: string, elem: any): boolean =>
+      liveStructRefs.size > 0 ? covered.has(normRef(ref)) : climbsToDescribedFigure(elem);
+
     // Walk all objects looking for key structures
     for (const [ref, obj] of Object.entries(objects)) {
       if (!obj || typeof obj !== "object") continue;
       const o = obj as any;
 
       // Check catalog for StructTreeRoot, Lang, Outlines, MarkInfo, RoleMap
-      if (o["/Type"] === "/Catalog") {
+      if (isDocCatalog(o)) {
         if (o["/Lang"]) {
           result.hasLang = true;
           // Resolve indirect refs, then strip QPDF's "u:" Unicode prefix.
@@ -1147,7 +1176,11 @@ function parseQpdfJson(json: any): QpdfResult {
       }
 
       // Check StructTreeRoot for RoleMap (often lives here rather than catalog)
-      if (o["/Type"] === "/StructTreeRoot" && o["/RoleMap"]) {
+      if (
+        o["/Type"] === "/StructTreeRoot" &&
+        o["/RoleMap"] &&
+        (!catalogListed || o === structTreeRoot)
+      ) {
         applyRoleMap(o["/RoleMap"]);
       }
 
@@ -1302,9 +1335,8 @@ function parseQpdfJson(json: any): QpdfResult {
         // phantom left behind by authoring tools (notably InDesign → Acrobat);
         // assistive tech never traverses it, so scoring it produces a false
         // finding (a missing-alt figure, an "incomplete structure" list, a
-        // phantom table). Headings/paragraphs/MCIDs etc. are not gated: no
-        // control document carries orphaned ones, and they are signal counts,
-        // not container-level findings.
+        // phantom table). Headings are held to the same test. Paragraphs,
+        // MCIDs etc. are not gated: they are signal counts, not findings.
         // Reachable = the root's /K chain actually arrives here. The older
         // "has a /P, or somebody's /K names it" test stays as a fallback for
         // the case the walk found nothing at all (a root whose /K is absent or
@@ -1314,15 +1346,18 @@ function parseQpdfJson(json: any): QpdfResult {
           (liveStructRefs.size > 0
             ? liveStructRefs.has(normRef(ref))
             : o["/P"] !== undefined || referencedStructRefs.has(normRef(ref)));
-        // Headings
+        // Headings — reachable ones, like every other tag judged here
+        // (2027-01-01). Five leftover heading tags that nothing in the tree
+        // pointed to took a page with no real heading from 69/D to 100/A.
         if (
-          tag === "/H" ||
-          tag === "/H1" ||
-          tag === "/H2" ||
-          tag === "/H3" ||
-          tag === "/H4" ||
-          tag === "/H5" ||
-          tag === "/H6"
+          structReachable &&
+          (tag === "/H" ||
+            tag === "/H1" ||
+            tag === "/H2" ||
+            tag === "/H3" ||
+            tag === "/H4" ||
+            tag === "/H5" ||
+            tag === "/H6")
         ) {
           result.headings.push({ level: tag.replace("/", ""), tag: o["/S"] });
         }
@@ -1369,7 +1404,7 @@ function parseQpdfJson(json: any): QpdfResult {
         // and treats what is inside as that one picture. Counting the inner
         // tag as a second image reported "1 of 2 have alt text" against one
         // described picture. A placeholder on the outer figure covers nothing.
-        if (tag === "/Figure" && structReachable && !insideDescribedFigure(o)) {
+        if (tag === "/Figure" && structReachable && !insideDescribedFigure(ref, o)) {
           const rawAlt = o["/Alt"];
           const rawActual = o["/ActualText"];
           // TRIMMED emptiness, matching the formula branch below (v1.92.0) —

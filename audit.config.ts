@@ -2698,18 +2698,21 @@ export const ANALYSIS = {
    * the operating system (packages/analyzer/src/limitedCommand.ts). A PDF
    * built from object streams that inflate a thousand to one made qpdf use
    * 3.3 GB from a 1.6 MB upload; with this limit it fails instead, and the
-   * audit carries on with what pdf.js could read.
+   * file is refused rather than graded on half of it (2027-01-01).
    *
    * Address space is larger than memory actually used (it counts shared
    * libraries and reserved-but-untouched ranges), so this sits well above
-   * what qpdf needs for a legitimate 25 MB PDF. Linux only: macOS does not
+   * what qpdf needs for a legitimate 25 MB PDF: of 86 real PDFs up to 8.8 MB,
+   * the most any needed was 20 MB. It was 2048 until 2027-01-01, when a 28 KB
+   * file was seen to take 1.7 GB, and two at once more than the server has to
+   * spare. Linux only: macOS does not
    * support the limit and runs without it.
    *
    * SAFE TO CHANGE: Yes — raise it if a legitimate large PDF is reported as
    * unreadable by qpdf on the server while pdf.js reads it; lower it on a
    * small server. 0 turns the limit off.
    */
-  QPDF_MAX_ADDRESS_SPACE_MB: 2048,
+  QPDF_MAX_ADDRESS_SPACE_MB: 1024,
 
   /**
    * Longest single string an analysis result may carry, in characters. A

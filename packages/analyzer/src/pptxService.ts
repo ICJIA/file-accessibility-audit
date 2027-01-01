@@ -43,6 +43,10 @@ import {
   dropHiddenObjects,
   relationshipIdsOf,
   resolveRelTarget,
+  assertMainPart,
+  PartlyUnreadableError,
+  partFinder,
+  relationshipsUnreadable,
   TEXTLESS_SHAPE_NEEDS_ALT,
   drawsSomething,
   EMPTY_TEXT_BOX_NAME,
@@ -1054,12 +1058,14 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     (m) => new PptxParseError(m),
   );
 
+  const findPart = partFinder(zip);
   const read = (p: string): Promise<string | null> => {
-    const f = zip.file(p);
+    const f = findPart(p);
     return f
       ? readCapped(f, PPTX.MAX_UNCOMPRESSED_BYTES, p, (m) => new PptxParseError(m))
       : Promise.resolve(null);
   };
+  assertMainPart(await read("_rels/.rels"), "ppt/presentation.xml");
 
   const presentationXml = await read("ppt/presentation.xml");
   if (presentationXml === null) {
@@ -1287,6 +1293,11 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     // parseMainXml: a slide cut short is unparseable, not a shorter slide.
     const slideRoot = rootElement(parseMainXml(slideXml, ["sld"]), "sld");
     const relsXml = await read(relsPathOf(slidePaths[i]));
+    if (relationshipsUnreadable(relsXml)) {
+      throw new PartlyUnreadableError(
+        `The list of parts for slide ${i + 1} could not be read, so this presentation was not graded. Open it in PowerPoint and save it again.`,
+      );
+    }
     const relMap = parseRelationships(relsXml);
     const relEntries = parseRelationshipEntries(relsXml);
     const slideHasMedia = relEntries.some((r) => /\/(audio|video)$/.test(r.type));
