@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.209.6] - 2027-01-01
+
+### Fixed
+
+- **Printed reports are readable, and three security fixes.** **Printed and downloaded reports.** The HTML download is now always made in the light theme. Before, it kept the theme of the reader's screen, dark by default, and printed pale grey or white on white. Printing from the browser keeps the grade block's color, lets long sections continue on the next page, and leaves out buttons and other controls that do nothing on paper: one three-fix Word report went from 17 pages to 12. **Security.** Requests for an audit job with a malformed address are now rate limited, a flood of refused requests can no longer fill the error log, and third-party packages were updated to clear 25 published advisories. **Keyboard and contrast.** Keyboard focus is kept when a chosen file is removed and when a check starts; the words for a file that could not be analyzed are dark enough to read in the light theme; phones show the server status in words; Windows high contrast mode shows which view is chosen. **Wording.** The verdict counts likely failures apart from confirmed ones, and the Word and PowerPoint text check says what it looks for. No score changes: 495 documents were graded again and none moved.
+
+### Notes
+
+- Tests 6,772 across 384 files (API 3,799 · Web 2,769 · CLI 204).
+
 ## [1.209.5] - 2026-12-28
 
 ### Changed

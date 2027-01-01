@@ -71,6 +71,7 @@ export function reviewScope(meta: string): string {
  * page to claim more than that.
  */
 const NAMED_SECURITY_REVIEWS: ReadonlySet<string> = new Set([
+  "v1.209.6",
   "v1.192.0",
   "v1.190.0",
   "v1.188.1",

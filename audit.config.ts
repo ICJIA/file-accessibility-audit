@@ -287,6 +287,17 @@ export const ANNOUNCEMENT_BANNER_MAX_WORDS = 40;
 
 export const ANNOUNCEMENTS = [
   {
+    id: "readable-printouts-2027-01-01",
+    badge: "Improved",
+    summary:
+      "Printed reports are now easy to read. The HTML download is always dark text on a light background, whichever theme you use here.",
+    text: "Printed reports are now easy to read. The HTML download is always dark text on a light background, whichever theme you use here. Before, a report downloaded in the dark theme printed pale grey on white. If you need a printed copy of an earlier report, check the file again and download a new one. Printing from the browser also takes fewer pages and leaves out the buttons. Scores do not change.",
+    linkText: "How we look after this site",
+    linkTo: "/security",
+    linkExternal: false,
+    date: "January 1, 2027",
+  },
+  {
     id: "html-preferred-copy-link-2026-12-24",
     badge: "Improved",
     summary:

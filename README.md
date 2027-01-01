@@ -2,7 +2,7 @@
 
 # ICJIA File Accessibility Audit
 
-[![Version](https://img.shields.io/badge/version-1.209.5-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6761%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
+[![Version](https://img.shields.io/badge/version-1.209.6-blue)](https://github.com/ICJIA/file-accessibility-audit/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) ![Tests](https://img.shields.io/badge/tests-6772%20passing-brightgreen) ![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white) ![Nuxt 4](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white) ![Audits: WCAG 2.1 AA](https://img.shields.io/badge/audits-WCAG%202.1%20AA-blueviolet)
 
 **Production URL:** https://audit.icjia.app | **Source:** https://github.com/ICJIA/file-accessibility-audit
 
@@ -1436,7 +1436,7 @@ In the first table, all but the last row live in [`docs/archive/`](docs/archive/
 
 ## Tests
 
-**6,761 tests** across 382 test files (API 3,796 · Web 2,761 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
+**6,772 tests** across 384 test files (API 3,799 · Web 2,769 · CLI 204) — plus the **accuracy gates**, eleven corpus-level checks that run beyond the unit suites (see [Accuracy gates](#accuracy-gates) below). Run all three suites with one summary:
 
 ```bash
 pnpm test                 # API + Web + CLI, with a unified summary
@@ -2190,6 +2190,7 @@ The releases where the service, or a new feature, was attacked on purpose; where
 <!-- prettier-ignore-start -->
 | Version | Date | What was reviewed |
 | --- | --- | --- |
+| [v1.209.6](docs/security-reviews/v1.200-v1.219.md#v12096--2027-01-01--printed-reports-are-readable-and-three-security-fixes-the-whole-app-its-web-server-its-pages-and-the-printed-report) | 2027-01-01 | the whole app: its web server, its pages and the printed report |
 | [v1.202.1](docs/security-reviews/v1.200-v1.219.md#v12021--2026-12-23--web-page-audits-need-the-service-token-and-run-a-current-chrome-the-web-page-audit-used-by-icjias-own-tools-and-the-browser-it-runs) | 2026-12-23 | the web-page audit used by ICJIA's own tools, and the browser it runs |
 | [v1.199.4](docs/security-reviews/v1.180-v1.199.md#v11994--2026-12-21--fixes-from-a-whole-app-review-fair-places-in-line-readable-printouts-honest-deploys-a-red-and-blue-team-review-of-the-whole-app-the-upload-and-url-routes-the-operations-scripts-the-scoring-and-the-website) | 2026-12-21 | a red and blue team review of the whole app: the upload and URL routes, the operations scripts, the scoring and the website |
 | [v1.192.0](docs/security-reviews/v1.180-v1.199.md#v11920--2026-12-04--a-full-review-from-seven-sides-and-what-it-found-the-whole-service-grading-security-privacy-the-website-the-tests-and-operations) | 2026-12-04 | the whole service: grading, security, privacy, the website, the tests and operations |
@@ -2242,7 +2243,7 @@ The releases where the service, or a new feature, was attacked on purpose; where
 Every other release has an entry too, including those that changed only wording, layout or how a document is graded.
 
 <!-- security-files:start -->
-- [v1.200 to v1.219](docs/security-reviews/v1.200-v1.219.md) — 17 entries, v1.209.5 down to v1.200.0
+- [v1.200 to v1.219](docs/security-reviews/v1.200-v1.219.md) — 18 entries, v1.209.6 down to v1.200.0
 - [v1.180 to v1.199](docs/security-reviews/v1.180-v1.199.md) — 47 entries, v1.199.4 down to v1.180.0
 - [v1.160 to v1.179](docs/security-reviews/v1.160-v1.179.md) — 47 entries, v1.179.0 down to v1.160.0
 - [v1.140 to v1.159](docs/security-reviews/v1.140-v1.159.md) — 37 entries, v1.159.0 down to v1.140.0

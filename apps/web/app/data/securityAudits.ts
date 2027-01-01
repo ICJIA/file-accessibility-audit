@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.209.6",
+    meta: "Reviewed <strong>2027-01-01</strong> &middot; scope: the whole app: its web server, its pages and the printed report.",
+    body: [
+      {
+        kind: "p",
+        html: "The whole app was reviewed for security, and what was found is fixed in this release. Requests with a malformed address for an audit's progress were not counted by the limit on requests; they are now. Refused requests could have filled the day's error log; the number written is now capped, and real faults are always written. Neither exposed any data. Third-party packages with 25 published advisories, 6 of them rated high, were updated. The protections for saved reports, links, feedback email and audit progress were tested and held. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.209.5",
     meta: "Reviewed <strong>2026-12-28</strong> &middot; scope: The layout of the report page, and one library update.",
     body: [
