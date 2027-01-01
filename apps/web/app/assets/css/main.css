@@ -360,7 +360,7 @@ a[class*="text-[var(--link)]"] {
   /* An icon keeps the color it was given for the inverted square behind it, and
      the square is gone: the theme button's icon was dark grey on black. */
   [class~="bg-[var(--text-heading)]"] svg {
-    color: CanvasText;
+    stroke: CanvasText;
   }
 }
 .pk-btn-brand {
