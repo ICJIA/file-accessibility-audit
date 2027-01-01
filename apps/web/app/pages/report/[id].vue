@@ -298,7 +298,7 @@
         <!-- Downloads + CTA -->
         <div
           id="export-section"
-          class="scroll-mt-6 mt-8 text-center rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-6"
+          class="print-hide scroll-mt-6 mt-8 text-center rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-6"
         >
           <div class="flex flex-col items-center gap-3">
             <p class="text-xs text-[var(--text-secondary)] uppercase tracking-wide font-medium">

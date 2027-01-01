@@ -2,7 +2,7 @@
   <!-- A column: the box takes the height the messages above it leave. With
        height 100% it was pushed out over the announcement below by exactly
        the height of an error message or file list (owner, 2026-12-24). -->
-  <div class="flex flex-col">
+  <div ref="rootRef" class="flex flex-col">
     <!-- Validation error (shown even without staged files) -->
     <!-- role="alert": the message appears in response to a drop or a file
          choice, with no page change — without it a screen-reader user is
@@ -246,6 +246,7 @@ const emit = defineEmits<{
   "files-selected": [files: File[]];
 }>();
 
+const rootRef = ref<HTMLElement | null>(null);
 const dragging = ref(false);
 const dragCounter = ref(0);
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -354,15 +355,27 @@ function processFiles(files: File[]) {
   stagedFiles.value = combined;
 }
 
+// Removing a row removes the button that was pressed. Focus goes to the row
+// that took its place, or to the upload box when none is left; the browser
+// would drop it to the top of the page (WCAG 2.4.3, 2027-01-01).
+async function focusAfterRemoval(index: number) {
+  await nextTick();
+  const buttons = rootRef.value?.querySelectorAll<HTMLElement>('[data-testid="remove-staged"]');
+  const next = buttons?.[Math.min(index, buttons.length - 1)];
+  (next ?? rootRef.value?.querySelector<HTMLElement>('[data-testid="dropzone"]'))?.focus();
+}
+
 function removeStaged(index: number) {
   stagedFiles.value.splice(index, 1);
   validationError.value = "";
+  void focusAfterRemoval(index);
 }
 
 function clearStaged() {
   stagedFiles.value = [];
   validationError.value = "";
   skippedFiles.value = [];
+  void focusAfterRemoval(0);
 }
 
 function submitStaged() {

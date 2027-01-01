@@ -1,5 +1,5 @@
 <template>
-  <div v-if="hasSomethingToPrint" class="w-full flex flex-col gap-3" data-export-exclude>
+  <div v-if="hasSomethingToPrint" class="print-hide w-full flex flex-col gap-3" data-export-exclude>
     <!-- A card with a heading, not a heading-shaped button (axe DevTools
          heading-markup, 2026-11-26): the title is an h3 holding the button,
          and the button's ::after stretches over the whole card so all of it
@@ -8,7 +8,7 @@
     <div
       v-for="card in cards"
       :key="card.testid"
-      class="group relative flex w-full items-center gap-4 border-2 border-[var(--text-heading)] bg-transparent px-5 py-4 text-left transition-colors hover:bg-[var(--surface-hover)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--link)]"
+      class="group relative flex w-full items-center gap-4 max-sm:flex-col max-sm:items-start max-sm:gap-3 border-2 border-[var(--text-heading)] bg-transparent px-5 py-4 text-left transition-colors hover:bg-[var(--surface-hover)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--link)]"
     >
       <span
         class="shrink-0 flex h-12 w-12 items-center justify-center bg-[var(--text-heading)] text-[var(--surface-body)]"
@@ -67,7 +67,7 @@
         </span>
       </div>
       <span
-        class="ml-auto shrink-0 text-xs font-semibold uppercase tracking-wider text-[var(--text-heading)]"
+        class="sm:ml-auto shrink-0 text-xs font-semibold uppercase tracking-wider text-[var(--text-heading)]"
         aria-hidden="true"
         >Open ↗</span
       >

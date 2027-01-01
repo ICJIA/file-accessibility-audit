@@ -308,11 +308,12 @@ const tipIntro = computed(() => {
         />
       </span>
       <!-- The visible text IS the link's accessible name (WCAG 2.5.3), and a
-           polite live region so a change to "degraded" is announced. On
-           screens too narrow to show it, sr-only keeps the name intact. -->
+           polite live region so a change to "degraded" is announced. Shown at
+           every width: on a phone it sits in the opened menu, where the dot's
+           color alone used to carry the state (WCAG 1.4.1, 2027-01-01). -->
       <span
         role="status"
-        class="sr-only sm:not-sr-only sm:inline text-[11px] whitespace-nowrap tracking-wide transition-colors duration-300"
+        class="text-[11px] whitespace-nowrap tracking-wide transition-colors duration-300"
         :class="statusTextClass"
       >
         {{ statusText }}
@@ -326,7 +327,7 @@ const tipIntro = computed(() => {
       :id="tipId"
       role="tooltip"
       data-testid="server-status-tooltip"
-      class="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-lg border border-[var(--border-alt)] bg-[var(--surface-raised)] px-3.5 py-3 text-left shadow-lg"
+      class="absolute right-0 max-md:right-auto max-md:left-0 top-full z-50 mt-1.5 w-64 max-md:w-56 rounded-lg border border-[var(--border-alt)] bg-[var(--surface-raised)] px-3.5 py-3 text-left shadow-lg"
       :class="tipOpen ? '' : 'hidden'"
     >
       <span class="block text-xs leading-relaxed text-[var(--text-secondary)]">

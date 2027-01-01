@@ -223,7 +223,7 @@ describe("AnnouncementBanner", () => {
       );
       const wrapper = mount(AnnouncementBanner);
       await nextTick();
-      expect(wrapper.text()).toContain("Read the full update How the audit works");
+      expect(wrapper.text()).toContain("Read the full update · How the audit works");
     });
 
     it("shows a short entry whole, with no click-through link", async () => {

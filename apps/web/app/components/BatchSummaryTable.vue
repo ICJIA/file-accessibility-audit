@@ -83,12 +83,12 @@
             class="border-b border-[var(--border)] last:border-b-0 align-top"
             :class="row.index === activeIndex ? 'bg-[var(--surface-hover)]' : ''"
           >
-            <th scope="row" class="max-w-[16rem] py-2 pr-3 font-medium">
+            <th scope="row" class="min-w-[16rem] py-2 pr-3 font-medium">
               <!-- The filename opens that file's report below. -->
               <button
                 type="button"
                 data-testid="batch-summary-view"
-                class="break-all text-left underline text-[var(--link)] hover:text-[var(--link-hover)] rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)]"
+                class="wrap-anywhere text-left underline text-[var(--link)] hover:text-[var(--link-hover)] rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)]"
                 :aria-current="row.index === activeIndex ? 'true' : undefined"
                 @click="emit('view', row.index)"
               >

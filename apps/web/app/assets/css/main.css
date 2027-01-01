@@ -342,6 +342,27 @@ a[class*="text-[var(--link)]"] {
   background: var(--text-heading);
   color: var(--surface-body);
 }
+/* High contrast mode replaces backgrounds, and the background was all that
+   said which half is pressed. The system's own selection colors say it there. */
+@media (forced-colors: active) {
+  .pk-btn-on,
+  .pk-btn-on:hover {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  /* The browser paints a plate behind text in this mode. Behind a letter this
+     tall it covered the label above it. */
+  [data-testid="grade-letter"] {
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+  /* An icon keeps the color it was given for the inverted square behind it, and
+     the square is gone: the theme button's icon was dark grey on black. */
+  [class~="bg-[var(--text-heading)]"] svg {
+    color: CanvasText;
+  }
+}
 .pk-btn-brand {
   background: var(--brand);
   border-color: var(--brand);
@@ -576,10 +597,11 @@ a[class*="text-[var(--link)]"] {
     page-break-after: avoid;
     break-after: avoid;
   }
-  section,
-  article,
-  .rounded-xl,
-  .rounded-lg {
+  /* Small boxes only. A whole section kept in one piece moves to the next page
+     and leaves the rest of this one blank (2027-01-01: half the pages of a
+     short report). */
+  .rounded-lg,
+  tr {
     page-break-inside: avoid;
     break-inside: avoid;
   }
@@ -589,6 +611,11 @@ a[class*="text-[var(--link)]"] {
     content: " (" attr(href) ")";
     font-size: 0.85em;
     color: #555555;
+  }
+  /* Not after a link to a WCAG rule: its text already gives the number and the
+     name, and the address squeezed the name into a column a few letters wide. */
+  a[href*="w3.org/"]:after {
+    content: none;
   }
   /* Visual report view: a printed/PDF'd report must show everything.
      .bp-body: BestPracticesSection.vue's disclosure bodies — collapsed by
@@ -630,7 +657,10 @@ a[class*="text-[var(--link)]"] {
   .category-bars li {
     break-inside: avoid;
   }
-  /* Tiles and bars communicate with background color — keep it on paper. */
+  /* Tiles and bars communicate with background color — keep it on paper. The
+     grade block is white on the brand color: without it the letter was pale
+     grey on white. */
+  .pk-block,
   .action-plan,
   .category-bars,
   [data-testid^="severity-tile-"] {

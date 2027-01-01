@@ -2,6 +2,7 @@
   <section
     class="mb-6 rounded-xl border border-[var(--border)] bg-[var(--surface-card)] p-4 sm:p-5"
     aria-labelledby="compare-heading"
+    :class="comparison ? '' : 'print-hide'"
     data-testid="report-comparison"
     data-export-exclude
   >

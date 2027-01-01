@@ -74,7 +74,7 @@
             class="flex-shrink-0 inline-flex w-10 h-10 rounded-full border-2 items-center justify-center"
             :class="
               item.status === 'error'
-                ? 'border-red-500/40 text-red-500'
+                ? 'border-red-500/40 text-[var(--status-error)]'
                 : 'border-[var(--border)] text-[var(--text-muted)]'
             "
           >
@@ -126,7 +126,9 @@
               ><span class="sr-only">Score{{ " " }}</span
               >{{ item.result.overallScore }}<span class="opacity-70">/100</span></span
             >
-            <span v-else-if="item.status === 'error'" class="block text-xs text-red-500"
+            <span
+              v-else-if="item.status === 'error'"
+              class="block text-xs text-[var(--status-error)]"
               >Couldn't analyze</span
             >
             <span v-else class="block text-xs text-[var(--text-muted)]">Cancelled</span>

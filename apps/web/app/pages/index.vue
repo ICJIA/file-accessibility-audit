@@ -444,7 +444,7 @@
 
         <!-- Download and Share side by side; the AI summary below them across
              the full width — it holds a long text preview that needs the room. -->
-        <div class="mt-1 grid gap-1 lg:grid-cols-3 items-stretch">
+        <div class="print-hide mt-1 grid gap-1 lg:grid-cols-3 items-stretch">
           <!-- Export & Share -->
           <div
             id="export-section"

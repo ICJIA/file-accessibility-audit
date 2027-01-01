@@ -82,7 +82,7 @@
           <a
             v-if="hasCategories && planSteps.length"
             href="#action-plan"
-            class="pk-btn pk-btn-brand"
+            class="pk-btn pk-btn-brand print-hide"
             style="text-decoration: none"
             data-export-exclude
             >See the {{ planSteps.length === 1 ? "fix" : `${planSteps.length} fixes` }}

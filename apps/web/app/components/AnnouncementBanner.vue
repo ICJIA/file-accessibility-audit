@@ -55,7 +55,10 @@
              drops whitespace-only text between two elements when it contains a
              newline, so an entry that is both cut AND carries its own link
              rendered "Read the full updateHow the audit works" — two
-             underlined links touching. -->{{ " " }}
+             underlined links touching. The dot tells
+             two links apart that a space alone left looking like one. -->{{
+          current.linkTo || current.wcagRefs?.length ? " · " : " "
+        }}
       </template>
       <!-- `external` forces a real document navigation instead of a client-side
            route change. Required for targets that are Nitro SERVER routes

@@ -17,9 +17,14 @@
       aria-atomic="true"
       data-testid="batch-status"
     >
-      <p class="text-lg font-medium text-[var(--text-heading)]">
+      <h2
+        ref="headingRef"
+        tabindex="-1"
+        data-testid="progress-heading"
+        class="m-0 text-lg font-medium text-[var(--text-heading)] focus:outline-none"
+      >
         Analyzing {{ items.length }} files
-      </p>
+      </h2>
       <p class="text-sm text-[var(--text-muted)]">{{ doneCount }} of {{ items.length }} complete</p>
     </div>
 
@@ -159,6 +164,7 @@
 
 <script setup lang="ts">
 import { useTokenColors } from "~/composables/useTokenColors";
+import { useFocusOnArrival } from "~/composables/useFocusOnArrival";
 interface BatchItem {
   id: string;
   filename: string;
@@ -171,6 +177,8 @@ interface BatchItem {
   /** Why this file is paused, when the server asked the page to wait. */
   note?: string | null;
 }
+
+const headingRef = useFocusOnArrival();
 
 const props = defineProps<{
   items: BatchItem[];

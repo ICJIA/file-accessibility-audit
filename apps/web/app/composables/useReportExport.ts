@@ -79,6 +79,8 @@ export function withoutFontFaces(css: string): string {
 
 export function useReportExport() {
   const config = useRuntimeConfig();
+  // The module types `value` read-only; its own plugin writes it the same way.
+  const colorMode = useColorMode() as { value: string };
   const branding: BrandingInfo = {
     appName: config.public.appName as string,
     siteUrl: config.public.siteUrl as string,
@@ -319,7 +321,15 @@ export function useReportExport() {
     const nextPaint = () =>
       new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 
+    // The file is always made in the light theme (2027-01-01). It is the file
+    // people submit and print, it has no scripts to change theme for paper, and
+    // in the site's default dark theme it printed white on white. The page
+    // itself has to change for a moment: some colors are written into the
+    // elements, not the stylesheet. The reader's own choice is not touched.
+    const shownTheme = colorMode.value;
+
     try {
+      colorMode.value = "light";
       toggles.forEach((t) => t.click());
       // Let Vue flush the resulting v-if renders before we clone.
       await nextPaint();
@@ -330,15 +340,15 @@ export function useReportExport() {
 
       const css = collectAppCss();
       const doc = `<!DOCTYPE html>
-<html lang="en" class="${escapeHtml(document.documentElement.className)}">
+<html lang="en" class="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Accessibility Report — ${escapeHtml(result.filename)}</title>
 <style>${css}</style>
 <style>
-  html { background: var(--surface-body, #0a0a0a); }
-  body { margin: 0; padding: 32px 16px; background: var(--surface-body, #0a0a0a); color: var(--text-secondary, #e5e7eb); }
+  html { background: var(--surface-body, #ffffff); }
+  body { margin: 0; padding: 32px 16px; background: var(--surface-body, #ffffff); color: var(--text-secondary, #262626); }
   /* A long address or reference with no space in it wraps instead of making
      the page scroll sideways (WCAG 1.4.10). */
   .report-export { max-width: 900px; margin: 0 auto; overflow-wrap: anywhere; }
@@ -366,6 +376,7 @@ export function useReportExport() {
         `${baseFilename(result)}.html`,
       );
     } finally {
+      colorMode.value = shownTheme;
       // Put the live page back exactly as it was — see the note above.
       for (const t of toggles) {
         if (t.isConnected && t.getAttribute("aria-expanded") === "true") t.click();

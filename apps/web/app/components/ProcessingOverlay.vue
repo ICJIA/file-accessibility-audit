@@ -28,7 +28,14 @@
     <div class="text-center space-y-2 max-w-md px-4">
       <!-- A heading, not a styled paragraph: it titles the overlay (axe
            p-as-heading, 2026-12-03). -->
-      <h2 class="m-0 text-lg font-medium text-[var(--text-heading)]">Analyzing your document</h2>
+      <h2
+        ref="headingRef"
+        tabindex="-1"
+        data-testid="progress-heading"
+        class="m-0 text-lg font-medium text-[var(--text-heading)] focus:outline-none"
+      >
+        Analyzing your document
+      </h2>
 
       <!-- v1.100.0 (user request): REAL per-pass rows, driven by the job
            endpoints' observed step states — pending, running (with its own
@@ -150,6 +157,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { useFocusOnArrival } from "~/composables/useFocusOnArrival";
 
 export interface OverlayStep {
   key: string;
@@ -159,6 +167,8 @@ export interface OverlayStep {
   /** A long PDF's "Reading the text: page 140 of 200" (2026-12-03). */
   detail?: string;
 }
+
+const headingRef = useFocusOnArrival();
 
 const props = defineProps<{
   /** Legacy explicit stage line (URL audits narrate real milestones). */

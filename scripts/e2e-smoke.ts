@@ -58,6 +58,9 @@ const HOOKS = {
   resultsHeading: '[data-testid="results-heading"]',
   gradeLabel: '[data-testid="grade-label"]',
   jsonDownload: '[data-export="json"]',
+  removeStaged: '[data-testid="remove-staged"]',
+  progressHeading: '[data-testid="progress-heading"]',
+  batchSummary: '[data-testid="batch-summary"]',
   tourStart: '[data-testid="report-tour-start"]',
   tourFrame: '[data-testid="report-tour-frame"]',
   tourCard: '[data-testid="report-tour-card"]',
@@ -303,6 +306,49 @@ async function axeCheck(page: any, label: string): Promise<void> {
   );
 }
 
+/** The batch screens, in the light theme, with a file that fails: the state
+ *  whose words were too pale to read (2027-01-01), and keyboard focus in it. */
+async function checkBatchInLight(browser: any, base: string): Promise<void> {
+  const broken = path.join(tmpDir, "broken.pdf");
+  fs.writeFileSync(broken, "%PDF-1.7\nnot really a PDF\n");
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 900 });
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+  await page.evaluateOnNewDocument(() => localStorage.setItem("nuxt-color-mode", "light"));
+  await page.goto(`${base}/`, { waitUntil: "networkidle2", timeout: 60_000 });
+  const light = await page.evaluate(() => document.documentElement.classList.contains("light"));
+  const input = await page.$(HOOKS.fileInput);
+  await input.uploadFile(FIXTURE, broken);
+  await page.waitForSelector(HOOKS.removeStaged, { timeout: 10_000 });
+  await page.evaluate(() => {
+    const go = [...document.querySelectorAll("button")].find((b) =>
+      /^Analyze 2 Files$/.test(b.textContent?.trim() ?? ""),
+    );
+    go?.focus();
+    go?.click();
+  });
+  const focused = await page
+    .waitForFunction(
+      (sel: string) => document.activeElement?.matches(sel),
+      { timeout: 5_000 },
+      HOOKS.progressHeading,
+    )
+    .then(
+      () => true,
+      () => false,
+    );
+  if (focused) pass("starting a batch moves keyboard focus to the progress heading");
+  else fail("starting a batch moves keyboard focus to the progress heading");
+  await page.waitForSelector(HOOKS.batchSummary, { timeout: 120_000 });
+  const failed = await page.evaluate(() =>
+    (document.querySelector("main")?.textContent ?? "").includes("Couldn't analyze"),
+  );
+  // Without the theme and the failed file this would check something else.
+  if (light && failed) await axeCheck(page, "a finished batch with a failed file, light theme");
+  else fail("a batch with a failed file, light theme", `light: ${light}; failed: ${failed}`);
+  await page.close();
+}
+
 async function waitForDownload(dir: string, timeoutMs = 20_000): Promise<string | null> {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
@@ -403,6 +449,9 @@ async function main(): Promise<void> {
         await page.setViewport({ width: 1280, height: 900 });
       } else fail("axe: / (the result view)", "not checked — no result was shown");
     }
+
+    // --- 3b. a batch in the light theme, with one file that cannot be read ---
+    await checkBatchInLight(browser, base);
 
     // --- 4. the other pages ---
     for (const route of AXE_PAGES) {
