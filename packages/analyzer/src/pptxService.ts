@@ -1296,21 +1296,15 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
   // visible ones are the presentation — but a deck whose slides are ALL
   // hidden has nothing else to judge, and skipping them graded it 100/A,
   // "cleared every automated check", unread. Such a deck is audited as it
-  // is. Decided before the walk from each slide's root tag, stopping at the
-  // first slide that is shown (normally the first).
-  let allSlidesHidden = slidePaths.length > 0;
-  let anySlideTag = false;
+  // is. Decided before the walk, stopping at the first slide that is shown
+  // (normally the first). Only the slides the deck lists are asked: a leftover
+  // must not decide that the real ones go unread (2027-01-01).
+  let allSlidesHidden = false;
   for (const path of slidePaths) {
-    const head = /<(?:[\w.-]+:)?sld\b[^>]*>/.exec(((await read(path)) ?? "").slice(0, 8192));
-    if (!head) continue; // unreadable here is unreadable below
-    anySlideTag = true;
-    const show = /\sshow\s*=\s*["']([^"']*)["']/.exec(head[0]);
-    if (xsdBoolean(show?.[1]) !== false) {
-      allSlidesHidden = false;
-      break;
-    }
+    if (leftovers.has(path)) continue;
+    allSlidesHidden = isHiddenSlide(await read(path));
+    if (!allSlidesHidden) break;
   }
-  allSlidesHidden = allSlidesHidden && anySlideTag;
   if (allSlidesHidden) analysis.allSlidesHidden = true;
 
   for (let i = 0; i < slidePaths.length; i++) {
@@ -1331,7 +1325,7 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     if (!slideRoot) {
       // Nobody is shown a part the deck does not list, or a hidden slide.
       if (leftovers.has(slidePaths[i])) continue;
-      if (!allSlidesHidden && startsHidden(slideXml)) {
+      if (!allSlidesHidden && isHiddenSlide(slideXml)) {
         analysis.slides.push({
           index: i + 1,
           hidden: true,
@@ -1547,6 +1541,12 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
       "None of this presentation's slides could be read — the slide parts are missing, damaged, incomplete, or not valid XML.",
     );
   }
+  // Nothing was checked, so there is nothing to grade, however it came about.
+  if (slidePaths.length > 0 && analysis.slides.every((slide) => slide.hidden)) {
+    throw new PartlyUnreadableError(
+      "No slide of this presentation could be checked, so it was not graded. Open it in PowerPoint and save it again.",
+    );
+  }
   const unread = analysis.unparsedSlides ?? [];
   if (unread.length > 0) {
     const which =
@@ -1671,12 +1671,19 @@ function groupIsOnlyText(group: PONode): boolean {
   return allText(group) && members > 0;
 }
 
-/** Does a slide that could not be read in full say at its start that it is
- *  hidden? Only its real root tag counts: not one in a comment or a value. */
-function startsHidden(slideXml: string | null): boolean {
-  const start = (slideXml ?? "").slice(0, 8192).replace(/<!--[\s\S]*?-->/g, "");
-  const tag = /^[^<]*(?:<\?[^>]*>[^<]*)?(<(?:[\w.-]+:)?sld\b[^>]*)>/.exec(start)?.[1];
-  const root = tag ? rootElement(parseXml(`${tag.replace(/\/$/, "")}/>`), "sld") : undefined;
+/** A slide's root tag, where it is the first thing in the part and plainly
+ *  written: nothing in a comment or a quoted value can pass for it. */
+const PLAIN_SLIDE_TAG =
+  /^\uFEFF?\s*(?:<\?xml\s[^?]*\?>\s*)?(<(?:[\w.-]+:)?sld(?:\s+[\w:.-]+\s*=\s*(?:"[^"<>]*"|'[^'<>]*'))*)\s*\/?>/;
+
+/** Is this slide hidden? One answer for the whole walk, also for a slide cut
+ *  short after its first tag. One that does not plainly say so is shown. */
+function isHiddenSlide(slideXml: string | null): boolean {
+  if (slideXml === null) return false;
+  const tag = PLAIN_SLIDE_TAG.exec(slideXml)?.[1];
+  const root = tag
+    ? rootElement(parseXml(`${tag}/>`), "sld")
+    : rootElement(parseMainXml(slideXml, ["sld"]), "sld");
   return !!root && xsdBoolean(attrOf(root, "show")) === false;
 }
 

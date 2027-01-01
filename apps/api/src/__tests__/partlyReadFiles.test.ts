@@ -324,11 +324,35 @@ describe("a slide that cannot be read", () => {
     expect(leftover.unparsedSlides ?? []).toEqual([]);
   });
 
+  it("checks the hidden slides when the deck shows none, whatever is left over", async () => {
+    const all = [slide(' show="0"'), slide(' show="false"')];
+    for (const extra of [cut(), slide(), cut(' show="0"')]) {
+      const a = await analyzePptx(await deck([...all, extra], 2));
+      expect(a.allSlidesHidden).toBe(true);
+      expect(a.slides.filter((s) => !s.hidden).length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("refuses a deck of hidden slides that were all cut short, however they begin", async () => {
+    for (const start of ["", "<!-- <p:sld> -->", '<?x <p:sld show="1"> ?>', "<!DOCTYPE p:sld>"])
+      await expect(
+        analyzePptx(await deck([start + cut(' show="0"'), start + cut(' show="0"')])),
+      ).rejects.toThrow(/could be read|not graded/);
+  });
+
+  it("reads show from a slide whose first tag is oddly written", async () => {
+    const odd = slide(` name='a > b' show="0"`);
+    const a = await analyzePptx(await deck([odd, `<!-- x -->${slide(' show="0"')}`]));
+    expect(a.allSlidesHidden).toBe(true);
+    expect(a.slides.some((s) => s.hidden)).toBe(false);
+  });
+
   it("is not told that a slide is hidden by a comment or another value", async () => {
     for (const sly of [
       `<!-- <p:sld show="0"> -->${cut()}`,
       cut(` name=' show="0"'`),
       `<p:x><p:sld show="0">${cut()}`,
+      `<?x > <p:sld show="0"> ?>${cut()}`,
     ])
       await refuses(analyzePptx(await deck([slide(), sly])), "OFFICE_PARTLY_UNREADABLE");
   });
