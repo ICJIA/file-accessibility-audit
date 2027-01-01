@@ -836,8 +836,8 @@ export function decodeXmlBytes(bytes: Buffer): string {
 export function countZipEntriesFromBytes(
   buf: Buffer,
   max: number,
-  /** Called with each record's name, as stored. */
-  onName?: (name: string) => void,
+  /** Called with what each record says of its entry, as stored. */
+  onEntry?: (entry: ListedEntry) => void,
 ): number | null {
   // Each step below is JSZip 3.10.1's ZipEntries.readEndOfCentral /
   // readCentralDir, in order; any divergence would let a file this walk
@@ -907,7 +907,11 @@ export function countZipEntriesFromBytes(
     if (pos + 46 > buf.length) return null;
     count++;
     if (count > max) return count;
-    onName?.(buf.toString("utf8", pos + 46, pos + 46 + buf.readUInt16LE(pos + 28)));
+    onEntry?.({
+      name: buf.toString("utf8", pos + 46, pos + 46 + buf.readUInt16LE(pos + 28)),
+      crc: buf.readUInt32LE(pos + 16),
+      size: buf.readUInt32LE(pos + 24),
+    });
     pos +=
       46 + buf.readUInt16LE(pos + 28) + buf.readUInt16LE(pos + 30) + buf.readUInt16LE(pos + 32);
   }
@@ -949,27 +953,47 @@ function assertPlainEntryNames(names: string[]): void {
   }
 }
 
+/** One record of a ZIP's directory. */
+export interface ListedEntry {
+  name: string;
+  crc: number;
+  size: number;
+}
+
 /**
  * A ZIP names each entry twice: in its directory, which Office goes by, and in
  * front of the data, which JSZip goes by. Refuse a package where the two
- * disagree (2027-01-01): the names checked would not be the names read.
+ * disagree (2027-01-01): the parts graded would not be the parts shown. Each
+ * name is compared together with its content's checksum and size, so two
+ * entries that have swapped names are found as well; and a folder's name keeps
+ * its closing slash, so a part marked as a folder is.
  *
  * @param listed  what assertZipEntryCountBeforeParse returned
  */
-export function assertEntryNamesAgree(listed: string[], zip: JSZip): void {
-  // A name that is not valid UTF-8 is decoded by two routines: how many
-  // replacement characters each writes is not a difference.
-  const key = (name: string) =>
-    plainPartName(name)
-      .replace(/\/$/, "")
-      .replace(/\uFFFD+/g, "\uFFFD");
-  const directory = new Set(listed.map(key));
-  const read = new Set(
-    Object.values(zip.files).map((f) =>
-      key((f as { unsafeOriginalName?: string }).unsafeOriginalName ?? f.name),
-    ),
+export function assertEntryNamesAgree(listed: ListedEntry[], zip: JSZip): void {
+  const key = (name: string, crc: number, size: number | "zip64"): string =>
+    // A name that is not valid UTF-8 is decoded by two routines: how many
+    // replacement characters each writes is not a difference.
+    `${plainPartName(name).replace(/\uFFFD+/g, "\uFFFD")}|${name.endsWith("/") ? "" : `${crc >>> 0}|${size}`}`;
+  const directory = new Set(
+    // 0xffffffff: the size is in a zip64 field. Some writers always do that.
+    listed.map((e) => key(e.name, e.crc, e.size === 0xffffffff ? "zip64" : e.size)),
   );
-  if (directory.size !== read.size || [...read].some((name) => !directory.has(name))) {
+  const files = Object.values(zip.files);
+  const agrees = files.every((f) => {
+    const { unsafeOriginalName, _data } = f as unknown as {
+      unsafeOriginalName?: string;
+      _data?: { crc32?: number; uncompressedSize?: number };
+    };
+    // JSZip drops the numbers of an empty part: they are both zero.
+    const name = unsafeOriginalName ?? f.name;
+    const crc = _data?.crc32 ?? 0;
+    return (
+      directory.has(key(name, crc, _data?.uncompressedSize ?? 0)) ||
+      directory.has(key(name, crc, "zip64"))
+    );
+  });
+  if (files.length !== listed.length || !agrees) {
     throw new PartlyUnreadableError(
       "This file stores a part under two different names, so it was not graded. Open it in its own application and save it again.",
     );
@@ -987,9 +1011,9 @@ export function assertZipEntryCountBeforeParse(
   makeError: (message: string) => Error,
   /** false where it is not yet known that this is an Office file. */
   checkNames = true,
-): string[] {
-  const names: string[] = [];
-  const n = countZipEntriesFromBytes(buf, maxEntries, (name) => names.push(name));
+): ListedEntry[] {
+  const listed: ListedEntry[] = [];
+  const n = countZipEntriesFromBytes(buf, maxEntries, (entry) => listed.push(entry));
   // FAIL CLOSED: every case the walk cannot read is one JSZip rejects too
   // (no end record, no zip64 locator or record, "missing N bytes"), so
   // refusing here costs no real file — and a walk that gave up must never
@@ -1002,8 +1026,8 @@ export function assertZipEntryCountBeforeParse(
       `This package contains too many entries (more than ${maxEntries.toLocaleString()}) to analyze.`,
     );
   }
-  if (checkNames) assertPlainEntryNames(names);
-  return names;
+  if (checkNames) assertPlainEntryNames(listed.map((entry) => entry.name));
+  return listed;
 }
 
 /**
@@ -1108,6 +1132,23 @@ export function assertMainPart(rootRelsXml: string | null, expected: string): vo
       "This file keeps its main content in an unusual place, so it was not graded. Open it in its own application and save it again.",
     );
   }
+}
+
+/**
+ * The name of a part the main part lists by kind ("styles", "theme"), or the
+ * usual name when it lists none. Office goes by the list (2027-01-01): styles
+ * kept under another name were not found, and nothing said so.
+ */
+export function listedPart(
+  entries: Array<{ target: string; type: string }>,
+  kind: string,
+  dir: string,
+  usual: string,
+): { name: string; listed: boolean } {
+  const rel = entries.find((r) => r.type.endsWith(`/${kind}`));
+  return rel
+    ? { name: resolveRelTarget(dir, rel.target), listed: true }
+    : { name: `${dir}/${usual}`, listed: false };
 }
 
 /** Rels entries with their Type preserved (media / table detection needs it). */

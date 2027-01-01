@@ -49,6 +49,7 @@ import {
   resolveRelTarget,
   assertMainPart,
   PartlyUnreadableError,
+  listedPart,
   partFinder,
   relationshipsUnreadable,
   TEXTLESS_SHAPE_NEEDS_ALT,
@@ -2087,15 +2088,17 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   if (documentXml === null) {
     throw new DocxParseError("word/document.xml is missing — the package is not a Word document.");
   }
-  const stylesXml = await read("word/styles.xml");
   const coreXml = await read("docProps/core.xml");
   const appXml = await read("docProps/app.xml");
   const relsXml = await read("word/_rels/document.xml.rels");
+  const docRels = parseRelationshipEntries(relsXml);
+  const stylesPart = listedPart(docRels, "styles", "word", "styles.xml");
+  const stylesXml = await read(stylesPart.name);
+  const themePart = listedPart(docRels, "theme", "word", "theme/theme1.xml");
+  const settingsPart = listedPart(docRels, "settings", "word", "settings.xml");
   // v1.95.0: the theme part powers theme-color contrast resolution (the
   // pptx path's approach, ported). Only the map outlives this statement.
-  const schemeMap = buildSchemeColorMap(
-    rootElement(parseXml(await read("word/theme/theme1.xml")), "theme"),
-  );
+  const schemeMap = buildSchemeColorMap(rootElement(parseXml(await read(themePart.name)), "theme"));
 
   const docRoot = rootElement(parseMainXml(documentXml, ["document"]), "document");
   const paragraphsWithDeletions = docRoot ? dropTrackedDeletions(docRoot) : new Set<PONode>();
@@ -2119,7 +2122,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   const stylesRoot = rootElement(parseMainXml(stylesXml, ["styles"]), "styles");
   // Colors, headings and languages come from the styles: without them pale
   // text went from 69/D to 100/A.
-  if (stylesXml !== null && !stylesRoot) throw unreadPart("its styles");
+  if ((stylesXml !== null || stylesPart.listed) && !stylesRoot) throw unreadPart("its styles");
   const coreRoot = rootElement(parseXml(coreXml), "coreProperties");
   const appRoot = rootElement(parseXml(appXml), "Properties");
 
@@ -2324,7 +2327,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   // when settings.xml sets w:evenAndOddHeaders. A section that names none of
   // a kind continues the previous section's. The same image in two in-use
   // parts is still counted once per part.
-  const settingsRoot = rootElement(parseXml(await read("word/settings.xml")), "settings");
+  const settingsRoot = rootElement(parseXml(await read(settingsPart.name)), "settings");
   const evenAndOdd = settingsRoot ? firstChild(settingsRoot, "evenAndOddHeaders") : undefined;
   const evenAndOddHeaders = !!evenAndOdd && onOffEnabled(evenAndOdd);
   // By the name the part is STORED under: forty spellings of one name in the
@@ -2360,7 +2363,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     if (findPart(notes)) use(notes);
   }
   // Notes stored under another name are still notes: Word follows the list.
-  for (const rel of parseRelationshipEntries(relsXml)) {
+  for (const rel of docRels) {
     if (/\/(footnotes|endnotes)$/.test(rel.type)) use(resolveRelTarget("word", rel.target));
   }
   const auxPartNames = [...inUseParts].sort();

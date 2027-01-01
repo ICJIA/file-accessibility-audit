@@ -95,6 +95,28 @@ describe("a Word part that cannot be read", () => {
     await refuses(analyzeDocx(buf), "OFFICE_PARTLY_UNREADABLE");
   });
 
+  it("refuses two parts whose names were swapped, and a part marked as a folder", async () => {
+    const sly = { "word/documenX.xml": `<w:document ${W}><w:body/></w:document>` };
+    const swapped = await word("", sly);
+    const [a, b] = ["word/document.xml", "word/documenX.xml"].map((n) => swapped.indexOf(n));
+    swapped.write("word/documenX.xml", a, "latin1");
+    swapped.write("word/document.xml", b, "latin1");
+    await refuses(analyzeDocx(swapped), "OFFICE_PARTLY_UNREADABLE");
+
+    const folder = await word("", { "word/styles.xml": `<w:styles ${W}/>` });
+    const record = folder.lastIndexOf("word/styles.xml") - 46;
+    expect(folder.readUInt32LE(record)).toBe(0x02014b50);
+    folder.writeUInt32LE(0x10, record + 38);
+    await refuses(analyzeDocx(folder), "OFFICE_PARTLY_UNREADABLE");
+  });
+
+  it("reads a package with folders and an empty part in it", async () => {
+    const z = await JSZip.loadAsync(await word(""));
+    z.folder("word/media");
+    z.file("word/empty.bin", "");
+    await expect(analyzeDocx(await z.generateAsync({ type: "nodebuffer" }))).resolves.toBeTruthy();
+  });
+
   it("reads a package whose media name is not valid UTF-8", async () => {
     const buf = await word("", { "word/media/cafXX.png": "x" });
     for (let at = buf.indexOf("cafXX"); at >= 0; at = buf.indexOf("cafXX", at)) {
@@ -102,6 +124,19 @@ describe("a Word part that cannot be read", () => {
       buf[at + 4] = 0xe8;
     }
     await expect(analyzeDocx(buf)).resolves.toBeTruthy();
+  });
+
+  it("reads styles kept under another name, and refuses listed ones that are not there", async () => {
+    const body = '<w:p><w:pPr><w:pStyle w:val="Big"/></w:pPr><w:r><w:t>Members</w:t></w:r></w:p>';
+    const listed = { [RELS]: rels(["rId1", "styles", "look.xml"]) };
+    const r = await analyzeDocx(
+      await word(body, {
+        ...listed,
+        "word/look.xml": `<w:styles ${W}><w:style w:type="paragraph" w:styleId="Big"><w:name w:val="heading 1"/></w:style></w:styles>`,
+      }),
+    );
+    expect(r.headings).toHaveLength(1);
+    await refuses(analyzeDocx(await word(body, listed)), "OFFICE_PARTLY_UNREADABLE");
   });
 
   it("reads a header kept outside the word folder, and its own list of parts", async () => {
@@ -178,6 +213,13 @@ describe("an Excel part that cannot be read", () => {
     await refuses(analyzeXlsx(await book(parts, listed)), "OFFICE_PARTLY_UNREADABLE");
     // Listed and not placed on the sheet: a leftover nobody sees.
     await expect(analyzeXlsx(await book("", listed))).resolves.toBeTruthy();
+  });
+
+  it("refuses a workbook whose text was cut short", async () => {
+    await refuses(
+      analyzeXlsx(await book("", { "xl/sharedStrings.xml": `<sst ${S}><si><t>Pears</t></si>` })),
+      "OFFICE_PARTLY_UNREADABLE",
+    );
   });
 
   it("refuses styles that were cut short, and finds a drawing by a longer way round", async () => {

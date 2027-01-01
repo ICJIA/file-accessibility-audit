@@ -30,6 +30,7 @@ import {
   assertMainPart,
   resolveRelTarget,
   PartlyUnreadableError,
+  listedPart,
   partFinder,
   relationshipsUnreadable,
   tagOf,
@@ -500,7 +501,10 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
   // Needed to read hyperlink text from cells (real Excel writes no `display`
   // attribute — the visible link text IS the cell's string). Size is bounded
   // by the per-part uncompressed read cap.
-  const sstRoot = rootElement(parseXml(await read("xl/sharedStrings.xml")), "sst");
+  const sstPart = listedPart(workbookRels, "sharedStrings", "xl", "sharedStrings.xml");
+  const sstXml = await read(sstPart.name);
+  const sstRoot = rootElement(parseMainXml(sstXml, ["sst"]), "sst");
+  if ((sstXml !== null || sstPart.listed) && !sstRoot) throw unreadWorkbookPart("its text");
   const sharedItems = sstRoot ? childrenOf(sstRoot).filter((n) => tagOf(n) === "si") : [];
   const sharedStrings: string[] = sharedItems.map((si) => textOf(si));
   const sharedInks = sharedItems.map((si) => coloredRunFonts(si));
@@ -650,12 +654,16 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
   // v1.95.0: the theme part powers theme= color resolution; the legacy
   // indexed palette (with any workbook override) powers indexed=.
   const schemeMap = buildSchemeColorMap(
-    rootElement(parseXml(await read("xl/theme/theme1.xml")), "theme"),
+    rootElement(
+      parseXml(await read(listedPart(workbookRels, "theme", "xl", "theme/theme1.xml").name)),
+      "theme",
+    ),
   );
 
   await collectStylesContrast(
     analysis,
     read,
+    listedPart(workbookRels, "styles", "xl", "styles.xml"),
     appliedStyleIndices,
     pictureSheetStyleIndices,
     schemeMap,
@@ -694,6 +702,12 @@ async function readAuxPart(
     }
   }
   return xml;
+}
+
+function unreadWorkbookPart(what: string): PartlyUnreadableError {
+  return new PartlyUnreadableError(
+    `Part of this workbook could not be read (${what}), so it was not graded. Open it in Excel and save it again.`,
+  );
 }
 
 /** A part a sheet uses could not be read, so there is no grade to give. */
@@ -1456,17 +1470,16 @@ function argbToHex(v: string | undefined): string | null {
 async function collectStylesContrast(
   analysis: XlsxAnalysis,
   read: (p: string) => Promise<string | null>,
+  stylesPart: { name: string; listed: boolean },
   appliedStyleIndices: Set<number>,
   pictureSheetStyleIndices: Set<number>,
   schemeMap: Map<string, string>,
   tablePlacement: TablePlacement,
 ): Promise<void> {
-  const stylesXml = await read("xl/styles.xml");
+  const stylesXml = await read(stylesPart.name);
   const stylesRoot = rootElement(parseMainXml(stylesXml, ["styleSheet"]), "styleSheet");
-  if (stylesXml !== null && !stylesRoot) {
-    throw new PartlyUnreadableError(
-      "Part of this workbook could not be read (its styles), so it was not graded. Open it in Excel and save it again.",
-    );
+  if ((stylesXml !== null || stylesPart.listed) && !stylesRoot) {
+    throw unreadWorkbookPart("its styles");
   }
   if (!stylesRoot) return;
   const fontsEl = descendants(stylesRoot, "fonts")[0];

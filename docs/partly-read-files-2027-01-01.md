@@ -26,7 +26,8 @@ to fix the file.
 
 Also refused: a package whose main part is not the usual one; one that stores two parts
 under one name, one part under two names, or a part under a name with `..` in it; a Word or Excel file whose styles
-cannot be read, because text colors come from them; and a Word file that shows text from
+cannot be read, because text colors come from them, or a workbook whose text cannot; they
+are found by the file's own list of parts, whatever they are called; and a Word file that shows text from
 another file (`altChunk`, `subDoc`), which the checker does not read.
 
 Not refused: a broken part that nobody sees, such as a first-page header that is switched
