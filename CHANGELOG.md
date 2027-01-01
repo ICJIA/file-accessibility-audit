@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.210.1] - 2027-01-01
+
+### Changed
+
+- **One unreadable sheet or slide means no grade.** **A workbook or presentation with one unreadable sheet or slide among several is refused.** It was marked "incomplete" and graded on the rest, which could still be 100/A. It now gets 422 `FILE_UNREADABLE`, and the message names the sheets or numbers the slides. A damaged sheet or slide that is hidden does not refuse the file, and neither does a leftover slide the presentation no longer lists. A presentation in which no slide could be checked is refused. Details: `docs/partly-read-files-2027-01-01.md`.
+
+### Notes
+
+- Tests 6,815 across 386 files (API 3,841 · Web 2,770 · CLI 204).
+
 ## [1.210.0] - 2027-01-01
 
 ### Changed

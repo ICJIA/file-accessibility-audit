@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.210.1",
+    meta: "Reviewed <strong>2027-01-01</strong> &middot; scope: how Excel and PowerPoint files with an unreadable sheet or slide are refused.",
+    body: [
+      {
+        kind: "p",
+        html: "This release finishes the change made in v1.210.0: an Excel or PowerPoint file with one sheet or slide that cannot be read no longer gets a grade for the rest. An automated review of the change found two ways in which a file made for the purpose could still have been graded without being checked in full. Both are fixed. No document, report or personal information was exposed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.210.0",
     meta: "Reviewed <strong>2027-01-01</strong> &middot; scope: how damaged and hand-made PDF, Word, PowerPoint and Excel files are read and refused.",
     body: [
