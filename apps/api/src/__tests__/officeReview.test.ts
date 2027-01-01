@@ -528,6 +528,11 @@ describe("docx: an embedded OLE object is counted as an image", () => {
 // ---------------------------------------------------------------------------
 // 9. A body that could not be read is never graded as clean
 // ---------------------------------------------------------------------------
+const refusal = (message: RegExp) => ({
+  code: "OFFICE_PARTLY_UNREADABLE",
+  message: expect.stringMatching(message),
+});
+
 describe("an unparseable main body is not assessed, in every Office format", () => {
   const COULD_NOT_RUN = /This check could not run/;
 
@@ -557,6 +562,21 @@ describe("an unparseable main body is not assessed, in every Office format", () 
     expect(r.warnings.join(" ")).toMatch(/could not be completed/);
   });
 
+  // The readers refuse a file with an unread slide or sheet (2027-01-01). The
+  // scorer keeps its guard for an analysis recorded before they did, so these
+  // give it one: a readable file's, with the last slide or sheet marked unread.
+  const withUnreadSlide = (a: Awaited<ReturnType<typeof analyzePptx>>) => {
+    const index = a.slides.length;
+    a.slides[index - 1] = {
+      index,
+      unparsed: true,
+      title: null,
+      titleIsFirstShape: false,
+      shapeCount: 0,
+    };
+    return { ...a, unparsedSlides: [index] };
+  };
+
   const twoSlides = () =>
     buildPptx({
       slides: [
@@ -566,12 +586,14 @@ describe("an unparseable main body is not assessed, in every Office format", () 
       slideBgHex: "FFFFFF",
     });
 
-  it("pptx: an unparseable slide is recorded and the deck is not graded clean", async () => {
-    const a = await analyzePptx(
-      await patchZip(await twoSlides(), { "ppt/slides/slide2.xml": NOT_PARSEABLE }),
-    );
-    expect(a.unparsedSlides).toEqual([2]);
-    const r = scorePptx(a);
+  it("pptx: a deck with an unparseable slide is refused, and the slide is named", async () => {
+    await expect(
+      analyzePptx(await patchZip(await twoSlides(), { "ppt/slides/slide2.xml": NOT_PARSEABLE })),
+    ).rejects.toMatchObject(refusal(/^Slide 2 could not be read/));
+  });
+
+  it("pptx: a stored analysis with an unread slide is not graded clean", async () => {
+    const r = scorePptx(withUnreadSlide(await analyzePptx(await twoSlides())));
     expect(r.conformance.status).toBe("incomplete");
     expect(r.conformance.headline).toMatch(/Slide 2 could not be read/);
     for (const id of ["text_extractability", "alt_text", "table_markup", "color_contrast"]) {
@@ -588,9 +610,7 @@ describe("an unparseable main body is not assessed, in every Office format", () 
     const buf = await buildPptx({
       slides: [{ title: "One", body: picture() }, { title: "Two" }],
     });
-    const r = scorePptx(
-      await analyzePptx(await patchZip(buf, { "ppt/slides/slide2.xml": NOT_PARSEABLE })),
-    );
+    const r = scorePptx(withUnreadSlide(await analyzePptx(buf)));
     expect(cat(r, "alt_text").score).toBe(0);
     expect(cat(r, "alt_text").findings.join(" ")).toMatch(/could not be read/);
     expect(r.conformance.status).toBe("fail");
@@ -613,12 +633,14 @@ describe("an unparseable main body is not assessed, in every Office format", () 
       ],
     });
 
-  it("xlsx: an unparseable sheet is recorded and the workbook is not graded clean", async () => {
-    const a = await analyzeXlsx(
-      await patchZip(await workbook(), { "xl/worksheets/sheet2.xml": NOT_PARSEABLE }),
-    );
-    expect(a.unparsedSheets).toEqual(["Detail"]);
-    const r = scoreXlsx(a);
+  it("xlsx: a workbook with an unparseable sheet is refused, and the sheet is named", async () => {
+    await expect(
+      analyzeXlsx(await patchZip(await workbook(), { "xl/worksheets/sheet2.xml": NOT_PARSEABLE })),
+    ).rejects.toMatchObject(refusal(/^The sheet "Detail" could not be read/));
+  });
+
+  it("xlsx: a stored analysis with an unread sheet is not graded clean", async () => {
+    const r = scoreXlsx({ ...(await analyzeXlsx(await workbook())), unparsedSheets: ["Detail"] });
     expect(r.conformance.status).toBe("incomplete");
     expect(r.conformance.headline).toMatch(/Detail/);
     for (const id of ["text_extractability", "table_markup", "alt_text", "color_contrast"]) {
@@ -794,24 +816,25 @@ describe("a main-body part cut short is unparseable, not a shorter document", ()
     expect(a.parse.documentOk).toBe(true);
   });
 
-  it("pptx: a slide cut at a shape boundary is an unparsed slide", async () => {
+  it("pptx: a slide cut at a shape boundary is refused", async () => {
     const whole = await deckOfTwo();
     const cut = cutAfter(await partOf(whole, "ppt/slides/slide2.xml"), "</p:sp>");
-    const a = await analyzePptx(await patchZip(whole, { "ppt/slides/slide2.xml": cut }));
-    expect(a.unparsedSlides).toEqual([2]);
-    expect(scorePptx(a).conformance.status).toBe("incomplete");
+    await expect(
+      analyzePptx(await patchZip(whole, { "ppt/slides/slide2.xml": cut })),
+    ).rejects.toMatchObject(refusal(/^Slide 2 /));
   });
 
-  it("xlsx: a sheet cut at a row boundary is an unparsed sheet", async () => {
+  it("xlsx: a sheet cut at a row boundary is refused", async () => {
     const whole = await bookOfTwo();
     const cut = cutAfter(await partOf(whole, "xl/worksheets/sheet2.xml"), "</row>");
-    const a = await analyzeXlsx(await patchZip(whole, { "xl/worksheets/sheet2.xml": cut }));
-    expect(a.unparsedSheets).toEqual(["Detail"]);
+    await expect(
+      analyzeXlsx(await patchZip(whole, { "xl/worksheets/sheet2.xml": cut })),
+    ).rejects.toMatchObject(refusal(/"Detail"/));
   });
 });
 
 // C. Listed but missing from the package
-describe("a slide or sheet the package lists but does not contain is unparsed", () => {
+describe("a slide or sheet the package lists but does not contain is refused", () => {
   it("pptx: a slide in sldIdLst and the rels with no part", async () => {
     const whole = await deckOfTwo();
     const rels =
@@ -823,23 +846,20 @@ describe("a slide or sheet the package lists but does not contain is unparsed", 
         )
         .join("") +
       `</Relationships>`;
-    const a = await analyzePptx(
-      await patchZip(whole, {
-        "ppt/_rels/presentation.xml.rels": rels,
-        "ppt/slides/slide2.xml": null,
-      }),
-    );
-    expect(a.metadata.slideCount).toBe(2);
-    expect(a.unparsedSlides).toEqual([2]);
-    expect(scorePptx(a).conformance.status).toBe("incomplete");
+    await expect(
+      analyzePptx(
+        await patchZip(whole, {
+          "ppt/_rels/presentation.xml.rels": rels,
+          "ppt/slides/slide2.xml": null,
+        }),
+      ),
+    ).rejects.toMatchObject(refusal(/^Slide 2 /));
   });
 
   it("xlsx: a sheet in workbook.xml with no part", async () => {
-    const a = await analyzeXlsx(
-      await patchZip(await bookOfTwo(), { "xl/worksheets/sheet2.xml": null }),
-    );
-    expect(a.unparsedSheets).toEqual(["Detail"]);
-    expect(scoreXlsx(a).conformance.status).toBe("incomplete");
+    await expect(
+      analyzeXlsx(await patchZip(await bookOfTwo(), { "xl/worksheets/sheet2.xml": null })),
+    ).rejects.toMatchObject(refusal(/"Detail"/));
   });
 });
 

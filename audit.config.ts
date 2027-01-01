@@ -291,7 +291,7 @@ export const ANNOUNCEMENTS = [
     badge: "Scoring",
     summary:
       "A file that can only be read in part no longer gets a grade. The checker says which part is the problem, where it can, and how to fix it.",
-    text: "A file that can only be read in part no longer gets a grade. The checker says which part is the problem, where it can, and how to fix it. Before, a damaged PDF, a Word file with a broken page header or an Excel file with a broken drawing could get an A, because the part with the problem was left out. Usually it is enough to open the file, save it again and check the new copy. PDFs are also read more strictly: heading tags and settings left over from an earlier version no longer count. We found these cases in files made for testing. None of the 495 documents in our test set changed grade.",
+    text: "A file that can only be read in part no longer gets a grade. The checker says which part is the problem, where it can, and how to fix it. Before, a damaged PDF, a Word file with a broken page header or an Excel file with a broken drawing could get an A, because the part with the problem was left out. The same goes for an Excel file with one broken sheet, or a presentation with one broken slide. Usually it is enough to open the file, save it again and check the new copy. PDFs are also read more strictly: heading tags and settings left over from an earlier version no longer count. We found these cases in files made for testing. None of the 495 documents in our test set changed grade.",
     linkText: "How each check works",
     linkTo: "/technical-details",
     linkExternal: false,

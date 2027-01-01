@@ -973,13 +973,14 @@ function sameLocalName(buf: Buffer, pos: number, shift: number): boolean {
     let at = pos + 46 + nameLength;
     const end = Math.min(at + buf.readUInt16LE(pos + 30), buf.length);
     let found = false;
-    while (!found && at + 4 <= end) {
+    while (at + 4 <= end) {
       if (buf.readUInt16LE(at) === 0x0001) {
+        if (found) return false; // two of them: readers differ on which counts
         let field = at + 4;
         for (const size of [pos + 24, pos + 20]) {
           if (buf.readUInt32LE(size) === 0xffffffff) field += 8;
         }
-        if (field + 8 > end) return false;
+        if (field + 8 > Math.min(end, at + 4 + buf.readUInt16LE(at + 2))) return false;
         offset = Number(buf.readBigUInt64LE(field));
         found = true;
       }

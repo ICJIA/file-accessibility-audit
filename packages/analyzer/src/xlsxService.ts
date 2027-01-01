@@ -644,14 +644,21 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
     });
   }
 
-  // NOT ONE VISIBLE SHEET COULD BE READ (2026-11-12) — PDF's rule that both
-  // analyzers failing never reaches scoring. A partly unread workbook is
-  // still scored on what was read, with its unread sheets withheld
-  // (scoring/xlsx.ts).
+  // A VISIBLE SHEET THAT COULD NOT BE READ means no grade (owner's decision,
+  // 2027-01-01). From 2026-11-12 only a workbook with no readable sheet was
+  // refused; one of several was marked "incomplete" beside a grade that could
+  // still be 100/A. scoring/xlsx.ts keeps its guard for an older analysis.
   const unreadCount = analysis.unparsedSheets?.length ?? 0;
   if (unreadCount > 0 && unreadCount === analysis.sheets.filter((sh) => !sh.hidden).length) {
     throw new XlsxParseError(
       "None of this workbook's visible sheets could be read — the sheet parts are missing, damaged, incomplete, or not valid XML.",
+    );
+  }
+  if (unreadCount > 0) {
+    const names = analysis.unparsedSheets!.slice(0, 3).map((n) => `"${shownSheetName(n)}"`);
+    const more = unreadCount > 3 ? ` and ${unreadCount - 3} more` : "";
+    throw new PartlyUnreadableError(
+      `The sheet${unreadCount > 1 ? "s" : ""} ${names.join(", ")}${more} could not be read, so this workbook was not graded. Open it in Excel and save it again.`,
     );
   }
 
@@ -711,12 +718,15 @@ function unreadWorkbookPart(what: string): PartlyUnreadableError {
   );
 }
 
+/** A sheet's name is the author's text, and a message reaches logs and terminals. */
+function shownSheetName(name: string): string {
+  return [...name.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, " ")].slice(0, 60).join("");
+}
+
 /** A part a sheet uses could not be read, so there is no grade to give. */
 function unreadPart(sheetName: string, what: string): PartlyUnreadableError {
-  // The name is the author's text, and this line reaches logs and terminals.
-  const shown = [...sheetName.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, " ")].slice(0, 60).join("");
   return new PartlyUnreadableError(
-    `Part of the sheet "${shown}" could not be read (${what}), so this workbook was not graded. Open it in Excel and save it again.`,
+    `Part of the sheet "${shownSheetName(sheetName)}" could not be read (${what}), so this workbook was not graded. Open it in Excel and save it again.`,
   );
 }
 

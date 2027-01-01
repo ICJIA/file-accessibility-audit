@@ -63,11 +63,17 @@ lost their headings; a few harmless leftovers caused a refusal; and a 2 KB file 
 the checker until its time limit (a slow pattern, and one part read again for every spelling
 of its name).
 
+## One sheet or slide among several (v1.210.1)
+
+From 2026-11-12 a workbook or deck was refused only when none of its sheets or slides could
+be read. With one of several unread it was marked "incomplete" and graded on the rest, which
+could still be 100/A. It is now refused too (owner's decision, 2027-01-01), and the message
+names the sheets or numbers the slides. A slide that the deck lists and nothing names counts
+as unread. A hidden sheet or slide that cannot be read does not refuse the file, and neither
+does a leftover slide the deck no longer lists. No document in the test set has one.
+
 ## Not covered
 
-- A workbook or deck in which one of several sheets or slides cannot be read is still graded
-  on the rest, marked "incomplete", with the unread ones named. That is the rule of
-  2026-11-12. A slide that the deck lists and nothing names is now counted as unread too.
 - A heading tag with nothing in it counts as a heading, and a picture tag written inside
   another tag instead of as its own object is not seen.
 - An invented extension that uses Microsoft's own address is taken for a real one.

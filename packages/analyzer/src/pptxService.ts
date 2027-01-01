@@ -1114,8 +1114,12 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
       (a, b) => Number(/slide(\d+)\.xml$/.exec(a)![1]) - Number(/slide(\d+)\.xml$/.exec(b)![1]),
     );
   let slidePaths = filenameOrdered;
+  // Slide parts still in the package that the deck no longer lists. Filled
+  // only when the whole list was read and every slide in it was found.
+  const leftovers = new Set<string>();
   if (presRoot) {
-    const presRels = parseRelationshipEntries(await read("ppt/_rels/presentation.xml.rels"));
+    const presRelsXml = await read("ppt/_rels/presentation.xml.rels");
+    const presRels = parseRelationshipEntries(presRelsXml);
     // Resolved the OPC way (2026-10-06): an absolute target such as
     // "/ppt/slides/slide1.xml" became "ppt/ppt/slides/…", matched no slide,
     // and the order silently fell back to file names.
@@ -1150,6 +1154,13 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
         (_, i) => `ppt/slides/not-listed-${i + 1}`,
       );
       slidePaths = [...orderedPaths, ...remainder, ...lost];
+      if (
+        unnamed === 0 &&
+        !relationshipsUnreadable(presRelsXml) &&
+        rootElement(parseMainXml(presentationXml, ["presentation"]), "presentation")
+      ) {
+        for (const p of remainder) leftovers.add(p);
+      }
     }
   }
   if (slidePaths.length > PPTX.MAX_SLIDES) {
@@ -1318,8 +1329,20 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     const relEntries = parseRelationshipEntries(relsXml);
     const slideHasMedia = relEntries.some((r) => /\/(audio|video)$/.test(r.type));
     if (!slideRoot) {
-      // Recorded, never skipped silently (2026-11-12): the scorer and the
-      // gate withhold a clean result for a deck with a slide nobody read.
+      // Nobody is shown a part the deck does not list, or a hidden slide.
+      if (leftovers.has(slidePaths[i])) continue;
+      if (!allSlidesHidden && startsHidden(slideXml)) {
+        analysis.slides.push({
+          index: i + 1,
+          hidden: true,
+          title: null,
+          titleIsFirstShape: false,
+          shapeCount: 0,
+        });
+        continue;
+      }
+      // Recorded, never skipped silently (2026-11-12). The deck is refused
+      // below, with the number of every slide that could not be read.
       if (slideHasMedia) analysis.hasMedia = true;
       analysis.slides.push({
         index: i + 1,
@@ -1515,12 +1538,21 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
   if (hiddenObjectCount > 0) analysis.hiddenObjectCount = hiddenObjectCount;
   if (pictureSlides.length * 2 > judgedSlides) analysis.pictureSlides = pictureSlides;
 
-  // NOT ONE SLIDE COULD BE READ (2026-11-12) — PDF's rule that both analyzers
-  // failing never reaches scoring. A partly unread deck is still scored on
-  // what was read, with its unread slides withheld (scoring/pptx.ts).
+  // A SLIDE THAT COULD NOT BE READ means no grade (owner's decision,
+  // 2027-01-01). From 2026-11-12 only a deck with no readable slide was
+  // refused; one of several was marked "incomplete" beside a grade that could
+  // still be 100/A. scoring/pptx.ts keeps its guard for an older analysis.
   if (slidePaths.length > 0 && (analysis.unparsedSlides?.length ?? 0) === slidePaths.length) {
     throw new PptxParseError(
       "None of this presentation's slides could be read — the slide parts are missing, damaged, incomplete, or not valid XML.",
+    );
+  }
+  const unread = analysis.unparsedSlides ?? [];
+  if (unread.length > 0) {
+    const which =
+      unread.slice(0, 5).join(", ") + (unread.length > 5 ? ` and ${unread.length - 5} more` : "");
+    throw new PartlyUnreadableError(
+      `Slide${unread.length > 1 ? "s" : ""} ${which} could not be read, so this presentation was not graded. Open it in PowerPoint and save it again.`,
     );
   }
 
@@ -1637,6 +1669,15 @@ function groupIsOnlyText(group: PONode): boolean {
     return true;
   };
   return allText(group) && members > 0;
+}
+
+/** Does a slide that could not be read in full say at its start that it is
+ *  hidden? Only its real root tag counts: not one in a comment or a value. */
+function startsHidden(slideXml: string | null): boolean {
+  const start = (slideXml ?? "").slice(0, 8192).replace(/<!--[\s\S]*?-->/g, "");
+  const tag = /^[^<]*(?:<\?[^>]*>[^<]*)?(<(?:[\w.-]+:)?sld\b[^>]*)>/.exec(start)?.[1];
+  const root = tag ? rootElement(parseXml(`${tag.replace(/\/$/, "")}/>`), "sld") : undefined;
+  return !!root && xsdBoolean(attrOf(root, "show")) === false;
 }
 
 /** The cNvPr of a p:cxnSp that is drawn (not hidden), else null. */

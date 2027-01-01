@@ -7,6 +7,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import JSZip from "jszip";
 import { analyzeDocx } from "../services/docxService.js";
 import { analyzeXlsx } from "../services/xlsxService.js";
+import { analyzePptx } from "../services/pptxService.js";
 import { mapAnalyzeError } from "../services/analyzeCore.js";
 import { classifyAuditFailure } from "../services/auditFailure.js";
 import { mapEntryError } from "../routes/bulk-from-inventory.js";
@@ -282,6 +283,54 @@ describe("an Excel part that cannot be read", () => {
 
   it("still grades the plain sheet", async () => {
     await expect(analyzeXlsx(await book(""))).resolves.toBeTruthy();
+  });
+});
+
+describe("a slide that cannot be read", () => {
+  const P = `xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL}"`;
+  const slide = (attrs = "") => `<p:sld ${P}${attrs}><p:cSld><p:spTree/></p:cSld></p:sld>`;
+  const cut = (attrs = "") => slide(attrs).replace("</p:sld>", "");
+  /** A deck that lists its first `listed` slides; the others are leftovers. */
+  const deck = (slides: string[], listed = slides.length) =>
+    zip({
+      "ppt/presentation.xml": `<p:presentation ${P}><p:sldIdLst>${slides
+        .slice(0, listed)
+        .map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 1}"/>`)
+        .join("")}</p:sldIdLst></p:presentation>`,
+      "ppt/_rels/presentation.xml.rels": rels(
+        ...slides
+          .slice(0, listed)
+          .map((_, i): [string, string, string] => [
+            `rId${i + 1}`,
+            "slide",
+            `slides/slide${i + 1}.xml`,
+          ]),
+      ),
+      ...Object.fromEntries(slides.map((xml, i) => [`ppt/slides/slide${i + 1}.xml`, xml])),
+    });
+
+  it("refuses the deck and numbers the slides", async () => {
+    await refuses(analyzePptx(await deck([slide(), cut()])), "OFFICE_PARTLY_UNREADABLE");
+    await expect(
+      analyzePptx(await deck([cut(), slide(), ...Array<string>(6).fill(cut())])),
+    ).rejects.toThrow("Slides 1, 3, 4, 5, 6 and 2 more could not be read");
+  });
+
+  it("does not need a hidden slide, or one the deck no longer lists", async () => {
+    const hidden = await analyzePptx(await deck([slide(), cut(' show="0"')]));
+    expect(hidden.slides[1]).toMatchObject({ index: 2, hidden: true });
+    expect(hidden.unparsedSlides ?? []).toEqual([]);
+    const leftover = await analyzePptx(await deck([slide(), cut()], 1));
+    expect(leftover.unparsedSlides ?? []).toEqual([]);
+  });
+
+  it("is not told that a slide is hidden by a comment or another value", async () => {
+    for (const sly of [
+      `<!-- <p:sld show="0"> -->${cut()}`,
+      cut(` name=' show="0"'`),
+      `<p:x><p:sld show="0">${cut()}`,
+    ])
+      await refuses(analyzePptx(await deck([slide(), sly])), "OFFICE_PARTLY_UNREADABLE");
   });
 });
 
