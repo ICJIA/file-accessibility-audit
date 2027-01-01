@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 This project follows [Semantic Versioning](https://semver.org/). Tags and releases are published on [GitHub](https://github.com/ICJIA/file-accessibility-audit/releases).
 
+## [1.210.0] - 2027-01-01
+
+### Changed
+
+- **No grade from part of a file.** **Files that can only be read in part.** A PDF that only one of the two readers can open, and a Word, PowerPoint or Excel file with a header, note, drawing, table, styles, settings, theme or list of parts that is missing or cut short, could get 100/A on what was left. Such a file is now refused (422 `FILE_UNREADABLE`) with the reason and how to repair it. Parts are found whatever the letter case or escaping of their name. **PDFs.** Headings count only when the tag tree leads to them; the language and title settings come only from the catalog the trailer names; a picture is covered by a described one only when it stands nowhere else; and a list of tags kept as its own object is read like one written in place. **Word.** Of a passage kept in two versions, the one Word shows is judged. **Memory.** qpdf may use 1 GB of address space, not 2. Ten new traps (376–385). No existing document changed grade: all 495 in the score ledger were graded again. Details: `docs/partly-read-files-2027-01-01.md`.
+
+### Notes
+
+- Tests 6,807 across 386 files (API 3,833 · Web 2,770 · CLI 204).
+
 ## [1.209.6] - 2027-01-01
 
 ### Fixed

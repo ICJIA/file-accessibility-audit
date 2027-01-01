@@ -54,6 +54,16 @@ export interface SecurityAuditEntry {
 /** Reverse-chronological: newest first. Add new releases at the TOP. */
 export const SECURITY_AUDIT_ENTRIES: SecurityAuditEntry[] = [
   {
+    version: "v1.210.0",
+    meta: "Reviewed <strong>2027-01-01</strong> &middot; scope: how damaged and hand-made PDF, Word, PowerPoint and Excel files are read and refused.",
+    body: [
+      {
+        kind: "p",
+        html: "Before this release, its own changes were attacked with files made for the purpose, and what was found is fixed. A very small Word file could keep the checker busy until its time limit stopped it; it is now refused at once. A small PDF could make one of the reading programs use far too much memory; the limit is now half of what it was. Files that store two parts under one name are refused, because what is checked might not be what is shown. No document, report or personal information was exposed. Dependency scan for this release: no known advisories in production dependencies.",
+      },
+    ],
+  },
+  {
     version: "v1.209.6",
     meta: "Reviewed <strong>2027-01-01</strong> &middot; scope: the whole app: its web server, its pages and the printed report.",
     body: [
