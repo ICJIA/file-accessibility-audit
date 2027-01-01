@@ -53,9 +53,39 @@ export function statusOf(err: unknown): number {
   return (e.status as number) || 500;
 }
 
+/**
+ * At most this many lines a minute for refused requests (2027-01-01). Each
+ * line is cheap to cause, and the error log stops taking lines at its daily
+ * size, so a flood of bad requests could keep a real fault out of it. What was
+ * left out is counted. Server faults (5xx) are never held back.
+ */
+export const CLIENT_ERROR_LINES_PER_MINUTE = 60;
+let lineWindow = { startedAt: 0, lines: 0, unlogged: 0 };
+
+/** Test seam. */
+export function resetClientErrorLog(): void {
+  lineWindow = { startedAt: 0, lines: 0, unlogged: 0 };
+}
+
+function mayLogClientError(now: number): boolean {
+  if (now < lineWindow.startedAt || now - lineWindow.startedAt >= 60_000) {
+    if (lineWindow.unlogged > 0) {
+      console.warn(`[api] ${lineWindow.unlogged} more refused requests were not logged one by one`);
+    }
+    lineWindow = { startedAt: now, lines: 0, unlogged: 0 };
+  }
+  if (lineWindow.lines >= CLIENT_ERROR_LINES_PER_MINUTE) {
+    lineWindow.unlogged += 1;
+    return false;
+  }
+  lineWindow.lines += 1;
+  return true;
+}
+
 export function logHandledError(err: unknown, req: { method: string; path: string }): void {
   const status = statusOf(err);
   if (Number(status) < 500) {
+    if (!mayLogClientError(Date.now())) return;
     const e = shape(err);
     const label =
       typeof e.code === "string" ? e.code : typeof e.name === "string" ? e.name : "error";

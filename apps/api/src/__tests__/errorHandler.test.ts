@@ -7,7 +7,13 @@
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { ANALYSIS } from "#config";
-import { errorHandler, logHandledError, statusOf } from "../middleware/errorHandler.js";
+import {
+  CLIENT_ERROR_LINES_PER_MINUTE,
+  errorHandler,
+  logHandledError,
+  resetClientErrorLog,
+  statusOf,
+} from "../middleware/errorHandler.js";
 
 function makeRes() {
   const res: any = {
@@ -62,6 +68,30 @@ describe("statusOf", () => {
 });
 
 describe("logHandledError", () => {
+  it("a flood of refused requests is capped and counted, and a real fault still gets through", () => {
+    resetClientErrorLog();
+    vi.useFakeTimers();
+    try {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const bad = { status: 400, name: "URIError" };
+      for (let i = 0; i < CLIENT_ERROR_LINES_PER_MINUTE + 25; i++) {
+        logHandledError(bad, { method: "GET", path: `/x/${i}` });
+      }
+      expect(warn).toHaveBeenCalledTimes(CLIENT_ERROR_LINES_PER_MINUTE);
+      logHandledError(new Error("boom"), req);
+      expect(error).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(60_000);
+      logHandledError(bad, { method: "GET", path: "/later" });
+      const last = warn.mock.calls.slice(-2).map((c) => String(c[0]));
+      expect(last[0]).toContain("25 more refused requests");
+      expect(last[1]).toBe("[api] 400 URIError GET /later");
+    } finally {
+      vi.useRealTimers();
+      resetClientErrorLog();
+    }
+  });
+
   it("a 413 logs one warn line naming status, code, method and path — and nothing about the caller", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

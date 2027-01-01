@@ -238,7 +238,12 @@ export function isStatusRequest(req: any): boolean {
 // governed by analyzeJobStatusLimiter on the route instead. Safe to exempt:
 // the route answers only to the job's own bearer token (404 otherwise) and is
 // an in-memory Map lookup. POST /api/analyze-job is NOT exempt.
-const ANALYZE_JOB_STATUS_PATH = /^\/api\/analyze-job\/[^/]+$/;
+//
+// Only an id made of plain id characters is exempt (2027-01-01). Express decodes
+// `:id` while it matches the route, so an address that cannot be decoded
+// (`/analyze-job/%ff`) is refused before the route's own limiter runs, and with
+// any id exempt here no limiter counted it at all.
+const ANALYZE_JOB_STATUS_PATH = /^\/api\/analyze-job\/[A-Za-z0-9_-]+$/;
 
 export function isAnalyzeJobStatusRequest(req: any): boolean {
   return (
