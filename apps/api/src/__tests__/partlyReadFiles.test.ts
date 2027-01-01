@@ -139,6 +139,30 @@ describe("a Word part that cannot be read", () => {
     await refuses(analyzeDocx(await word(body, listed)), "OFFICE_PARTLY_UNREADABLE");
   });
 
+  it("refuses settings or a theme that were cut short, and two parts for one job", async () => {
+    for (const [name, xml] of [
+      ["word/settings.xml", `<w:settings ${W}><w:evenAndOddHeaders/>`],
+      ["word/theme/theme1.xml", "<a:theme><a:themeElements>"],
+    ])
+      await refuses(analyzeDocx(await word("", { [name!]: xml! })), "OFFICE_PARTLY_UNREADABLE");
+    const two = {
+      [RELS]: rels(["rId1", "styles", "a.xml"], ["rId2", "styles", "b.xml"]),
+      "word/a.xml": `<w:styles ${W}/>`,
+      "word/b.xml": `<w:styles ${W}/>`,
+    };
+    await refuses(analyzeDocx(await word("", two)), "OFFICE_PARTLY_UNREADABLE");
+  });
+
+  it("passes over a part whose kind only ends like styles", async () => {
+    const odd = rels(["rId1", "styles", "styles.xml"]).replace(
+      "<Relationship ",
+      '<Relationship Id="rId0" Type="urn:orchard/styles" Target="other.xml"/><Relationship ',
+    );
+    await expect(
+      analyzeDocx(await word("", { [RELS]: odd, "word/styles.xml": `<w:styles ${W}/>` })),
+    ).resolves.toBeTruthy();
+  });
+
   it("reads a header kept outside the word folder, and its own list of parts", async () => {
     for (const [target, stored] of [
       ["headers/h.xml", "word/headers/h.xml"],
@@ -218,6 +242,17 @@ describe("an Excel part that cannot be read", () => {
   it("refuses a workbook whose text was cut short", async () => {
     await refuses(
       analyzeXlsx(await book("", { "xl/sharedStrings.xml": `<sst ${S}><si><t>Pears</t></si>` })),
+      "OFFICE_PARTLY_UNREADABLE",
+    );
+  });
+
+  it("refuses a workbook whose list of parts was cut short", async () => {
+    const cut = rels(["rId1", "worksheet", "worksheets/sheet1.xml"]).replace(
+      "</Relationships>",
+      "",
+    );
+    await refuses(
+      analyzeXlsx(await book("", { "xl/_rels/workbook.xml.rels": cut })),
       "OFFICE_PARTLY_UNREADABLE",
     );
   });

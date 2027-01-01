@@ -31,6 +31,7 @@ import {
   resolveRelTarget,
   PartlyUnreadableError,
   listedPart,
+  readListedPart,
   partFinder,
   relationshipsUnreadable,
   tagOf,
@@ -470,7 +471,13 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
   const coreRoot = rootElement(parseXml(coreXml), "coreProperties");
   const coreState: "ok" | "absent" | "unparseable" =
     coreXml === null ? "absent" : coreRoot ? "ok" : "unparseable";
-  const workbookRels = parseRelationshipEntries(await read("xl/_rels/workbook.xml.rels"));
+  const workbookRelsXml = await read("xl/_rels/workbook.xml.rels");
+  if (relationshipsUnreadable(workbookRelsXml)) throw unreadWorkbookPart("the list of its parts");
+  const workbookRels = parseRelationshipEntries(workbookRelsXml);
+  const listed = (kind: string, usual: string, rootTag: string, what: string) =>
+    readListedPart(listedPart(workbookRels, kind, "xl", usual), rootTag, read, () =>
+      unreadWorkbookPart(what),
+    );
 
   const sheetEls = workbookRoot ? descendants(workbookRoot, "sheet") : [];
   if (sheetEls.length > XLSX.MAX_SHEETS) {
@@ -501,10 +508,7 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
   // Needed to read hyperlink text from cells (real Excel writes no `display`
   // attribute — the visible link text IS the cell's string). Size is bounded
   // by the per-part uncompressed read cap.
-  const sstPart = listedPart(workbookRels, "sharedStrings", "xl", "sharedStrings.xml");
-  const sstXml = await read(sstPart.name);
-  const sstRoot = rootElement(parseMainXml(sstXml, ["sst"]), "sst");
-  if ((sstXml !== null || sstPart.listed) && !sstRoot) throw unreadWorkbookPart("its text");
+  const { root: sstRoot } = await listed("sharedStrings", "sharedStrings.xml", "sst", "its text");
   const sharedItems = sstRoot ? childrenOf(sstRoot).filter((n) => tagOf(n) === "si") : [];
   const sharedStrings: string[] = sharedItems.map((si) => textOf(si));
   const sharedInks = sharedItems.map((si) => coloredRunFonts(si));
@@ -654,16 +658,13 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
   // v1.95.0: the theme part powers theme= color resolution; the legacy
   // indexed palette (with any workbook override) powers indexed=.
   const schemeMap = buildSchemeColorMap(
-    rootElement(
-      parseXml(await read(listedPart(workbookRels, "theme", "xl", "theme/theme1.xml").name)),
-      "theme",
-    ),
+    (await listed("theme", "theme/theme1.xml", "theme", "its theme")).root,
   );
 
   await collectStylesContrast(
     analysis,
     read,
-    listedPart(workbookRels, "styles", "xl", "styles.xml"),
+    (await listed("styles", "styles.xml", "styleSheet", "its styles")).root,
     appliedStyleIndices,
     pictureSheetStyleIndices,
     schemeMap,
@@ -1470,17 +1471,12 @@ function argbToHex(v: string | undefined): string | null {
 async function collectStylesContrast(
   analysis: XlsxAnalysis,
   read: (p: string) => Promise<string | null>,
-  stylesPart: { name: string; listed: boolean },
+  stylesRoot: PONode | undefined,
   appliedStyleIndices: Set<number>,
   pictureSheetStyleIndices: Set<number>,
   schemeMap: Map<string, string>,
   tablePlacement: TablePlacement,
 ): Promise<void> {
-  const stylesXml = await read(stylesPart.name);
-  const stylesRoot = rootElement(parseMainXml(stylesXml, ["styleSheet"]), "styleSheet");
-  if ((stylesXml !== null || stylesPart.listed) && !stylesRoot) {
-    throw unreadWorkbookPart("its styles");
-  }
   if (!stylesRoot) return;
   const fontsEl = descendants(stylesRoot, "fonts")[0];
   const fillsEl = descendants(stylesRoot, "fills")[0];

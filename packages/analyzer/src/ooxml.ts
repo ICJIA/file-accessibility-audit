@@ -911,6 +911,7 @@ export function countZipEntriesFromBytes(
       name: buf.toString("utf8", pos + 46, pos + 46 + buf.readUInt16LE(pos + 28)),
       crc: buf.readUInt32LE(pos + 16),
       size: buf.readUInt32LE(pos + 24),
+      sameNameAtData: sameLocalName(buf, pos, zero),
     });
     pos +=
       46 + buf.readUInt16LE(pos + 28) + buf.readUInt16LE(pos + 30) + buf.readUInt16LE(pos + 32);
@@ -958,12 +959,48 @@ export interface ListedEntry {
   name: string;
   crc: number;
   size: number;
+  /** The name in front of the entry's data is this one, byte for byte. */
+  sameNameAtData: boolean;
+}
+
+/** Does the local header that the directory record at `pos` points to carry the
+ *  record's own name? `shift` is JSZip's correction for prepended data. */
+function sameLocalName(buf: Buffer, pos: number, shift: number): boolean {
+  const nameLength = buf.readUInt16LE(pos + 28);
+  let offset = buf.readUInt32LE(pos + 42);
+  if (offset === 0xffffffff) {
+    // In the zip64 field, after whichever of the two sizes are there as well.
+    let at = pos + 46 + nameLength;
+    const end = Math.min(at + buf.readUInt16LE(pos + 30), buf.length);
+    let found = false;
+    while (!found && at + 4 <= end) {
+      if (buf.readUInt16LE(at) === 0x0001) {
+        let field = at + 4;
+        for (const size of [pos + 24, pos + 20]) {
+          if (buf.readUInt32LE(size) === 0xffffffff) field += 8;
+        }
+        if (field + 8 > end) return false;
+        offset = Number(buf.readBigUInt64LE(field));
+        found = true;
+      }
+      at += 4 + buf.readUInt16LE(at + 2);
+    }
+    if (!found) return false;
+  }
+  const local = offset + shift;
+  if (!Number.isSafeInteger(local) || local + 30 > buf.length) return false;
+  if (buf.readUInt32LE(local) !== 0x04034b50) return false;
+  if (buf.readUInt16LE(local + 26) !== nameLength) return false;
+  return buf
+    .subarray(local + 30, local + 30 + nameLength)
+    .equals(buf.subarray(pos + 46, pos + 46 + nameLength));
 }
 
 /**
  * A ZIP names each entry twice: in its directory, which Office goes by, and in
  * front of the data, which JSZip goes by. Refuse a package where the two
- * disagree (2027-01-01): the parts graded would not be the parts shown. Each
+ * disagree (2027-01-01): the parts graded would not be the parts shown. The two
+ * are compared byte for byte, and then with what JSZip made of them: each
  * name is compared together with its content's checksum and size, so two
  * entries that have swapped names are found as well; and a folder's name keeps
  * its closing slash, so a part marked as a folder is.
@@ -993,7 +1030,7 @@ export function assertEntryNamesAgree(listed: ListedEntry[], zip: JSZip): void {
       directory.has(key(name, crc, "zip64"))
     );
   });
-  if (files.length !== listed.length || !agrees) {
+  if (files.length !== listed.length || !agrees || listed.some((e) => !e.sameNameAtData)) {
     throw new PartlyUnreadableError(
       "This file stores a part under two different names, so it was not graded. Open it in its own application and save it again.",
     );
@@ -1145,10 +1182,39 @@ export function listedPart(
   dir: string,
   usual: string,
 ): { name: string; listed: boolean } {
-  const rel = entries.find((r) => r.type.endsWith(`/${kind}`));
-  return rel
-    ? { name: resolveRelTarget(dir, rel.target), listed: true }
-    : { name: `${dir}/${usual}`, listed: false };
+  // The exact types, transitional and strict: one that only ends alike is
+  // another kind of part, and Office passes over it.
+  const names = new Set(
+    entries
+      .filter(
+        (r) =>
+          r.type ===
+            `http://schemas.openxmlformats.org/officeDocument/2006/relationships/${kind}` ||
+          r.type === `http://purl.oclc.org/ooxml/officeDocument/relationships/${kind}`,
+      )
+      .map((r) => resolveRelTarget(dir, r.target)),
+  );
+  if (new Set([...names].map(plainPartName)).size > 1) {
+    throw new PartlyUnreadableError(
+      `This file lists two different parts for one job (${kind}), so it was not graded. Open it in its own application and save it again.`,
+    );
+  }
+  const [name] = names;
+  return name ? { name, listed: true } : { name: `${dir}/${usual}`, listed: false };
+}
+
+/** Read a part found by listedPart. Throws when it is listed and missing, or
+ *  there and not readable in full: what it says about the rest would be lost. */
+export async function readListedPart(
+  part: { name: string; listed: boolean },
+  rootTag: string,
+  read: (name: string) => Promise<string | null>,
+  unread: () => Error,
+): Promise<{ xml: string | null; root: PONode | undefined }> {
+  const xml = await read(part.name);
+  const root = rootElement(parseMainXml(xml, [rootTag]), rootTag);
+  if ((xml !== null || part.listed) && !root) throw unread();
+  return { xml, root };
 }
 
 /** Rels entries with their Type preserved (media / table detection needs it). */

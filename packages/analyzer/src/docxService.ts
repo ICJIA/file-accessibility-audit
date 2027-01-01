@@ -50,6 +50,7 @@ import {
   assertMainPart,
   PartlyUnreadableError,
   listedPart,
+  readListedPart,
   partFinder,
   relationshipsUnreadable,
   TEXTLESS_SHAPE_NEEDS_ALT,
@@ -2092,13 +2093,22 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   const appXml = await read("docProps/app.xml");
   const relsXml = await read("word/_rels/document.xml.rels");
   const docRels = parseRelationshipEntries(relsXml);
-  const stylesPart = listedPart(docRels, "styles", "word", "styles.xml");
-  const stylesXml = await read(stylesPart.name);
-  const themePart = listedPart(docRels, "theme", "word", "theme/theme1.xml");
-  const settingsPart = listedPart(docRels, "settings", "word", "settings.xml");
+  if (relationshipsUnreadable(relsXml)) throw unreadPart("the list of its parts");
+  const listed = (kind: string, usual: string, rootTag: string, what: string) =>
+    readListedPart(listedPart(docRels, kind, "word", usual), rootTag, read, () => unreadPart(what));
+  // Colors, headings and languages come from the styles: without them pale
+  // text went from 69/D to 100/A.
+  const { xml: stylesXml, root: stylesRoot } = await listed(
+    "styles",
+    "styles.xml",
+    "styles",
+    "its styles",
+  );
   // v1.95.0: the theme part powers theme-color contrast resolution (the
   // pptx path's approach, ported). Only the map outlives this statement.
-  const schemeMap = buildSchemeColorMap(rootElement(parseXml(await read(themePart.name)), "theme"));
+  const schemeMap = buildSchemeColorMap(
+    (await listed("theme", "theme/theme1.xml", "theme", "its theme")).root,
+  );
 
   const docRoot = rootElement(parseMainXml(documentXml, ["document"]), "document");
   const paragraphsWithDeletions = docRoot ? dropTrackedDeletions(docRoot) : new Set<PONode>();
@@ -2118,11 +2128,6 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   const pullsInAnotherFile = (root: PONode) =>
     descendants(root, "altChunk").length > 0 || descendants(root, "subDoc").length > 0;
   if (pullsInAnotherFile(body)) throw unreadPart("content from another file");
-  if (relationshipsUnreadable(relsXml)) throw unreadPart("the list of its parts");
-  const stylesRoot = rootElement(parseMainXml(stylesXml, ["styles"]), "styles");
-  // Colors, headings and languages come from the styles: without them pale
-  // text went from 69/D to 100/A.
-  if ((stylesXml !== null || stylesPart.listed) && !stylesRoot) throw unreadPart("its styles");
   const coreRoot = rootElement(parseXml(coreXml), "coreProperties");
   const appRoot = rootElement(parseXml(appXml), "Properties");
 
@@ -2327,7 +2332,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   // when settings.xml sets w:evenAndOddHeaders. A section that names none of
   // a kind continues the previous section's. The same image in two in-use
   // parts is still counted once per part.
-  const settingsRoot = rootElement(parseXml(await read(settingsPart.name)), "settings");
+  const settingsRoot = (await listed("settings", "settings.xml", "settings", "its settings")).root;
   const evenAndOdd = settingsRoot ? firstChild(settingsRoot, "evenAndOddHeaders") : undefined;
   const evenAndOddHeaders = !!evenAndOdd && onOffEnabled(evenAndOdd);
   // By the name the part is STORED under: forty spellings of one name in the
