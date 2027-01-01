@@ -49,6 +49,7 @@ import {
   contrastRatio,
   readCapped,
   assertZipEntryCountBeforeParse,
+  assertEntryNamesAgree,
   assertZipWithinLimits,
   buildSchemeColorMap,
   applyExcelTint,
@@ -424,7 +425,11 @@ const NOT_SHOWN = new WeakMap<PONode, Set<PONode>>();
 export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
   let zip: JSZip;
   // Before JSZip allocates an object per entry (review 2026-11-18).
-  assertZipEntryCountBeforeParse(buffer, OOXML.MAX_ZIP_ENTRIES, (m) => new XlsxParseError(m));
+  const listedNames = assertZipEntryCountBeforeParse(
+    buffer,
+    OOXML.MAX_ZIP_ENTRIES,
+    (m) => new XlsxParseError(m),
+  );
   try {
     zip = await JSZip.loadAsync(buffer);
   } catch {
@@ -445,6 +450,7 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
     (m) => new XlsxParseError(m),
   );
 
+  assertEntryNamesAgree(listedNames, zip);
   const findPart = partFinder(zip);
   const read = (p: string): Promise<string | null> => {
     const f = findPart(p);

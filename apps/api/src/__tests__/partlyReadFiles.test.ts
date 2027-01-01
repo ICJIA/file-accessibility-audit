@@ -87,6 +87,23 @@ describe("a Word part that cannot be read", () => {
     await refuses(analyzeDocx(buf), "OFFICE_PARTLY_UNREADABLE");
   });
 
+  it("refuses a part whose two stored names disagree", async () => {
+    // Same length, so only the name in front of the data changes.
+    const buf = await word("", { "word/documenX.xml": "<w:document/>" });
+    const at = buf.indexOf("word/documenX.xml");
+    buf.write("word/document.xml", at, "latin1");
+    await refuses(analyzeDocx(buf), "OFFICE_PARTLY_UNREADABLE");
+  });
+
+  it("reads a package whose media name is not valid UTF-8", async () => {
+    const buf = await word("", { "word/media/cafXX.png": "x" });
+    for (let at = buf.indexOf("cafXX"); at >= 0; at = buf.indexOf("cafXX", at)) {
+      buf[at + 3] = 0xe9;
+      buf[at + 4] = 0xe8;
+    }
+    await expect(analyzeDocx(buf)).resolves.toBeTruthy();
+  });
+
   it("reads a header kept outside the word folder, and its own list of parts", async () => {
     for (const [target, stored] of [
       ["headers/h.xml", "word/headers/h.xml"],

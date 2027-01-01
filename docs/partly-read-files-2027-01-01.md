@@ -25,7 +25,7 @@ refused for the same reason (v1.192.0). The API answers 422 `FILE_UNREADABLE` an
 to fix the file.
 
 Also refused: a package whose main part is not the usual one; one that stores two parts
-under one name, or a part under a name with `..` in it; a Word or Excel file whose styles
+under one name, one part under two names, or a part under a name with `..` in it; a Word or Excel file whose styles
 cannot be read, because text colors come from them; and a Word file that shows text from
 another file (`altChunk`, `subDoc`), which the checker does not read.
 

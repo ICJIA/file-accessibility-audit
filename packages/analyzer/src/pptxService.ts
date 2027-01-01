@@ -38,6 +38,7 @@ import {
   buildSchemeColorMap,
   readCapped,
   assertZipEntryCountBeforeParse,
+  assertEntryNamesAgree,
   assertZipWithinLimits,
   xsdBoolean,
   dropHiddenObjects,
@@ -1037,7 +1038,11 @@ export function analyzePptx(buffer: Buffer): Promise<PptxAnalysis> {
 async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
   let zip: JSZip;
   // Before JSZip allocates an object per entry (review 2026-11-18).
-  assertZipEntryCountBeforeParse(buffer, OOXML.MAX_ZIP_ENTRIES, (m) => new PptxParseError(m));
+  const listedNames = assertZipEntryCountBeforeParse(
+    buffer,
+    OOXML.MAX_ZIP_ENTRIES,
+    (m) => new PptxParseError(m),
+  );
   try {
     zip = await JSZip.loadAsync(buffer);
   } catch {
@@ -1058,6 +1063,7 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     (m) => new PptxParseError(m),
   );
 
+  assertEntryNamesAgree(listedNames, zip);
   const findPart = partFinder(zip);
   const read = (p: string): Promise<string | null> => {
     const f = findPart(p);

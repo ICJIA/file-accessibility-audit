@@ -40,6 +40,7 @@ import {
   contrastRatio,
   readCapped as ooxmlReadCapped,
   assertZipEntryCountBeforeParse,
+  assertEntryNamesAgree,
   assertZipWithinLimits,
   buildSchemeColorMap,
   WORD_THEME_COLOR_MAP,
@@ -2049,7 +2050,11 @@ function unreadPart(what: string): PartlyUnreadableError {
 export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   let zip: JSZip;
   // Before JSZip allocates an object per entry (review 2026-11-18).
-  assertZipEntryCountBeforeParse(buffer, OOXML.MAX_ZIP_ENTRIES, (m) => new DocxParseError(m));
+  const listedNames = assertZipEntryCountBeforeParse(
+    buffer,
+    OOXML.MAX_ZIP_ENTRIES,
+    (m) => new DocxParseError(m),
+  );
   try {
     zip = await JSZip.loadAsync(buffer);
   } catch {
@@ -2070,6 +2075,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     (m) => new DocxParseError(m),
   );
 
+  assertEntryNamesAgree(listedNames, zip);
   const findPart = partFinder(zip);
   const read = (p: string): Promise<string | null> => {
     const f = findPart(p);

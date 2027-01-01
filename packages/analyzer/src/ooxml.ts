@@ -950,6 +950,33 @@ function assertPlainEntryNames(names: string[]): void {
 }
 
 /**
+ * A ZIP names each entry twice: in its directory, which Office goes by, and in
+ * front of the data, which JSZip goes by. Refuse a package where the two
+ * disagree (2027-01-01): the names checked would not be the names read.
+ *
+ * @param listed  what assertZipEntryCountBeforeParse returned
+ */
+export function assertEntryNamesAgree(listed: string[], zip: JSZip): void {
+  // A name that is not valid UTF-8 is decoded by two routines: how many
+  // replacement characters each writes is not a difference.
+  const key = (name: string) =>
+    plainPartName(name)
+      .replace(/\/$/, "")
+      .replace(/\uFFFD+/g, "\uFFFD");
+  const directory = new Set(listed.map(key));
+  const read = new Set(
+    Object.values(zip.files).map((f) =>
+      key((f as { unsafeOriginalName?: string }).unsafeOriginalName ?? f.name),
+    ),
+  );
+  if (directory.size !== read.size || [...read].some((name) => !directory.has(name))) {
+    throw new PartlyUnreadableError(
+      "This file stores a part under two different names, so it was not graded. Open it in its own application and save it again.",
+    );
+  }
+}
+
+/**
  * The pre-parse half of the package limits: refuse a ZIP whose central
  * directory holds more than `maxEntries` records before JSZip builds a
  * single object for it. Call immediately before JSZip.loadAsync.
@@ -960,7 +987,7 @@ export function assertZipEntryCountBeforeParse(
   makeError: (message: string) => Error,
   /** false where it is not yet known that this is an Office file. */
   checkNames = true,
-): void {
+): string[] {
   const names: string[] = [];
   const n = countZipEntriesFromBytes(buf, maxEntries, (name) => names.push(name));
   // FAIL CLOSED: every case the walk cannot read is one JSZip rejects too
@@ -976,6 +1003,7 @@ export function assertZipEntryCountBeforeParse(
     );
   }
   if (checkNames) assertPlainEntryNames(names);
+  return names;
 }
 
 /**
