@@ -67,7 +67,7 @@ async function readFileType(buffer: Buffer): Promise<DetectedFileType | null> {
     try {
       // Count entries from the raw bytes FIRST: loadAsync allocates per
       // entry, and this runs in the API's main process (review 2026-11-18).
-      assertZipEntryCountBeforeParse(buffer, OOXML.MAX_ZIP_ENTRIES, (m) => new Error(m));
+      assertZipEntryCountBeforeParse(buffer, OOXML.MAX_ZIP_ENTRIES, (m) => new Error(m), false);
       const zip = await JSZip.loadAsync(buffer);
       // Same aggregate zip-package limits the docx/pptx/xlsx extractors
       // enforce (see OOXML in #config), applied here too: this detection

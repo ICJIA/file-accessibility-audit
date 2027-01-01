@@ -649,11 +649,11 @@ describe("docx header and footer images are located and explained", () => {
 });
 
 describe("docx per-part parse state", () => {
-  it("reports an unparseable styles part", async () => {
+  it("refuses a document whose styles part cannot be read", async () => {
+    // Headings and text colors come from it (2027-01-01): pale text read as
+    // fine without it, and 69/D became 100/A.
     const buf = await buildDocx({ body: paragraph("x"), stylesXml: "<w:styles broken" });
-    const r = await analyzeDocx(buf);
-    expect(r.parse.stylesState).toBe("unparseable");
-    expect(r.parse.documentOk).toBe(true);
+    await expect(analyzeDocx(buf)).rejects.toMatchObject({ code: "OFFICE_PARTLY_UNREADABLE" });
   });
 
   // Refused, not graded, since 2026-11-12: a body nobody read has no score.
@@ -1039,12 +1039,10 @@ describe("docx entity + DOCTYPE hardening (C2, full analyze path)", () => {
     expect(String((err as Error).message)).not.toContain("INJECTED-VALUE");
   });
 
-  it("a DOCTYPE elsewhere (e.g. styles.xml) is neutralized without crashing the whole analysis", async () => {
-    // The Heading1 style IS legitimately defined here — if the DOCTYPE guard
-    // did NOT neutralize this part, fast-xml-parser would parse it fine (no
-    // SYSTEM/parameter entity, just a simple leaf &xxe;) and the "Still
-    // readable" paragraph below would be recognized as a real heading. With
-    // the guard, this whole part fails to parse, so it isn't.
+  it("a DOCTYPE elsewhere (e.g. styles.xml) is never read, and the document is refused", async () => {
+    // The style is legitimately defined here, and the part would parse
+    // without the guard. With it the part cannot be read, and a document whose
+    // styles cannot be read is refused, not graded without them (2027-01-01).
     const stylesXml =
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
       `<!DOCTYPE w:styles [<!ENTITY xxe "INJECTED-VALUE">]>` +
@@ -1056,14 +1054,9 @@ describe("docx entity + DOCTYPE hardening (C2, full analyze path)", () => {
       stylesXml,
       body: styledParagraph("Heading1", "Still readable"),
     });
-    const a = await analyzeDocx(buf);
-    // styles.xml failing to parse means no heading-style map is built, so
-    // the "Heading1"-styled paragraph is no longer recognized as a heading
-    // — but the analysis still completes without crashing or leaking the
-    // injected value.
-    expect(a.paragraphCount).toBe(1);
-    expect(a.headings).toEqual([]);
-    expect(JSON.stringify(a)).not.toContain("INJECTED-VALUE");
+    const err = await analyzeDocx(buf).catch((e) => e);
+    expect(err).toMatchObject({ code: "OFFICE_PARTLY_UNREADABLE" });
+    expect(err.message).not.toContain("INJECTED-VALUE");
   });
 });
 

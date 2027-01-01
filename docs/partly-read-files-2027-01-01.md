@@ -24,15 +24,20 @@ decided the grade. The report said "incomplete", but the grade beside it was an 
 refused for the same reason (v1.192.0). The API answers 422 `FILE_UNREADABLE` and says how
 to fix the file.
 
-Three more Word, PowerPoint and Excel packages are refused: one whose main part is not the
-usual one, one with an entry name that contains `..`, and a Word file that pulls in text
-from another file stored inside it (`altChunk`), which the checker does not read.
+Also refused: a package whose main part is not the usual one; one that stores two parts
+under one name, or a part under a name with `..` in it; a Word or Excel file whose styles
+cannot be read, because text colors come from them; and a Word file that shows text from
+another file (`altChunk`, `subDoc`), which the checker does not read.
+
+Not refused: a broken part that nobody sees, such as a first-page header that is switched
+off, the list of parts of a hidden sheet or slide, or a table that no sheet places.
 
 ## What is decided from the tag tree
 
 Headings are counted only when the tag tree leads to them, like tables, lists and figures.
-What a described figure contains is walked from the figure down (`/K`), because `/P` is
-only an element's own claim about its parent.
+A picture is covered by a described one only when the tree has no other way to it. Neither
+`/P` nor `/K` alone decides that: `/P` is an element's own claim about its parent, and a
+figure's `/K` can name pictures that also stand elsewhere.
 
 A list of children kept as its own object (`/K 30 0 R`) is read like one written in place
 (`inlineIndirectKids`). That form is legal; the encoding gate now carries it.
@@ -48,5 +53,20 @@ cannot enforce the limit; the server can.
 
 Traps 376–385, and `partlyReadFiles.test.ts` for the edges.
 
-**Not covered:** a package that holds two entries with the same name. The checker reads the
-last one. No Office program writes such a file.
+## The red/blue review of these changes
+
+Run before release, by hand-built files against the code before and after. It found five
+regressions in the first version, all fixed: headers stored outside `word/` were refused; a
+described figure could claim pictures that were not in it; tag lists kept as their own object
+lost their headings; a few harmless leftovers caused a refusal; and a 2 KB file could hold
+the checker until its time limit (a slow pattern, and one part read again for every spelling
+of its name).
+
+## Not covered
+
+- A workbook or deck in which one of several sheets or slides cannot be read is still graded
+  on the rest, marked "incomplete", with the unread ones named. That is the rule of
+  2026-11-12. A slide that the deck lists and nothing names is now counted as unread too.
+- A heading tag with nothing in it counts as a heading, and a picture tag written inside
+  another tag instead of as its own object is not seen.
+- An invented extension that uses Microsoft's own address is taken for a real one.

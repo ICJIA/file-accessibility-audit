@@ -78,8 +78,60 @@ describe("a Word part that cannot be read", () => {
     // JSZip tidies names only on reading, so the stored name is the raw one.
     await refuses(
       analyzeDocx(await word("", { "zz/../word/document.xml": "<w:document/>" })),
-      "DOCX_PARSE_FAILED",
+      "OFFICE_PARTLY_UNREADABLE",
     );
+  });
+
+  it("refuses two entries that come down to one part", async () => {
+    const buf = await word("", { "WORD/document.xml": "<w:document/>" });
+    await refuses(analyzeDocx(buf), "OFFICE_PARTLY_UNREADABLE");
+  });
+
+  it("reads a header kept outside the word folder, and its own list of parts", async () => {
+    for (const [target, stored] of [
+      ["headers/h.xml", "word/headers/h.xml"],
+      ["/h.xml", "h.xml"],
+    ]) {
+      const r = await analyzeDocx(
+        await word(SECT, {
+          [RELS]: rels(["rId1", "header", target!]),
+          [stored!]: `<w:hdr ${W}>${LOGO}</w:hdr>`,
+        }),
+      );
+      expect(r.images, target).toMatchObject([{ location: "header" }]);
+    }
+  });
+
+  it("reads one part once, however many spellings the list has for it", async () => {
+    const list = ["footnotes.xml", "Footnotes.xml", "FOOTNOTES.XML", "%66ootnotes.xml"];
+    const r = await analyzeDocx(
+      await word("", {
+        [RELS]: rels(...list.map((t, i) => [`r${i}`, "footnotes", t] as [string, string, string])),
+        "word/footnotes.xml": `<w:footnotes ${W}><w:footnote>${LOGO}</w:footnote></w:footnotes>`,
+      }),
+    );
+    expect(r.images).toHaveLength(1);
+  });
+
+  it("refuses text from another file in a header, and a master document's parts", async () => {
+    const buf = await word(SECT, {
+      [RELS]: rels(["rId1", "header", "header1.xml"]),
+      "word/header1.xml": `<w:hdr ${W}><w:altChunk r:id="a"/></w:hdr>`,
+    });
+    await refuses(analyzeDocx(buf), "OFFICE_PARTLY_UNREADABLE");
+    await refuses(
+      analyzeDocx(await word('<w:p><w:subDoc r:id="a"/></w:p>')),
+      "OFFICE_PARTLY_UNREADABLE",
+    );
+  });
+
+  it("gives up at once on a list of parts made of comments", async () => {
+    const start = Date.now();
+    await refuses(
+      analyzeDocx(await word("", { [RELS]: "<!---->".repeat(4000) + "<x" })),
+      "OFFICE_PARTLY_UNREADABLE",
+    );
+    expect(Date.now() - start).toBeLessThan(5000);
   });
 });
 
@@ -105,7 +157,33 @@ describe("an Excel part that cannot be read", () => {
 
   it("refuses a table that is not there", async () => {
     const listed = { [RELS]: rels(["rId1", "table", "../tables/table1.xml"]) };
-    await refuses(analyzeXlsx(await book("", listed)), "OFFICE_PARTLY_UNREADABLE");
+    const parts = '<tableParts count="1"><tablePart r:id="rId1"/></tableParts>';
+    await refuses(analyzeXlsx(await book(parts, listed)), "OFFICE_PARTLY_UNREADABLE");
+    // Listed and not placed on the sheet: a leftover nobody sees.
+    await expect(analyzeXlsx(await book("", listed))).resolves.toBeTruthy();
+  });
+
+  it("refuses styles that were cut short, and finds a drawing by a longer way round", async () => {
+    await refuses(
+      analyzeXlsx(await book("", { "xl/styles.xml": `<styleSheet ${S}><fonts>` })),
+      "OFFICE_PARTLY_UNREADABLE",
+    );
+    const far = { [RELS]: rels(["rId1", "drawing", "../../xl/drawings/drawing1.xml"]) };
+    await expect(
+      analyzeXlsx(
+        await book('<drawing r:id="rId1"/>', { ...far, "xl/drawings/drawing1.xml": "<wsDr/>" }),
+      ),
+    ).resolves.toBeTruthy();
+  });
+
+  it("quotes a sheet's name without its control and direction characters", async () => {
+    const buf = await book('<drawing r:id="rId1"/>');
+    const z = await JSZip.loadAsync(buf);
+    const xml = await z.file("xl/workbook.xml")!.async("string");
+    z.file("xl/workbook.xml", xml.replace("Counts", "Co\u202Eunts\u0085" + "😀".repeat(80)));
+    const err = await analyzeXlsx(await z.generateAsync({ type: "nodebuffer" })).catch((e) => e);
+    expect(err.message).toContain("Co unts 😀");
+    expect(err.message).not.toMatch(/[\u202E\u0085\uFFFD]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
   });
 
   it("still grades the plain sheet", async () => {
@@ -129,7 +207,7 @@ describe("the helpers", () => {
     const check = (target: string) => () =>
       assertMainPart(rels(["rId1", "officeDocument", target]), "word/document.xml");
     expect(check("word/document2.xml")).toThrow(/unusual place/);
-    for (const same of ["word/document.xml", "/word/document.xml", "Word/Document.xml"])
+    for (const same of ["word/document.xml", "/Word/Document.xml", "word/%64ocument.xml"])
       expect(check(same)).not.toThrow();
     expect(() => assertMainPart(null, "word/document.xml")).not.toThrow();
   });
@@ -140,6 +218,9 @@ describe("the helpers", () => {
     const has = (uri: string) => JSON.stringify(parseXml(xml(uri))).includes('"Choice"');
     expect(has("http://schemas.microsoft.com/office/word/2010/wordprocessingShape")).toBe(true);
     expect(has("urn:orchard:extension")).toBe(false);
+    expect(JSON.stringify(parseXml(xml("urn:x").replace(/ xmlns:q="[^"]*"/, "")))).not.toContain(
+      '"Choice"',
+    );
   });
 });
 

@@ -1048,23 +1048,23 @@ function parseQpdfJson(json: any): QpdfResult {
       return false;
     };
 
-    // What a described figure really contains, walked DOWN from it (2027-01-01).
-    // /P is only an element's own claim about its parent: four undescribed
-    // pictures that named the one described picture as theirs were all counted
-    // as covered by it. `covered` is shared, so nested figures cost one walk.
-    const covered = new Set<string>();
-    for (const ref of liveStructRefs) {
-      const figure = resolveRef(ref, objects);
-      if (!figure || mapToStandardTag(figure["/S"], roleMap) !== "/Figure") continue;
-      const described = ["/Alt", "/ActualText"].some((key) => {
-        const raw = figure[key];
+    // The elements the tree reaches WITHOUT passing through a described figure
+    // (2027-01-01). Everything else that is live is inside one. An element's
+    // /P is only its own claim about its parent, and a figure's /K can name
+    // elements that also stand elsewhere, or the page it is on: a picture is
+    // covered only when there is no other way to it.
+    const describedFigure = (node: any): boolean =>
+      mapToStandardTag(node["/S"], roleMap) === "/Figure" &&
+      ["/Alt", "/ActualText"].some((key) => {
+        const raw = node[key];
         const text = typeof raw === "string" ? decodeQpdfString(raw) : "";
         return text.trim() !== "" && !placeholderAltOf(text);
       });
-      if (described) collectLiveStructRefs(figure, objects, covered);
-    }
+    const inTheOpen = docHasStructTree
+      ? collectLiveStructRefs(structTreeRoot, objects, new Set<string>(), describedFigure)
+      : new Set<string>();
     const insideDescribedFigure = (ref: string, elem: any): boolean =>
-      liveStructRefs.size > 0 ? covered.has(normRef(ref)) : climbsToDescribedFigure(elem);
+      liveStructRefs.size > 0 ? !inTheOpen.has(normRef(ref)) : climbsToDescribedFigure(elem);
 
     // Walk all objects looking for key structures
     for (const [ref, obj] of Object.entries(objects)) {

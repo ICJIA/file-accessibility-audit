@@ -128,7 +128,7 @@ describe("XML walker helpers", () => {
 describe("mc:AlternateContent flattening", () => {
   it("walks the Choice branch only — Fallback duplicates are invisible", () => {
     const xml =
-      `<w:body xmlns:w="a" xmlns:mc="b">` +
+      `<w:body xmlns:w="a" xmlns:mc="b" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">` +
       `<w:p><w:r><mc:AlternateContent>` +
       `<mc:Choice Requires="wps"><w:t>modern</w:t></mc:Choice>` +
       `<mc:Fallback><w:t>legacy duplicate</w:t></mc:Fallback>` +

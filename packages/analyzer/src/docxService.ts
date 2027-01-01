@@ -2106,9 +2106,14 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   }
   // Content Word pulls in from another file kept inside this one. It is on the
   // page and in no part read here.
-  if (descendants(body, "altChunk").length > 0) throw unreadPart("content from another file");
+  const pullsInAnotherFile = (root: PONode) =>
+    descendants(root, "altChunk").length > 0 || descendants(root, "subDoc").length > 0;
+  if (pullsInAnotherFile(body)) throw unreadPart("content from another file");
   if (relationshipsUnreadable(relsXml)) throw unreadPart("the list of its parts");
-  const stylesRoot = rootElement(parseXml(stylesXml), "styles");
+  const stylesRoot = rootElement(parseMainXml(stylesXml, ["styles"]), "styles");
+  // Colors, headings and languages come from the styles: without them pale
+  // text went from 69/D to 100/A.
+  if (stylesXml !== null && !stylesRoot) throw unreadPart("its styles");
   const coreRoot = rootElement(parseXml(coreXml), "coreProperties");
   const appRoot = rootElement(parseXml(appXml), "Properties");
 
@@ -2316,7 +2321,10 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
   const settingsRoot = rootElement(parseXml(await read("word/settings.xml")), "settings");
   const evenAndOdd = settingsRoot ? firstChild(settingsRoot, "evenAndOddHeaders") : undefined;
   const evenAndOddHeaders = !!evenAndOdd && onOffEnabled(evenAndOdd);
+  // By the name the part is STORED under: forty spellings of one name in the
+  // list of parts are one part, read once.
   const inUseParts = new Set<string>();
+  const use = (name: string) => inUseParts.add(findPart(name)?.name ?? name);
   {
     const carried = new Map<string, string>(); // "headerReference:first" → part
     for (const sectPr of body ? descendants(body, "sectPr") : []) {
@@ -2325,8 +2333,7 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
         if (refTag !== "headerReference" && refTag !== "footerReference") continue;
         const target = relMap.get(attrOf(ref, "id") ?? "");
         const kind = attrOf(ref, "type") ?? "default";
-        if (!target) throw unreadPart("a header or footer");
-        carried.set(`${refTag}:${kind}`, resolveRelTarget("word", target));
+        carried.set(`${refTag}:${kind}`, target ? resolveRelTarget("word", target) : "");
       }
       const titlePgEl = firstChild(sectPr, "titlePg");
       const titlePg = !!titlePgEl && onOffEnabled(titlePgEl);
@@ -2337,18 +2344,18 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
           (kind === "first" && titlePg) ||
           (kind === "even" && evenAndOddHeaders)
         ) {
-          inUseParts.add(part);
+          if (!part) throw unreadPart("a header or footer");
+          use(part);
         }
       }
     }
   }
   for (const notes of ["word/footnotes.xml", "word/endnotes.xml"]) {
-    if (findPart(notes)) inUseParts.add(notes);
+    if (findPart(notes)) use(notes);
   }
   // Notes stored under another name are still notes: Word follows the list.
   for (const rel of parseRelationshipEntries(relsXml)) {
-    if (/\/(footnotes|endnotes)$/.test(rel.type))
-      inUseParts.add(resolveRelTarget("word", rel.target));
+    if (/\/(footnotes|endnotes)$/.test(rel.type)) use(resolveRelTarget("word", rel.target));
   }
   const auxPartNames = [...inUseParts].sort();
   for (const partName of auxPartNames) {
@@ -2362,9 +2369,10 @@ export async function analyzeDocx(buffer: Buffer): Promise<DocxAnalysis> {
     // Skipped in silence until 2027-01-01: an undescribed logo in a header
     // that was cut short, or missing, turned 69/D into 100/A.
     if (!partRoot) throw unreadPart("a header, footer or note");
+    if (pullsInAnotherFile(partRoot)) throw unreadPart("content from another file");
     dropTrackedDeletions(partRoot);
     if (hidden.found !== "all") dropHiddenContent(partRoot, styleBackgrounds);
-    const partRelsXml = await read(partName.replace(/^word\/([^/]+)$/, "word/_rels/$1.rels"));
+    const partRelsXml = await read(partName.replace(/([^/]+)$/, "_rels/$1.rels"));
     if (relationshipsUnreadable(partRelsXml)) throw unreadPart("a header, footer or note");
     const partRels = parseRelationships(partRelsXml);
     const location = rootElement(roots, "hdr")

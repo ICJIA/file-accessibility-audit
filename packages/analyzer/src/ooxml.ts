@@ -140,9 +140,14 @@ function foreignPrefixes(xml: string): Set<string> {
   }
   const foreign = new Set<string>();
   if (required.size === 0) return foreign;
+  const declared = new Set<string>();
   for (const m of xml.matchAll(/\sxmlns:([\w.-]+)\s*=\s*["']([^"']*)["']/g)) {
-    if (required.has(m[1]) && !OFFICE_NAMESPACE_RE.test(m[2].trim())) foreign.add(m[1]);
+    if (!required.has(m[1])) continue;
+    declared.add(m[1]);
+    if (!OFFICE_NAMESPACE_RE.test(m[2].trim())) foreign.add(m[1]);
   }
+  // A prefix that stands for nothing is one nobody knows.
+  for (const prefix of required) if (!declared.has(prefix)) foreign.add(prefix);
   return foreign;
 }
 
@@ -180,7 +185,7 @@ export function parseMainXml(xml: string | null, rootTags: readonly string[]): P
   if (!xml) return [];
   let tail = xml.trimEnd();
   for (let i = 0; i < 16; i++) {
-    const m = /(<!--[^]*?-->|<\?[^?]*\?>)$/.exec(tail.slice(-4096));
+    const m = /(<!--(?:(?!-->)[^])*-->|<\?[^?]*\?>)$/.exec(tail.slice(-4096));
     if (!m) break;
     tail = tail.slice(0, tail.length - m[0].length).trimEnd();
   }
@@ -188,9 +193,9 @@ export function parseMainXml(xml: string | null, rootTags: readonly string[]): P
   const closed = new RegExp(`</(?:[\\w.-]+:)?(?:${names})\\s*>$`).test(tail.slice(-256));
   const selfClosed =
     !closed &&
-    new RegExp(`^(?:\\s|<\\?[^?]*\\?>|<!--[^]*?-->)*<(?:[\\w.-]+:)?(?:${names})\\b[^<>]*/>$`).test(
-      tail.length <= 65536 ? tail : "",
-    );
+    new RegExp(
+      `^(?:\\s|<\\?[^?]*\\?>|<!--(?:(?!-->)[^])*-->)*<(?:[\\w.-]+:)?(?:${names})\\b[^<>]*/>$`,
+    ).test(tail.length <= 65536 ? tail : "");
   return closed || selfClosed ? parseXml(xml) : [];
 }
 
@@ -828,7 +833,12 @@ export function decodeXmlBytes(bytes: Buffer): string {
  * bytes do not hold a central directory JSZip could read; the caller treats
  * null as a refusal (fail closed).
  */
-export function countZipEntriesFromBytes(buf: Buffer, max: number): number | null {
+export function countZipEntriesFromBytes(
+  buf: Buffer,
+  max: number,
+  /** Called with each record's name, as stored. */
+  onName?: (name: string) => void,
+): number | null {
   // Each step below is JSZip 3.10.1's ZipEntries.readEndOfCentral /
   // readCentralDir, in order; any divergence would let a file this walk
   // cannot read reach JSZip unchecked (automated review, 2026-11-18).
@@ -897,10 +907,46 @@ export function countZipEntriesFromBytes(buf: Buffer, max: number): number | nul
     if (pos + 46 > buf.length) return null;
     count++;
     if (count > max) return count;
+    onName?.(buf.toString("utf8", pos + 46, pos + 46 + buf.readUInt16LE(pos + 28)));
     pos +=
       46 + buf.readUInt16LE(pos + 28) + buf.readUInt16LE(pos + 30) + buf.readUInt16LE(pos + 32);
   }
   return count;
+}
+
+/** A part name as the package rules compare it: percent-encoding undone, no
+ *  leading slash, letter case ignored. */
+function plainPartName(name: string): string {
+  let out = name;
+  try {
+    out = decodeURIComponent(name);
+  } catch {
+    // not percent-encoding: compared as written
+  }
+  return out.replace(/^\/+/, "").toLowerCase();
+}
+
+/**
+ * Refuse a package in which two entries come down to one part (2027-01-01).
+ * JSZip keeps the last of them, and tidies `a/../word/document.xml` into the
+ * real part's name first; Office and other readers choose differently, so the
+ * words graded need not be the words shown. No Office program writes either.
+ */
+function assertPlainEntryNames(names: string[]): void {
+  const seen = new Set<string>();
+  for (const name of names) {
+    const plain = plainPartName(name);
+    const odd = plain
+      .replace(/\/$/, "")
+      .split(/[\\/]/)
+      .some((s) => s === "." || s === ".." || s === "");
+    if (odd || seen.has(plain)) {
+      throw new PartlyUnreadableError(
+        "This file stores two parts under one name, or a part under an unusual name, so it was not graded. Open it in its own application and save it again.",
+      );
+    }
+    seen.add(plain);
+  }
 }
 
 /**
@@ -912,8 +958,11 @@ export function assertZipEntryCountBeforeParse(
   buf: Buffer,
   maxEntries: number,
   makeError: (message: string) => Error,
+  /** false where it is not yet known that this is an Office file. */
+  checkNames = true,
 ): void {
-  const n = countZipEntriesFromBytes(buf, maxEntries);
+  const names: string[] = [];
+  const n = countZipEntriesFromBytes(buf, maxEntries, (name) => names.push(name));
   // FAIL CLOSED: every case the walk cannot read is one JSZip rejects too
   // (no end record, no zip64 locator or record, "missing N bytes"), so
   // refusing here costs no real file — and a walk that gave up must never
@@ -926,6 +975,7 @@ export function assertZipEntryCountBeforeParse(
       `This package contains too many entries (more than ${maxEntries.toLocaleString()}) to analyze.`,
     );
   }
+  if (checkNames) assertPlainEntryNames(names);
 }
 
 /**
@@ -960,16 +1010,6 @@ export function assertZipWithinLimits(
   makeError: (message: string) => Error,
 ): void {
   const entries = Object.values(zip.files);
-  // JSZip tidies `a/../word/document.xml` into `word/document.xml`, where it
-  // replaces the real part; other readers do not. No Office program writes
-  // such a name (2027-01-01).
-  const climbs = (f: JSZip.JSZipObject): boolean =>
-    ((f as { unsafeOriginalName?: string }).unsafeOriginalName ?? f.name)
-      .split(/[\\/]/)
-      .includes("..");
-  if (entries.some(climbs)) {
-    throw makeError("This package contains an entry with an unsafe name, so it was not graded.");
-  }
   if (entries.length > limits.maxEntries) {
     throw makeError(
       `This package contains too many entries (${entries.length.toLocaleString()}) to analyze.`,
@@ -997,15 +1037,6 @@ export function assertZipWithinLimits(
  * exact match always wins.
  */
 export function partFinder(zip: JSZip): (name: string) => JSZip.JSZipObject | null {
-  const plain = (name: string): string => {
-    let out = name;
-    try {
-      out = decodeURIComponent(name);
-    } catch {
-      // not percent-encoding: compared as written
-    }
-    return out.replace(/^\/+/, "").toLowerCase();
-  };
   let byName: Map<string, JSZip.JSZipObject> | null = null;
   return (name) => {
     const exact = zip.file(name);
@@ -1013,10 +1044,10 @@ export function partFinder(zip: JSZip): (name: string) => JSZip.JSZipObject | nu
     if (!byName) {
       byName = new Map();
       for (const f of Object.values(zip.files)) {
-        if (!f.dir && !byName.has(plain(f.name))) byName.set(plain(f.name), f);
+        if (!f.dir && !byName.has(plainPartName(f.name))) byName.set(plainPartName(f.name), f);
       }
     }
-    return byName.get(plain(name)) ?? null;
+    return byName.get(plainPartName(name)) ?? null;
   };
 }
 
@@ -1043,7 +1074,7 @@ export function assertMainPart(rootRelsXml: string | null, expected: string): vo
   const other = parseRelationshipEntries(rootRelsXml)
     .filter((r) => /\/officeDocument$/.test(r.type))
     .map((r) => resolveRelTarget("", r.target))
-    .find((target) => target.toLowerCase() !== expected);
+    .find((target) => plainPartName(target) !== expected);
   if (other !== undefined) {
     throw new PartlyUnreadableError(
       "This file keeps its main content in an unusual place, so it was not graded. Open it in its own application and save it again.",

@@ -28,6 +28,7 @@ import {
   parseXml,
   parseMainXml,
   assertMainPart,
+  resolveRelTarget,
   PartlyUnreadableError,
   partFinder,
   relationshipsUnreadable,
@@ -307,14 +308,6 @@ export function cellCountOfRef(ref: string | undefined): number {
   return cols * rows;
 }
 
-/** Resolve a rels Target ("worksheets/sheet1.xml", "../tables/table1.xml",
- *  "/xl/…") against the xl/ package root. Lookup only — never a filesystem path. */
-function resolveXlTarget(target: string, baseDir: string): string {
-  if (target.startsWith("/")) return target.slice(1);
-  if (target.startsWith("../")) return `xl/${target.slice(3)}`;
-  return `${baseDir}/${target.replace(/^\.\//, "")}`;
-}
-
 /** Value-child tags that make a `<c>` cell non-empty: `<v>` (value), `<is>`
  *  (inline string), or `<f>` (formula). A bare `<c s="N"/>` with none of
  *  these is empty. */
@@ -546,7 +539,7 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
     const state = attrOf(sheetEl, "state");
     const rid = attrOf(sheetEl, "id"); // r:id — removeNSPrefix strips the prefix
     const rel = workbookRels.find((r) => r.id === rid);
-    const sheetPath = rel ? resolveXlTarget(rel.target, "xl") : null;
+    const sheetPath = rel ? resolveRelTarget("xl", rel.target) : null;
     const sheetXml = sheetPath ? await read(sheetPath) : null;
     // parseMainXml: a sheet cut short is unparseable, not a shorter sheet.
     const parsed = parseMainXml(sheetXml, ["worksheet", "chartsheet"]);
@@ -585,7 +578,8 @@ export async function analyzeXlsx(buffer: Buffer): Promise<XlsxAnalysis> {
     // so chartsheets and non-standard worksheet part names resolve too.
     const sheetRelsPath = sheetPath ? sheetPath.replace(/([^/]+)$/, "_rels/$1.rels") : null;
     const sheetRelsXml = sheetRelsPath ? await read(sheetRelsPath) : null;
-    if (relationshipsUnreadable(sheetRelsXml)) throw unreadPart(name, "the list of its parts");
+    if (!hidden && relationshipsUnreadable(sheetRelsXml))
+      throw unreadPart(name, "the list of its parts");
     const sheetRels = parseRelationshipEntries(sheetRelsXml);
 
     // Hidden sheets are not presented to any reader (≈ display:none for AT):
@@ -698,8 +692,10 @@ async function readAuxPart(
 
 /** A part a sheet uses could not be read, so there is no grade to give. */
 function unreadPart(sheetName: string, what: string): PartlyUnreadableError {
+  // The name is the author's text, and this line reaches logs and terminals.
+  const shown = [...sheetName.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, " ")].slice(0, 60).join("");
   return new PartlyUnreadableError(
-    `Part of the sheet "${sheetName.slice(0, 60)}" could not be read (${what}), so this workbook was not graded. Open it in Excel and save it again.`,
+    `Part of the sheet "${shown}" could not be read (${what}), so this workbook was not graded. Open it in Excel and save it again.`,
   );
 }
 
@@ -729,6 +725,8 @@ async function collectSheetContent(
   // accumulated cap BEFORE any part is read or pushed, so a malicious workbook
   // can't force a huge table-part read fan-out (or grow analysis.tables
   // unbounded). `counts` accumulates across sheets.
+  const idsOnSheet = (tag: string): Set<string | undefined> =>
+    new Set((sheetRoot ? descendants(sheetRoot, tag) : []).map((el) => attrOf(el, "id")));
   const tableRels = sheetRels.filter((r) => /\/table$/.test(r.type));
   counts.tables += tableRels.length;
   if (counts.tables > XLSX.MAX_TABLES) {
@@ -739,9 +737,13 @@ async function collectSheetContent(
   const styledTableRanges: Array<NonNullable<ReturnType<typeof rangeOfRef>>> = [];
   let styledTableAnywhere = false;
   for (const rel of tableRels) {
-    const tableXml = await readAuxPart(resolveXlTarget(rel.target, sheetDir), read, counts);
+    const tableXml = await readAuxPart(resolveRelTarget(sheetDir, rel.target), read, counts);
     const tableRoot = rootElement(parseMainXml(tableXml, ["table"]), "table");
-    if (!tableRoot) throw unreadPart(sheetName, "a table");
+    if (!tableRoot) {
+      // Listed for the sheet and not placed on it: a leftover nobody sees.
+      if (tableXml === null && !idsOnSheet("tablePart").has(rel.id)) continue;
+      throw unreadPart(sheetName, "a table");
+    }
     const columnsEl = firstChild(tableRoot, "tableColumns");
     const headerNames = columnsEl
       ? childrenOf(columnsEl)
@@ -885,10 +887,11 @@ async function collectSheetContent(
     throw unreadPart(sheetName, "its pictures and charts");
   }
   for (const rel of drawingRels) {
-    const drawingXml = await readAuxPart(resolveXlTarget(rel.target, sheetDir), read, counts);
+    const drawingXml = await readAuxPart(resolveRelTarget(sheetDir, rel.target), read, counts);
     const drawingRoot = rootElement(parseMainXml(drawingXml, ["wsDr"]), "wsDr");
     // Skipped in silence until 2027-01-01: an undescribed picture whose drawing
     // part was missing or cut short turned 69/D into 100/A.
+    if (!drawingRoot && drawingXml === null && !idsOnSheet("drawing").has(rel.id)) continue;
     if (!drawingRoot) throw unreadPart(sheetName, "its pictures and charts");
     // Drawing text boxes hold real narrative content (dataset descriptions,
     // legal notes) invisible to every cell-based check — counted so the
@@ -1452,7 +1455,13 @@ async function collectStylesContrast(
   schemeMap: Map<string, string>,
   tablePlacement: TablePlacement,
 ): Promise<void> {
-  const stylesRoot = rootElement(parseXml(await read("xl/styles.xml")), "styleSheet");
+  const stylesXml = await read("xl/styles.xml");
+  const stylesRoot = rootElement(parseMainXml(stylesXml, ["styleSheet"]), "styleSheet");
+  if (stylesXml !== null && !stylesRoot) {
+    throw new PartlyUnreadableError(
+      "Part of this workbook could not be read (its styles), so it was not graded. Open it in Excel and save it again.",
+    );
+  }
   if (!stylesRoot) return;
   const fontsEl = descendants(stylesRoot, "fonts")[0];
   const fillsEl = descendants(stylesRoot, "fills")[0];

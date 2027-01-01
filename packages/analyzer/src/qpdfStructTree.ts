@@ -132,15 +132,29 @@ export function resolveRef(ref: string, objects: any): any {
  */
 export function inlineIndirectKids(objects: Record<string, any>): void {
   const given = new Set<string>();
-  for (const o of Object.values(objects)) {
-    const kids = o && typeof o === "object" ? o["/K"] : undefined;
-    if (typeof kids !== "string" || !/^(obj:)?\d+ \d+ R$/.test(kids)) continue;
-    const target = resolveRef(kids, objects);
-    if (typeof target === "number") o["/K"] = target;
-    else if (Array.isArray(target) && !given.has(normRef(kids))) {
-      given.add(normRef(kids));
-      o["/K"] = target;
+  const seen = new Set<any>();
+  const queue: any[] = Object.values(objects);
+  while (queue.length > 0) {
+    const o = queue.pop();
+    if (!o || typeof o !== "object" || seen.has(o)) continue;
+    seen.add(o);
+    if (Array.isArray(o)) {
+      // A list of children: the ones written in place have lists of their own.
+      for (const kid of o) if (kid && typeof kid === "object") queue.push(kid);
+      continue;
     }
+    // The tag tree's root may be written inside the catalog.
+    if (o["/StructTreeRoot"]) queue.push(o["/StructTreeRoot"]);
+    const kids = o["/K"];
+    if (typeof kids === "string" && /^(obj:)?\d+ \d+ R$/.test(kids)) {
+      const target = resolveRef(kids, objects);
+      if (typeof target === "number") o["/K"] = target;
+      else if (Array.isArray(target) && !given.has(normRef(kids))) {
+        given.add(normRef(kids));
+        o["/K"] = target;
+      }
+    }
+    if (o["/K"] && typeof o["/K"] === "object") queue.push(o["/K"]);
   }
 }
 
@@ -168,6 +182,8 @@ export function collectLiveStructRefs(
   objects: any,
   /** Added to and returned; what is already in it is not walked again. */
   live: Set<string> = new Set<string>(),
+  /** An element this says yes to is reached, and what is in it is not. */
+  stopAt: (element: any) => boolean = () => false,
 ): Set<string> {
   if (!root || typeof root !== "object") return live;
   const queue: unknown[] = [root["/K"]];
@@ -185,13 +201,18 @@ export function collectLiveStructRefs(
       if (live.has(ref)) continue; // also the cycle guard
       live.add(ref);
       const resolved = resolveRef(ref, objects);
-      if (resolved && typeof resolved === "object" && resolved["/K"] !== undefined) {
+      if (
+        resolved &&
+        typeof resolved === "object" &&
+        resolved["/K"] !== undefined &&
+        !stopAt(resolved)
+      ) {
         queue.push(resolved["/K"]);
       }
       continue;
     }
     // An inline kid dictionary: no ref of its own, but its children count.
-    if (typeof node === "object" && (node as any)["/K"] !== undefined) {
+    if (typeof node === "object" && (node as any)["/K"] !== undefined && !stopAt(node)) {
       queue.push((node as any)["/K"]);
     }
     // Anything else (an MCID integer, an /MCR or /OBJR dict) is content, not a

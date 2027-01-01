@@ -802,6 +802,12 @@
             title="Two-tool analysis (PDF)"
             desc="For a PDF, the uploaded buffer runs through qpdf (structure tree, language, outlines, images, tables) and then pdfjs (text, metadata, content order); their results combine in the scorer for a weighted score across 9 categories. Word, PowerPoint, and Excel files don't need this two-tool split — a single JavaScript parser (JSZip + fast-xml-parser, in a short-lived child process) reads their XML directly."
           />
+          <p class="text-[var(--text-muted)] mt-3">
+            A file is graded only when all of it could be read (since v1.210.0). If one of the two
+            PDF programs fails, or a part of an Office file is missing or cut short, the file is
+            refused with the reason. Before, the checks that could not run were left out, and the
+            rest decided the grade.
+          </p>
         </div>
       </div>
 

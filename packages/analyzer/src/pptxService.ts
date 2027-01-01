@@ -1122,9 +1122,10 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     // <p:sldId id="256" r:id="rId2"/> carries two ids, and with prefixes
     // stripped only the LAST one written survives — so r:id written first
     // lost the slide. relationshipIdsOf reads the relationship id itself.
+    const listedIds = relationshipIdsOf(presentationXml, "sldId");
     const orderedPaths = [
       ...new Set(
-        relationshipIdsOf(presentationXml, "sldId")
+        listedIds
           .map((rid) =>
             rid && (slideRelIds.has(rid) || filenameOrdered.includes(relTargets.get(rid) ?? ""))
               ? relTargets.get(rid)
@@ -1135,7 +1136,14 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     ];
     if (orderedPaths.length > 0) {
       const remainder = filenameOrdered.filter((p) => !orderedPaths.includes(p));
-      slidePaths = [...orderedPaths, ...remainder];
+      // A slide the deck lists and nothing names (2027-01-01): like one whose
+      // part is missing, it is recorded as unread. It vanished without a word.
+      const unnamed = listedIds.filter((rid) => !rid || !relTargets.has(rid)).length;
+      const lost = Array.from(
+        { length: Math.max(0, unnamed - remainder.length) },
+        (_, i) => `ppt/slides/not-listed-${i + 1}`,
+      );
+      slidePaths = [...orderedPaths, ...remainder, ...lost];
     }
   }
   if (slidePaths.length > PPTX.MAX_SLIDES) {
@@ -1293,7 +1301,9 @@ async function analyzePptxPackage(buffer: Buffer): Promise<PptxAnalysis> {
     // parseMainXml: a slide cut short is unparseable, not a shorter slide.
     const slideRoot = rootElement(parseMainXml(slideXml, ["sld"]), "sld");
     const relsXml = await read(relsPathOf(slidePaths[i]));
-    if (relationshipsUnreadable(relsXml)) {
+    const isShown =
+      allSlidesHidden || !slideRoot || xsdBoolean(attrOf(slideRoot, "show")) !== false;
+    if (isShown && relationshipsUnreadable(relsXml)) {
       throw new PartlyUnreadableError(
         `The list of parts for slide ${i + 1} could not be read, so this presentation was not graded. Open it in PowerPoint and save it again.`,
       );
